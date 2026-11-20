@@ -890,6 +890,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
       offline-tts-frontend-test.cc
       offline-tts-kitten-impl-test.cc
       sentence-piece-tokenizer-test.cc
+      offline-tts-supertonic-duration-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )
   endif()
