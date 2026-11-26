@@ -51,7 +51,12 @@ python3 ./python-api-examples/online-zipformer-ctc-hlg-decode-file.py \
   --model ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/ctc-epoch-30-avg-3-chunk-16-left-128.int8.onnx \
   ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/test_wavs/0.wav
 
-rm -rf sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18
+mkdir -p /tmp/icefall-models
+rm -rf /tmp/icefall-models/$repo
+mv $repo /tmp/icefall-models/
+_sherpa_register_cleanup /tmp/icefall-models/$repo
+python3 sherpa-onnx/python/tests/test_online_recognizer.py --verbose
+rm -rf /tmp/icefall-models/$repo
 
 log "test offline zipformer ctc HLG decoding"
 
