@@ -988,11 +988,11 @@ Qwen3ASRContinuationResult OfflineRecognizerQwen3ASRImpl::GenerateText(
       prefix_size + static_cast<size_t>(std::min(max_new_tokens, max_seq_len)));
 
   const int64_t eos_id = tokenizer_->GetEosTokenId();
-  // Qwen3-ASR uses both <|im_end|> and <|endoftext|> as EOS. Only strict
-  // continuation opts in; ordinary offline keeps its existing single-EOS
-  // policy. Look up the token by name rather than assuming a vocabulary ID.
-  const int64_t end_of_text_id =
-      strict ? tokenizer_->GetTokenId("<|endoftext|>") : -1;
+  // The model also ends a transcript with <|endoftext|>: its
+  // generation_config.json lists both ("eos_token_id": [151643, 151645]).
+  // Decoding past it returns the token as text, followed by made-up words or
+  // a repetition loop until max_new_tokens. See k2-fsa/sherpa-onnx#4294.
+  const int64_t end_of_text_id = tokenizer_->GetTokenId("<|endoftext|>");
   const auto is_eos = [eos_id, end_of_text_id](int64_t id) {
     return id == eos_id || (end_of_text_id >= 0 && id == end_of_text_id);
   };
@@ -1023,7 +1023,7 @@ Qwen3ASRContinuationResult OfflineRecognizerQwen3ASRImpl::GenerateText(
     if (config_.model_config.debug) {
       float abs_max = TensorAbsMax(logits, 1LL << 20);
       SHERPA_ONNX_LOGE(
-          "qwen3-asr: first token is EOS (eos_id=%d). logits_abs_max=%f "
+          "qwen3-asr: first token is EOS (id=%d). logits_abs_max=%f "
           "context_len=%d max_total_len=%d",
           static_cast<int32_t>(first_eos_id), abs_max, context_len,
           max_seq_len);
@@ -1050,7 +1050,7 @@ Qwen3ASRContinuationResult OfflineRecognizerQwen3ASRImpl::GenerateText(
                                                 temperature, top_p,
                                                 first_eos_id);
 
-    if (!strict && next_id == eos_id) {
+    if (!strict && is_eos(next_id)) {
       result.text = "";
       return output;
     }
