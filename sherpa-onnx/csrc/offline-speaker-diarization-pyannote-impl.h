@@ -270,7 +270,7 @@ class OfflineSpeakerDiarizationPyannoteImpl
   // The checks are written so that NaN, which fails every comparison, is
   // rejected too
   Options GetOptions(const OfflineStream &stream) const {
-    Options opts;
+    Options opts{};
 
     opts.min_active_ratio =
         stream.GetOptionFloat("min_active_ratio", kMinActiveRatio);

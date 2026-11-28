@@ -19,7 +19,7 @@ struct Qwen3ASRContinuationRequest {
   bool strict_continuation = false;
 };
 
-enum class Qwen3ASRStopReason {
+enum class Qwen3ASRStopReason : uint8_t {
   kEos,
   kNoSpeech,
   kInsufficientFrames,
