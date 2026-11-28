@@ -28,7 +28,7 @@ struct Qwen3ASRSimulatedStreamingOptions {
   std::optional<std::string> hotwords;  // Unset inherits, empty disables.
 };
 
-enum class Qwen3ASRStreamingStatus {
+enum class Qwen3ASRStreamingStatus : uint8_t {
   kOk,
   kInvalidArgument,
   kInputFinished,
@@ -91,7 +91,7 @@ class Qwen3ASRSimulatedStreamingRecognizer {
  public:
   // Invalid new configuration/options throw std::invalid_argument. Existing
   // fatal model-loading errors retain the core library's behavior.
-  Qwen3ASRSimulatedStreamingRecognizer(
+  explicit Qwen3ASRSimulatedStreamingRecognizer(
       const OfflineRecognizerConfig &model_config,
       const Qwen3ASRSimulatedStreamingConfig &config = {});
   std::unique_ptr<Qwen3ASRSimulatedStreamingStream> CreateStream(
