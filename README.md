@@ -718,6 +718,22 @@ It uses the C API of sherpa-onnx (`SherpaOnnxOfflineTts`) with Piper VITS voices
 - [Releases](https://github.com/whispem/ambivox/releases)
 - Docker images for x86-64 and arm64 · MIT
 
+### [Knovum](https://github.com/madebyzan/knovum)
+
+> Local-first desktop knowledge workspace (Tauri 2 + Rust + Vue 3, MIT) where notes, PDFs and
+> recordings sit on one infinite canvas. Offline speaker diarization turns a recording into speaker
+> tracks, and transcript segments stay citable, so a quote keeps pointing at the speaker and the
+> time range it came from even after the note around it is edited.
+
+It binds the sherpa-onnx C API from Rust through generated bindings over `sherpa-onnx.h`
+(`SherpaOnnxCreateOfflineSpeakerDiarization` and the `OfflineSpeakerDiarization*` functions),
+running the pyannote 3.0 segmentation exports with 3D-Speaker embeddings: INT8 pyannote +
+ERes2Net base by default, CAM++ for the fast profile, FP32 + ERes2Net Large for precision.
+Diarization runs in a separate inference worker process, off the canvas render path, and is
+bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1-32 speaker count.
+
+- Prebuilt macOS and Windows app bundles ship the pinned library · MIT
+
 [sherpa-onnx-node]: https://www.npmjs.com/package/sherpa-onnx-node
 [silero-vad]: https://github.com/snakers4/silero-vad
 [Raspberry Pi]: https://www.raspberrypi.com/
