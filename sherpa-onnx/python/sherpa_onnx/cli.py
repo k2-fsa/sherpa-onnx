@@ -120,14 +120,13 @@ def encode_text(
             texts.append(" ".join(text))
             extra_info.append(extra)
 
-    encoded_texts = text2token(
-        texts,
-        tokens=tokens,
-        tokens_type=tokens_type,
-        bpe_model=bpe_model,
-        lexicon=lexicon,
-    )
     with open(output, "w", encoding="utf8") as f:
-        for i, txt in enumerate(encoded_texts):
-            txt += extra_info[i]
-            f.write(" ".join(txt) + "\n")
+        for text, extra in zip(texts, extra_info):
+            for txt in text2token(
+                [text],
+                tokens=tokens,
+                tokens_type=tokens_type,
+                bpe_model=bpe_model,
+                lexicon=lexicon,
+            ):
+                f.write(" ".join(txt + extra) + "\n")
