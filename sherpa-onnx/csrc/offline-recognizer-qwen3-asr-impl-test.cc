@@ -113,7 +113,7 @@ TEST_F(QwenContinuationTest, AlternateEosEndsSuffixAtCapacity) {
   EXPECT_EQ(boundary.raw_output_ids, (std::vector<int64_t>{34, 35}));
 }
 
-TEST_F(QwenContinuationTest, LegacyAlternateEosPolicyIsUnchanged) {
+TEST_F(QwenContinuationTest, LegacyAlternateEosMatchesUpstream) {
   config_.model_config.qwen3_asr.decoder = dir_ + "/alt_eos.onnx";
   OfflineRecognizerQwen3ASRImpl impl(config_);
   auto s = impl.CreateStream();
@@ -121,10 +121,40 @@ TEST_F(QwenContinuationTest, LegacyAlternateEosPolicyIsUnchanged) {
   s->AcceptWaveform(16000, pcm.data(), pcm.size());
   s->SetOption("max_new_tokens", "3");
   auto r = impl.DecodeWithPrefix(s.get(), {{}, false});
-  EXPECT_EQ(r.stop_reason, Qwen3ASRStopReason::kTokenLimit);
-  EXPECT_EQ(r.generated_tokens, 3);
-  EXPECT_EQ(r.raw_output_ids,
-            (std::vector<int64_t>{151643, 151643, 151643}));
+  EXPECT_EQ(r.stop_reason, Qwen3ASRStopReason::kEos);
+  EXPECT_EQ(r.generated_tokens, 1);
+  EXPECT_EQ(r.raw_output_ids, (std::vector<int64_t>{32}));
+  EXPECT_EQ(r.result.text, "A");
+
+  auto offline = impl.CreateStream();
+  offline->AcceptWaveform(16000, pcm.data(), pcm.size());
+  offline->SetOption("max_new_tokens", "3");
+  auto *ptr = offline.get();
+  impl.DecodeStreams(&ptr, 1);
+  EXPECT_EQ(offline->GetResult().text, "A");
+  EXPECT_EQ(offline->GetResult().tokens, (std::vector<std::string>{"A"}));
+}
+
+TEST_F(QwenContinuationTest, LegacyFallbackRejectsEitherSecondEos) {
+  for (const char *name : {"dual_eos", "dual_alt_eos"}) {
+    config_.model_config.qwen3_asr.decoder = dir_ + "/" + name + ".onnx";
+    OfflineRecognizerQwen3ASRImpl impl(config_);
+    auto s = impl.CreateStream();
+    std::vector<float> pcm(32000, 0.1f);
+    s->AcceptWaveform(16000, pcm.data(), pcm.size());
+    s->SetOption("max_new_tokens", "3");
+    auto r = impl.DecodeWithPrefix(s.get(), {{}, false});
+    EXPECT_EQ(r.decoder_calls, 1);
+    EXPECT_EQ(r.generated_tokens, 0);
+    EXPECT_TRUE(r.raw_output_ids.empty());
+    EXPECT_TRUE(r.result.text.empty());
+    EXPECT_TRUE(r.result.tokens.empty());
+
+    auto strict = Run(impl, {}, "", 512, 3);
+    EXPECT_EQ(strict.stop_reason, Qwen3ASRStopReason::kEos);
+    EXPECT_EQ(strict.generated_tokens, 0);
+    EXPECT_TRUE(strict.raw_output_ids.empty());
+  }
 }
 
 TEST_F(QwenContinuationTest, ExactCapacityKeepsAudioAndPrefix) {
