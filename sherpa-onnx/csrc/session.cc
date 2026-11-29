@@ -63,6 +63,11 @@ static void ParseConfigFile(
   //   gpu_mem_limit=2147483648
   //   arena_extend_strategy=kSameAsRequested
   //   do_copy_in_default_stream=1
+  // and for coreml (see
+  // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html):
+  //   ModelFormat=MLProgram
+  //   MLComputeUnits=ALL
+  //   ModelCacheDirectory=/path/to/coreml-cache
   // # is treated as comment. Empty lines are ignored. The legacy key:value
   // format is still supported for backward compatibility.
   // additionally, DEBUG=1 can be set to print all configs read from the file.
@@ -180,6 +185,59 @@ bool GetCudaDeviceId(
   *device_id = parsed_device_id;
   return true;
 }
+
+std::unordered_map<std::string, std::string> BuildCoreMLProviderOptions(
+    std::unordered_map<std::string, std::string> config) {
+  config.erase("DEBUG");
+  return config;
+}
+
+#if defined(__APPLE__) && (ORT_API_VERSION >= 15) && \
+    !defined(SHERPA_ONNX_DISABLE_COREML)
+// Appends the CoreML EP. On failure the session runs on cpu.
+static void AppendCoreMLProvider(
+    Ort::SessionOptions *sess_opts,
+    const std::unordered_map<std::string, std::string> &provider_options,
+    const std::string &available_providers) {
+#if ORT_API_VERSION >= 20
+  if (!provider_options.empty()) {
+    // Remaining keys from the config file are forwarded verbatim to the
+    // CoreML EP, e.g., ModelFormat, MLComputeUnits, ModelCacheDirectory. See
+    // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html
+    // An unknown key or value makes onnxruntime throw.
+    try {
+      sess_opts->AppendExecutionProvider("CoreML", provider_options);
+      return;
+    } catch (const Ort::Exception &e) {
+      SHERPA_ONNX_LOGE(
+          "Failed to enable CoreML: %s. Available providers: %s. Fallback to "
+          "cpu",
+          e.what(), available_providers.c_str());
+      return;
+    }
+  }
+#else
+  if (!provider_options.empty()) {
+    SHERPA_ONNX_LOGE(
+        "CoreML provider options require onnxruntime >= 1.20. Current API "
+        "version: %d. Use the default CoreML options",
+        static_cast<int32_t>(ORT_API_VERSION));
+  }
+#endif
+
+  uint32_t coreml_flags = 0;
+  OrtStatus *status =
+      OrtSessionOptionsAppendExecutionProvider_CoreML(*sess_opts, coreml_flags);
+  if (status) {
+    const auto &api = Ort::GetApi();
+    const char *msg = api.GetErrorMessage(status);
+    SHERPA_ONNX_LOGE(
+        "Failed to enable CoreML: %s. Available providers: %s. Fallback to cpu",
+        msg, available_providers.c_str());
+    api.ReleaseStatus(status);
+  }
+}
+#endif
 
 #if ORT_API_VERSION >= 12
 static bool AppendCudaProviderV2(
@@ -495,9 +553,8 @@ Ort::SessionOptions GetSessionOptionsImpl(
     case Provider::kCoreML: {
 #if defined(__APPLE__) && (ORT_API_VERSION >= 15) && \
     !defined(SHERPA_ONNX_DISABLE_COREML)
-      uint32_t coreml_flags = 0;
-      (void)OrtSessionOptionsAppendExecutionProvider_CoreML(sess_opts,
-                                                            coreml_flags);
+      AppendCoreMLProvider(&sess_opts, BuildCoreMLProviderOptions(config),
+                           os.str());
 #else
       SHERPA_ONNX_LOGE(
           "CoreML is for Apple only since onnxruntime>=1.15. Fallback to cpu!");
