@@ -368,7 +368,6 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 > It uses the sherpa-onnx offline CLI to transcribe speech locally with NVIDIA Parakeet models,
 > next to local LLM chat, image generation and file search. No cloud or account.
 
-
 ### [VocaRead](https://apps.apple.com/us/app/vocaread/id6757822401)
 
 > iOS app for reading EPUBs, PDFs, and documents aloud. It uses sherpa-onnx
