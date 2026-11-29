@@ -15,6 +15,8 @@ jobs:
     if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
     name: generate English lexicons
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
