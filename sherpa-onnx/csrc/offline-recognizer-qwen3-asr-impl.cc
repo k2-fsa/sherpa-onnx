@@ -1052,6 +1052,7 @@ Qwen3ASRContinuationResult OfflineRecognizerQwen3ASRImpl::GenerateText(
 
     if (!strict && is_eos(next_id)) {
       result.text = "";
+      output.stop_reason = Qwen3ASRStopReason::kEos;
       return output;
     }
   }

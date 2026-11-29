@@ -67,7 +67,7 @@ void ValidateHotwords(const std::string &text) {
   }
 }
 
-void ValidateOptions(const Qwen3ASRSimulatedStreamingOptions &options) {
+const std::vector<std::string> &Qwen3Languages() {
   // Canonical names used by Qwen's language prompt (empty means automatic).
   static const std::vector<std::string> languages = {
       "",          "Chinese", "English", "Cantonese",  "Arabic",
@@ -77,6 +77,20 @@ void ValidateOptions(const Qwen3ASRSimulatedStreamingOptions &options) {
       "Swedish",   "Danish",  "Finnish", "Polish",     "Czech",
       "Filipino",  "Persian", "Greek",   "Romanian",   "Hungarian",
       "Macedonian"};
+  return languages;
+}
+
+bool IsIncompleteLanguageScaffold(const std::string &text) {
+  for (const auto &language : Qwen3Languages()) {
+    if (language.empty()) continue;
+    const std::string scaffold = "language " + language + "<asr_text>";
+    if (scaffold.compare(0, text.size(), text) == 0) return true;
+  }
+  return false;
+}
+
+void ValidateOptions(const Qwen3ASRSimulatedStreamingOptions &options) {
+  const auto &languages = Qwen3Languages();
   if (std::find(languages.begin(), languages.end(), options.language) ==
       languages.end()) {
     throw std::invalid_argument("Invalid Qwen3-ASR language");
@@ -136,10 +150,13 @@ OfflineRecognitionResult FormatQwen3ASRContinuation(
         scaffold.compare(0, full.size(), full) == 0) {
       auto marker = std::find(raw_ids.begin(), raw_ids.end(),
                               tokenizer.GetTokenId("<asr_text>"));
-      if (marker == raw_ids.end()) return result;
-      first = std::distance(raw_ids.begin(), marker) + 1;
-      const auto end = full.find("<asr_text>");
-      result.lang = full.substr(scaffold.size(), end - scaffold.size());
+      if (marker == raw_ids.end()) {
+        if (IsIncompleteLanguageScaffold(full)) return result;
+      } else {
+        first = std::distance(raw_ids.begin(), marker) + 1;
+        const auto end = full.find("<asr_text>");
+        result.lang = full.substr(scaffold.size(), end - scaffold.size());
+      }
     }
   }
   std::string display_language;

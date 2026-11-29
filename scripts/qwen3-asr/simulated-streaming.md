@@ -11,6 +11,11 @@ necessary to reach a strict UTF-8 boundary. Display cleanup and homophone
 replacement never feed back into that state. Every partial is a complete
 hypothesis and can change throughout; retained text is not guaranteed stable.
 
+With automatic language detection, markerless output is hidden while it is a
+prefix of `language <supported language><asr_text>`, including an incomplete
+language name or marker. Other markerless output is displayed as transcript:
+`language English` is hidden, while `language models` remains text.
+
 The caller supplies 16 kHz mono float PCM in [-1,1] and an explicit utterance
 end. Resample continuously before packetization if needed. Streams hold the
 model alive after the recognizer is destroyed. Serialize all calls that share
@@ -130,7 +135,9 @@ python scripts/qwen3-asr/test-continuation.py --output /tmp/new-qwen-fixtures \
   --binary build-prefix/bin/offline-recognizer-qwen3-asr-impl-test
 python scripts/qwen3-asr/test-streaming-cli.py --fixtures /tmp/new-qwen-fixtures \
   --binary build-prefix/bin/sherpa-onnx-qwen3-asr-simulated-streaming
-ctest --test-dir build-prefix --output-on-failure
+QWEN3_TEST_MODEL_DIR=/tmp/new-qwen-fixtures \
+  ctest --test-dir build-prefix --output-on-failure \
+  -R '^(offline-recognizer-qwen3-asr-impl-test|qwen3-asr-simulated-streaming-test)$'
 ```
 
 The independent reference schedule is the [official Qwen implementation](https://github.com/QwenLM/Qwen3-ASR/blob/7c6daf77a2421100f5fb066495372c00129d39ff/qwen_asr/inference/qwen3_asr.py).

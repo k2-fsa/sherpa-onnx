@@ -206,15 +206,25 @@ def main():
     args = p.parse_args()
     fixtures(args.output.resolve(), args.tokenizer)
     env = dict(os.environ, QWEN3_TEST_MODEL_DIR=str(args.output.resolve()))
+    report = args.output.resolve() / "gtest-results.json"
     subprocess.run(
         [
             str(args.binary.resolve(strict=True)),
             "--gtest_filter=QwenContinuationTest.*",
+            f"--gtest_output=json:{report}",
         ],
         env=env,
         check=True,
         timeout=180,
     )
+    results = json.loads(report.read_text(encoding="utf-8"))
+    if not any(
+        case.get("status") == "RUN" and case.get("result") == "COMPLETED"
+        for suite in results.get("testsuites", [])
+        if suite.get("name") == "QwenContinuationTest"
+        for case in suite.get("testsuite", [])
+    ):
+        raise RuntimeError("No non-skipped QwenContinuationTest case executed")
 
 
 if __name__ == "__main__":

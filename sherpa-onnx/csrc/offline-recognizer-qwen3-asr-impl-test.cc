@@ -144,6 +144,7 @@ TEST_F(QwenContinuationTest, LegacyFallbackRejectsEitherSecondEos) {
     s->AcceptWaveform(16000, pcm.data(), pcm.size());
     s->SetOption("max_new_tokens", "3");
     auto r = impl.DecodeWithPrefix(s.get(), {{}, false});
+    EXPECT_EQ(r.stop_reason, Qwen3ASRStopReason::kEos);
     EXPECT_EQ(r.decoder_calls, 1);
     EXPECT_EQ(r.generated_tokens, 0);
     EXPECT_TRUE(r.raw_output_ids.empty());
