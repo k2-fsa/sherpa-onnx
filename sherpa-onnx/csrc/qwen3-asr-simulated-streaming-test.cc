@@ -37,7 +37,8 @@ class PrefixTest : public ::testing::Test {
       "F":37,"G":38,"H":39,"I":40,"J":41,"Hello":9707,
       "ä":160,"¸":116,"Ń":255,"ð":172,"Ł":253,"ĺ":246,"Ģ":222,
       "ï":171,"¿":123,"½":121,"Ġ":220,"language":11528,
-      "English":22574,"Chinese":44923,"<asr_text>":151704,
+      "English":22574,"Chinese":44923,"models":6507,"<":27,
+      "<asr_text>":151704,
       "<|im_end|>":151645})");
     Write("merges.txt", "#version: 0.2\n");
     Write("tokenizer_config.json", "{}");
@@ -356,10 +357,27 @@ TEST_F(PrefixTest, DisplayCombinesRetainedIdsAndSuffixOnce) {
 TEST_F(PrefixTest, IncompleteAutomaticScaffoldIsHidden) {
   bool invalid = false;
   for (const auto &ids : std::vector<std::vector<int64_t>>{
-           {11528}, {11528, 220}, {11528, 220, 22574}}) {
+           {11528}, {11528, 220}, {11528, 220, 36},
+           {11528, 220, 22574}, {11528, 220, 22574, 27}}) {
     EXPECT_TRUE(FormatQwen3ASRContinuation(ids, "", *tokenizer_, &invalid)
                     .text.empty());
   }
+}
+
+TEST_F(PrefixTest, MarkerlessTranscriptStartingWithLanguageIsPreserved) {
+  bool invalid = false;
+  auto r = FormatQwen3ASRContinuation({11528, 220, 6507}, "", *tokenizer_,
+                                     &invalid);
+  EXPECT_EQ(r.text, "language models");
+  EXPECT_EQ(r.tokens, (std::vector<std::string>{"language", " ", "models"}));
+  EXPECT_TRUE(r.lang.empty());
+  EXPECT_FALSE(invalid);
+
+  r = FormatQwen3ASRContinuation({11528, 220, 22574, 220, 6507}, "",
+                                 *tokenizer_, &invalid);
+  EXPECT_EQ(r.text, "language English models");
+  EXPECT_TRUE(r.lang.empty());
+  EXPECT_FALSE(invalid);
 }
 
 TEST_F(PrefixTest, InvalidBytesAreReplacedAndFlagged) {
