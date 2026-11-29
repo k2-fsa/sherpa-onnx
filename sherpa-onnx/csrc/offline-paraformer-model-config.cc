@@ -28,18 +28,24 @@ void OfflineParaformerModelConfig::Register(ParseOptions *po) {
   qnn_config.Register(&p);
 }
 
-bool OfflineParaformerModelConfig::Validate() const {
-  if (EndsWith(model, ".onnx")) {
-    if (!FileExists(model)) {
-      SHERPA_ONNX_LOGE("Paraformer model '%s' does not exist", model.c_str());
+// 'exists' resolves a path either against the file system or against a
+// resource manager. 'validate_qnn' validates the QNN config.
+template <typename Exists, typename ValidateQnn>
+static bool ValidateOfflineParaformerModelConfig(
+    const OfflineParaformerModelConfig &config, const Exists &exists,
+    const ValidateQnn &validate_qnn) {
+  if (EndsWith(config.model, ".onnx")) {
+    if (!exists(config.model)) {
+      SHERPA_ONNX_LOGE("Paraformer model '%s' does not exist",
+                       config.model.c_str());
       return false;
     }
     return true;
   }
 
-  if (EndsWith(model, ".om")) {
+  if (EndsWith(config.model, ".om")) {
     std::vector<std::string> filenames;
-    SplitStringToVector(model, ",", false, &filenames);
+    SplitStringToVector(config.model, ",", false, &filenames);
     if (filenames.size() != 3 || !EndsWith(filenames[0], "encoder.om") ||
         !EndsWith(filenames[1], "predictor.om") ||
         !EndsWith(filenames[2], "decoder.om")) {
@@ -47,7 +53,7 @@ bool OfflineParaformerModelConfig::Validate() const {
           "For Ascend NPU, you should pass "
           "/path/to/encoder.om,/path/to/predictor.om,/path/to/decoder.om. "
           "Given '%s'",
-          model.c_str());
+          config.model.c_str());
       return false;
     }
 
@@ -61,9 +67,9 @@ bool OfflineParaformerModelConfig::Validate() const {
     return true;
   }
 
-  if (EndsWith(model, ".rknn")) {
+  if (EndsWith(config.model, ".rknn")) {
     std::vector<std::string> filenames;
-    SplitStringToVector(model, ",", false, &filenames);
+    SplitStringToVector(config.model, ",", false, &filenames);
     if (filenames.size() != 3 || !EndsWith(filenames[0], "encoder.rknn") ||
         !EndsWith(filenames[1], "predictor.rknn") ||
         !EndsWith(filenames[2], "decoder.rknn")) {
@@ -71,7 +77,7 @@ bool OfflineParaformerModelConfig::Validate() const {
           "For RKNN, you should pass "
           "/path/encoder.rknn,/path/predictor.rknn,/path/decoder.rknn. "
           "Given '%s'",
-          model.c_str());
+          config.model.c_str());
       return false;
     }
 
@@ -85,9 +91,9 @@ bool OfflineParaformerModelConfig::Validate() const {
     return true;
   }
 
-  if (EndsWith(model, ".so")) {
+  if (EndsWith(config.model, ".so")) {
     std::vector<std::string> filenames;
-    SplitStringToVector(model, ",", false, &filenames);
+    SplitStringToVector(config.model, ",", false, &filenames);
     if (filenames.size() != 3 || !EndsWith(filenames[0], "encoder.so") ||
         !EndsWith(filenames[1], "predictor.so") ||
         !EndsWith(filenames[2], "decoder.so")) {
@@ -95,7 +101,7 @@ bool OfflineParaformerModelConfig::Validate() const {
           "For QNN, you should pass "
           "/path/libencoder.so,/path/libpredictor.so,/path/libdecoder.so. "
           "Given '%s'",
-          model.c_str());
+          config.model.c_str());
       return false;
     }
 
@@ -106,16 +112,16 @@ bool OfflineParaformerModelConfig::Validate() const {
       }
     }
 
-    if (!qnn_config.Validate()) {
+    if (!validate_qnn()) {
       return false;
     }
 
     return true;
   }
 
-  if (model.empty() && !qnn_config.context_binary.empty()) {
+  if (config.model.empty() && !config.qnn_config.context_binary.empty()) {
     // we require that the context_binary exists
-    if (!FileExists(qnn_config.context_binary)) {
+    if (!FileExists(config.qnn_config.context_binary)) {
       SHERPA_ONNX_LOGE(
           "Model is empty, but you provide a context binary that does not "
           "exist");
@@ -123,13 +129,13 @@ bool OfflineParaformerModelConfig::Validate() const {
     }
 
     std::vector<std::string> filenames;
-    SplitStringToVector(model, ",", false, &filenames);
+    SplitStringToVector(config.model, ",", false, &filenames);
     if (filenames.size() != 3) {
       SHERPA_ONNX_LOGE(
           "For Paraformer with QNN, you should pass "
           "/path/encoder.bin,/path/predictor.bin,/path/decoder.bin"
           "Given '%s'",
-          model.c_str());
+          config.model.c_str());
       return false;
     }
 
@@ -141,7 +147,7 @@ bool OfflineParaformerModelConfig::Validate() const {
       }
     }
 
-    if (!qnn_config.Validate()) {
+    if (!validate_qnn()) {
       return false;
     }
 
@@ -150,9 +156,34 @@ bool OfflineParaformerModelConfig::Validate() const {
 
   SHERPA_ONNX_LOGE(
       "Please pass *.onnx, *.om, *.rknn, or *.so models. Given '%s'",
-      model.c_str());
+      config.model.c_str());
   return false;
 }
+
+bool OfflineParaformerModelConfig::Validate() const {
+  return ValidateOfflineParaformerModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); },
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+template <typename Manager>
+bool OfflineParaformerModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineParaformerModelConfig(
+      *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
+      // QNN models are not supported from a resource manager: their files
+      // are always read from the file system, so the QNN config is checked
+      // against the file system in both cases.
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineParaformerModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineParaformerModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineParaformerModelConfig::ToString() const {
   std::ostringstream os;
