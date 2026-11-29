@@ -1,0 +1,56 @@
+name: generate-lexicon-en
+
+on:
+  push:
+    branches:
+      - generate-lexicon-en
+  workflow_dispatch:
+
+concurrency:
+  group: generate-lexicon-en-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-lexicon-en:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: generate English lexicons
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate lexicons
+        shell: bash
+        run: |
+          cd scripts/piper/en
+
+          python3 ./generate-lexicon-en.py --lang us \
+            --preserve-phrases-from ./phrases-en-us.txt
+          python3 ./generate-lexicon-en.py --lang gb
+
+          ls -lh lexicon-en-*.txt
+          wc -l lexicon-en-*.txt
+
+      - name: Release
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./scripts/piper/en/lexicon-en-*.txt
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: tts-models
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./scripts/piper/en/lexicon-en-*.txt
+          overwrite: true
+          tag: tts-models

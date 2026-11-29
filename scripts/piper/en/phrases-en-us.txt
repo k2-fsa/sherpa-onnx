@@ -1,0 +1,695 @@
+# Curated multiword phrase pronunciations for en-us.
+# Format: word1 word2 ... || space-separated espeak-ng IPA phones
+#
+# Extracted from the previous tts-models/lexicon-en-us.txt release so
+# context-dependent pronunciations (e.g. "i have read") are preserved
+# when regenerating lexicons from Misaki dictionaries.
+#
+a & || ˈ e ɪ ɐ n d
+a . k . a . || ˌ e ɪ kˌ e ɪˈ e ɪ .
+a absent wire || ɐ ˈ æ b s ə n t wˈ a ɪ ɚ
+a absolutely wire || ɐ ˌ æ b s ə lˈ uː t l i wˈ a ɪ ɚ
+a abstract wire || ɐ ˈ æ b s t ɹ æ k t wˈ a ɪ ɚ
+a abuse wire || ɐ ɐ b jˈ uː s wˈ a ɪ ɚ
+a advert wire || ɐ ˈ æ d v ɜː t wˈ a ɪ ɚ
+a alternate wire || ɐ ɔː l tˈ ɜː n ə t wˈ a ɪ ɚ
+a alternately wire || ɐ ɔː l tˈ ɜː n ə t l i wˈ a ɪ ɚ
+a amply wire || ɐ ˈ æ m p l i wˈ a ɪ ɚ
+a appropriate wire || ɐ ɐ p ɹˈ o ʊ p ɹ ɪ ə t wˈ a ɪ ɚ
+a approximate wire || ɐ ɐ p ɹˈ ɑː k s ɪ m ə t wˈ a ɪ ɚ
+a attribute wire || ɐ ˈ æ t ɹ ɪ b jˌ uː t wˈ a ɪ ɚ
+a bow wire || ɐ bˈ o ʊ wˈ a ɪ ɚ
+a busily wire || ɐ bˈ ɪ z ᵻ l i wˈ a ɪ ɚ
+a close wire || ɐ k lˈ o ʊ s wˈ a ɪ ɚ
+a closely wire || ɐ k lˈ o ʊ s l i wˈ a ɪ ɚ
+a cloth wire || ɐ k lˈ ɔ θ wˈ a ɪ ɚ
+a console wire || ɐ kˈ ɑː n s o ʊ l wˈ a ɪ ɚ
+a coordinate wire || ɐ k o ʊˈ ɔː ɹ d ᵻ n ə t wˈ a ɪ ɚ
+a defect wire || ɐ dˈ iː f ɛ k t wˈ a ɪ ɚ
+a deliberate wire || ɐ d ᵻ lˈ ɪ b ɚ ɹ ə t wˈ a ɪ ɚ
+a egress wire || ɐ iː ɡ ɹˈ ɛ s wˈ a ɪ ɚ
+a envelope wire || ɐ ˈ ɑː n v ə lˌ o ʊ p wˈ a ɪ ɚ
+a escort wire || ɐ ˈ ɛ s k ɔː ɹ t wˈ a ɪ ɚ
+a estimate wire || ɐ ˈ ɛ s t ᵻ m ə t wˈ a ɪ ɚ
+a finance wire || ɐ fˈ a ɪ n æ n s wˈ a ɪ ɚ
+a fragment wire || ɐ f ɹˈ æ ɡ m ə n t wˈ a ɪ ɚ
+a graduate wire || ɐ ɡ ɹˈ æ d ʒ uː ə t wˈ a ɪ ɚ
+a house wire || ɐ hˈ a ʊ s wˈ a ɪ ɚ
+a incense wire || ɐ ˈ ɪ n s ɛ n s wˈ a ɪ ɚ
+a increase wire || ɐ ˈ ɪ ŋ k ɹ iː s wˈ a ɪ ɚ
+a just wire || ɐ d ʒˈ ʌ s t wˈ a ɪ ɚ
+a la || ˌ ɑː l æ
+a moderate wire || ɐ mˈ ɑː d ɚ ɹ ə t wˈ a ɪ ɚ
+a never wire || ɐ nˈ ɛ v ɚ wˈ a ɪ ɚ
+a nobly wire || ɐ nˈ o ʊ b l i wˈ a ɪ ɚ
+a now wire || ɐ nˈ a ʊ wˈ a ɪ ɚ
+a preferably wire || ɐ p ɹˈ ɛ f ɹ ə b l i wˈ a ɪ ɚ
+a presently wire || ɐ p ɹˈ ɛ z ə n t l i wˈ a ɪ ɚ
+a progress wire || ɐ p ɹˈ ɑː ɡ ɹ ɛ s wˈ a ɪ ɚ
+a rebel wire || ɐ ɹˈ ɛ b ə l wˈ a ɪ ɚ
+a remit wire || ɐ ɹˈ iː m ɪ t wˈ a ɪ ɚ
+a separate wire || ɐ sˈ ɛ p ɹ ə t wˈ a ɪ ɚ
+a severely wire || ɐ s ᵻ vˈ ɪ ɹ l i wˈ a ɪ ɚ
+a shrilly wire || ɐ ʃ ɹˈ ɪ l l i wˈ a ɪ ɚ
+a singly wire || ɐ sˈ ɪ ŋ ɡ l i wˈ a ɪ ɚ
+a slaver wire || ɐ s lˈ e ɪ v ɚ wˈ a ɪ ɚ
+a slough wire || ɐ s lˈ a ʊ wˈ a ɪ ɚ
+a soon wire || ɐ sˈ uː n wˈ a ɪ ɚ
+a still wire || ɐ s tˈ ɪ l wˈ a ɪ ɚ
+a subtly wire || ɐ sˈ ʌ ɾ ə l i wˈ a ɪ ɚ
+a transport wire || ɐ t ɹˈ æ n s p oː ɹ t wˈ a ɪ ɚ
+a triplicate wire || ɐ t ɹˈ ɪ p l ᵻ k ə t wˈ a ɪ ɚ
+a truely wire || ɐ t ɹˈ uː l i wˈ a ɪ ɚ
+a use wire || ɐ jˈ uː s wˈ a ɪ ɚ
+a which wire || ɐ wˌ ɪ t ʃ wˈ a ɪ ɚ
+a while || ɐ wˈ a ɪ l
+a wind wire || ɐ wˈ ɪ n d wˈ a ɪ ɚ
+as is || ˌ æ zˌ ɪ z
+as it is || ˌ æ z ɪ tˈ ɪ z
+at & t || ˈ e ɪ t iː ə n tˈ iː
+at a || æ ɾ ə
+at it || ˈ æ ɾ ɪ t
+at once || ɐ t wˈ ʌ n s
+at will || ɐ t wˈ ɪ l
+baton rouge || bˌ æ t ə n ɹˈ uː ʒ
+bon voyage || bˌ ɑː n v ɔ ɪˈ ɑː ʒ
+bow down || bˌ a ʊ dˈ a ʊ n
+can't have || kˈ æ n t ɐ v
+can't have to || kˌ æ n tˈ æ v t ʊ
+could have || kˈ ʊ d h æ v
+could have content || kˌ ʊ d ɐ v k ə n tˈ ɛ n t
+could have dove || kˌ ʊ d ɐ v dˈ o ʊ v
+could have it || k ʊ d hˈ æ v ɪ t
+could have read || kˌ ʊ d ɐ v ɹˈ ɛ d
+could have resent || kˌ ʊ d ɐ v ɹ iː sˈ ɛ n t
+could have to || k ʊ d hˈ æ v t ʊ
+could have wound || kˌ ʊ d ɐ v wˈ a ʊ n d
+couldn't have || kˈ ʊ d ə n t ə v
+couldn't have to || kˈ ʊ d ə n t æ v t ʊ
+coup de grace || kˌ uː d ə ɡ ɹˈ ɑː
+coup de grâce || kˌ uː d ə ɡ ɹˈ ɑː
+cum laude || k ʊ m lˈ a ʊ d i
+da vinci || d ɐ vˈ ɪ n t ʃ i
+de gallo || d ə ɡˈ a ɪ o ʊ
+de jure || d e ɪ d ʒˈ ʊ ɹ ɹ i
+dehra dun || dˌ ɛ ɹ ɐ dˈ uː n
+des moines || d ə mˈ ɔ ɪ n
+di maggio || d ᵻ mˈ ɑː ʒ ɪˌ o ʊ
+did not || d ɪ d nˈ ɑː t
+do not || d uː nˈ ɑː t
+do so || dˈ uː s o ʊ
+does not || d ʌ z nˈ ɑː t
+déjà vu || dˌ e ɪ ʒ ɑː vˈ uː
+e . g . || ˌ iː d ʒˈ iː .
+each of || ˈ iː t ʃ ə v
+en masse || ɑː n mˈ æ s
+en route || ɑː n ɹˈ uː t
+far more || fˈ ɑː ɹ mˌ oː ɹ
+faux pas || fˌ o ʊ pˈ ɑː
+few more || f jˈ uː mˌ oː ɹ
+for a || f ɚ ɹ ə
+for a while || f ɚ ɹ ə wˈ a ɪ l
+for an || f ɚ ɹ ə n
+for one || f ɔː ɹ wˈ ʌ n
+for the || f ɚ ð ə
+from the || f ɹ ʌ m ð ə
+from where || f ɹ ʌ m wˈ ɛ ɹ
+from which || f ɹ ʌ m wˈ ɪ t ʃ
+grand saline || ɡ ɹˈ æ n d s ə lˈ iː n
+had any || hˌ æ d ˌ ɛ n i
+had been || h ɐ d b ɪ n
+had content || h æ d k ə n tˈ ɛ n t
+had dove || h æ d dˈ o ʊ v
+had it || hˌ æ d ɪ t
+had one || hˈ æ d w ʌ n
+had read || h æ d ɹˈ ɛ d
+had resent || h æ d ɹ iː sˈ ɛ n t
+had some || hˌ æ d s ʌ m
+had them || hˌ æ d ð ɛ m
+had to || hˈ æ d t uː
+had wound || h æ d wˈ a ʊ n d
+has been || hˈ æ z b iː n
+has content || h ɐ z k ə n tˈ ɛ n t
+has dove || h ɐ z dˈ o ʊ v
+has it || hˌ æ z ɪ t
+has not || h ɐ z nˈ ɑː t
+has read || h ɐ z ɹˈ ɛ d
+has resent || h ɐ z ɹ iː sˈ ɛ n t
+has to || hˈ æ z t uː
+has wound || h ɐ z wˈ a ʊ n d
+have been || h ɐ v b ɪ n
+have content || h æ v k ə n tˈ ɛ n t
+have dove || h æ v dˈ o ʊ v
+have not || h ɐ v nˈ ɑː t
+have read || h æ v ɹˈ ɛ d
+have resent || h æ v ɹ iː sˈ ɛ n t
+have wound || h æ v wˈ a ʊ n d
+he had || h iː hˈ æ d
+he's had || h iː z hˈ æ d
+here and there || hˈ ɪ ɹ ɐ n d ðˈ ɛ ɹ
+his / her || hˈ ɪ z ɔː ɹ hˈ ɜː
+hors d'oeuvres || ɔː ɹ dˈ ɜː v z
+http :// || ˌ e ɪ t ʃ t iː t iː pˈ iː
+i am || a ɪˈ æ m
+i content || a ɪ k ə n tˈ ɛ n t
+i dove || a ɪ dˈ o ʊ v
+i had || a ɪ hˈ æ d
+i have content || a ɪ h æ v k ə n tˈ ɛ n t
+i have dove || a ɪ h æ v dˈ o ʊ v
+i have read || a ɪ h æ v ɹˈ ɛ d
+i have resent || a ɪ h æ v ɹ iː sˈ ɛ n t
+i have wound || a ɪ h æ v wˈ a ʊ n d
+i read || a ɪ ɹˈ iː d
+i resent || a ɪ ɹ ᵻ zˈ ɛ n t
+i shall || a ɪ ʃˈ æ l
+i wound || a ɪ wˈ uː n d
+i've had || a ɪ v hˈ æ d
+in a row || ˌ ɪ n ɐ ɹˈ o ʊ
+in the || ɪ n ð ə
+inter alia || ˌ ɪ n t ɚ ɹ ˈ e ɪ l i ə
+it has || ɪ t hˈ æ z
+it is || ɪ ɾ ˈ ɪ z
+it was || ɪ t wˈ ʌ z
+it's had || ɪ t s hˈ æ d
+je ne sais || ʒ ə n ə sˈ e ɪ
+je t'aime || ʒ ə tˈ ɛ m
+km ² || s k wˌ ɛ ɹ k ɪ lˈ ɑː m ɪ ɾ ɚ z
+la jolla || l ɐ hˈ ɔ ɪ ə
+la quinta || l ə kˈ iː n t ə
+la vie || l æ vˈ iː
+le ann || l iːˈ æ n
+les misérables || lˌ e ɪ m ɪ z ɛ ɹˈ ɑː b l ə
+live in || lˈ ɪ v ɪ n
+main st || mˈ e ɪ n s t ɹˌ iː t
+many of || mˈ ɛ n ɪ ə v
+may have || mˈ e ɪ h ɐ v
+may have to || mˌ e ɪ hˈ æ v t ʊ
+mc namara || mˌ æ k n ə mˈ ɑː ɹ ɹ ə
+might have || mˈ a ɪ t h ɐ v
+might have to || mˌ a ɪ t hˈ æ v t ʊ
+most of || mˈ o ʊ s t ə v
+must have || mˈ ʌ s t h æ v
+must have to || mˌ ʌ s t æ v t ʊ
+mustn't have || mˈ ʌ s ə n t h ɐ v
+mustn't have to || mˈ ʌ s ə n t h æ v t ʊ
+no longer || nˌ o ʊ lˈ ɑː ŋ ɡ ɚ
+no more || nˈ o ʊ mˌ oː ɹ
+no one || nˈ o ʊ wˈ ʌ n
+not a || nˌ ɑː ɾ ə
+not have || nˈ ɑː t h æ v
+not have to || nˈ ɑː t h æ v t ʊ
+nôtre dame || nˌ o ʊ t ɹ ə dˈ ɑː m
+of a || ə v ə
+of an || ə v ə n
+of the || ʌ v ð ə
+of which || ʌ v wˈ ɪ t ʃ
+on the || ɔ n ð ə
+out of || ˌ a ʊ ɾ ə v
+per cent || p ɚ sˈ ɛ n t
+per se || pˌ ɜː sˈ e ɪ
+raison d'être || ɹˌ e ɪ z ɑː n dˈ ɛ t ɹ ə
+santa claus || sˈ æ n t ə k lˈ ɔː z
+she's had || ʃ iː z hˈ æ d
+should have || ʃˈ ʊ d h æ v
+should have content || ʃˌ ʊ d ə v k ə n tˈ ɛ n t
+should have dove || ʃˌ ʊ d ə v dˈ o ʊ v
+should have it || ʃ ʊ d hˈ æ v ɪ t
+should have read || ʃˌ ʊ d ə v ɹˈ ɛ d
+should have resent || ʃˌ ʊ d ə v ɹ iː sˈ ɛ n t
+should have to || ʃ ʊ d hˈ æ v t ʊ
+should have wound || ʃˌ ʊ d ə v wˈ a ʊ n d
+shouldn't have || ʃˈ ʊ d ə n t h ə v
+shouldn't have to || ʃˈ ʊ d ə n t æ v t ʊ
+so far || sˈ o ʊ fˌ ɑː ɹ
+so many || sˌ o ʊ mˈ ɛ n i
+so much || sˈ o ʊ mˌ ʌ t ʃ
+some one || sˈ ʌ m w ʌ n
+su se || sˈ uː s ə
+such as || sˈ ʌ t ʃ ɐ z
+tae kwon do || tˈ a ɪ k w ɑː n dˈ o ʊ
+tai chi || t a ɪ t ʃˈ iː
+tear apart || tˌ ɛ ɹ ɐ pˈ ɑː ɹ t
+tear off || tˈ ɛ ɹ ˈ ɑː f
+tel aviv || tˌ ɛ l ɐ vˈ iː v
+than a || ðˌ æ n ə
+than an || ðˌ æ n ə n
+that a || ðˌ æ ɾ ə
+that has been || ð ɐ t h ɐ z bˈ ɪ n
+that is || ð æ t ˈ ɪ z
+that it || ð æ tˈ ɪ t
+that one || ðˈ æ t wˌ ʌ n
+that the || ð æ t ð ə
+that was || ð ɐ t wˈ ʌ z
+that's been || ð ɐ t s bˈ ɪ n
+that's it || ð æ t sˈ ɪ t
+the alzheimer || ð ɪ ˈ ɑː l t s h a ɪ m ɚ
+the amen || ð ɪ ˌ e ɪ mˈ ɛ n
+the analyses || ð ɪ ɐ nˈ æ l ə sˌ iː z
+the anew || ð ɪ ɐ nˈ uː
+the angeles || ð ɪ ˈ æ n d ʒ ə l ɪ s
+the another || ð ɪ ɐ nˈ ʌ ð ɚ
+the apparatus || ð ɪ ˌ æ p ɚ ɹˈ æ ɾ ə s
+the asia || ð ɪ ˈ e ɪ ʒ ə
+the attache || ð ɪ ˌ æ t æ ʃˈ e ɪ
+the aussie || ð ɪ ˈ ɑː s i
+the authoritative || ð ɪ ɐ θˈ ɔ ɹ ᵻ tˌ e ɪ ɾ ɪ v
+the ballet || ð ə b æ lˈ e ɪ
+the barbados || ð ə b ɑː ɹ bˈ e ɪ d o ʊ s
+the barrack || ð ə bˈ ɛ ɹ ə k
+the barrage || ð ə b ɚ ɹˈ ɑː ʒ
+the beret || ð ə b ɚ ɹˈ e ɪ
+the bernard || ð ə b ɜː nˈ ɑː ɹ d
+the beta || ð ə bˈ e ɪ ɾ ə
+the bogota || ð ə bˌ o ʊ ɡ ə tˈ ɑː
+the breath || ð ə b ɹˈ ɛ θ
+the brochure || ð ə b ɹ o ʊ ʃˈ ʊ ɹ r
+the buffet || ð ə bˈ ʌ f e ɪ
+the calv || ð ə kˈ æ v
+the calve || ð ə kˈ æ v
+the carburetor || ð ə kˈ ɑː ɹ b ɚ ɹˌ e ɪ ɾ ɚ
+the cashmere || ð ə kˈ æ ʒ m ɪ ɹ
+the caveat || ð ə kˈ æ v ɪˌ ɑː t
+the chagrin || ð ə ʃ ɐ ɡ ɹˈ ɪ n
+the chang || ð ə t ʃˈ æ ŋ
+the charade || ð ə ʃ ɚ ɹˈ e ɪ d
+the chassis || ð ə t ʃˈ æ s i
+the cliche || ð ə k l iː ʃˈ e ɪ
+the commentary || ð ə kˈ ɑː m ə n tˌ ɛ ɹ i
+the compound || ð ə kˈ ɑː m p a ʊ n d
+the concert || ð ə kˈ ɑː n s ɚ t
+the conduct || ð ə kˈ ɑː n d ʌ k t
+the conflict || ð ə kˈ ɑː n f l ɪ k t
+the conscript || ð ə kˈ ɑː n s k ɹ ɪ p t
+the consort || ð ə kˈ ɑː n s ɔː ɹ t
+the construct || ð ə kˈ ɑː n s t ɹ ʌ k t
+the contest || ð ə kˈ ɑː n t ɛ s t
+the contract || ð ə kˈ ɑː n t ɹ æ k t
+the contrary || ð ə kˈ ɑː n t ɹ ɛ ɹ i
+the contrast || ð ə kˈ ɑː n t ɹ æ s t
+the converse || ð ə kˈ ɑː n v ɜː s
+the convert || ð ə kˈ ɑː n v ɜː t
+the convict || ð ə kˈ ɑː n v ɪ k t
+the cosmos || ð ə kˈ ɑː z m o ʊ s
+the debris || ð ə d ə b ɹˈ iː
+the debut || ð ə d e ɪ b jˈ uː
+the decor || ð ə d e ɪ kˈ ɔː ɹ
+the degenerate || ð ə d ᵻ d ʒˈ ɛ n ɚ ɹ ə t
+the deity || ð ə dˈ iː ə t i
+the depot || ð ə dˈ iː p o ʊ
+the desert || ð ə dˈ ɛ z ɚ t
+the desiree || ð ə dˌ ɛ z ɚ ɹˈ e ɪ
+the digest || ð ə dˈ a ɪ d ʒ ɛ s t
+the dilatory || ð ə dˈ ɪ l æ tˌ oː ɹ i
+the dilemma || ð ə d ᵻ lˈ ɛ m ə
+the elaborate || ð ɪ ᵻ lˈ æ b ɚ ɹ ə t
+the entrance || ð ɪ ˈ ɛ n t ɹ ə n s
+the envelopes || ð ɪ ˈ ɑː n v ə lˌ o ʊ p s
+the erase || ð ɪ ᵻ ɹˈ e ɪ s
+the eraser || ð ɪ ᵻ ɹˈ e ɪ s ɚ
+the err || ð ɪ ˈ ɛ ɹ
+the every || ð ɪ ˈ ɛ v ɹ i
+the expletive || ð ɪ ˈ ɛ k s p l ᵻ tˌ ɪ v
+the exploit || ð ɪ ˈ ɛ k s p l ɔ ɪ t
+the export || ð ɪ ˈ ɛ k s p oː ɹ t
+the extract || ð ɪ ˈ ɛ k s t ɹ æ k t
+the filtrate || ð ə fˈ ɪ l t ɹ e ɪ t
+the flourish || ð ə f lˈ ɜː ɹ ɪ ʃ
+the frontier || ð ə f ɹ ʌ n tˈ ɪ ɹ
+the gabon || ð ə ɡ ɐ bˈ o ʊ n
+the garcia || ð ə ɡ ɑː ɹ sˈ iː ɐ
+the geyser || ð ə ɡˈ a ɪ z ɚ
+the gogh || ð ə ɡˈ o ʊ
+the hereford || ð ə hˈ ɜː f ɚ d
+the heterogenous || ð ə hˌ ɛ ɾ ɚ ɹˈ ɑː d ʒ ə n ə s
+the hominem || ð ə hˈ ɑː m ə n ə m
+the hurricane || ð ə hˈ ɜː ɹ ᵻ kˌ e ɪ n
+the hydrate || ð ə hˈ a ɪ d ɹ e ɪ t
+the imbecile || ð ɪ ˈ ɪ m b ə s ə l
+the implant || ð ɪ ˈ ɪ m p l æ n t
+the insense || ð ɪ ɪ n sˈ ɛ n s
+the insert || ð ɪ ˈ ɪ n s ɜː t
+the intern || ð ɪ ˈ ɪ n t ɜː n
+the interrupt || ð ɪ ˈ ɪ n t ɚ ɹˌ ʌ p t
+the into || ð ɪ ˌ ɪ n t ʊ
+the inventory || ð ɪ ˈ ɪ n v ə n tˌ oː ɹ i
+the isaiah || ð ɪ a ɪ zˈ e ɪ ə
+the kebab || ð ə k ə bˈ ɑː b
+the korea || ð ə k ɚ ɹˈ iː ə
+the korean || ð ə k ɚ ɹˈ iː ə n
+the laboratory || ð ə lˈ æ b ɹ ə tˌ ɔː ɹ i
+the lactate || ð ə lˈ æ k t e ɪ t
+the las || ð ə lˌ ɑː s
+the lasagna || ð ə l ə zˈ ɑː n j ə
+the lasso || ð ə lˈ æ s o ʊ
+the learned || ð ə lˈ ɜː n ᵻ d
+the leisure || ð ə lˈ iː ʒ ɚ
+the lingerie || ð ə lˌ ɑː n ʒ ɚ ɹˈ e ɪ
+the liqueur || ð ə l ᵻ kˈ ɜː
+the literature || ð ə lˈ ɪ ɾ ɚ ɹ ᵻ t ʃ ɚ
+the live || ð ə lˈ a ɪ v
+the mall || ð ə mˈ ɔː l
+the mandate || ð ə mˈ æ n d e ɪ t
+the margarine || ð ə mˈ ɑː ɹ d ʒ ɚ ɹ ə n
+the massage || ð ə m ɐ sˈ ɑː ʒ
+the medicine || ð ə mˈ ɛ d ə s ə n
+the melee || ð ə mˈ e ɪ l e ɪ
+the milieu || ð ə m iː l jˈ uː
+the mirage || ð ə m ɚ ɹˈ ɑː ʒ
+the modem || ð ə mˈ o ʊ d ə m
+the momentary || ð ə mˈ o ʊ m ə n tˌ ɛ ɹ i
+the nevada || ð ə n ᵻ vˈ æ d ə
+the niche || ð ə nˈ ɪ t ʃ
+the nougat || ð ə nˈ uː ɡ ə t
+the obituary || ð ɪ o ʊ bˈ ɪ t ʃ uːˌ ɛ ɹ i
+the object || ð ɪ ˈ ɑː b d ʒ ɛ k t
+the paella || ð ə p a ɪˈ e ɪ ə
+the papa || ð ə pˈ ɑː p ə
+the parmesan || ð ə pˈ ɑː ɹ m ᵻ zˌ ɑː n
+the pecan || ð ə p ᵻ kˈ ɑː n
+the penchant || ð ə pˈ ɛ n ʃ ə n t
+the perfect || ð ə pˈ ɜː f ɛ k t
+the permit || ð ə pˈ ɜː m ɪ t
+the pervert || ð ə pˈ ɜː v ɚ t
+the prelude || ð ə p ɹˈ e ɪ l uː d
+the premier || ð ə p ɹ ə mˈ ɪ ɹ
+the present || ð ə p ɹˈ ɛ z ə n t
+the proceed || ð ə p ɹ ə sˈ iː d
+the produce || ð ə p ɹˈ ɑː d uː s
+the project || ð ə p ɹˈ ɑː d ʒ ɛ k t
+the prostrate || ð ə p ɹˈ ɑː s t ɹ e ɪ t
+the protege || ð ə p ɹˈ o ʊ ɾ ə ʒˌ e ɪ
+the protest || ð ə p ɹˈ o ʊ t ɛ s t
+the recall || ð ə ɹˈ iː k ɔː l
+the recluses || ð ə ɹˈ ɛ k l uː s ᵻ z
+the record || ð ə ɹˈ ɛ k ɚ d
+the refund || ð ə ɹˈ iː f ʌ n d
+the refuse || ð ə ɹˈ ɛ f j uː s
+the respiratory || ð ə ɹˈ ɛ s p ɹ ə tˌ oː ɹ i
+the respite || ð ə ɹˈ ɛ s p ɪ t
+the scenario || ð ə s ə nˈ æ ɹ iˌ o ʊ
+the solder || ð ə sˈ ɑː d ɚ
+the sommelier || ð ə sˌ ʌ m ə l jˈ e ɪ
+the squirrel || ð ə s k wˈ ɜː l
+the stewart || ð ə s tˈ uː ɚ t
+the stuart || ð ə s tˈ uː ɚ t
+the subordinate || ð ə s ʌ bˈ oː ɹ d ᵻ n ə t
+the surrogate || ð ə sˈ ɜː ɹ ə ɡ ə t
+the survey || ð ə sˈ ɜː v e ɪ
+the suspect || ð ə sˈ ʌ s p ɛ k t
+the tear || ð ə tˈ ɪ ɹ
+the theta || ð ə θˈ e ɪ ɾ ə
+the torment || ð ə tˈ oː ɹ m ɛ n t
+the transfer || ð ə t ɹˈ æ n s f ɜː
+the transports || ð ə t ɹˈ æ n s p oː ɹ t s
+the tuna || ð ə tˈ uː n ə
+the tyranny || ð ə tˈ ɪ ɹ ə n i
+the underground || ð ɪ ˈ ʌ n d ɚ ɡ ɹˌ a ʊ n d
+the unto || ð ɪ ˌ ʌ n t ʊ
+the update || ð ɪ ˈ ʌ p d e ɪ t
+the upgrade || ð ɪ ˈ ʌ p ɡ ɹ e ɪ d
+the upset || ð ɪ ˈ ʌ p s ɛ t
+the utah || ð ə jˈ uː t ɔ
+the valet || ð ə v æ lˈ e ɪ
+the vitamin || ð ə vˈ a ɪ ɾ ə m ɪ n
+the when || ð ə wˈ ɛ n
+the while || ð ə wˈ a ɪ l
+the who || ð ə hˈ uː
+the yamaha || ð ə jˈ ɑː m ə hˌ ɑː
+the yoghurt || ð ə jˈ o ʊ ɡ ɚ t
+the zeta || ð ə zˈ e ɪ ɾ ə
+the zeus || ð ə zˈ uː s
+there are || ð ɛ ɹˈ ɑː ɹ
+there be || ð ɛ ɹ bˈ iː
+there is || ð ɛ ɹˈ ɪ z
+there was || ð ɛ ɹ wˈ ʌ z
+there were || ð ɛ ɹ wˈ ɜː
+they've had || ð e ɪ v hˈ æ d
+this one || ðˈ ɪ s wˌ ʌ n
+to absent || t ʊ æ b sˈ ɛ n t
+to absolutely || t ʊ ˌ æ b s ə lˈ uː t l i
+to abstract || t ʊ ɐ b s t ɹˈ æ k t
+to abuse || t ʊ ɐ b jˈ uː z
+to advert || t ʊ ɐ d vˈ ɜː t
+to alternate || t ʊ ˈ ɔː l t ɚ nˌ e ɪ t
+to alternately || t ʊ ɔː l tˈ ɜː n ə t l i
+to alzheimer || t ʊ ˈ ɑː l t s h a ɪ m ɚ
+to amen || t ʊ ˌ e ɪ mˈ ɛ n
+to amply || t ʊ ˈ æ m p l i
+to analyses || t ʊ ˈ æ n ɐ lˌ a ɪ z ᵻ z
+to and fro || tˌ uː ə n d f ɹˈ o ʊ
+to anew || t ʊ ɐ nˈ uː
+to angeles || t ʊ ˈ æ n d ʒ ə l ɪ s
+to another || t ʊ ɐ nˈ ʌ ð ɚ
+to apparatus || t ʊ ˌ æ p ɚ ɹˈ æ ɾ ə s
+to appropriate || t ʊ ɐ p ɹˈ o ʊ p ɹ ɪˌ e ɪ t
+to approximate || t ʊ ɐ p ɹˈ ɑː k s ɪ mˌ e ɪ t
+to asia || t ʊ ˈ e ɪ ʒ ə
+to attache || t ʊ ˌ æ t æ ʃˈ e ɪ
+to attribute || t ʊ ɐ t ɹˈ ɪ b j uː t
+to aussie || t ʊ ˈ ɑː s i
+to authoritative || t ʊ ɐ θˈ ɔ ɹ ᵻ tˌ e ɪ ɾ ɪ v
+to ballet || t ə b æ lˈ e ɪ
+to barbados || t ə b ɑː ɹ bˈ e ɪ d o ʊ s
+to barrack || t ə bˈ ɛ ɹ ə k
+to barrage || t ə b ɚ ɹˈ ɑː ʒ
+to be || t ə bˈ iː
+to beret || t ə b ɚ ɹˈ e ɪ
+to bernard || t ə b ɜː nˈ ɑː ɹ d
+to beta || t ə bˈ e ɪ ɾ ə
+to bogota || t ə bˌ o ʊ ɡ ə tˈ ɑː
+to bow || t ə bˈ a ʊ
+to breath || t ə b ɹˈ iː ð
+to brochure || t ə b ɹ o ʊ ʃˈ ʊ ɹ r
+to buffet || t ə bˈ ʌ f ɪ t
+to busily || t ə bˈ ɪ z ᵻ l i
+to calv || t ə kˈ æ v
+to calve || t ə kˈ æ v
+to carburetor || t ə kˈ ɑː ɹ b ɚ ɹˌ e ɪ ɾ ɚ
+to cashmere || t ə kˈ æ ʒ m ɪ ɹ
+to caveat || t ə kˈ æ v ɪˌ ɑː t
+to chagrin || t ə ʃ ɐ ɡ ɹˈ ɪ n
+to chang || t ə t ʃˈ æ ŋ
+to charade || t ə ʃ ɚ ɹˈ e ɪ d
+to chassis || t ə t ʃˈ æ s i
+to cliche || t ə k l iː ʃˈ e ɪ
+to close || t ə k lˈ o ʊ z
+to closely || t ə k lˈ o ʊ s l i
+to cloth || t ə k lˈ o ʊ ð
+to commentary || t ə kˈ ɑː m ə n tˌ ɛ ɹ i
+to compound || t ə k ɑː m pˈ a ʊ n d
+to concert || t ə k ə n sˈ ɜː t
+to conduct || t ə k ə n dˈ ʌ k t
+to conflict || t ə k ə n f lˈ ɪ k t
+to conscript || t ə k ɑː n s k ɹˈ ɪ p t
+to console || t ə k ə n sˈ o ʊ l
+to consort || t ə k ə n sˈ ɔː ɹ t
+to construct || t ə k ə n s t ɹˈ ʌ k t
+to contest || t ə k ə n tˈ ɛ s t
+to contract || t ə k ə n t ɹˈ æ k t
+to contrary || t ə kˈ ɑː n t ɹ ɛ ɹ i
+to contrast || t ə k ə n t ɹˈ æ s t
+to converse || t ə k ə n vˈ ɜː s
+to convert || t ə k ə n vˈ ɜː t
+to convict || t ə k ə n vˈ ɪ k t
+to coordinate || t ə k o ʊˈ ɔː ɹ d ɪ nˌ e ɪ t
+to cosmos || t ə kˈ ɑː z m o ʊ s
+to debris || t ə d ə b ɹˈ iː
+to debut || t ə d e ɪ b jˈ uː
+to decor || t ə d e ɪ kˈ ɔː ɹ
+to defect || t ə d ᵻ fˈ ɛ k t
+to degenerate || t ə d ᵻ d ʒˈ ɛ n ɚ ɹˌ e ɪ t
+to deity || t ə dˈ iː ə t i
+to deliberate || t ə d ᵻ lˈ ɪ b ɚ ɹˌ e ɪ t
+to depot || t ə dˈ iː p o ʊ
+to desert || t ə d ᵻ zˈ ɜː t
+to desiree || t ə dˌ ɛ z ɚ ɹˈ e ɪ
+to digest || t ə d a ɪ d ʒˈ ɛ s t
+to dilatory || t ə dˈ ɪ l æ tˌ oː ɹ i
+to dilemma || t ə d ᵻ lˈ ɛ m ə
+to egress || t ʊ ɪ ɡ ɹˈ ɛ s
+to elaborate || t ʊ ᵻ lˈ æ b ɚ ɹˌ e ɪ t
+to entrance || t ʊ ɛ n t ɹˈ æ n s
+to envelope || t ʊ ɛ n vˈ ɛ l ə p
+to envelopes || t ʊ ˈ ɑː n v ə lˌ o ʊ p s
+to erase || t ʊ ᵻ ɹˈ e ɪ s
+to eraser || t ʊ ᵻ ɹˈ e ɪ s ɚ
+to err || t ʊ ˈ ɛ ɹ
+to escort || t ʊ ɛ s kˈ ɔː ɹ t
+to estimate || t ʊ ˈ ɛ s t ᵻ mˌ e ɪ t
+to every || t ʊ ˈ ɛ v ɹ i
+to expletive || t ʊ ˈ ɛ k s p l ᵻ tˌ ɪ v
+to exploit || t ʊ ɛ k s p lˈ ɔ ɪ t
+to export || t ʊ ɛ k s pˈ oː ɹ t
+to extract || t ʊ ɛ k s t ɹˈ æ k t
+to filtrate || t ə f ɪ l t ɹˈ e ɪ t
+to finance || t ə f a ɪ nˈ æ n s
+to flourish || t ə f lˈ ɜː ɹ ɪ ʃ
+to fragment || t ə f ɹ æ ɡ mˈ ɛ n t
+to frontier || t ə f ɹ ʌ n tˈ ɪ ɹ
+to gabon || t ə ɡ ɐ bˈ o ʊ n
+to garcia || t ə ɡ ɑː ɹ sˈ iː ɐ
+to geyser || t ə ɡˈ a ɪ z ɚ
+to gogh || t ə ɡˈ o ʊ
+to graduate || t ə ɡ ɹˈ æ d j uːˌ e ɪ t
+to hereford || t ə hˈ ɜː f ɚ d
+to heterogenous || t ə hˌ ɛ ɾ ɚ ɹˈ ɑː d ʒ ə n ə s
+to hominem || t ə hˈ ɑː m ə n ə m
+to house || t ə hˈ a ʊ z
+to hurricane || t ə hˈ ɜː ɹ ᵻ kˌ e ɪ n
+to hydrate || t ə h a ɪ d ɹˈ e ɪ t
+to imbecile || t ʊ ˈ ɪ m b ə s ə l
+to implant || t ʊ ɪ m p lˈ æ n t
+to incense || t ʊ ɪ n sˈ ɛ n s
+to increase || t ʊ ɪ ŋ k ɹˈ iː s
+to insense || t ʊ ɪ n sˈ ɛ n s
+to insert || t ʊ ɪ n sˈ ɜː t
+to intern || t ʊ ˈ ɪ n t ɜː n
+to interrupt || t ʊ ˌ ɪ n t ɚ ɹˈ ʌ p t
+to into || t ʊ ˌ ɪ n t ʊ
+to inventory || t ʊ ˈ ɪ n v ə n tˌ oː ɹ i
+to isaiah || t ʊ a ɪ zˈ e ɪ ə
+to just || t ə d ʒˈ ʌ s t
+to kebab || t ə k ə bˈ ɑː b
+to korea || t ə k ɚ ɹˈ iː ə
+to korean || t ə k ɚ ɹˈ iː ə n
+to laboratory || t ə lˈ æ b ɹ ə tˌ ɔː ɹ i
+to lactate || t ə l æ k tˈ e ɪ t
+to las || t ə lˌ ɑː s
+to lasagna || t ə l ə zˈ ɑː n j ə
+to lasso || t ə lˈ æ s o ʊ
+to learned || t ə lˈ ɜː n d
+to leisure || t ə lˈ iː ʒ ɚ
+to lingerie || t ə lˌ ɑː n ʒ ɚ ɹˈ e ɪ
+to liqueur || t ə l ᵻ kˈ ɜː
+to literature || t ə lˈ ɪ ɾ ɚ ɹ ᵻ t ʃ ɚ
+to live || t ə lˈ ɪ v
+to mall || t ə mˈ ɔː l
+to mandate || t ə m æ n dˈ e ɪ t
+to margarine || t ə mˈ ɑː ɹ d ʒ ɚ ɹ ə n
+to massage || t ə m ɐ sˈ ɑː ʒ
+to medicine || t ə mˈ ɛ d ə s ə n
+to melee || t ə mˈ e ɪ l e ɪ
+to milieu || t ə m iː l jˈ uː
+to mirage || t ə m ɚ ɹˈ ɑː ʒ
+to modem || t ə mˈ o ʊ d ə m
+to moderate || t ə mˈ ɑː d ɚ ɹˌ e ɪ t
+to momentary || t ə mˈ o ʊ m ə n tˌ ɛ ɹ i
+to nevada || t ə n ᵻ vˈ æ d ə
+to never || t ə nˈ ɛ v ɚ
+to niche || t ə nˈ ɪ t ʃ
+to nobly || t ə nˈ o ʊ b l i
+to nougat || t ə nˈ uː ɡ ə t
+to now || t ə nˈ a ʊ
+to obituary || t ʊ o ʊ bˈ ɪ t ʃ uːˌ ɛ ɹ i
+to object || t ʊ ɑː b d ʒˈ ɛ k t
+to paella || t ə p a ɪˈ e ɪ ə
+to papa || t ə pˈ ɑː p ə
+to parmesan || t ə pˈ ɑː ɹ m ᵻ zˌ ɑː n
+to pecan || t ə p ᵻ kˈ ɑː n
+to penchant || t ə pˈ ɛ n ʃ ə n t
+to perfect || t ə p ɚ fˈ ɛ k t
+to permit || t ə p ɚ mˈ ɪ t
+to pervert || t ə p ɚ vˈ ɜː t
+to preferably || t ə p ɹˈ ɛ f ɹ ə b l i
+to prelude || t ə p ɹˈ e ɪ l uː d
+to premier || t ə p ɹ ə mˈ ɪ ɹ
+to present || t ə p ɹ ɪ zˈ ɛ n t
+to presently || t ə p ɹˈ ɛ z ə n t l i
+to proceed || t ə p ɹ ə sˈ iː d
+to produce || t ə p ɹ ə dˈ uː s
+to progress || t ə p ɹ ə ɡ ɹˈ ɛ s
+to project || t ə p ɹ ə d ʒˈ ɛ k t
+to prostrate || t ə p ɹ ɑː s t ɹˈ e ɪ t
+to protege || t ə p ɹˈ o ʊ ɾ ə ʒˌ e ɪ
+to protest || t ə p ɹ ə tˈ ɛ s t
+to rebel || t ə ɹ ᵻ bˈ ɛ l
+to recall || t ə ɹ ᵻ kˈ ɔː l
+to recluses || t ə ɹˈ ɛ k l uː s ᵻ z
+to record || t ə ɹ ᵻ kˈ oː ɹ d
+to refund || t ə ɹ ᵻ fˈ ʌ n d
+to refuse || t ə ɹ ᵻ f jˈ uː z
+to remit || t ə ɹ iː mˈ ɪ t
+to respiratory || t ə ɹˈ ɛ s p ɹ ə tˌ oː ɹ i
+to respite || t ə ɹˈ ɛ s p ɪ t
+to scenario || t ə s ə nˈ æ ɹ iˌ o ʊ
+to separate || t ə sˈ ɛ p ɚ ɹˌ e ɪ t
+to severely || t ə s ᵻ vˈ ɪ ɹ l i
+to shrilly || t ə ʃ ɹˈ ɪ l l i
+to singly || t ə sˈ ɪ ŋ ɡ l i
+to slaver || t ə s lˈ æ v ɚ
+to slough || t ə s lˈ ʌ f
+to solder || t ə sˈ ɑː d ɚ
+to sommelier || t ə sˌ ʌ m ə l jˈ e ɪ
+to soon || t ə sˈ uː n
+to squirrel || t ə s k wˈ ɜː l
+to stewart || t ə s tˈ uː ɚ t
+to still || t ə s tˈ ɪ l
+to stuart || t ə s tˈ uː ɚ t
+to subordinate || t ə s ʌ bˈ oː ɹ d ᵻ nˌ e ɪ t
+to subtly || t ə sˈ ʌ ɾ ə l i
+to surrogate || t ə sˈ ɜː ɹ ə ɡ ə t
+to survey || t ə s ɚ vˈ e ɪ
+to suspect || t ə s ə s pˈ ɛ k t
+to tear || t ə tˈ ɛ ɹ
+to theta || t ə θˈ e ɪ ɾ ə
+to to || t ʊ t ʊ
+to torment || t ə t oː ɹ mˈ ɛ n t
+to transfer || t ə t ɹ æ n s fˈ ɜː
+to transport || t ə t ɹ æ n s pˈ oː ɹ t
+to transports || t ə t ɹˈ æ n s p oː ɹ t s
+to triplicate || t ə t ɹˈ ɪ p l ᵻ kˌ e ɪ t
+to truely || t ə t ɹˈ uː l i
+to tuna || t ə tˈ uː n ə
+to tyranny || t ə tˈ ɪ ɹ ə n i
+to underground || t ʊ ˌ ʌ n d ɚ ɡ ɹˈ a ʊ n d
+to unto || t ʊ ˌ ʌ n t ʊ
+to update || t ʊ ʌ p dˈ e ɪ t
+to upgrade || t ʊ ʌ p ɡ ɹˈ e ɪ d
+to upset || t ʊ ʌ p sˈ ɛ t
+to use || t ə jˈ uː z
+to utah || t ə jˈ uː t ɔ
+to valet || t ə v æ lˈ e ɪ
+to vitamin || t ə vˈ a ɪ ɾ ə m ɪ n
+to when || t ə wˈ ɛ n
+to which || t ə wˈ ɪ t ʃ
+to who || t ə hˈ uː
+to wind || t ə wˈ a ɪ n d
+to yamaha || t ə jˈ ɑː m ə hˌ ɑː
+to yoghurt || t ə jˈ o ʊ ɡ ɚ t
+to zeta || t ə zˈ e ɪ ɾ ə
+to zeus || t ə zˈ uː s
+too few || tˈ uː f j uː
+too many || tˈ uː m ɛ n i
+too much || tˈ uː m ʌ t ʃ
+van den || vˈ æ n d ɛ n
+van der || vˈ æ n d ɜː
+vis a vis || vˌ iː z ɐ vˈ iː
+vis à vis || vˌ iː z ɐ vˈ iː
+wall st || wˈ ɔː l s t ɹˌ iː t
+was a || w ʌ z ɐ
+was the || w ʌ z ð ə
+we shall || w iː ʃˈ æ l
+we've had || w iː v hˈ æ d
+wear and tear || wˈ ɛ ɹ ɐ n d tˈ ɛ ɹ
+will to || wˈ ɪ l t ʊ
+wind power || wˈ ɪ n d pˈ a ʊ ɚ
+wind up || wˈ a ɪ n d ˈ ʌ p
+winds down || wˈ a ɪ n d z dˈ a ʊ n
+winds up || wˈ a ɪ n d z ˈ ʌ p
+with the || w ɪ ð ð ə
+won't have || wˈ o ʊ n t h æ v
+won't have it || w o ʊ n t hˈ æ v ɪ t
+won't have to || wˈ o ʊ n t æ v t ʊ
+would have || wˈ ʊ d h æ v
+would have content || w ʊ d h ɐ v k ə n tˈ ɛ n t
+would have dove || w ʊ d h ɐ v dˈ o ʊ v
+would have read || w ʊ d h ɐ v ɹˈ ɛ d
+would have resent || w ʊ d h ɐ v ɹ iː sˈ ɛ n t
+would have to || w ʊ d hˈ æ v t ʊ
+would have wound || w ʊ d h ɐ v wˈ a ʊ n d
+wouldn't have || wˈ ʊ d ə n t ə v
+wouldn't have to || wˈ ʊ d ə n t æ v t ʊ
+wound down || wˌ a ʊ n d dˈ a ʊ n
+wound up || wˌ a ʊ n d ˈ ʌ p
+you've had || j uː v hˈ æ d
+à la || ˌ ɑː l æ
