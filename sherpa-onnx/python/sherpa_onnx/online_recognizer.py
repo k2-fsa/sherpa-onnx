@@ -585,7 +585,7 @@ class OnlineRecognizer(object):
             H.fst, HL.fst, or HLG.fst
           ctc_max_active:
             Used only when ctc_graph is not empty. It specifies the maximum
-            active paths at a time.
+            active paths at a time. It must be greater than 20.
           provider:
             onnxruntime execution providers. Valid values are: cpu, cuda, coreml.
           rule_fsts:
