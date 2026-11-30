@@ -47,6 +47,19 @@ jobs:
           ./new-release.sh
           git diff .
 
+      - name: Free disk space
+        shell: bash
+        run: |
+          # The Debug/RelWithDebInfo matrix jobs ran out of disk while
+          # linking (LNK1180/LNK1116 error 112). The .pdb/.ilk debug info
+          # is large; drop the debugging/development toolchains this job
+          # never uses to make room for it.
+          rm -rf /c/Android "/c/Program Files/Android" "/c/Program Files (x86)/Android"
+          rm -rf /c/ghcup /c/mingw64 /c/Miniconda /c/Strawberry /c/R
+          rm -rf "/c/Program Files/LLVM" "/c/Program Files/MongoDB"
+          rm -rf "/c/Program Files/MySQL" "/c/Program Files/dotnet"
+          df -h .
+
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
@@ -254,6 +267,12 @@ jobs:
 
             git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/sherpa-onnx-libs main
 
+      - name: Get sherpa-onnx version
+        shell: bash
+        run: |
+          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d '"' -f 2)
+          echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
+          echo "SHERPA_ONNX_VERSION: $SHERPA_ONNX_VERSION"
       - name: Release pre-compiled binaries and libs for Windows x86
         if: github.repository_owner == 'csukuangfj' && github.event_name == 'push' && contains(github.ref, 'refs/tags/')
         uses: svenstaro/upload-release-action@v2
@@ -263,7 +282,7 @@ jobs:
           file: sherpa-onnx-*-win-x86*.tar.bz2
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: v2.0.1
+          tag: ${{ env.SHERPA_ONNX_VERSION }}
 
       - name: Release pre-compiled binaries and libs for Windows x86
         if: github.repository_owner == 'k2-fsa'&& github.event_name == 'push' && contains(github.ref, 'refs/tags/')

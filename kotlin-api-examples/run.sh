@@ -185,7 +185,7 @@ function setupPhonemize() {
   # Download the piper-phonemize JVM jar and the native jar for this platform.
   # The espeak-ng-data used by the phonemizer is embedded in those jars; it
   # only feeds piper-phonemize, not sherpa-onnx.
-  PIPER_PHONEMIZE_VERSION=v1.5.9
+  PIPER_PHONEMIZE_VERSION=v1.6.1
   PIPER_BASE_URL=https://jitpack.io/com/github/csukuangfj/piper-phonemize
 
   # The native jar must match the JVM's architecture, not the shell's: Git
@@ -886,6 +886,28 @@ function testOfflineCohereTranscribe() {
   java -Djava.library.path=../build/lib -jar $out_filename
 }
 
+function testOfflineW2vBertCtc() {
+  if [ ! -f ./sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20/tokens.txt ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+    tar xvf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+    rm sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+  fi
+
+  out_filename=test_offline_w2v_bert_ctc.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    test_offline_w2v_bert_ctc.kt \
+    FeatureConfig.kt \
+    QnnConfig.kt \
+    HomophoneReplacerConfig.kt \
+    OfflineRecognizer.kt \
+    OfflineStream.kt \
+    WaveReader.kt \
+    faked-asset-manager.kt
+
+  ls -lh $out_filename
+  java -Djava.library.path=../build/lib -jar $out_filename
+}
+
 function testOfflineWenetCtc() {
   if [ ! -f sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10/model.int8.onnx ]; then
     curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10.tar.bz2
@@ -1032,7 +1054,71 @@ function testOnlineSpeechDenoiserVoxLockWithVoiceSample() {
   cp sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav test_online_speech_denoiser_voxlock_with_voice_sample/
 }
 
+function testForcedAlignmentEnglish() {
+  if [ ! -d ./english-mfa-v3.1.0 ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
+    tar xvf english-mfa-v3.1.0.tar.bz2
+    rm english-mfa-v3.1.0.tar.bz2
+  fi
+
+  out_filename=test_forced_alignment_english.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    ForcedAlignmentEnglish.kt \
+    AlignmentInterval.kt \
+    AlignmentTier.kt \
+    ForcedAligner.kt \
+    ForcedAlignerConfig.kt \
+    ForcedAlignmentOptions.kt \
+    ForcedAlignmentResult.kt \
+    OfflineStream.kt \
+    WaveReader.kt \
+    faked-asset-manager.kt \
+    faked-log.kt
+
+  ls -lh $out_filename
+
+  java -Djava.library.path=../build/lib -Dstdout.encoding=UTF-8 \
+    -Dstderr.encoding=UTF-8 -jar $out_filename
+
+  mkdir -p test_forced_alignment_english
+  mv en.TextGrid test_forced_alignment_english/
+  cp english-mfa-v3.1.0/en.wav test_forced_alignment_english/
+}
+
+function testForcedAlignmentChinese() {
+  if [ ! -d ./zh-aishell3-pinyin ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-aishell3-pinyin.tar.bz2
+    tar xvf zh-aishell3-pinyin.tar.bz2
+    rm zh-aishell3-pinyin.tar.bz2
+  fi
+
+  out_filename=test_forced_alignment_chinese.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    ForcedAlignmentChinese.kt \
+    AlignmentInterval.kt \
+    AlignmentTier.kt \
+    ForcedAligner.kt \
+    ForcedAlignerConfig.kt \
+    ForcedAlignmentOptions.kt \
+    ForcedAlignmentResult.kt \
+    OfflineStream.kt \
+    WaveReader.kt \
+    faked-asset-manager.kt \
+    faked-log.kt
+
+  ls -lh $out_filename
+
+  java -Djava.library.path=../build/lib -Dstdout.encoding=UTF-8 \
+    -Dstderr.encoding=UTF-8 -jar $out_filename
+
+  mkdir -p test_forced_alignment_chinese
+  mv zh.TextGrid test_forced_alignment_chinese/
+  cp zh-aishell3-pinyin/zh.wav test_forced_alignment_chinese/
+}
+
 testVersion
+testForcedAlignmentEnglish
+testForcedAlignmentChinese
 testOfflineSpeechDenoiserVoxLock
 testOfflineSpeechDenoiserVoxLockWithVoiceSample
 testOnlineSpeechDenoiserVoxLock
@@ -1044,6 +1130,7 @@ testTtsLexicon
 testTtsPhonemize
 testOfflineSpeakerDiarization
 testOfflineCohereTranscribe
+testOfflineW2vBertCtc
 testOfflineQwen3Asr
 testOfflineMoonshineAsrV2
 testOfflineFireRedAsrCtc

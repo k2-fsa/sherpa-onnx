@@ -15,13 +15,24 @@
 namespace sherpa_onnx {
 
 struct AlignmentInterval {
+  /// Start time in seconds.
   float start = 0.0f;
+
+  /// End time in seconds.
   float end = 0.0f;
+
+  /// Label of this interval: the phone symbol in the "phones" tier or the
+  /// word/character in the "words" tier. It is empty for a silence gap in
+  /// the "words" tier: the intervals tile the whole utterance, so the gaps
+  /// between words are reported as intervals with empty text.
   std::string text;
 };
 
 struct AlignmentTier {
+  /// Tier name: exactly "phones" or "words"; never empty.
   std::string name;
+
+  /// The intervals of this tier, in time order.
   std::vector<AlignmentInterval> intervals;
 };
 
@@ -94,12 +105,24 @@ struct ForcedAlignerConfig {
 
   void Register(ParseOptions *po);
   bool Validate() const;
+
+  // Like Validate(), for model files given by a resource manager (Android
+  // asset manager / OHOS native resource manager): model_dir and lexicon
+  // are paths relative to the resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
+
   std::string ToString() const;
 };
 
 class ForcedAligner {
  public:
   explicit ForcedAligner(const ForcedAlignerConfig &config);
+
+  // model_dir and lexicon are paths relative to the asset root.
+  template <typename Manager>
+  ForcedAligner(Manager *mgr, const ForcedAlignerConfig &config);
+
   ~ForcedAligner();
 
   // Alignment options can be overridden per stream via SetOption(); when

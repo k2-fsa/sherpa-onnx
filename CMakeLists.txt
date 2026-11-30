@@ -35,7 +35,7 @@ project(sherpa-onnx)
 # Remember to update
 # ./CHANGELOG.md
 # ./new-release.sh
-set(SHERPA_ONNX_VERSION "2.0.1")
+set(SHERPA_ONNX_VERSION "2.0.3")
 
 # Disable warning about
 #
@@ -67,6 +67,7 @@ option(SHERPA_ONNX_LINK_D3D "Whether static ONNX runtime lib with DML" OFF)
 option(SHERPA_ONNX_ENABLE_WASM "Whether to enable WASM" OFF)
 option(SHERPA_ONNX_ENABLE_WASM_SPEAKER_DIARIZATION "Whether to enable WASM for speaker diarization" OFF)
 option(SHERPA_ONNX_ENABLE_WASM_TTS "Whether to enable WASM for TTS" OFF)
+option(SHERPA_ONNX_ENABLE_WASM_FA "Whether to enable WASM for forced alignment" OFF)
 option(SHERPA_ONNX_ENABLE_WASM_ASR "Whether to enable WASM for ASR" OFF)
 option(SHERPA_ONNX_ENABLE_WASM_KWS "Whether to enable WASM for KWS" OFF)
 option(SHERPA_ONNX_ENABLE_WASM_VAD "Whether to enable WASM for VAD" OFF)
@@ -94,6 +95,24 @@ set(SHERPA_ONNX_LINUX_ARM64_GPU_ONNXRUNTIME_VERSION "1.11.0" CACHE STRING "Used 
 #   - Dynamic CRT:  /MD  (Release), /MDd (Debug)
 option(SHERPA_ONNX_USE_STATIC_CRT "For Windows only. ON to use static CRT (/MT /MTd); OFF to use dynamic (/MD /MDd)" ON)
 
+
+if(MSVC)
+  # The prebuilt onnxruntime libraries reference PDBs that are not shipped
+  # with them, so every link emits LNK4099 ("PDB ... was not found with
+  # ...; linking object as if no debug info") per object -- tens of
+  # thousands of lines per build. The debug info simply does not exist;
+  # ignore the warning instead of flooding the log.
+  add_link_options(/IGNORE:4099)
+
+  # The Visual Studio generator does not enable /MP, so each project
+  # compiles its sources one at a time; /MP parallelizes within a project.
+  # /FS is required for /Zi configs with /MP (serialized PDB writes).
+  add_compile_options(/MP /FS)
+
+  # Never link incrementally: the .ilk caches are debug-only, huge, and
+  # exhaust the runner's disk (LNK1116 error 112) in Debug/RelWithDebInfo.
+  add_link_options(/INCREMENTAL:NO)
+endif()
 
 # On Windows with MSVC, explicitly control which C runtime (CRT) to use.
 #

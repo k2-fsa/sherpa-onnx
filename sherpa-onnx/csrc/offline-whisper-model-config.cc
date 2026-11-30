@@ -96,12 +96,17 @@ void OfflineWhisperModelConfig::Register(ParseOptions *po) {
   qnn_config.Register(&p);
 }
 
-bool OfflineWhisperModelConfig::Validate() const {
-  bool uses_qnn = IsQnnWhisperArtifact(*this);
+// 'exists' resolves a path either against the file system or against a
+// resource manager. 'validate_qnn' validates the QNN config.
+template <typename Exists, typename ValidateQnn>
+static bool ValidateOfflineWhisperModelConfig(
+    const OfflineWhisperModelConfig &config, const Exists &exists,
+    const ValidateQnn &validate_qnn) {
+  bool uses_qnn = IsQnnWhisperArtifact(config);
 
   if (uses_qnn) {
     std::vector<std::string> context_binaries;
-    if (!ValidateQnnContextBinaries(qnn_config.context_binary,
+    if (!ValidateQnnContextBinaries(config.qnn_config.context_binary,
                                     context_binaries)) {
       return false;
     }
@@ -115,24 +120,25 @@ bool OfflineWhisperModelConfig::Validate() const {
     }
 
     if (need_model_libs) {
-      if (!EndsWith(encoder, ".so") || !EndsWith(decoder, ".so")) {
+      if (!EndsWith(config.encoder, ".so") ||
+          !EndsWith(config.decoder, ".so")) {
         SHERPA_ONNX_LOGE(
             "For offline whisper with QNN, encoder/decoder should be "
             "*.so when context binaries are missing. Given encoder: '%s', "
             "decoder: '%s'",
-            encoder.c_str(), decoder.c_str());
+            config.encoder.c_str(), config.decoder.c_str());
         return false;
       }
 
-      if (!FileExists(encoder)) {
+      if (!FileExists(config.encoder)) {
         SHERPA_ONNX_LOGE("whisper encoder: '%s' does not exist",
-                         encoder.c_str());
+                         config.encoder.c_str());
         return false;
       }
 
-      if (!FileExists(decoder)) {
+      if (!FileExists(config.decoder)) {
         SHERPA_ONNX_LOGE("whisper decoder: '%s' does not exist",
-                         decoder.c_str());
+                         config.decoder.c_str());
         return false;
       }
     }
@@ -145,38 +151,65 @@ bool OfflineWhisperModelConfig::Validate() const {
       }
     }
 
-    return qnn_config.Validate();
+    return validate_qnn();
   }
 
-  if (encoder.empty()) {
+  if (config.encoder.empty()) {
     SHERPA_ONNX_LOGE("Please provide --whisper-encoder");
     return false;
   }
 
-  if (!FileExists(encoder)) {
-    SHERPA_ONNX_LOGE("whisper encoder: '%s' does not exist", encoder.c_str());
+  if (!exists(config.encoder)) {
+    SHERPA_ONNX_LOGE("whisper encoder: '%s' does not exist",
+                     config.encoder.c_str());
     return false;
   }
 
-  if (decoder.empty()) {
+  if (config.decoder.empty()) {
     SHERPA_ONNX_LOGE("Please provide --whisper-decoder");
     return false;
   }
 
-  if (!FileExists(decoder)) {
-    SHERPA_ONNX_LOGE("whisper decoder: '%s' does not exist", decoder.c_str());
+  if (!exists(config.decoder)) {
+    SHERPA_ONNX_LOGE("whisper decoder: '%s' does not exist",
+                     config.decoder.c_str());
     return false;
   }
 
-  if (task != "translate" && task != "transcribe") {
+  if (config.task != "translate" && config.task != "transcribe") {
     SHERPA_ONNX_LOGE(
         "--whisper-task supports only translate and transcribe. Given: %s",
-        task.c_str());
+        config.task.c_str());
     return false;
   }
 
   return true;
 }
+
+bool OfflineWhisperModelConfig::Validate() const {
+  return ValidateOfflineWhisperModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); },
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+template <typename Manager>
+bool OfflineWhisperModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineWhisperModelConfig(
+      *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
+      // QNN models are not supported from a resource manager: their files
+      // are always read from the file system, so the QNN config is checked
+      // against the file system in both cases.
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineWhisperModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineWhisperModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineWhisperModelConfig::ToString() const {
   std::ostringstream os;

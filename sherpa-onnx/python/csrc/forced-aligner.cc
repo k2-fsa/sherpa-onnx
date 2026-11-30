@@ -5,6 +5,7 @@
 #include "sherpa-onnx/python/csrc/forced-aligner.h"
 
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -29,8 +30,11 @@ End time of this interval in seconds.
 )doc";
 
 static constexpr const char *kAlignmentIntervalTextDoc = R"doc(
-Label of this interval: a phone name, a word/character, or an empty
-string for silence gaps.
+Label of this interval: the phone symbol in the ``"phones"`` tier or the
+word/character in the ``"words"`` tier. It is an empty string for a
+silence gap in the ``"words"`` tier: the intervals tile the whole
+utterance, so the gaps between words are reported as intervals with
+empty text.
 )doc";
 
 static constexpr const char *kAlignmentTierDoc = R"doc(
@@ -38,7 +42,7 @@ One tier of an alignment: a named sequence of time intervals.
 )doc";
 
 static constexpr const char *kAlignmentTierNameDoc = R"doc(
-Name of this tier, e.g., ``"phones"`` or ``"words"``.
+Name of this tier: exactly ``"phones"`` or ``"words"``; never empty.
 )doc";
 
 static constexpr const char *kAlignmentTierIntervalsDoc = R"doc(
@@ -74,6 +78,11 @@ For example::
   # ...
   # words  0.0 0.06 ''              (silence gap)
   # words  0.06 0.45 ask            (one word interval)
+)doc";
+
+static constexpr const char *kForcedAlignmentResultTextGridDoc = R"doc(
+The alignment as a Praat TextGrid string (long format); the same as
+:meth:`to_textgrid`.
 )doc";
 
 static constexpr const char *kForcedAlignmentResultToTextGridDoc = R"doc(
@@ -120,19 +129,16 @@ Decoding beam used for the second attempt when the first one fails.
 Default: 40.
 )doc";
 
-static constexpr const char *kForcedAlignmentOptionsTransitionScaleDoc =
-    R"doc(
+static constexpr const char *kForcedAlignmentOptionsTransitionScaleDoc = R"doc(
 Scale applied to the transition probabilities of the HMM topology.
 Default: 1.
 )doc";
 
-static constexpr const char *kForcedAlignmentOptionsSelfLoopScaleDoc =
-    R"doc(
+static constexpr const char *kForcedAlignmentOptionsSelfLoopScaleDoc = R"doc(
 Scale applied to the self-loop transition probabilities. Default: 0.1.
 )doc";
 
-static constexpr const char *kForcedAlignmentOptionsAcousticScaleDoc =
-    R"doc(
+static constexpr const char *kForcedAlignmentOptionsAcousticScaleDoc = R"doc(
 Scale applied to the acoustic (GMM) log-likelihoods. Default: 0.1.
 )doc";
 
@@ -197,8 +203,9 @@ polyphones avoid text-level guessing.
 The key shape depends on the language: English = words, Chinese = hanzi
 characters/phrases (hanzi-keyed, e.g. the ``lexicon.txt`` of the model
 packages), other languages = their writing units. Multi-word phrases
-keep their combined readings; ``" || "`` separates the per-word (or
-per-character) phone groups.
+keep their combined readings: a multi-token key writes one ``" || "``-
+separated phone group per word/character (``"银行 || i n || h a ŋ"``);
+single-token keys need no ``" || "`` (``"行 x a ŋ"``).
 
 Note: word intervals are recovered along the pronunciation path
 actually taken by the alignment; they are not counted with the phone
@@ -208,12 +215,17 @@ aligned as the model's OOV phone.
 
 A lexicon looks like::
 
-  ask æ s k              # one word, one pronunciation
-  can k ə n              # a second word
-  can kʰ æ n             # a second pronunciation of the same word
-  行 x a ŋ               # Chinese: one line per reading (polyphones)
+  ask æ s k
+  can k ə n
+  can kʰ æ n
+  行 x a ŋ
   行 h a ŋ
-  研究 i n ɛ n || tɕ i o u  # per-character phone groups of a phrase
+  研究 || i n ɛ n || tɕ i o u
+
+``ask æ s k`` is one word with one pronunciation. ``can k ə n`` and
+``can kʰ æ n`` are two pronunciations of the word "can". The two ``行``
+lines give the two readings of a Chinese polyphone. ``研究 || ...`` is a
+phrase with a two-character key: one phone group per character.
 )doc";
 
 static constexpr const char *kForcedAlignerConfigOptionsDoc = R"doc(
@@ -291,7 +303,18 @@ static void PybindAlignmentInterval(py::module *m) {
   py::class_<PyClass>(*m, "AlignmentInterval", kAlignmentIntervalDoc)
       .def_readwrite("start", &PyClass::start, kAlignmentIntervalStartDoc)
       .def_readwrite("end", &PyClass::end, kAlignmentIntervalEndDoc)
-      .def_readwrite("text", &PyClass::text, kAlignmentIntervalTextDoc);
+      .def_readwrite("text", &PyClass::text, kAlignmentIntervalTextDoc)
+      .def("__repr__", [](const PyClass &self) {
+        std::ostringstream os;
+        os << "AlignmentInterval(start=" << self.start << ", end=" << self.end
+           << ", text='" << self.text << "')";
+        return os.str();
+      })
+      .def("__str__", [](const PyClass &self) {
+        std::ostringstream os;
+        os << self.start << "-" << self.end << " " << self.text;
+        return os.str();
+      });
 }
 
 static void PybindAlignmentTier(py::module *m) {
@@ -300,7 +323,13 @@ static void PybindAlignmentTier(py::module *m) {
   py::class_<PyClass>(*m, "AlignmentTier", kAlignmentTierDoc)
       .def_readwrite("name", &PyClass::name, kAlignmentTierNameDoc)
       .def_readwrite("intervals", &PyClass::intervals,
-                     kAlignmentTierIntervalsDoc);
+                     kAlignmentTierIntervalsDoc)
+      .def("__repr__", [](const PyClass &self) {
+        std::ostringstream os;
+        os << "AlignmentTier(name='" << self.name << "', intervals="
+           << self.intervals.size() << ")";
+        return os.str();
+      });
 }
 
 static void PybindForcedAlignmentResult(py::module *m) {
@@ -310,17 +339,47 @@ static void PybindForcedAlignmentResult(py::module *m) {
       .def_readwrite("duration", &PyClass::duration,
                      kForcedAlignmentResultDurationDoc)
       .def_readwrite("tiers", &PyClass::tiers, kForcedAlignmentResultTiersDoc)
+      .def_property_readonly(
+          "textgrid", &PyClass::ToTextGrid, kForcedAlignmentResultTextGridDoc)
       .def("to_textgrid", &PyClass::ToTextGrid,
            kForcedAlignmentResultToTextGridDoc)
-      .def("__str__", &PyClass::ToTextGrid);
+      .def("__repr__", [](const PyClass &self) {
+        std::ostringstream os;
+        size_t num_phones = 0, num_words = 0;
+        for (const auto &tier : self.tiers) {
+          if (tier.name == "phones") num_phones = tier.intervals.size();
+          if (tier.name == "words") {
+            for (const auto &itv : tier.intervals) {
+              if (!itv.text.empty()) ++num_words;
+            }
+          }
+        }
+        os << "ForcedAlignmentResult(duration=" << self.duration
+           << " s, phones=" << num_phones << ", words=" << num_words << ")";
+        return os.str();
+      })
+      .def("__str__", [](const PyClass &self) {
+        std::ostringstream os;
+        size_t num_phones = 0, num_words = 0;
+        for (const auto &tier : self.tiers) {
+          if (tier.name == "phones") num_phones = tier.intervals.size();
+          if (tier.name == "words") {
+            for (const auto &itv : tier.intervals) {
+              if (!itv.text.empty()) ++num_words;
+            }
+          }
+        }
+        os << "ForcedAlignmentResult(duration=" << self.duration
+           << " s, phones=" << num_phones << ", words=" << num_words << ")";
+        return os.str();
+      });
 }
 
 static void PybindForcedAlignmentOptions(py::module *m) {
   using PyClass = ForcedAlignmentOptions;
   py::class_<PyClass>(*m, "ForcedAlignmentOptions", kForcedAlignmentOptionsDoc)
       .def(py::init<>())
-      .def_readwrite("beam", &PyClass::beam,
-                     kForcedAlignmentOptionsBeamDoc)
+      .def_readwrite("beam", &PyClass::beam, kForcedAlignmentOptionsBeamDoc)
       .def_readwrite("retry_beam", &PyClass::retry_beam,
                      kForcedAlignmentOptionsRetryBeamDoc)
       .def_readwrite("transition_scale", &PyClass::transition_scale,
@@ -344,7 +403,8 @@ static void PybindForcedAlignerConfig(py::module *m) {
       .def_readwrite("options", &PyClass::options,
                      kForcedAlignerConfigOptionsDoc)
       .def_readwrite("debug", &PyClass::debug, kForcedAlignerConfigDebugDoc)
-      .def("validate", &PyClass::Validate)
+      .def("validate",
+           static_cast<bool (PyClass::*)() const>(&PyClass::Validate))
       .def("__str__", &PyClass::ToString);
 }
 

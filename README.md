@@ -1,10 +1,4 @@
-<div align="center">
-
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/k2-fsa/sherpa-onnx)
-
-</div>
-
- ### Supported functions
+### Supported functions
 
 |Speech recognition| [Speech synthesis][tts-url] | [Source separation][ss-url] |
 |------------------|------------------|-------------------|
@@ -21,6 +15,10 @@
 | [Keyword spotting][kws-url] | [Add punctuation][punct-url] | [Speech enhancement][se-url] |
 |------------------|-----------------|--------------------|
 |     ✔️            |       ✔️         |      ✔️             |
+
+| Forced alignment |  |  |
+|------------------|-----------------|--------------------|
+|     ✔️            |                 |                    |
 
 
 ### Supported platforms
@@ -109,6 +107,8 @@ This repository supports running the following functions **locally**
   - Speech enhancement (e.g., [gtcrn][gtcrn], [DPDFNet](https://github.com/ceva-ip/DPDFNet), [VoxLock](https://github.com/arbazsiddiqui/voxlock))
   - Keyword spotting
   - Source separation (e.g., [spleeter][spleeter], [UVR][UVR])
+  - Forced alignment (i.e., computing word-level timestamps given an audio
+    and its transcript)
 
 on the following platforms and operating systems:
 
@@ -208,6 +208,7 @@ We also have spaces built using WebAssembly. They are listed below:
 | Speaker identification                 | [Address][apk-sid]                 | [点此][apk-sid-cn]                |
 | Spoken language identification         | [Address][apk-slid]                | [点此][apk-slid-cn]               |
 | Keyword spotting                       | [Address][apk-kws]                 | [点此][apk-kws-cn]                |
+| Forced alignment                       | [Address][apk-fa]                  | [Address][apk-fa]                 |
 
 </details>
 
@@ -264,6 +265,7 @@ We also have spaces built using WebAssembly. They are listed below:
 | Speaker segmentation                        | [Address][speaker-segmentation-models]                                                |
 | Speech enhancement                          | [Address][speech-enhancement-models]                                                  |
 | Source separation                           | [Address][source-separation-models]                                                  |
+| Forced alignment                             | [Address][fa-models]                                                                 |
 
 </details>
 
@@ -324,6 +326,29 @@ for more models. The following table lists only **SOME** of them.
 
 </details>
 
+#### Some pre-trained forced-alignment models
+
+<details>
+
+Please see
+[scripts/mfa/README.md](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/mfa/README.md)
+for how the models are packaged and used. The following table lists all of
+them. On Android, you can use the pre-built APKs in the
+[apk-fa](https://github.com/k2-fsa/sherpa-onnx/releases/tag/apk-fa) release;
+see
+[scripts/mfa/android.md](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/mfa/android.md).
+
+|Name | Supported Languages| Description|
+|-----|-----|----|
+|[zh-aishell3-pinyin](https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-aishell3-pinyin.tar.bz2)| Chinese | Chinese MFA acoustic model trained on AISHELL-3, pinyin lexicon |
+|[zh-biaobei-pinyin](https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-biaobei-pinyin.tar.bz2)| Chinese | Chinese MFA acoustic model trained on the biaobei reading corpus, pinyin lexicon |
+|[zh-large-pinyin](https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-large-pinyin.tar.bz2)| Chinese | Chinese MFA acoustic model trained on AISHELL-3 + biaobei + more, pinyin lexicon |
+|[english-mfa-v2.2.1](https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v2.2.1.tar.bz2)| English | MFA `english_mfa` acoustic model v2.2.1, 100 phones, ~95k-word dictionary |
+|[english-mfa-v3.0.0](https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.0.0.tar.bz2)| English | MFA `english_mfa` acoustic model v3.0.0, 100 phones, ~95k-word dictionary |
+|[english-mfa-v3.1.0](https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2)| English | MFA `english_mfa` acoustic model v3.1.0, 100 phones, 42k-word core dictionary |
+
+</details>
+
 ### Useful links
 
 - Documentation: https://k2-fsa.github.io/sherpa/onnx/
@@ -336,6 +361,12 @@ https://k2-fsa.github.io/sherpa/social-groups.html
 for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
+
+### [Off Grid AI Desktop](https://github.com/off-grid-ai/OGAD)
+
+> Private on-device AI assistant for macOS, Windows and Linux (Electron, AGPL-3.0).
+> It uses the sherpa-onnx offline CLI to transcribe speech locally with NVIDIA Parakeet models,
+> next to local LLM chat, image generation and file search. No cloud or account.
 
 ### [VocaRead](https://apps.apple.com/us/app/vocaread/id6757822401)
 
@@ -378,6 +409,10 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="180"/> | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="180"/> | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="180"/> | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="180"/> |
 
 </div>
+
+### [hyprvoice](https://github.com/mainliufeng/hyprvoice)
+
+> A voice-input tool for the Hyprland/Wayland desktop, written in C++ with GTK4. Press to talk or toggle recording, read the transcript in a non-focus-stealing layer-shell overlay, and paste the result into the active window. Streaming X-ASR transducers give live text, an offline transducer model refines it, and Silero VAD rejects silence. Recognition is local; an optional OpenAI-compatible endpoint handles correction, rewriting and translation.
 
 ---
 ### [BreezeApp](https://github.com/mtkresearch/BreezeApp) from [MediaTek Research](https://github.com/mtkresearch)
@@ -606,18 +641,6 @@ making it easy to match supported sherpa-onnx models to different hardware.
 > splits each recording into speech segments, and sherpa-onnx's INT8 export of
 > Qwen3-ASR 0.6B transcribes them. The ~1 GB model is downloaded on demand.
 
-### China Unicom 中国联通安卓 App
-
-> The Android App (version `>= 12.14.1 (2026.07.28)`) uses `sherpa-onnx` Kotlin API for keyword spotting.
-
-<img width="800" alt="APK lib screenshot showing only armeabi-v7a" src="https://github.com/user-attachments/assets/a9ce9731-1ec7-4975-a62e-2dd44b8f3bfe" />
-
-### China Life 中国人寿 App
-
-> The Android App (version `>= 3.5.46 (2026.03.23)`) uses `sherpa-onnx` Kotlin API for keyword spotting.
-
-<img width="800" alt="APK lib screenshot" src="https://github.com/user-attachments/assets/0d9d8021-f908-4659-993f-95b5c789d5c6" />
-
 ### [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)
 
 > It [uses](https://github.com/deepseek-ai/deepseek-harness/commit/47ae64ee68b416cc0aa78891892ae9e9be6590c5)
@@ -680,6 +703,42 @@ llama-server.
 
 - [Website](https://baxy.app)
 - [Releases](https://github.com/REDSOULTM/BAXY/releases)
+
+### [Tomoru](https://github.com/ACAne0320/Tomoru)
+
+> Open-source desktop app for real-time bilingual subtitles and screen text translation for streams, anime, games, and meetings.
+> It uses sherpa-onnx for local, offline speech recognition with SenseVoice and voice activity detection with Silero VAD.
+
+- [Website](https://tomoru.acane.dev)
+- [Releases](https://github.com/ACAne0320/Tomoru/releases)
+
+### [ambivox](https://github.com/whispem/ambivox)
+
+> A self-hosted voice call app with live translation. Two people open a web page
+> on the same server, each picks a language, and each hears the other in theirs,
+> with live captions on both sides. English, French, Spanish and Italian.
+> No audio leaves the machine.
+
+It uses the C API of sherpa-onnx (`SherpaOnnxOfflineTts`) with Piper VITS voices to speak the translated text, next to whisper.cpp for recognition and [sussurro.cpp](https://github.com/whispem/sussurro.cpp) for translation.
+
+- [Releases](https://github.com/whispem/ambivox/releases)
+- Docker images for x86-64 and arm64 · MIT
+
+### [Knovum](https://github.com/madebyzan/knovum)
+
+> Local-first desktop knowledge workspace (Tauri 2 + Rust + Vue 3, MIT) where notes, PDFs and
+> recordings sit on one infinite canvas. Offline speaker diarization turns a recording into speaker
+> tracks, and transcript segments stay citable, so a quote keeps pointing at the speaker and the
+> time range it came from even after the note around it is edited.
+
+It binds the sherpa-onnx C API from Rust through generated bindings over `sherpa-onnx.h`
+(`SherpaOnnxCreateOfflineSpeakerDiarization` and the `OfflineSpeakerDiarization*` functions),
+running the pyannote 3.0 segmentation exports with 3D-Speaker embeddings: INT8 pyannote +
+ERes2Net base by default, CAM++ for the fast profile, FP32 + ERes2Net Large for precision.
+Diarization runs in a separate inference worker process, off the canvas render path, and is
+bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1-32 speaker count.
+
+- Prebuilt macOS and Windows app bundles ship the pinned library · MIT
 
 [sherpa-onnx-node]: https://www.npmjs.com/package/sherpa-onnx-node
 [silero-vad]: https://github.com/snakers4/silero-vad
@@ -787,6 +846,7 @@ llama-server.
 [apk-slid-cn]: https://k2-fsa.github.io/sherpa/onnx/spoken-language-identification/apk-cn.html
 [apk-kws]: https://k2-fsa.github.io/sherpa/onnx/kws/apk.html
 [apk-kws-cn]: https://k2-fsa.github.io/sherpa/onnx/kws/apk-cn.html
+[apk-fa]: https://github.com/k2-fsa/sherpa-onnx/releases/tag/apk-fa
 [apk-flutter-streaming-asr]: https://k2-fsa.github.io/sherpa/onnx/flutter/pre-built-app.html#streaming-speech-recognition-stt-asr
 [apk-flutter-streaming-asr-cn]: https://k2-fsa.github.io/sherpa/onnx/flutter/pre-built-app.html#streaming-speech-recognition-stt-asr
 [flutter-tts-android]: https://k2-fsa.github.io/sherpa/onnx/flutter/tts-android.html
@@ -832,6 +892,7 @@ llama-server.
 [NVIDIA Jetson Nano B01]: https://www.seeedstudio.com/blog/2020/01/16/new-revision-of-jetson-nano-dev-kit-now-supports-new-jetson-nano-module/
 [speech-enhancement-models]: https://github.com/k2-fsa/sherpa-onnx/releases/tag/speech-enhancement-models
 [source-separation-models]: https://github.com/k2-fsa/sherpa-onnx/releases/tag/source-separation-models
+[fa-models]: https://github.com/k2-fsa/sherpa-onnx/releases/tag/fa-models
 [RK3588]: https://www.rock-chips.com/uploads/pdf/2022.8.26/192/RK3588%20Brief%20Datasheet.pdf
 [spleeter]: https://github.com/deezer/spleeter
 [UVR]: https://github.com/Anjok07/ultimatevocalremovergui

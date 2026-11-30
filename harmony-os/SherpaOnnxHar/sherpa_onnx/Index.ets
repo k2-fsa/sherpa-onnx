@@ -22,6 +22,7 @@ export { Samples,
   OfflineTdnnModelConfig,
   OfflineMoonshineModelConfig,
   OfflineSenseVoiceModelConfig,
+  OfflineW2vBertCtcModelConfig,
   OfflineWenetCtcModelConfig,
   OfflineZipformerCtcModelConfig,
   OfflineModelConfig,
@@ -60,6 +61,14 @@ export { OfflineTtsKittenModelConfig,
   TtsInput,
   TtsInputWithConfig,
 } from './src/main/ets/components/NonStreamingTts';
+
+export { ForcedAlignerOptions,
+  ForcedAlignerConfig,
+  ForcedAlignmentInterval,
+  ForcedAlignmentTier,
+  ForcedAlignmentResult,
+  ForcedAligner,
+} from './src/main/ets/components/ForcedAlignment';
 
 export { OfflinePunctuationModelConfig,
   OfflinePunctuationConfig,

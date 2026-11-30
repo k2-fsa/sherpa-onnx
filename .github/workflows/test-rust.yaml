@@ -249,6 +249,37 @@ jobs:
             cargo run --example version
           fi
 
+      # Run the sherpa-onnx crate's own unit + integration tests (serde
+      # round-trips of the config structs, callback trampolines). They are pure
+      # Rust and need no downloaded models, so they run fast and cover the
+      # config plumbing on every matrix entry.
+      - name: Run crate tests
+        shell: bash
+        run: |
+          cd sherpa-onnx/rust
+          if [[ "${{ matrix.link_mode }}" == "shared" ]]; then
+            if [[ "${{ matrix.os }}" == windows-* ]]; then
+              # build.rs copies the runtime DLLs into target/<profile> and
+              # target/<profile>/examples, but the test binaries run from
+              # target/<profile>/deps where Windows cannot find them. Put the
+              # installed DLL directory on PATH so the tests can load.
+              export PATH="$PWD/../../build/install/lib:$PATH"
+            fi
+            cargo test -p sherpa-onnx --no-default-features --features shared
+          else
+            cargo test -p sherpa-onnx
+          fi
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          python3 -m pip install --upgrade soundfile
+
       - name: Run test
         shell: bash
         run: |
@@ -257,6 +288,19 @@ jobs:
           else
             ./.github/scripts/test-rust-static.sh
           fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-english-mfa-v3.1.0-rust-${{ matrix.os }}-${{ matrix.link_mode }}-${{ matrix.lib_setup }}
+          # each dir holds the test wav, the TextGrid and the word clips
+          path: rust-api-examples/test-forced-alignment-english
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-zh-aishell3-pinyin-rust-${{ matrix.os }}-${{ matrix.link_mode }}-${{ matrix.lib_setup }}
+          path: rust-api-examples/test-forced-alignment-chinese
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
@@ -310,12 +354,6 @@ jobs:
           - arch: x86_64
             runner: ubuntu-latest
             lib_setup: archive_dir
-          - arch: i686
-            runner: ubuntu-latest
-            lib_setup: lib_dir
-          - arch: i686
-            runner: ubuntu-latest
-            lib_setup: archive_dir
 
     steps:
       - uses: actions/checkout@v4
@@ -353,7 +391,7 @@ jobs:
             set -e
 
             apt update -y
-            apt install -y cmake make git libc++ clang
+            apt install -y cmake make git libc++ clang python
             apt install -y android-liblog || true
             apt install -y libandroid-dev || true
             apt install -y android-libandroid || true

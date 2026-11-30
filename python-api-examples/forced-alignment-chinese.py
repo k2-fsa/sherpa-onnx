@@ -29,6 +29,7 @@ Output:
 See also forced-alignment-english.py and textgrid-to-word-wavs.py.
 """
 
+import sys
 import time
 
 import sherpa_onnx
@@ -36,6 +37,10 @@ import soundfile as sf
 
 
 def main():
+    # Print UTF-8 regardless of the console encoding (Windows
+    # defaults to a legacy codepage and cannot print hanzi).
+    sys.stdout.reconfigure(encoding="utf-8")
+
     model_dir = "./zh-aishell3-pinyin"
     wav = f"{model_dir}/zh.wav"
     text = "不要问你的国家能为你做什么，而要问你能为你的国家做什么。"
@@ -61,13 +66,20 @@ def main():
     result = aligner.compute(s, text)
     end = time.perf_counter()
 
-    for tier in result.tiers:
-        print(f"--- tier: {tier.name}")
-        for interval in tier.intervals:
-            print(f"{interval.start:.2f} - {interval.end:.2f}  {interval.text}")
+    # tiers[0] is always the "phones" tier, tiers[1] the "words" tier
+    phones = result.tiers[0]
+    words = result.tiers[1]
+
+    print(f"--- {phones.name} ({len(phones.intervals)} intervals) ---")
+    for interval in phones.intervals:
+        print(f"{interval.start:.2f} - {interval.end:.2f}  {interval.text}")
+
+    print(f"--- {words.name} ({len(words.intervals)} intervals) ---")
+    for interval in words.intervals:
+        print(f"{interval.start:.2f} - {interval.end:.2f}  {interval.text}")
 
     with open("zh.TextGrid", "w", encoding="utf-8") as f:
-        f.write(result.to_textgrid())
+        f.write(result.textgrid)
     print("wrote zh.TextGrid")
 
     # time statistics, like sherpa-onnx-fa prints
