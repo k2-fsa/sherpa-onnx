@@ -9,8 +9,7 @@ Usage:
 
     ./export_tflite.py --model-id proxectonos/w2v-bert-2.0-gl --lengths 5,10
 
-Each length (in seconds) is exported as one signature (or one file per length
-with --separate-files). A signature takes:
+Each length (in seconds) is exported as one signature. A signature takes:
 
   - input_features: float32 (1, P, 160), where P = round(seconds / 0.02)
   - input_lengths: int32 (1,), the valid rows (<= P)
@@ -105,30 +104,31 @@ def main():
 
     wrapped = LiteRtWrapper(Wrapper(model).eval()).eval()
 
-    def make_sample(sec: float):
-        positions = max(2, int(round(sec / 0.02)))
+    positions_list = sorted({max(2, int(round(sec / 0.02))) for sec in lengths_sec})
+
+    def make_sample(positions: int):
         return {
             "input_features": torch.randn(1, positions, 160, dtype=torch.float32),
             "input_lengths": torch.tensor([positions], dtype=torch.int32),
         }
 
-    first_sec = lengths_sec[0]
+    first_pos = positions_list[0]
     edge_model = litert_torch.signature(
-        f"s{int(round(first_sec))}",
+        f"p{first_pos}",
         wrapped,
-        sample_kwargs=make_sample(first_sec),
+        sample_kwargs=make_sample(first_pos),
     )
-    for sec in lengths_sec[1:]:
+    for pos in positions_list[1:]:
         edge_model = edge_model.signature(
-            f"s{int(round(sec))}",
+            f"p{pos}",
             wrapped,
-            sample_kwargs=make_sample(sec),
+            sample_kwargs=make_sample(pos),
         )
     edge_model = edge_model.convert()
 
     out = Path(args.output)
     edge_model.export(str(out))
-    print(f"saved to {out} (lengths: {lengths_sec} s)")
+    print(f"saved to {out} (positions: {positions_list})")
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ def main():
     blank_id = find_blank_id(id2token)
 
     compiled = CompiledModel.from_file(
-        args.model, hardware_accelerator=HardwareAccelerator.CPU
+        args.model, hardware_accel=HardwareAccelerator.CPU
     )
 
     sigs = []
@@ -67,8 +67,14 @@ def main():
         padded = np.zeros((1, positions, 160), dtype=np.float32)
         padded[0, :rows] = x
 
-        in_bufs = compiled.create_input_buffers(sig_name)
-        out_bufs = compiled.create_output_buffers(sig_name)
+        in_bufs = {
+            name: compiled.create_input_buffer_by_name(sig_name, name)
+            for name in ("input_features", "input_lengths")
+        }
+        out_bufs = {
+            name: compiled.create_output_buffer_by_name(sig_name, name)
+            for name in ("log_probs", "log_probs_lengths")
+        }
         in_bufs["input_features"].write(padded)
         in_bufs["input_lengths"].write(np.array([rows], dtype=np.int32))
         compiled.run_by_name(sig_name, in_bufs, out_bufs)
