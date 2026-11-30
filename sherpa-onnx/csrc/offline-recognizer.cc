@@ -78,6 +78,12 @@ static bool ValidateOfflineRecognizerConfig(
     const OfflineRecognizerConfig &config, const Exists &exists,
     const ValidateLM &validate_lm, const ValidateHR &validate_hr,
     const ValidateModel &validate_model) {
+  if (!config.model_config.gigaam.encoder.empty() &&
+      config.decoding_method != "greedy_search") {
+    SHERPA_ONNX_LOGE("GigaAM requires --decoding-method=greedy_search");
+    return false;
+  }
+
   if (config.decoding_method == "modified_beam_search" &&
       !config.lm_config.model.empty()) {
     if (config.max_active_paths <= 0) {

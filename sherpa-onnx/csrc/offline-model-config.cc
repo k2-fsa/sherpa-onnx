@@ -31,6 +31,7 @@ void OfflineModelConfig::Register(ParseOptions *po) {
   fire_red_asr_ctc.Register(po);
   qwen3_asr.Register(po);
   w2v_bert_ctc.Register(po);
+  gigaam.Register(po);
 
   po->Register("telespeech-ctc", &telespeech_ctc,
                "Path to model.onnx for telespeech ctc");
@@ -242,6 +243,18 @@ static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
 }
 
 bool OfflineModelConfig::Validate() const {
+  if (!gigaam.encoder.empty()) {
+    if (provider != "cpu") {
+      SHERPA_ONNX_LOGE("GigaAM requires the CPU provider");
+      return false;
+    }
+    if (num_threads < 1) {
+      SHERPA_ONNX_LOGE("num_threads should be > 0. Given %d", num_threads);
+      return false;
+    }
+    return gigaam.Validate();
+  }
+
   return ValidateOfflineModelConfig(
       *this, [](const std::string &p) -> bool { return FileExists(p); },
       [](const auto &c) -> bool { return c.Validate(); });
@@ -249,6 +262,11 @@ bool OfflineModelConfig::Validate() const {
 
 template <typename Manager>
 bool OfflineModelConfig::Validate(Manager *mgr) const {
+  if (!gigaam.encoder.empty()) {
+    SHERPA_ONNX_LOGE("GigaAM requires filesystem model paths");
+    return false;
+  }
+
   return ValidateOfflineModelConfig(
       *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
       [mgr](const auto &c) -> bool { return c.Validate(mgr); });
@@ -285,6 +303,7 @@ std::string OfflineModelConfig::ToString() const {
   os << "fire_red_asr_ctc=" << fire_red_asr_ctc.ToString() << ", ";
   os << "qwen3_asr=" << qwen3_asr.ToString() << ", ";
   os << "w2v_bert_ctc=" << w2v_bert_ctc.ToString() << ", ";
+  os << "gigaam=" << gigaam.ToString() << ", ";
   os << "telespeech_ctc=\"" << telespeech_ctc << "\", ";
   os << "tokens=\"" << tokens << "\", ";
   os << "num_threads=" << num_threads << ", ";
