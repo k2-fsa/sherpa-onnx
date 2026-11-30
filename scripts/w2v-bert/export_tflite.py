@@ -35,6 +35,7 @@ Pixel 11 Tensor_G6), use Google's gated Tensor SDK (ai_edge_litert.aot):
 """
 
 import argparse
+import math
 from pathlib import Path
 
 import litert_torch
@@ -91,8 +92,8 @@ class LiteRtWrapper(torch.nn.Module):
 def main():
     args = get_args()
     lengths_sec = [float(s) for s in args.lengths.split(",") if s.strip()]
-    if not lengths_sec:
-        raise ValueError("--lengths must name at least one positive length")
+    if not lengths_sec or any(not math.isfinite(s) or s <= 0 for s in lengths_sec):
+        raise ValueError("--lengths must name positive finite lengths in seconds")
 
     processor = AutoProcessor.from_pretrained(args.model_id)
     model = AutoModelForCTC.from_pretrained(args.model_id, dtype=torch.float32)
