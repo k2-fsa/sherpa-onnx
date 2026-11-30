@@ -68,6 +68,7 @@ struct OfflineModelConfig {
 
   std::string modeling_unit = "cjkchar";
   std::string bpe_vocab;
+  std::string litert_dispatch_dir;
 
   OfflineModelConfig() = default;
   OfflineModelConfig(const OfflineTransducerModelConfig &transducer,

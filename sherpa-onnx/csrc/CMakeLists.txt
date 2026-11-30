@@ -262,6 +262,12 @@ if(SHERPA_ONNX_ENABLE_ASCEND_NPU)
   )
 endif()
 
+if(SHERPA_ONNX_ENABLE_LITERT)
+  list(APPEND sources
+    offline-w2v-bert-ctc-litert-model.cc
+  )
+endif()
+
 if(SHERPA_ONNX_ENABLE_QNN)
   list(APPEND sources
     ./qnn/offline-parakeet-ctc-model-qnn.cc
@@ -459,6 +465,10 @@ endif()
 
 if(SHERPA_ONNX_ENABLE_QNN)
   target_include_directories(sherpa-onnx-core PRIVATE ${QNN_SDK_ROOT}/include/QNN)
+endif()
+
+if(SHERPA_ONNX_ENABLE_LITERT)
+  target_link_libraries(sherpa-onnx-core litert)
 endif()
 
 if(SHERPA_ONNX_ENABLE_SPACEMIT)

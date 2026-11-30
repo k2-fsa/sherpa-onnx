@@ -1,0 +1,60 @@
+name: test-w2v-bert-ctc-litert
+
+on:
+  pull_request:
+    paths:
+      - 'cmake/litert.cmake'
+      - 'CMakeLists.txt'
+      - 'sherpa-onnx/csrc/CMakeLists.txt'
+      - 'sherpa-onnx/csrc/offline-ctc-model.cc'
+      - 'sherpa-onnx/csrc/offline-model-config.*'
+      - 'sherpa-onnx/csrc/offline-w2v-bert-ctc-litert-model.*'
+      - 'scripts/w2v-bert/**'
+      - '.github/workflows/test-w2v-bert-ctc-litert.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: test-w2v-bert-ctc-litert-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test-litert-cpu:
+    name: Build LiteRT backend and decode tiny .tflite on CPU
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install LiteRT Python wheel (for libLiteRt.so)
+        run: |
+          pip install --no-cache-dir ai-edge-litert==2.3.0
+
+      - name: Build sherpa-onnx-offline with LiteRT
+        shell: bash
+        run: |
+          LITERT_LIB=$(python3 -c 'import ai_edge_litert, pathlib; p = next(pathlib.Path(ai_edge_litert.__file__).parent.rglob("libLiteRt.so")); print(p)')
+          echo "Using libLiteRt.so: $LITERT_LIB"
+          mkdir -p build-litert
+          cd build-litert
+          cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSHERPA_ONNX_ENABLE_TTS=OFF \
+            -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF \
+            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+            -DSHERPA_ONNX_ENABLE_C_API=OFF \
+            -DSHERPA_ONNX_ENABLE_LITERT=ON \
+            -DSHERPA_ONNX_LITERT_LIBRARY="$LITERT_LIB" \
+            ..
+          make -j$(nproc) sherpa-onnx-offline
