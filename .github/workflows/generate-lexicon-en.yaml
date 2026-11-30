@@ -25,6 +25,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install piper_phonemize
+        run: |
+          pip install piper_phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html
+
       - name: Generate lexicons
         shell: bash
         run: ./scripts/piper/en/run.sh

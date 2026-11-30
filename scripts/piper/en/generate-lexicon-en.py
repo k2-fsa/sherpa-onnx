@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 # Copyright    2026  mienaiKnife
 #
-# Generate a lexicon for English Piper/VITS models and Kokoro v0.19 from
-# the Misaki English dictionaries.
+# Generate lexicons for English Piper/VITS, Kitten, Matcha, and Kokoro v0.19
+# models using Misaki's English word lists and piper_phonemize.
 #
-# Misaki (https://github.com/hexgrad/misaki) is licensed under Apache-2.0.
-# Its dictionaries use Misaki's own phoneme set. We convert it to the
-# espeak-ng IPA phonemes used by Piper and Kokoro with the official mapping
-# from https://github.com/hexgrad/misaki/blob/main/EN_PHONES.md
+# Words are gathered from all four Misaki English dictionaries (US/GB gold and
+# silver; https://github.com/hexgrad/misaki, Apache-2.0) plus any extra
+# single-word lists provided via --extra-words-from, and each word is
+# phonemized with piper_phonemize (espeak-ng) so that pronunciations match the
+# models' training frontend.
+#
+# Install dependency:
+#   pip install piper_phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html
 #
 # Usage:
 #   ./run.sh
@@ -25,44 +29,29 @@ import shutil
 import tempfile
 import urllib.request
 from pathlib import Path
+from typing import Dict, Iterable, Set
 
-# Pin the dictionary version so that the generated lexicon is reproducible.
+try:
+    from piper_phonemize import phonemize_espeak
+except Exception as ex:
+    raise RuntimeError(
+        f"{ex}\nPlease run:\n"
+        "  pip install piper_phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html"
+    ) from ex
+
+# Pin the dictionary version so that the word list is reproducible.
 MISAKI_COMMIT = "fba1236595f2d2bf21d414ba6e57d25256afada3"
 MISAKI_DATA_URL = (
     "https://raw.githubusercontent.com/hexgrad/misaki/"
     f"{MISAKI_COMMIT}/misaki/data/{{lang}}_{{kind}}.json"
 )
+MISAKI_LANGS = ("us", "gb")
+MISAKI_KINDS = ("gold", "silver")
 
-# All phonemes that can appear after converting Misaki's English phonemes
-# to espeak-ng IPA. They are also present in the English Piper tokens.txt
-# files and in the Kokoro v0.19 vocabulary.
-PIPER_EN_PHONEMES = set("abdefhijklmnopstuvwzæðŋɑɒɔəɛɜɡɪɹɾʃʊʌʒʔˈˌːθᵻ")
-
-# Static-lexicon overrides where Misaki's dictionary relies on runtime context
-# rules. For example, Misaki's en-us dictionary stores "the" as "ði" and
-# switches to "ðə" before consonants in code; in a static lexicon, "ðə" is
-# the expected default (matching en-gb and the previous lexicon-en-us.txt).
-OVERRIDES = {
-    "us": {
-        "the": "ðə",
-    },
-    "gb": {},
+ESPEAK_VOICES = {
+    "us": "en-us",
+    "gb": "en-gb-x-rp",
 }
-
-
-def to_espeak(phonemes: str) -> str:
-    """Convert Misaki phonemes to espeak-ng IPA phonemes."""
-    # https://github.com/hexgrad/misaki/blob/main/EN_PHONES.md#-misaki-to-espeak
-    phonemes = phonemes.replace("ʤ", "dʒ").replace("ʧ", "tʃ")
-    phonemes = (
-        phonemes.replace("A", "eɪ")
-        .replace("I", "aɪ")
-        .replace("Y", "ɔɪ")
-        .replace("O", "oʊ")
-        .replace("Q", "əʊ")
-        .replace("W", "aʊ")
-    )
-    return phonemes.replace("ᵊ", "ə")
 
 
 def download(url: str, filename: Path, timeout: int = 60) -> None:
@@ -90,8 +79,8 @@ def download(url: str, filename: Path, timeout: int = 60) -> None:
             tmp_path.unlink()
 
 
-def load_misaki_dictionary(lang: str, kind: str, data_dir: Path):
-    assert kind in ("gold", "silver"), kind
+def load_misaki_dictionary(lang: str, kind: str, data_dir: Path) -> dict:
+    assert kind in MISAKI_KINDS, kind
     # Cache by commit so that changing MISAKI_COMMIT cannot reuse stale data.
     filename = data_dir / MISAKI_COMMIT / f"{lang}_{kind}.json"
     download(MISAKI_DATA_URL.format(lang=lang, kind=kind), filename)
@@ -99,77 +88,47 @@ def load_misaki_dictionary(lang: str, kind: str, data_dir: Path):
         return json.load(f)
 
 
-def convert_phonemes(word: str, phonemes: str) -> str:
-    phonemes = to_espeak(phonemes)
-    unsupported = set(phonemes) - PIPER_EN_PHONEMES
-    if unsupported:
-        raise ValueError(
-            f"Unsupported phonemes {sorted(unsupported)} for {word!r}: " f"{phonemes!r}"
-        )
-    # The lexicon loader treats one space-separated phone as one token.
-    return " ".join(phonemes)
+def load_misaki_words(data_dir: Path) -> Set[str]:
+    words: Set[str] = set()
+    for lang in MISAKI_LANGS:
+        for kind in MISAKI_KINDS:
+            dictionary = load_misaki_dictionary(lang, kind, data_dir)
+            for word in dictionary:
+                key = " ".join(word.strip().split()).lower()
+                if not key or " " in key or "||" in key or key.startswith("#"):
+                    continue
+                words.add(key)
+    return words
 
 
-def generate_lexicon(lang: str, data_dir: Path):
-    assert lang in ("us", "gb"), lang
-
-    gold = load_misaki_dictionary(lang, "gold", data_dir)
-    silver = load_misaki_dictionary(lang, "silver", data_dir)
-
-    # Apply entries in ascending priority order (later writes win):
-    #   1. non-lowercase silver
-    #   2. non-lowercase gold
-    #   3. exact lowercase silver
-    #   4. exact lowercase gold
-    # This prevents uppercase acronyms in gold (e.g. "CITES") from clobbering
-    # common lowercase words in silver (e.g. "cites"), and avoids depending on
-    # JSON key ordering when multiple casings exist for the same word.
-    tiers = (
-        (silver, False),
-        (gold, False),
-        (silver, True),
-        (gold, True),
-    )
-
-    lexicon = {}
-    for dictionary, want_lowercase in tiers:
-        for word in sorted(dictionary):
-            stripped = word.strip()
-            key = " ".join(stripped.split()).lower()
-            if not key or "||" in key or key.startswith("#"):
-                continue
-            if (stripped == key) != want_lowercase:
-                continue
-
-            value = dictionary[word]
-            if isinstance(value, str):
-                phonemes = value
-            elif isinstance(value, dict):
-                # Some words have different pronunciations for different
-                # part-of-speech tags. We keep only the default one.
-                phonemes = value.get("DEFAULT")
-            else:
-                phonemes = None
-
-            if not phonemes:
-                continue
-
-            lexicon[key] = convert_phonemes(word, phonemes)
-
-    for word, phonemes in OVERRIDES[lang].items():
-        lexicon[word] = convert_phonemes(word, phonemes)
-
-    return lexicon
+def load_extra_words(filenames: Iterable[Path]) -> Set[str]:
+    """Load single-word keys from existing lexicon or word-list files."""
+    words: Set[str] = set()
+    for filename in filenames:
+        with open(filename, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if "||" in line:
+                    word = line.split("||", 1)[0]
+                else:
+                    word = line.split()[0]
+                key = " ".join(word.split()).lower()
+                if not key or " " in key or "||" in key or key.startswith("#"):
+                    continue
+                words.add(key)
+    return words
 
 
-def load_multiword_entries(filenames) -> dict:
+def load_multiword_entries(filenames: Iterable[Path]) -> Dict[str, str]:
     """Load multiword entries from existing lexicon or phrase files.
 
-    Single-word entries are deliberately not preserved: the Misaki
-    dictionaries replace them. Multiword entries carry context-dependent
-    pronunciations (for example, "I have read") that Misaki does not provide.
+    Single-word entries are not copied directly from old lexicons: they are
+    re-phonemized with piper_phonemize. Multiword entries carry context-dependent
+    pronunciations (for example, "I have read") that single-word lookup misses.
     """
-    entries = {}
+    entries: Dict[str, str] = {}
     for filename in filenames:
         count = 0
         with open(filename, encoding="utf-8") as f:
@@ -190,19 +149,48 @@ def load_multiword_entries(filenames) -> dict:
     return entries
 
 
+def phonemize_word(word: str, voice: str) -> str:
+    sentences = phonemize_espeak(word, voice)
+    phones = [p for sentence in sentences for p in sentence if not p.isspace()]
+    if word.endswith(".") and phones and phones[-1] == ".":
+        phones.pop()
+    return " ".join(phones)
+
+
+def generate_lexicon(words: Iterable[str], lang: str) -> Dict[str, str]:
+    voice = ESPEAK_VOICES[lang]
+    lexicon: Dict[str, str] = {}
+    skipped = 0
+    for word in sorted(words):
+        phones = phonemize_word(word, voice)
+        if not phones:
+            skipped += 1
+            continue
+        lexicon[word] = phones
+    if skipped:
+        print(f"Skipped {skipped} words with empty phonemization")
+    return lexicon
+
+
 def save_lexicon(
     filename: Path,
-    lexicon,
+    lexicon: Dict[str, str],
     lang: str,
+    num_extra: int = 0,
     num_preserved: int = 0,
 ) -> None:
+    voice = ESPEAK_VOICES[lang]
     with open(filename, "w", encoding="utf-8") as f:
         f.write("# Lexicon: word(s) || space-separated phones\n")
         f.write("# Generated by scripts/piper/en/generate-lexicon-en.py\n")
-        f.write("# Source: Misaki (https://github.com/hexgrad/misaki), Apache-2.0\n")
+        f.write("# Pronunciations: piper_phonemize (espeak-ng)\n")
+        f.write(f"# Voice: {voice}\n")
+        f.write("# Word list: Misaki (https://github.com/hexgrad/misaki), Apache-2.0\n")
         f.write(f"# Misaki commit: {MISAKI_COMMIT}\n")
         f.write(f"# Language: en-{lang}\n")
         f.write(f"# Entries: {len(lexicon)}\n")
+        if num_extra:
+            f.write(f"# Extra words added: {num_extra}\n")
         if num_preserved:
             f.write(f"# Preserved multiword entries: {num_preserved}\n")
         f.write("#\n")
@@ -232,6 +220,16 @@ def get_args():
         help="Output filename. Default: lexicon-en-<lang>.txt",
     )
     parser.add_argument(
+        "--extra-words-from",
+        type=Path,
+        action="append",
+        default=[],
+        help=(
+            "Lexicon or word-list file whose single-word entries are added to "
+            "the Misaki word list before phonemizing. May be specified more than once."
+        ),
+    )
+    parser.add_argument(
         "--preserve-phrases-from",
         type=Path,
         action="append",
@@ -258,7 +256,15 @@ def main():
         default_phrases = Path(__file__).resolve().parent / f"phrases-en-{lang}.txt"
         phrase_files = [default_phrases] if default_phrases.is_file() else []
 
-    lexicon = generate_lexicon(lang, args.data_dir)
+    words = load_misaki_words(args.data_dir)
+    print(f"Loaded {len(words)} unique words from Misaki")
+
+    extra_words = load_extra_words(args.extra_words_from) - words
+    if extra_words:
+        words |= extra_words
+        print(f"Added {len(extra_words)} extra words from {args.extra_words_from}")
+
+    lexicon = generate_lexicon(words, lang)
 
     num_preserved = 0
     for word, phones in load_multiword_entries(phrase_files).items():
@@ -266,7 +272,7 @@ def main():
             lexicon[word] = phones
             num_preserved += 1
 
-    save_lexicon(output, lexicon, lang, num_preserved)
+    save_lexicon(output, lexicon, lang, len(extra_words), num_preserved)
     print(f"Saved {len(lexicon)} entries to {output}")
     if num_preserved:
         print(f"Preserved {num_preserved} multiword entries")
