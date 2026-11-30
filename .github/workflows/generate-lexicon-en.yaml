@@ -27,15 +27,7 @@ jobs:
 
       - name: Generate lexicons
         shell: bash
-        run: |
-          cd scripts/piper/en
-
-          python3 ./generate-lexicon-en.py --lang us \
-            --preserve-phrases-from ./phrases-en-us.txt
-          python3 ./generate-lexicon-en.py --lang gb
-
-          ls -lh lexicon-en-*.txt
-          wc -l lexicon-en-*.txt
+        run: ./scripts/piper/en/run.sh
 
       - name: Release
         if: github.repository_owner == 'csukuangfj'

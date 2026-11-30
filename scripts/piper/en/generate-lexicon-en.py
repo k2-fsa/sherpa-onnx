@@ -10,7 +10,9 @@
 # from https://github.com/hexgrad/misaki/blob/main/EN_PHONES.md
 #
 # Usage:
-#   python3 generate-lexicon-en.py
+#   ./run.sh
+#
+# To generate a single lexicon directly:
 #   python3 generate-lexicon-en.py --lang gb
 #
 # The generated file uses the new lexicon format:
