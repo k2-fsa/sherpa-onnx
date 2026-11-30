@@ -199,7 +199,7 @@ static void AppendCoreMLProvider(
     Ort::SessionOptions *sess_opts,
     const std::unordered_map<std::string, std::string> &provider_options,
     const std::string &available_providers) {
-#if ORT_API_VERSION >= 20
+#if ORT_API_VERSION >= 21
   if (!provider_options.empty()) {
     // Remaining keys from the config file are forwarded verbatim to the
     // CoreML EP, e.g., ModelFormat, MLComputeUnits, ModelCacheDirectory. See
@@ -219,7 +219,7 @@ static void AppendCoreMLProvider(
 #else
   if (!provider_options.empty()) {
     SHERPA_ONNX_LOGE(
-        "CoreML provider options require onnxruntime >= 1.20. Current API "
+        "CoreML provider options require onnxruntime >= 1.21. Current API "
         "version: %d. Use the default CoreML options",
         static_cast<int32_t>(ORT_API_VERSION));
   }
