@@ -88,6 +88,8 @@ set(sources
   offline-transducer-modified-beam-search-decoder.cc
   offline-transducer-modified-beam-search-nemo-decoder.cc
   offline-transducer-nemo-model.cc
+  offline-w2v-bert-ctc-model-config.cc
+  offline-w2v-bert-ctc-model.cc
   offline-wenet-ctc-model-config.cc
   offline-wenet-ctc-model.cc
   offline-whisper-dtw.cc
@@ -836,6 +838,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     forced-aligner-test.cc
     lfr-test.cc
     math-test.cc
+    offline-ctc-fst-decoder-config-test.cc
     offline-recognizer-canary-impl-test.cc
     offline-recognizer-cohere-transcribe-impl-test.cc
     offline-recognizer-ctc-impl-test.cc
@@ -844,11 +847,13 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
+    offline-stream-test.cc
     offline-whisper-lang-probs-test.cc
     offline-whisper-language-candidates-test.cc
     offline-whisper-timestamp-rules-test.cc
     packed-sequence-test.cc
     pad-sequence-test.cc
+    online-ctc-fst-decoder-config-test.cc
     online-stream-test.cc
     online-recognizer-result-test.cc
     online-recognizer-transducer-impl-test.cc
@@ -866,6 +871,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   )
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
+      offline-tts-frontend-test.cc
       sentence-piece-tokenizer-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )

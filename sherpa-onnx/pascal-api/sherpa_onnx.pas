@@ -417,6 +417,11 @@ type
     function ToString: AnsiString;
   end;
 
+  TSherpaOnnxOfflineW2vBertCtcModelConfig = record
+    Model: AnsiString;
+    function ToString: AnsiString;
+  end;
+
   TSherpaOnnxOfflineQwen3ASRModelConfig = record
     ConvFrontend: AnsiString;
     Encoder: AnsiString;
@@ -544,6 +549,7 @@ type
     FireRedAsrCtc: TSherpaOnnxOfflineFireRedAsrCtcModelConfig;
     Qwen3Asr: TSherpaOnnxOfflineQwen3ASRModelConfig;
     CohereTranscribe: TSherpaOnnxOfflineCohereTranscribeModelConfig;
+    W2vBertCtc: TSherpaOnnxOfflineW2vBertCtcModelConfig;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOfflineModelConfig);
     function ToString: AnsiString;
   end;
@@ -602,6 +608,57 @@ type
     procedure SetConfig(Config: TSherpaOnnxOfflineRecognizerConfig);
     function GetResult(Stream: TSherpaOnnxOfflineStream): TSherpaOnnxOfflineRecognizerResult;
     property Config: TSherpaOnnxOfflineRecognizerConfig Read _Config;
+    property GetHandle: Pointer Read Handle;
+  end;
+
+  TSherpaOnnxAlignmentInterval = record
+    StartTime: Single;
+    EndTime: Single;
+    Text: AnsiString;
+  end;
+
+  TSherpaOnnxAlignmentTier = record
+    Name: AnsiString;
+    Intervals: array of TSherpaOnnxAlignmentInterval;
+  end;
+
+  TSherpaOnnxForcedAlignmentResult = record
+  private
+    FTextGrid: AnsiString;
+  public
+    Duration: Single;
+    Tiers: array of TSherpaOnnxAlignmentTier;
+    function ToTextGrid: AnsiString;
+    function TextGrid: AnsiString; { same as ToTextGrid }
+  end;
+
+  TSherpaOnnxForcedAlignmentOptions = record
+    Beam: Single;
+    RetryBeam: Single;
+    TransitionScale: Single;
+    SelfLoopScale: Single;
+    AcousticScale: Single;
+    { All zero: let the C API use its own defaults }
+    class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxForcedAlignmentOptions);
+  end;
+
+  TSherpaOnnxForcedAlignerConfig = record
+    ModelDir: AnsiString;
+    Lexicon: AnsiString;
+    Options: TSherpaOnnxForcedAlignmentOptions;
+    Debug: Integer;
+    class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxForcedAlignerConfig);
+  end;
+
+  TSherpaOnnxForcedAligner = class
+  private
+    Handle: Pointer;
+  public
+    constructor Create(Config: TSherpaOnnxForcedAlignerConfig);
+    destructor Destroy; override;
+    function CreateStream: TSherpaOnnxOfflineStream;
+    function Compute(Stream: TSherpaOnnxOfflineStream;
+      const Text: AnsiString): TSherpaOnnxForcedAlignmentResult;
     property GetHandle: Pointer Read Handle;
   end;
 
@@ -1045,6 +1102,9 @@ type
   SherpaOnnxOfflineFireRedAsrCtcModelConfig = record
     Model: PAnsiChar;
   end;
+  SherpaOnnxOfflineW2vBertCtcModelConfig = record
+    Model: PAnsiChar;
+  end;
   SherpaOnnxOfflineQwen3ASRModelConfig = record
     ConvFrontend: PAnsiChar;
     Encoder: PAnsiChar;
@@ -1130,6 +1190,7 @@ type
     FireRedAsrCtc: SherpaOnnxOfflineFireRedAsrCtcModelConfig;
     Qwen3Asr: SherpaOnnxOfflineQwen3ASRModelConfig;
     CohereTranscribe: SherpaOnnxOfflineCohereTranscribeModelConfig;
+    W2vBertCtc: SherpaOnnxOfflineW2vBertCtcModelConfig;
   end;
 
   SherpaOnnxOfflineCtcFstDecoderConfig = record
@@ -1411,6 +1472,48 @@ type
   end;
 
   PSherpaOnnxDenoisedAudio = ^SherpaOnnxDenoisedAudio;
+
+  SherpaOnnxForcedAlignmentOptions = record
+    Beam: cfloat;
+    RetryBeam: cfloat;
+    TransitionScale: cfloat;
+    SelfLoopScale: cfloat;
+    AcousticScale: cfloat;
+  end;
+
+  SherpaOnnxForcedAlignerConfig = record
+    ModelDir: PAnsiChar;
+    Lexicon: PAnsiChar;
+    Options: SherpaOnnxForcedAlignmentOptions;
+    Debug: cint32;
+  end;
+
+  PSherpaOnnxForcedAlignerConfig = ^SherpaOnnxForcedAlignerConfig;
+
+  SherpaOnnxForcedAlignmentInterval = record
+    StartTime: cfloat;
+    EndTime: cfloat;
+    Text: PAnsiChar;
+  end;
+
+  PSherpaOnnxForcedAlignmentInterval = ^SherpaOnnxForcedAlignmentInterval;
+
+  SherpaOnnxForcedAlignmentTier = record
+    Name: PAnsiChar;
+    NumIntervals: cint32;
+    Intervals: PSherpaOnnxForcedAlignmentInterval;
+  end;
+
+  PSherpaOnnxForcedAlignmentTier = ^SherpaOnnxForcedAlignmentTier;
+
+  SherpaOnnxForcedAlignmentResult = record
+    Duration: cfloat;
+    TextGrid: PAnsiChar;
+    NumTiers: cint32;
+    Tiers: PSherpaOnnxForcedAlignmentTier;
+  end;
+
+  PSherpaOnnxForcedAlignmentResult = ^SherpaOnnxForcedAlignmentResult;
 
 function SherpaOnnxCreateLinearResampler(SampleRateInHz: cint32;
   SampleRateOutHz: cint32;
@@ -1703,6 +1806,22 @@ function SherpaOnnxGetOfflineStreamResultAsJson(Stream: Pointer): PAnsiChar; cde
   external SherpaOnnxLibName;
 
 procedure SherpaOnnxDestroyOfflineStreamResultJson(Json: PAnsiChar); cdecl;
+  external SherpaOnnxLibName;
+
+function SherpaOnnxCreateForcedAligner(Config: PSherpaOnnxForcedAlignerConfig): Pointer; cdecl;
+  external SherpaOnnxLibName;
+
+procedure SherpaOnnxDestroyForcedAligner(Aligner: Pointer); cdecl;
+  external SherpaOnnxLibName;
+
+function SherpaOnnxForcedAlignerCreateStream(Aligner: Pointer): Pointer; cdecl;
+  external SherpaOnnxLibName;
+
+function SherpaOnnxForcedAlignerCompute(Aligner: Pointer; Stream: Pointer;
+  Text: PAnsiChar): PSherpaOnnxForcedAlignmentResult; cdecl;
+  external SherpaOnnxLibName;
+
+procedure SherpaOnnxDestroyForcedAlignmentResult(AlignmentResult: Pointer); cdecl;
   external SherpaOnnxLibName;
 
 function SherpaOnnxReadWaveWrapper(Filename: PAnsiChar): PSherpaOnnxWave; cdecl;
@@ -2093,6 +2212,12 @@ begin
     [Self.Model]);
 end;
 
+function TSherpaOnnxOfflineW2vBertCtcModelConfig.ToString: AnsiString;
+begin
+  Result := Format('TSherpaOnnxOfflineW2vBertCtcModelConfig(Model := %s)',
+    [Self.Model]);
+end;
+
 function TSherpaOnnxOfflineQwen3ASRModelConfig.ToString: AnsiString;
 begin
   Result := Format('TSherpaOnnxOfflineQwen3ASRModelConfig(' +
@@ -2250,6 +2375,7 @@ begin
      ', FireRedAsrCtc := %s' +
      ', Qwen3Asr := %s' +
      ', CohereTranscribe := %s' +
+     ', W2vBertCtc := %s' +
      ')',
     [Self.Transducer.ToString, Self.Paraformer.ToString,
      Self.NeMoCtc.ToString, Self.Whisper.ToString, Self.Tdnn.ToString,
@@ -2260,7 +2386,8 @@ begin
      Self.ZipformerCtc.ToString, Self.Canary.ToString, Self.WenetCtc.ToString,
      Self.Omnilingual.ToString, Self.MedAsr.ToString,
      Self.FunAsrNano.ToString, Self.FireRedAsrCtc.ToString,
-     Self.Qwen3Asr.ToString, Self.CohereTranscribe.ToString
+     Self.Qwen3Asr.ToString, Self.CohereTranscribe.ToString,
+     Self.W2vBertCtc.ToString
       ]);
 end;
 
@@ -2379,6 +2506,8 @@ begin
   C.ModelConfig.CohereTranscribe.Language := PAnsiChar(Config.ModelConfig.CohereTranscribe.Language);
   C.ModelConfig.CohereTranscribe.UsePunct := Ord(Config.ModelConfig.CohereTranscribe.UsePunct);
   C.ModelConfig.CohereTranscribe.UseItn := Ord(Config.ModelConfig.CohereTranscribe.UseItn);
+
+  C.ModelConfig.W2vBertCtc.Model := PAnsiChar(Config.ModelConfig.W2vBertCtc.Model);
 
   C.LMConfig.Model := PAnsiChar(Config.LMConfig.Model);
   C.LMConfig.Scale := Config.LMConfig.Scale;
@@ -2528,6 +2657,115 @@ begin
     'Timestamps := %s' +
     ')',
     [Self.Text, TokensStr, TimestampStr]);
+end;
+
+class operator TSherpaOnnxForcedAlignmentOptions.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxForcedAlignmentOptions);
+begin
+  { All zero: let the C API use its own defaults }
+  Dest.Beam := 0;
+  Dest.RetryBeam := 0;
+  Dest.TransitionScale := 0;
+  Dest.SelfLoopScale := 0;
+  Dest.AcousticScale := 0;
+end;
+
+class operator TSherpaOnnxForcedAlignerConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxForcedAlignerConfig);
+begin
+  Dest.ModelDir := '';
+  Dest.Lexicon := '';
+  Dest.Options.Beam := 0;
+  Dest.Options.RetryBeam := 0;
+  Dest.Options.TransitionScale := 0;
+  Dest.Options.SelfLoopScale := 0;
+  Dest.Options.AcousticScale := 0;
+  Dest.Debug := 0;
+end;
+
+function ConvertForcedAlignerConfig(Config: TSherpaOnnxForcedAlignerConfig): SherpaOnnxForcedAlignerConfig;
+begin
+  Result.ModelDir := PAnsiChar(Config.ModelDir);
+  Result.Lexicon := PAnsiChar(Config.Lexicon);
+  Result.Options.Beam := Config.Options.Beam;
+  Result.Options.RetryBeam := Config.Options.RetryBeam;
+  Result.Options.TransitionScale := Config.Options.TransitionScale;
+  Result.Options.SelfLoopScale := Config.Options.SelfLoopScale;
+  Result.Options.AcousticScale := Config.Options.AcousticScale;
+  Result.Debug := Config.Debug;
+end;
+
+constructor TSherpaOnnxForcedAligner.Create(Config: TSherpaOnnxForcedAlignerConfig);
+var
+  C: SherpaOnnxForcedAlignerConfig;
+begin
+  C := ConvertForcedAlignerConfig(Config);
+  Self.Handle := SherpaOnnxCreateForcedAligner(@C);
+end;
+
+destructor TSherpaOnnxForcedAligner.Destroy;
+begin
+  SherpaOnnxDestroyForcedAligner(Self.Handle);
+  Self.Handle := nil;
+end;
+
+function TSherpaOnnxForcedAligner.CreateStream: TSherpaOnnxOfflineStream;
+var
+  Stream: Pointer;
+begin
+  Stream := SherpaOnnxForcedAlignerCreateStream(Self.Handle);
+  Result := TSherpaOnnxOfflineStream.Create(Stream);
+end;
+
+function TSherpaOnnxForcedAligner.Compute(Stream: TSherpaOnnxOfflineStream;
+  const Text: AnsiString): TSherpaOnnxForcedAlignmentResult;
+var
+  R: PSherpaOnnxForcedAlignmentResult;
+  Tiers: PSherpaOnnxForcedAlignmentTier;
+  Intervals: PSherpaOnnxForcedAlignmentInterval;
+  I: Integer;
+  J: Integer;
+begin
+  Result.Duration := 0;
+  Result.FTextGrid := '';
+  SetLength(Result.Tiers, 0);
+
+  R := SherpaOnnxForcedAlignerCompute(Self.Handle, Stream.Handle,
+    PAnsiChar(Text));
+  if R = nil then
+    begin
+      Exit
+    end;
+
+  { Copy everything before the native result is destroyed }
+  Result.Duration := R^.Duration;
+  Result.FTextGrid := R^.TextGrid;
+
+  SetLength(Result.Tiers, R^.NumTiers);
+  Tiers := R^.Tiers;
+  for I := 0 to R^.NumTiers - 1 do
+    begin
+      Result.Tiers[I].Name := Tiers[I].Name;
+      SetLength(Result.Tiers[I].Intervals, Tiers[I].NumIntervals);
+
+      Intervals := Tiers[I].Intervals;
+      for J := 0 to Tiers[I].NumIntervals - 1 do
+        begin
+          Result.Tiers[I].Intervals[J].StartTime := Intervals[J].StartTime;
+          Result.Tiers[I].Intervals[J].EndTime := Intervals[J].EndTime;
+          Result.Tiers[I].Intervals[J].Text := Intervals[J].Text;
+        end;
+    end;
+
+  SherpaOnnxDestroyForcedAlignmentResult(R);
+end;
+
+function TSherpaOnnxForcedAlignmentResult.ToTextGrid: AnsiString;
+begin
+  Result := FTextGrid;
+end;
+
+function TSherpaOnnxForcedAlignmentResult.TextGrid: AnsiString;
+begin
+  Result := FTextGrid;
 end;
 
 function TSherpaOnnxSileroVadModelConfig.ToString: AnsiString;

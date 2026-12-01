@@ -368,6 +368,12 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 > embeddings for session-scoped speaker attribution. It combines local voiceprint
 > clustering with cloud streaming ASR and Agent suggestions for multi-speaker conversations.
 
+### [Off Grid AI Desktop](https://github.com/off-grid-ai/OGAD)
+
+> Private on-device AI assistant for macOS, Windows and Linux (Electron, AGPL-3.0).
+> It uses the sherpa-onnx offline CLI to transcribe speech locally with NVIDIA Parakeet models,
+> next to local LLM chat, image generation and file search. No cloud or account.
+
 ### [VocaRead](https://apps.apple.com/us/app/vocaread/id6757822401)
 
 > iOS app for reading EPUBs, PDFs, and documents aloud. It uses sherpa-onnx
@@ -409,6 +415,10 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="180"/> | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="180"/> | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="180"/> | <img src="https://raw.githubusercontent.com/CodeBySonu95/VoxSherpa-TTS/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="180"/> |
 
 </div>
+
+### [hyprvoice](https://github.com/mainliufeng/hyprvoice)
+
+> A voice-input tool for the Hyprland/Wayland desktop, written in C++ with GTK4. Press to talk or toggle recording, read the transcript in a non-focus-stealing layer-shell overlay, and paste the result into the active window. Streaming X-ASR transducers give live text, an offline transducer model refines it, and Silero VAD rejects silence. Recognition is local; an optional OpenAI-compatible endpoint handles correction, rewriting and translation.
 
 ---
 ### [BreezeApp](https://github.com/mtkresearch/BreezeApp) from [MediaTek Research](https://github.com/mtkresearch)
@@ -707,6 +717,34 @@ llama-server.
 
 - [Website](https://tomoru.acane.dev)
 - [Releases](https://github.com/ACAne0320/Tomoru/releases)
+
+### [ambivox](https://github.com/whispem/ambivox)
+
+> A self-hosted voice call app with live translation. Two people open a web page
+> on the same server, each picks a language, and each hears the other in theirs,
+> with live captions on both sides. English, French, Spanish and Italian.
+> No audio leaves the machine.
+
+It uses the C API of sherpa-onnx (`SherpaOnnxOfflineTts`) with Piper VITS voices to speak the translated text, next to whisper.cpp for recognition and [sussurro.cpp](https://github.com/whispem/sussurro.cpp) for translation.
+
+- [Releases](https://github.com/whispem/ambivox/releases)
+- Docker images for x86-64 and arm64 · MIT
+
+### [Knovum](https://github.com/madebyzan/knovum)
+
+> Local-first desktop knowledge workspace (Tauri 2 + Rust + Vue 3, MIT) where notes, PDFs and
+> recordings sit on one infinite canvas. Offline speaker diarization turns a recording into speaker
+> tracks, and transcript segments stay citable, so a quote keeps pointing at the speaker and the
+> time range it came from even after the note around it is edited.
+
+It binds the sherpa-onnx C API from Rust through generated bindings over `sherpa-onnx.h`
+(`SherpaOnnxCreateOfflineSpeakerDiarization` and the `OfflineSpeakerDiarization*` functions),
+running the pyannote 3.0 segmentation exports with 3D-Speaker embeddings: INT8 pyannote +
+ERes2Net base by default, CAM++ for the fast profile, FP32 + ERes2Net Large for precision.
+Diarization runs in a separate inference worker process, off the canvas render path, and is
+bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1-32 speaker count.
+
+- Prebuilt macOS and Windows app bundles ship the pinned library · MIT
 
 [sherpa-onnx-node]: https://www.npmjs.com/package/sherpa-onnx-node
 [silero-vad]: https://github.com/snakers4/silero-vad
