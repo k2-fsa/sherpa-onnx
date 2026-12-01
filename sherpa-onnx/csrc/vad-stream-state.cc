@@ -112,21 +112,12 @@ void VadStreamState::ProcessLocked(VadModel *model) {
     }
   }
 
-  // The model is shared among streams, so its state travels through this
-  // stream: restore it before the window and save it back afterwards.
-  // The saved state is empty before the first window, which starts from
-  // the model's fresh state, as if the stream had its own instance.
-  if (model_state_.states.empty()) {
-    model->Reset();
-  } else {
-    model->SetState(std::move(model_state_));
-  }
-
   const float *p = samples_.data() + read_pos_;
   buffer_.Push(p, window_shift);
-  bool is_speech = model->IsSpeech(p, window_size);
-
-  model_state_ = model->GetState();
+  // The model holds no state of its own: this stream's state travels
+  // through the call, and an empty state is the fresh state a new
+  // stream starts from.
+  bool is_speech = model->IsSpeech(p, window_size, &model_state_);
 
   read_pos_ += window_shift;
 
@@ -190,6 +181,12 @@ void VadStreamState::ProcessLocked(VadModel *model) {
   }
 }
 
+float VadStreamState::Compute(VadModel* model, const float* samples,
+                              int32_t n) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return model->Compute(samples, n, &model_state_);
+}
+
 void VadStreamState::Flush(VadModel* model) {
   std::lock_guard<std::mutex> lock(mutex_);
 
@@ -236,11 +233,10 @@ void VadStreamState::Flush(VadModel* model) {
   cur_segment_.samples.clear();
 }
 
-void VadStreamState::Reset(VadModel* model) {
+void VadStreamState::Reset() {
   std::lock_guard<std::mutex> lock(mutex_);
 
-  model->Reset();
-  model_state_ = model->GetState();
+  model_state_ = VadModelState{};
 
   std::queue<SpeechSegment>().swap(segments_);
 

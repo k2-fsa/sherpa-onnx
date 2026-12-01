@@ -13,9 +13,11 @@
 
 namespace sherpa_onnx {
 
-// The state a VadModel updates for each window. Save it with GetState()
-// and restore it with SetState() so one model can serve several streams
-// alternately: each stream keeps its own state between its windows.
+// The state a VadModel advances for each window. Pass it to Compute()
+// or IsSpeech() and read it back advanced: the model itself keeps no
+// state, so one model can serve several streams, each with its own
+// state. A default constructed state is the state a fresh stream
+// starts from.
 struct VadModelState {
   // Recurrent model states, e.g. h and c for silero v4. states[i] holds
   // the values of state i flattened in row major and state_shapes[i] is
@@ -75,19 +77,42 @@ class VadModel {
   static std::unique_ptr<VadModel> Create(Manager *mgr,
                                           const VadModelConfig &config);
 
-  // reset the internal model states
-  virtual void Reset() = 0;
-
   /**
+   * Compute the speech probability of one window of samples.
+   *
+   * The model itself keeps no state: `state` carries the state of
+   * the stream this window belongs to and is advanced by this window
+   * in place, so one model instance can serve any number of streams.
+   * A default constructed VadModelState is the state a fresh stream
+   * starts from.
+   *
    * @param samples Pointer to a 1-d array containing audio samples.
    *                Each sample should be normalized to the range [-1, 1].
    * @param n Number of samples. Should be equal to WindowSize()
+   * @param state The state of the stream this window belongs to. It
+   *              is advanced by this window.
+   *
+   * @return Return the speech probability of this window.
+   */
+  virtual float Compute(const float *samples, int32_t n,
+                        VadModelState *state) = 0;
+
+  /**
+   * Compute whether one window of samples counts as speech, with
+   * the model's speech/silence smoothing applied on top of
+   * Compute(). The smoothing counters are part of `state`, so this
+   * is safe across streams like Compute().
+   *
+   * @param samples Pointer to a 1-d array containing audio samples.
+   *                Each sample should be normalized to the range [-1, 1].
+   * @param n Number of samples. Should be equal to WindowSize()
+   * @param state The state of the stream this window belongs to. It
+   *              is advanced by this window.
    *
    * @return Return true if speech is detected. Return false otherwise.
    */
-  virtual bool IsSpeech(const float *samples, int32_t n) = 0;
-
-  virtual float Compute(const float *samples, int32_t n) = 0;
+  virtual bool IsSpeech(const float *samples, int32_t n,
+                        VadModelState *state) = 0;
 
   virtual int32_t WindowSize() const = 0;
 
@@ -97,14 +122,6 @@ class VadModel {
   virtual int32_t MinSpeechDurationSamples() const = 0;
   virtual void SetMinSilenceDuration(float s) = 0;
   virtual void SetThreshold(float threshold) = 0;
-
-  // Copy the current state out. The model keeps its state, so it can be
-  // used as before afterwards.
-  virtual VadModelState GetState() const = 0;
-
-  // Replace the current state. state is copied, so the caller is free to
-  // discard it afterwards.
-  virtual void SetState(VadModelState state) = 0;
 };
 
 }  // namespace sherpa_onnx

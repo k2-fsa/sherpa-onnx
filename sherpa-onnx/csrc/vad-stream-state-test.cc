@@ -17,30 +17,23 @@ namespace {
 
 // A deterministic model so the tests need no VAD model files. The k-th
 // window is speech if pattern[k] is true. The window count is part of the
-// state, so a stream that skips saving or restoring it gets windows from
-// the wrong position of the pattern.
+// state, so a stream that loses its state between windows gets windows
+// from the wrong position of the pattern.
 class FakeVadModel : public VadModel {
  public:
   explicit FakeVadModel(std::vector<bool> pattern)
-      : pattern_(std::move(pattern)) {
-    // One state tensor so the stream round-trips the state like it does
-    // with the real models.
-    state_.states.push_back({0.0f});
-    state_.state_shapes.push_back({1});
-  }
+      : pattern_(std::move(pattern)) {}
 
-  bool IsSpeech(const float* samples, int32_t n) override {
-    int32_t k = state_.current_sample;
-    state_.current_sample += 1;
+  bool IsSpeech(const float* samples, int32_t n,
+                VadModelState* state) override {
+    int32_t k = state->current_sample;
+    state->current_sample += 1;
     return pattern_[k % pattern_.size()];
   }
 
-  float Compute(const float* samples, int32_t n) override { return 0.5; }
-
-  void Reset() override {
-    state_ = {};
-    state_.states.push_back({0.0f});
-    state_.state_shapes.push_back({1});
+  float Compute(const float* samples, int32_t n,
+                VadModelState* state) override {
+    return 0.5;
   }
 
   int32_t WindowSize() const override { return window_size_; }
@@ -55,17 +48,12 @@ class FakeVadModel : public VadModel {
 
   void SetThreshold(float threshold) override { threshold_ = threshold; }
 
-  VadModelState GetState() const override { return state_; }
-
-  void SetState(VadModelState state) override { state_ = std::move(state); }
-
  private:
   std::vector<bool> pattern_;
   int32_t window_size_ = 512;
   int32_t window_shift_ = 512;
   float threshold_ = 0.5;
   float min_silence_ = 0;
-  VadModelState state_;
 };
 
 VadModelConfig TestConfig() {
@@ -149,8 +137,8 @@ TEST(VadStreamState, TwoStreamsAreIndependent) {
   EXPECT_FALSE(first.Empty());
   EXPECT_EQ(first.Front().samples.size(), 2u * 512);
 
-  // The shared model must resume from the second stream's state, not from
-  // the last window the first stream processed.
+  // The second stream must continue from its own state, not from the
+  // window the first stream last processed.
   auto samples = Window(0.02f);
   second.AcceptWaveform(16000, samples.data(), samples.size());
   second.Process(&model);
@@ -165,10 +153,10 @@ TEST(VadStreamState, TwoStreamsAreIndependent) {
   EXPECT_FALSE(first.Empty());
   EXPECT_EQ(first.Front().samples.size(), 2u * 512);
 
-  // The shared model now sits at the second stream's position. Processing
-  // the first stream again produces the right window only if its own saved
-  // state is restored into the shared model: position 3 of the pattern is
-  // speech, while the position the second stream left is not.
+  // The second stream left its state at position 1. Processing the first
+  // stream again produces the right window only if it continues from its
+  // own state: position 3 of the pattern is speech, while the position the
+  // second stream left is not.
   samples = Window(0.03f);
   first.AcceptWaveform(16000, samples.data(), samples.size());
   first.Process(&model);
@@ -206,7 +194,7 @@ TEST(VadStreamState, ResetClearsEverything) {
   state.Process(&model);
   EXPECT_TRUE(state.IsSpeechDetected());
 
-  state.Reset(&model);
+  state.Reset();
   EXPECT_TRUE(state.Empty());
   EXPECT_FALSE(state.IsSpeechDetected());
   EXPECT_FALSE(state.IsReady(&model));

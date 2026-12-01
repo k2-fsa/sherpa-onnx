@@ -19,19 +19,20 @@ class SileroVadModel : public VadModel {
 
   ~SileroVadModel() override;
 
-  // reset the internal model states
-  void Reset() override;
-
   /**
    * @param samples Pointer to a 1-d array containing audio samples.
    *                Each sample should be normalized to the range [-1, 1].
    * @param n Number of samples.
+   * @param state The state of the stream this window belongs to; the
+n   *              model keeps no state of its own.
    *
    * @return Return true if speech is detected. Return false otherwise.
    */
-  bool IsSpeech(const float *samples, int32_t n) override;
+  bool IsSpeech(const float *samples, int32_t n,
+                VadModelState *state) override;
 
-  float Compute(const float *samples, int32_t n) override;
+  float Compute(const float *samples, int32_t n,
+                VadModelState *state) override;
 
   // For silero vad V4, it is WindowShift().
   // For silero vad V5, it is WindowShift()+64 for 16kHz and
@@ -46,9 +47,6 @@ class SileroVadModel : public VadModel {
 
   void SetMinSilenceDuration(float s) override;
   void SetThreshold(float threshold) override;
-
-  VadModelState GetState() const override;
-  void SetState(VadModelState state) override;
 
  private:
   class Impl;

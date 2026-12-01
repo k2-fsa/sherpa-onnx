@@ -29,8 +29,10 @@ class VoiceActivityDetector {
   float Compute(const float *samples, int32_t n);
 
   // The VAD model is shared among the created streams, so several streams
-  // can be processed with one model in memory. The VAD states of each
-  // stream are kept inside the stream. Feed a stream with
+  // can be processed with one model in memory. The VAD state of each
+  // stream is kept inside the stream, and the samples of
+  // AcceptWaveform() above feed an internal default stream, so the two
+  // APIs never share a stream's state. Feed a stream with
   // stream->AcceptWaveform(), drive it with IsReady()/Process(), and read
   // its speech segments with the stream variants of Empty()/Front()/Pop()
   // below. Note that a detector processes either the samples of

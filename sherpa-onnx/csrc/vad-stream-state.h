@@ -35,9 +35,9 @@ struct SpeechSegment {
 //
 // A VoiceActivityDetector shares its model among the streams it creates,
 // so everything that changes as windows are processed lives here: the
-// samples waiting to be processed, the model state saved from the last
-// window, and the speech segments found so far. Each stream is processed
-// independently, so one detector can serve several audio inputs.
+// samples waiting to be processed, the model state carried between
+// windows, and the speech segments found so far. Each stream is
+// processed independently, so one detector can serve several audio inputs.
 //
 // Every method takes an internal lock, so one thread can feed a stream
 // while another processes it. The detector serializes the shared model
@@ -69,11 +69,17 @@ class VadStreamState {
   // false, do nothing.
   void Process(VadModel* model);
 
+  // The raw speech probability of one window, computed through this
+  // stream's state like Process() computes it.
+  float Compute(VadModel* model, const float* samples, int32_t n);
+
   // Process any remaining windows and save the speech segment that is
   // still open, if any.
   void Flush(VadModel* model);
 
-  void Reset(VadModel* model);
+  // Drop the buffered samples, the model state, and the segments, so
+  // the stream can be used as a fresh one.
+  void Reset();
 
   bool Empty() const {
     std::lock_guard<std::mutex> lock(mutex_);
