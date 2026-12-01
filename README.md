@@ -362,6 +362,12 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [multi-speaker-agent-demo](https://github.com/nia-teams/multi-speaker-agent-demo)
+
+> A browser audio workbench using `sherpa-onnx-node` with ERes2Net speaker
+> embeddings for session-scoped speaker attribution. It combines local voiceprint
+> clustering with cloud streaming ASR and Agent suggestions for multi-speaker conversations.
+
 ### [Off Grid AI Desktop](https://github.com/off-grid-ai/OGAD)
 
 > Private on-device AI assistant for macOS, Windows and Linux (Electron, AGPL-3.0).
