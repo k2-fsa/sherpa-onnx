@@ -1,0 +1,54 @@
+name: generate-lexicon-en
+
+on:
+  push:
+    branches:
+      - generate-lexicon-en
+  workflow_dispatch:
+
+concurrency:
+  group: generate-lexicon-en-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-lexicon-en:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: generate English lexicons
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install piper_phonemize
+        run: |
+          pip install piper_phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html
+
+      - name: Generate lexicons
+        shell: bash
+        run: ./scripts/piper/en/run.sh
+
+      - name: Release
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./scripts/piper/en/lexicon-en-*.txt
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: tts-models
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./scripts/piper/en/lexicon-en-*.txt
+          overwrite: true
+          tag: tts-models
