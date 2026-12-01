@@ -53,86 +53,112 @@ void OfflineFunASRNanoModelConfig::Register(ParseOptions *po) {
                "Hotwords (comma-separated, e.g., \"Sherpa,FunASR\")");
 }
 
-bool OfflineFunASRNanoModelConfig::Validate() const {
-  if (encoder_adaptor.empty()) {
+// 'exists' resolves a path either against the file system or against a
+// resource manager.
+template <typename Exists>
+static bool ValidateOfflineFunASRNanoModelConfig(
+    const OfflineFunASRNanoModelConfig &config, const Exists &exists) {
+  if (config.encoder_adaptor.empty()) {
     SHERPA_ONNX_LOGE("--funasr-nano-encoder-adaptor is required");
     return false;
   }
 
-  if (!FileExists(encoder_adaptor)) {
+  if (!exists(config.encoder_adaptor)) {
     SHERPA_ONNX_LOGE("--funasr-nano-encoder-adaptor: '%s' does not exist",
-                     encoder_adaptor.c_str());
+                     config.encoder_adaptor.c_str());
     return false;
   }
 
-  if (llm.empty()) {
+  if (config.llm.empty()) {
     SHERPA_ONNX_LOGE("--funasr-nano-llm is required");
     return false;
   }
 
-  if (!FileExists(llm)) {
-    SHERPA_ONNX_LOGE("--funasr-nano-llm: '%s' does not exist", llm.c_str());
+  if (!exists(config.llm)) {
+    SHERPA_ONNX_LOGE("--funasr-nano-llm: '%s' does not exist",
+                     config.llm.c_str());
     return false;
   }
 
-  if (tokenizer.empty()) {
+  if (config.tokenizer.empty()) {
     SHERPA_ONNX_LOGE("--funasr-nano-tokenizer is required");
     return false;
   }
 
-  if (!FileExists(tokenizer + "/vocab.json")) {
+  if (!exists(config.tokenizer + "/vocab.json")) {
     SHERPA_ONNX_LOGE(
         "'%s/vocab.json' does not exist. Please check --funasr-nano-tokenizer",
-        tokenizer.c_str());
+        config.tokenizer.c_str());
     return false;
   }
 
-  if (!FileExists(tokenizer + "/merges.txt")) {
+  if (!exists(config.tokenizer + "/merges.txt")) {
     SHERPA_ONNX_LOGE(
         "'%s/merges.txt' does not exist. Please check --funasr-nano-tokenizer",
-        tokenizer.c_str());
+        config.tokenizer.c_str());
     return false;
   }
 
-  if (!FileExists(tokenizer + "/tokenizer.json")) {
+  if (!exists(config.tokenizer + "/tokenizer.json")) {
     SHERPA_ONNX_LOGE(
         "'%s/tokenizer.json' does not exist. Please check "
         "--funasr-nano-tokenizer",
-        tokenizer.c_str());
+        config.tokenizer.c_str());
     return false;
   }
 
-  if (embedding.empty()) {
+  if (config.embedding.empty()) {
     SHERPA_ONNX_LOGE("--funasr-nano-embedding is required");
     return false;
   }
 
-  if (!FileExists(embedding)) {
+  if (!exists(config.embedding)) {
     SHERPA_ONNX_LOGE("--funasr-nano-embedding: '%s' does not exist",
-                     embedding.c_str());
+                     config.embedding.c_str());
     return false;
   }
 
-  if (max_new_tokens <= 0) {
+  if (config.max_new_tokens <= 0) {
     SHERPA_ONNX_LOGE("--funasr-nano-max-new-tokens should be > 0. Given: %d",
-                     max_new_tokens);
+                     config.max_new_tokens);
     return false;
   }
 
-  if (temperature < 0.0f) {
+  if (config.temperature < 0.0f) {
     SHERPA_ONNX_LOGE("--funasr-nano-temperature should be >= 0.0. Given: %f",
-                     temperature);
+                     config.temperature);
     return false;
   }
 
-  if (top_p < 0.0f || top_p > 1.0f) {
+  if (config.top_p < 0.0f || config.top_p > 1.0f) {
     SHERPA_ONNX_LOGE("--funasr-nano-top-p should be in [0.0, 1.0]. Given: %f",
-                     top_p);
+                     config.top_p);
     return false;
   }
 
   return true;
 }
+
+bool OfflineFunASRNanoModelConfig::Validate() const {
+  return ValidateOfflineFunASRNanoModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); });
+}
+
+template <typename Manager>
+bool OfflineFunASRNanoModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineFunASRNanoModelConfig(
+      *this,
+      [mgr](const std::string &p) -> bool { return FileExists(mgr, p); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineFunASRNanoModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineFunASRNanoModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineFunASRNanoModelConfig::ToString() const {
   std::ostringstream os;

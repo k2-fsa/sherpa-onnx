@@ -25,6 +25,7 @@
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/math.h"
+#include "sherpa-onnx/csrc/offline-whisper-lang-probs.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
@@ -84,9 +85,12 @@ class OfflineWhisperModelAscend::Impl {
     PostInit();
   }
 
-  OfflineWhisperDecoderResult Run(std::vector<float> features) {
+  OfflineWhisperDecoderResult Run(std::vector<float> features,
+                                  const OfflineWhisperDecodeParams &params) {
     // TODO(fangjun): Support multi clients
     std::lock_guard<std::mutex> lock(mutex_);
+
+    const std::string &language = params.language;
 
     aclError ret_set_ctx = aclrtSetCurrentContext(*context_);
     SHERPA_ONNX_ASCEND_CHECK(ret_set_ctx, "Failed to call aclrtSetCurrentContext");
@@ -137,14 +141,13 @@ class OfflineWhisperModelAscend::Impl {
         SHERPA_ONNX_EXIT(-1);
       }
 
-      if (!config_.whisper.language.empty()) {
-        int32_t lang_id = GetWhisperLanguageTokenId(config_.whisper.language);
+      if (!language.empty()) {
+        int32_t lang_id = GetWhisperLanguageTokenId(language);
         if (lang_id < 0) {
-          SHERPA_ONNX_LOGE("Unsupported language: '%s'",
-                           config_.whisper.language.c_str());
+          SHERPA_ONNX_LOGE("Unsupported language: '%s'", language.c_str());
           SHERPA_ONNX_EXIT(-1);
         }
-        r.lang = config_.whisper.language;
+        r.lang = language;
 
         sot_sequence[1] = lang_id;
       } else {
@@ -177,6 +180,14 @@ class OfflineWhisperModelAscend::Impl {
     for (int32_t i = 0; i < sot_sequence.size(); ++i) {
       token = sot_sequence[i];
       token = RunDecoder();
+
+      // The logits after sot are the language distribution.
+      if (i == 0 && IsMultilingual(model_type_)) {
+        ComputeWhisperLangProbs(logits_cpu_.data(),
+                                GetAllWhisperLanguageTokenIds(),
+                                GetWhisperId2Lang(), &r.lang_probs);
+      }
+
       p_mask[offset] = 0;
 
       offset += 1;
@@ -200,6 +211,8 @@ class OfflineWhisperModelAscend::Impl {
   }
 
   int32_t FeatureDim() const { return feat_dim_; }
+
+  bool IsMultiLingual() const { return IsMultilingual(model_type_); }
 
  private:
   void RunEncoder(std::vector<float> features) {
@@ -677,12 +690,17 @@ OfflineWhisperModelAscend::OfflineWhisperModelAscend(
 OfflineWhisperModelAscend::~OfflineWhisperModelAscend() = default;
 
 OfflineWhisperDecoderResult OfflineWhisperModelAscend::Run(
-    std::vector<float> features) const {
-  return impl_->Run(std::move(features));
+    std::vector<float> features,
+    const OfflineWhisperDecodeParams &params) const {
+  return impl_->Run(std::move(features), params);
 }
 
 int32_t OfflineWhisperModelAscend::FeatureDim() const {
   return impl_->FeatureDim();
+}
+
+bool OfflineWhisperModelAscend::IsMultiLingual() const {
+  return impl_->IsMultiLingual();
 }
 
 #if __ANDROID_API__ >= 9
