@@ -3,8 +3,8 @@ include_guard(GLOBAL)
 function(download_kaldi_hmm_gmm)
   include(FetchContent)
 
-  set(kaldi_hmm_gmm_URL  "https://github.com/csukuangfj/kaldi-hmm-gmm/archive/refs/tags/v1.3.6.tar.gz")
-  set(kaldi_hmm_gmm_HASH "SHA256=87a16c11bf413b5b4717cf9371a8d466db7a8d63abe2d668f09307352f1e3e42")
+  set(kaldi_hmm_gmm_URL  "https://github.com/csukuangfj/kaldi-hmm-gmm/archive/refs/tags/v1.4.0.tar.gz")
+  set(kaldi_hmm_gmm_HASH "SHA256=8bf0e2e13fe9f2a8d24ac6cc8ec74baba2e7d97dbe75da6b2733b0733b02d59b")
 
   set(KHG_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
   set(KHG_BUILD_PYTHON OFF CACHE BOOL "" FORCE)
@@ -13,11 +13,11 @@ function(download_kaldi_hmm_gmm)
   # If you don't have access to the Internet,
   # please pre-download kaldi-hmm-gmm
   set(possible_file_locations
-    $ENV{HOME}/Downloads/kaldi-hmm-gmm-1.3.6.tar.gz
-    ${CMAKE_SOURCE_DIR}/kaldi-hmm-gmm-1.3.6.tar.gz
-    ${CMAKE_BINARY_DIR}/kaldi-hmm-gmm-1.3.6.tar.gz
-    /tmp/kaldi-hmm-gmm-1.3.6.tar.gz
-    /star-fj/fangjun/download/github/kaldi-hmm-gmm-1.3.6.tar.gz
+    $ENV{HOME}/Downloads/kaldi-hmm-gmm-1.4.0.tar.gz
+    ${CMAKE_SOURCE_DIR}/kaldi-hmm-gmm-1.4.0.tar.gz
+    ${CMAKE_BINARY_DIR}/kaldi-hmm-gmm-1.4.0.tar.gz
+    /tmp/kaldi-hmm-gmm-1.4.0.tar.gz
+    /star-fj/fangjun/download/github/kaldi-hmm-gmm-1.4.0.tar.gz
   )
 
   foreach(f IN LISTS possible_file_locations)
