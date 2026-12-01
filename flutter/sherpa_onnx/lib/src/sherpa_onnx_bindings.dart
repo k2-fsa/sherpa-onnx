@@ -422,6 +422,10 @@ final class SherpaOnnxOfflineFireRedAsrCtcModelConfig extends Struct {
   external Pointer<Utf8> model;
 }
 
+final class SherpaOnnxOfflineW2vBertCtcModelConfig extends Struct {
+  external Pointer<Utf8> model;
+}
+
 final class SherpaOnnxOfflineFunAsrNanoModelConfig extends Struct {
   external Pointer<Utf8> encoderAdaptor;
   external Pointer<Utf8> llm;
@@ -579,6 +583,7 @@ final class SherpaOnnxOfflineModelConfig extends Struct {
   external SherpaOnnxOfflineFireRedAsrCtcModelConfig fireRedAsrCtc;
   external SherpaOnnxOfflineQwen3AsrModelConfig qwen3Asr;
   external SherpaOnnxOfflineCohereTranscribeModelConfig cohereTranscribe;
+  external SherpaOnnxOfflineW2vBertCtcModelConfig w2vBertCtc;
 }
 
 final class SherpaOnnxOfflineRecognizerConfig extends Struct {
@@ -1212,6 +1217,37 @@ typedef SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg =
         >
       >,
     );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStreamNative =
+    Pointer<SherpaOnnxOfflineStream> Function(
+      Pointer<SherpaOnnxOfflineSpeakerDiarization>,
+    );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream =
+    SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStreamNative;
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStreamNative =
+    Pointer<SherpaOnnxOfflineSpeakerDiarizationResult> Function(
+      Pointer<SherpaOnnxOfflineSpeakerDiarization>,
+      Pointer<SherpaOnnxOfflineStream>,
+    );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStream =
+    SherpaOnnxOfflineSpeakerDiarizationProcessStreamNative;
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArgNative =
+    Pointer<SherpaOnnxOfflineSpeakerDiarizationResult> Function(
+      Pointer<SherpaOnnxOfflineSpeakerDiarization>,
+      Pointer<SherpaOnnxOfflineStream>,
+      Pointer<
+        NativeFunction<
+          SherpaOnnxOfflineSpeakerDiarizationProgressCallbackNoArgNative
+        >
+      >,
+    );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg =
+    SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArgNative;
 
 typedef SherpaOnnxOfflineSpeakerDiarizationDestroyResultNative =
     Void Function(Pointer<SherpaOnnxOfflineSpeakerDiarizationResult>);
@@ -2100,6 +2136,12 @@ class SherpaOnnxBindings {
   sherpaOnnxOfflineSpeakerDiarizationDestroyResult;
   static SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg?
   sherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg;
+  static SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream?
+  sherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream;
+  static SherpaOnnxOfflineSpeakerDiarizationProcessStream?
+  sherpaOnnxOfflineSpeakerDiarizationProcessStream;
+  static SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg?
+  sherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg;
 
   static SherpaOnnxCreateForcedAligner? sherpaOnnxCreateForcedAligner;
 
@@ -2486,6 +2528,31 @@ class SherpaOnnxBindings {
                 SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArgNative
               >
             >('SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg')
+            .asFunction();
+
+    sherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream ??= dynamicLibrary
+        .lookup<
+          NativeFunction<
+            SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStreamNative
+          >
+        >('SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream')
+        .asFunction();
+
+    sherpaOnnxOfflineSpeakerDiarizationProcessStream ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxOfflineSpeakerDiarizationProcessStreamNative>
+        >('SherpaOnnxOfflineSpeakerDiarizationProcessStream')
+        .asFunction();
+
+    sherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg ??=
+        dynamicLibrary
+            .lookup<
+              NativeFunction<
+                SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArgNative
+              >
+            >(
+              'SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg',
+            )
             .asFunction();
 
     sherpaOnnxOfflineSpeakerDiarizationDestroyResult ??= dynamicLibrary

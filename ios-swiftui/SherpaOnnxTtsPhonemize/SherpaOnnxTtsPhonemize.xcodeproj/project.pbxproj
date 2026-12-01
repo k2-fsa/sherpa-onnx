@@ -360,7 +360,7 @@
 			repositoryURL = "https://github.com/k2-fsa/sherpa-onnx";
 			requirement = {
 				kind = exactVersion;
-				version = 2.0.2;
+				version = 2.0.3;
 			};
 		};
 		C9A4C6A0302B3BD60004DECB /* XCRemoteSwiftPackageReference "piper-phonemize" */ = {
@@ -368,7 +368,7 @@
 			repositoryURL = "https://github.com/csukuangfj/piper-phonemize";
 			requirement = {
 				kind = exactVersion;
-				version = 1.5.9;
+				version = 1.6.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
