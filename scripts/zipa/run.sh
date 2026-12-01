@@ -21,7 +21,8 @@ de.wav
 
 for w in ${waves[@]}; do
   if [ ! -f ./$w ]; then
-    curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$w
+    curl -fSL --output ./$w.tmp https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$w
+    mv ./$w.tmp ./$w
   fi
 done
 
