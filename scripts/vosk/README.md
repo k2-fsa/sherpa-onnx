@@ -249,7 +249,7 @@ artifact):
 ```
 ./onnx-model-cn/
 ├── am/
-│   ├── final.onnx            # float32 AM (opset 17, dynamic batch+time;
+│   ├── final.onnx            # float32 AM (opset 13, dynamic batch+time;
 │   │                         #   single file, metadata embedded)
 │   ├── final.int8.onnx       # quantized AM (QInt8 weights, per-channel;
 │   │                         #   the input affine stays float32)
@@ -273,11 +273,11 @@ in `log.md` (markdown); the stdout summary:
 ```
 date: 2026-11-25 15:56
 source: vosk-model-small-cn-0.22  <-  torch-model-cn/am/am.pt
-toolchain: torch 2.15.0, opset 17
+toolchain: torch 2.15.0, opset 13
 model: input_dim=40 ivector_dim=40 num_pdfs=2112
 subsampling: frame_subsampling_factor=3 left/right=26/14
 
-wrote final.onnx: opset 17, dynamic batch+time
+wrote final.onnx: opset 13, dynamic batch+time
 
 decimation analysis (output rows 0::3)
 

@@ -51,6 +51,10 @@ import json
 import sys
 import unicodedata
 
+# Windows consoles default to a legacy encoding that cannot print the
+# Chinese transcripts
+sys.stdout.reconfigure(encoding="utf-8")
+
 
 def normalize(t):
     t = unicodedata.normalize("NFC", t).casefold()
@@ -97,6 +101,7 @@ run_case() {
     sherpa-onnx-offline \
       --kaldi-model-dir="$dir" \
       "$wav" > out.json 2> log.txt || { cat log.txt; exit 1; }
+    cat log.txt
 
     cat out.json
     ls -lh out.json
