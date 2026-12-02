@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/parse-options.h"
 
 namespace sherpa_onnx {
@@ -80,6 +81,22 @@ struct KaldiModelConfig {
 
   void Register(ParseOptions *po);
   bool Validate() const;
+
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.  A kaldi model cannot be loaded through a resource
+  // manager (its files are read from a directory on the file system), so
+  // this always rejects.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const {
+    SHERPA_ONNX_LOGE(
+        "Kaldi models are read from a directory on the file system and "
+        "cannot be loaded through an asset manager. Please copy the model "
+        "directory to the file system and pass its path without an asset "
+        "manager.");
+    return false;
+  }
+
   std::string ToString() const;
 };
 

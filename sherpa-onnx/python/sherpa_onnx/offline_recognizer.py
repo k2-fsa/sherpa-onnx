@@ -1075,7 +1075,8 @@ class OfflineRecognizer(object):
             model.
           ctc_max_active:
             Used only when ctc_graph is not empty. It specifies the maximum
-            number of active tokens during CTC+FST decoding. 0 means 3000.
+            number of active tokens during CTC+FST decoding. It must be
+            greater than 20.
         """
         self = cls.__new__(cls)
         model_config = OfflineModelConfig(

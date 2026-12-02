@@ -66,7 +66,13 @@ void OfflineModelConfig::Register(ParseOptions *po) {
                "and the modeling unit is bpe, bbpe, or cjkchar+bpe");
 }
 
-bool OfflineModelConfig::Validate() const {
+// 'exists' resolves a path either against the file system or against a
+// resource manager. 'validate' checks the selected model config the same
+// way.
+template <typename Exists, typename ValidateModel>
+static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
+                                       const Exists &exists,
+                                       const ValidateModel &validate) {
   // For RK NPU, we reinterpret num_threads:
   //
   // For RK3588 only
@@ -76,26 +82,29 @@ bool OfflineModelConfig::Validate() const {
   // num_threads == -2 -> Use NPU core 2
   // num_threads == -3 -> Use NPU core 0 and core 1
   // num_threads == -4 -> Use NPU core 0, core 1, and core 2
-  if (provider != "rknn") {
-    if (num_threads < 1) {
-      SHERPA_ONNX_LOGE("num_threads should be > 0. Given %d", num_threads);
+  if (config.provider != "rknn") {
+    if (config.num_threads < 1) {
+      SHERPA_ONNX_LOGE("num_threads should be > 0. Given %d",
+                       config.num_threads);
       return false;
     }
-    if (!sense_voice.model.empty() && (EndsWith(sense_voice.model, ".rknn"))) {
+    if (!config.sense_voice.model.empty() &&
+        (EndsWith(config.sense_voice.model, ".rknn"))) {
       SHERPA_ONNX_LOGE(
           "--provider is %s, which is not rknn, but you pass a rknn model "
           "filename. model: '%s'",
-          provider.c_str(), sense_voice.model.c_str());
+          config.provider.c_str(), config.sense_voice.model.c_str());
       return false;
     }
   }
 
-  if (provider == "rknn") {
-    if (!sense_voice.model.empty() && (EndsWith(sense_voice.model, ".onnx"))) {
+  if (config.provider == "rknn") {
+    if (!config.sense_voice.model.empty() &&
+        (EndsWith(config.sense_voice.model, ".onnx"))) {
       SHERPA_ONNX_LOGE(
           "--provider is rknn, but you pass an onnx model "
           "filename. model: '%s'",
-          sense_voice.model.c_str());
+          config.sense_voice.model.c_str());
       return false;
     }
   }
@@ -104,140 +113,162 @@ bool OfflineModelConfig::Validate() const {
   // loaded from directory).  Kaldi models embed their vocabulary in the
   // decoding graph (FST output symbols), so tokens.txt is not required
   // either.  Check tokens only for the other model types.
-  if (funasr_nano.encoder_adaptor.empty() && qwen3_asr.conv_frontend.empty() &&
-      kaldi.model_dir.empty()) {
-    if (!FileExists(tokens)) {
-      SHERPA_ONNX_LOGE("tokens: '%s' does not exist", tokens.c_str());
+  if (config.funasr_nano.encoder_adaptor.empty() &&
+      config.qwen3_asr.conv_frontend.empty() &&
+      config.kaldi.model_dir.empty()) {
+    if (!exists(config.tokens)) {
+      SHERPA_ONNX_LOGE("tokens: '%s' does not exist", config.tokens.c_str());
       return false;
     }
   }
 
-  if (!modeling_unit.empty() &&
-      (modeling_unit == "bpe" || modeling_unit == "cjkchar+bpe" ||
-       modeling_unit == "bbpe")) {
-    if (!FileExists(bpe_vocab)) {
-      SHERPA_ONNX_LOGE("bpe_vocab: '%s' does not exist", bpe_vocab.c_str());
+  if (!config.modeling_unit.empty() &&
+      (config.modeling_unit == "bpe" || config.modeling_unit == "cjkchar+bpe" ||
+       config.modeling_unit == "bbpe")) {
+    if (!exists(config.bpe_vocab)) {
+      SHERPA_ONNX_LOGE("bpe_vocab: '%s' does not exist",
+                       config.bpe_vocab.c_str());
       return false;
     }
   }
 
-  if (!kaldi.model_dir.empty()) {
-    return kaldi.Validate();
+  if (!config.kaldi.model_dir.empty()) {
+    return validate(config.kaldi);
   }
 
-  if (!paraformer.model.empty()) {
-    return paraformer.Validate();
+  if (!config.paraformer.model.empty()) {
+    return validate(config.paraformer);
   }
 
-  if (!nemo_ctc.model.empty()) {
-    return nemo_ctc.Validate();
+  if (!config.nemo_ctc.model.empty()) {
+    return validate(config.nemo_ctc);
   }
 
-  if (!whisper.encoder.empty()) {
-    return whisper.Validate();
+  if (!config.whisper.encoder.empty()) {
+    return validate(config.whisper);
   }
 
-  if (!fire_red_asr.encoder.empty()) {
-    return fire_red_asr.Validate();
+  if (!config.fire_red_asr.encoder.empty()) {
+    return validate(config.fire_red_asr);
   }
 
-  if (!tdnn.model.empty()) {
-    return tdnn.Validate();
+  if (!config.tdnn.model.empty()) {
+    return validate(config.tdnn);
   }
 
-  if (!zipformer_ctc.model.empty()) {
-    return zipformer_ctc.Validate();
+  if (!config.zipformer_ctc.model.empty()) {
+    return validate(config.zipformer_ctc);
   }
 
-  if (!wenet_ctc.model.empty()) {
-    return wenet_ctc.Validate();
+  if (!config.wenet_ctc.model.empty()) {
+    return validate(config.wenet_ctc);
   }
 
-  if (!sense_voice.model.empty() ||
-      !sense_voice.qnn_config.context_binary.empty()) {
-    return sense_voice.Validate();
+  if (!config.sense_voice.model.empty() ||
+      !config.sense_voice.qnn_config.context_binary.empty()) {
+    return validate(config.sense_voice);
   }
 
-  if (!moonshine.encoder.empty() ||
-      !moonshine.decoder.empty() ||
-      !moonshine.qnn_config.context_binary.empty()) {
-    return moonshine.Validate();
+  if (!config.moonshine.encoder.empty() || !config.moonshine.decoder.empty() ||
+      !config.moonshine.qnn_config.context_binary.empty()) {
+    return validate(config.moonshine);
   }
 
-  if (!dolphin.model.empty()) {
-    return dolphin.Validate();
+  if (!config.dolphin.model.empty()) {
+    return validate(config.dolphin);
   }
 
-  if (!canary.encoder.empty()) {
-    return canary.Validate();
+  if (!config.canary.encoder.empty()) {
+    return validate(config.canary);
   }
 
-  if (!cohere_transcribe.encoder.empty()) {
-    return cohere_transcribe.Validate();
+  if (!config.cohere_transcribe.encoder.empty()) {
+    return validate(config.cohere_transcribe);
   }
 
-  if (!omnilingual.model.empty()) {
-    return omnilingual.Validate();
+  if (!config.omnilingual.model.empty()) {
+    return validate(config.omnilingual);
   }
 
-  if (!funasr_nano.encoder_adaptor.empty()) {
-    return funasr_nano.Validate();
+  if (!config.funasr_nano.encoder_adaptor.empty()) {
+    return validate(config.funasr_nano);
   }
 
-  if (!medasr.model.empty()) {
-    return medasr.Validate();
+  if (!config.medasr.model.empty()) {
+    return validate(config.medasr);
   }
 
-  if (!fire_red_asr_ctc.model.empty()) {
-    return fire_red_asr_ctc.Validate();
+  if (!config.fire_red_asr_ctc.model.empty()) {
+    return validate(config.fire_red_asr_ctc);
   }
 
-  if (!qwen3_asr.conv_frontend.empty()) {
-    return qwen3_asr.Validate();
+  if (!config.qwen3_asr.conv_frontend.empty()) {
+    return validate(config.qwen3_asr);
   }
 
-  if (!w2v_bert_ctc.model.empty()) {
-    return w2v_bert_ctc.Validate();
+  if (!config.w2v_bert_ctc.model.empty()) {
+    return validate(config.w2v_bert_ctc);
   }
 
-  if (!telespeech_ctc.empty() && !FileExists(telespeech_ctc)) {
+  if (!config.telespeech_ctc.empty() && !exists(config.telespeech_ctc)) {
     SHERPA_ONNX_LOGE("telespeech_ctc: '%s' does not exist",
-                     telespeech_ctc.c_str());
+                     config.telespeech_ctc.c_str());
     return false;
   }
 
-  if (IsQnnTransducerArtifact(transducer) && provider != "qnn") {
+  if (IsQnnTransducerArtifact(config.transducer) && config.provider != "qnn") {
     SHERPA_ONNX_LOGE(
         "Offline transducer QNN artifacts require --provider=qnn. "
         "Given provider: '%s'",
-        provider.c_str());
+        config.provider.c_str());
     return false;
   }
 
-  if (provider == "qnn" &&
-      (!transducer.encoder_filename.empty() ||
-       !transducer.decoder_filename.empty() ||
-       !transducer.joiner_filename.empty()) &&
-      !IsQnnTransducerArtifact(transducer)) {
+  if (config.provider == "qnn" &&
+      (!config.transducer.encoder_filename.empty() ||
+       !config.transducer.decoder_filename.empty() ||
+       !config.transducer.joiner_filename.empty()) &&
+      !IsQnnTransducerArtifact(config.transducer)) {
     SHERPA_ONNX_LOGE(
         "--provider=qnn requires QNN offline transducer artifacts (*.so or "
         "--transducer.qnn-context-binary). Given encoder: '%s', decoder: '%s', "
         "joiner: '%s'",
-        transducer.encoder_filename.c_str(),
-        transducer.decoder_filename.c_str(),
-        transducer.joiner_filename.c_str());
+        config.transducer.encoder_filename.c_str(),
+        config.transducer.decoder_filename.c_str(),
+        config.transducer.joiner_filename.c_str());
     return false;
   }
 
-  if (!transducer.encoder_filename.empty() ||
-      !transducer.decoder_filename.empty() ||
-      !transducer.joiner_filename.empty() ||
-      !transducer.qnn_config.context_binary.empty()) {
-    return transducer.Validate();
+  if (!config.transducer.encoder_filename.empty() ||
+      !config.transducer.decoder_filename.empty() ||
+      !config.transducer.joiner_filename.empty() ||
+      !config.transducer.qnn_config.context_binary.empty()) {
+    return validate(config.transducer);
   }
 
   return true;
 }
+
+bool OfflineModelConfig::Validate() const {
+  return ValidateOfflineModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); },
+      [](const auto &c) -> bool { return c.Validate(); });
+}
+
+template <typename Manager>
+bool OfflineModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineModelConfig(
+      *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
+      [mgr](const auto &c) -> bool { return c.Validate(mgr); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineModelConfig::Validate(NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineModelConfig::ToString() const {
   std::ostringstream os;

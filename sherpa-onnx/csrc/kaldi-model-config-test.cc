@@ -132,6 +132,15 @@ TEST_F(KaldiModelConfigTest, LgraphModel) {
   EXPECT_TRUE(config.Validate());
 }
 
+TEST_F(KaldiModelConfigTest, ValidateRejectsResourceManager) {
+  TouchHclgModel();
+  KaldiModelConfig config(dir_);
+
+  struct FakeResourceManager {};
+  FakeResourceManager mgr;
+  EXPECT_FALSE(config.Validate(&mgr));
+}
+
 TEST(KaldiModelConfig, ToString) {
   KaldiModelConfig config("/path/to/model");
   auto s = config.ToString();
