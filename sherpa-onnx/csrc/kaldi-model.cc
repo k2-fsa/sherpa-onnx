@@ -158,7 +158,9 @@ FeatureExtractorConfig ParseMfccConf(const std::string &path) {
     if (key == "use-energy") {
       feat.use_energy = ParseBool(value);
     } else if (key == "sample-frequency") {
-      feat.sampling_rate = ToIntOrDefault(value, feat.sampling_rate);
+      // kaldi's --sample-frequency is a float option ("8000.0" is valid)
+      feat.sampling_rate =
+          static_cast<int32_t>(ToFloatOrDefault(value, feat.sampling_rate));
     } else if (key == "num-mel-bins") {
       feat.feature_dim = ToIntOrDefault(value, feat.feature_dim);
     } else if (key == "num-ceps") {
