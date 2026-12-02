@@ -18,6 +18,7 @@ void OfflineModelConfig::Register(ParseOptions *po) {
   whisper.Register(po);
   fire_red_asr.Register(po);
   tdnn.Register(po);
+  kaldi.Register(po);
   zipformer_ctc.Register(po);
   wenet_ctc.Register(po);
   sense_voice.Register(po);
@@ -109,9 +110,12 @@ static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
   }
 
   // For FunASR-nano and Qwen3-ASR, tokens file is not required (tokenizer is
-  // loaded from directory). Check tokens only for other model types.
+  // loaded from directory).  Kaldi models embed their vocabulary in the
+  // decoding graph (FST output symbols), so tokens.txt is not required
+  // either.  Check tokens only for the other model types.
   if (config.funasr_nano.encoder_adaptor.empty() &&
-      config.qwen3_asr.conv_frontend.empty()) {
+      config.qwen3_asr.conv_frontend.empty() &&
+      config.kaldi.model_dir.empty()) {
     if (!exists(config.tokens)) {
       SHERPA_ONNX_LOGE("tokens: '%s' does not exist", config.tokens.c_str());
       return false;
@@ -126,6 +130,10 @@ static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
                        config.bpe_vocab.c_str());
       return false;
     }
+  }
+
+  if (!config.kaldi.model_dir.empty()) {
+    return validate(config.kaldi);
   }
 
   if (!config.paraformer.model.empty()) {
@@ -285,6 +293,7 @@ std::string OfflineModelConfig::ToString() const {
   os << "fire_red_asr_ctc=" << fire_red_asr_ctc.ToString() << ", ";
   os << "qwen3_asr=" << qwen3_asr.ToString() << ", ";
   os << "w2v_bert_ctc=" << w2v_bert_ctc.ToString() << ", ";
+  os << "kaldi=" << kaldi.ToString() << ", ";
   os << "telespeech_ctc=\"" << telespeech_ctc << "\", ";
   os << "tokens=\"" << tokens << "\", ";
   os << "num_threads=" << num_threads << ", ";

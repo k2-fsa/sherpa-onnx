@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "sherpa-onnx/csrc/offline-model-config.h"
+#include "sherpa-onnx/python/csrc/kaldi-model-config.h"
 #include "sherpa-onnx/python/csrc/offline-canary-model-config.h"
 #include "sherpa-onnx/python/csrc/offline-cohere-transcribe-model-config.h"
 #include "sherpa-onnx/python/csrc/offline-dolphin-model-config.h"
@@ -76,6 +77,8 @@ Args:
     Config for a Qwen3 ASR model.
   w2v_bert_ctc:
     Config for a w2v-BERT 2.0 CTC model.
+  kaldi:
+    Config for an exported kaldi nnet3 model.
   telespeech_ctc:
     Path to the TeleSpeech CTC ONNX model file.
   tokens:
@@ -116,6 +119,7 @@ void PybindOfflineModelConfig(py::module *m) {
   PybindOfflineFireRedAsrCtcModelConfig(m);
   PybindOfflineQwen3ASRModelConfig(m);
   PybindOfflineW2vBertCtcModelConfig(m);
+  PybindKaldiModelConfig(m);
 
   using PyClass = OfflineModelConfig;
   py::class_<PyClass>(*m, "OfflineModelConfig")
@@ -138,6 +142,7 @@ void PybindOfflineModelConfig(py::module *m) {
                     const OfflineFireRedAsrCtcModelConfig &,
                     const OfflineQwen3ASRModelConfig &,
                     const OfflineW2vBertCtcModelConfig &,
+                    const KaldiModelConfig &,
                     const std::string &, const std::string &, int32_t, bool,
                     const std::string &, const std::string &,
                     const std::string &, const std::string &>(),
@@ -161,6 +166,7 @@ void PybindOfflineModelConfig(py::module *m) {
            py::arg("fire_red_asr_ctc") = OfflineFireRedAsrCtcModelConfig(),
            py::arg("qwen3_asr") = OfflineQwen3ASRModelConfig(),
            py::arg("w2v_bert_ctc") = OfflineW2vBertCtcModelConfig(),
+           py::arg("kaldi") = KaldiModelConfig(),
            py::arg("telespeech_ctc") = "", py::arg("tokens") = "",
            py::arg("num_threads") = 1, py::arg("debug") = false,
            py::arg("provider") = "cpu", py::arg("model_type") = "",
@@ -185,6 +191,7 @@ void PybindOfflineModelConfig(py::module *m) {
       .def_readwrite("fire_red_asr_ctc", &PyClass::fire_red_asr_ctc)
       .def_readwrite("qwen3_asr", &PyClass::qwen3_asr)
       .def_readwrite("w2v_bert_ctc", &PyClass::w2v_bert_ctc)
+      .def_readwrite("kaldi", &PyClass::kaldi)
       .def_readwrite("telespeech_ctc", &PyClass::telespeech_ctc)
       .def_readwrite("tokens", &PyClass::tokens)
       .def_readwrite("num_threads", &PyClass::num_threads)

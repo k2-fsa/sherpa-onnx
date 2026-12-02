@@ -95,7 +95,13 @@ See https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-ctc/yesno/ind
     ./sherpa-onnx-tdnn-yesno/test_wavs/0_0_0_1_0_0_0_1.wav \
     ./sherpa-onnx-tdnn-yesno/test_wavs/0_0_1_0_0_0_1_0.wav
 
-(7) FunASR-nano models
+(7) Kaldi nnet3 models (exported with scripts/vosk)
+
+  ./bin/sherpa-onnx-offline \
+    --kaldi-model-dir=/path/to/vosk-model-xxx-onnx \
+    /path/to/foo.wav [bar.wav foobar.wav ...]
+
+(8) FunASR-nano models
 
 See https://github.com/FunAudioLLM/Fun-ASR-Nano-2512
 
