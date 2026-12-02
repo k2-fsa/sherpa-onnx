@@ -125,11 +125,18 @@ Java_com_k2fsa_sherpa_onnx_OfflineSpeakerDiarization_newFromAsset(
   }
 #endif
 
-  auto sd = new sherpa_onnx::OfflineSpeakerDiarization(
+  sherpa_onnx::OfflineSpeakerDiarization *sd = nullptr;
+  try {
+    sd = new sherpa_onnx::OfflineSpeakerDiarization(
 #if __ANDROID_API__ >= 9
-      mgr,
+        mgr,
 #endif
-      config);
+        config);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e,
+                              "Failed to create OfflineSpeakerDiarization");
+    return 0;
+  }
 
   return (jlong)sd;
 }
@@ -154,7 +161,14 @@ Java_com_k2fsa_sherpa_onnx_OfflineSpeakerDiarization_newFromFile(
     return 0;
   }
 
-  auto sd = new sherpa_onnx::OfflineSpeakerDiarization(config);
+  sherpa_onnx::OfflineSpeakerDiarization *sd = nullptr;
+  try {
+    sd = new sherpa_onnx::OfflineSpeakerDiarization(config);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e,
+                              "Failed to create OfflineSpeakerDiarization");
+    return 0;
+  }
 
   return (jlong)sd;
 }
