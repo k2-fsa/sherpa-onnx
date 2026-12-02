@@ -71,6 +71,8 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
       khg::FloatVector ivector = ComputeIvector(feats, T, feat_dim);
       Ort::Value log_probs = RunAm(feats, ivector, T, feat_dim);
       result.text = DecodeLogProbs(std::move(log_probs), T, s);
+      result.text = ApplyInverseTextNormalization(std::move(result.text));
+      result.text = ApplyHomophoneReplacer(std::move(result.text));
     }
     s->SetResult(result);
   }

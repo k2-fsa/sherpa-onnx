@@ -5,6 +5,7 @@
 #include "sherpa-onnx/csrc/offline-recognizer.h"
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -196,7 +197,13 @@ std::string OfflineRecognizerConfig::ToString() const {
 template <typename Manager>
 OfflineRecognizer::OfflineRecognizer(Manager *mgr,
                                      const OfflineRecognizerConfig &config)
-    : impl_(OfflineRecognizerImpl::Create(mgr, config)) {}
+    : impl_(OfflineRecognizerImpl::Create(mgr, config)) {
+  if (!impl_) {
+    throw std::runtime_error(
+        "Failed to create an OfflineRecognizer from the given config and "
+        "resource manager");
+  }
+}
 
 OfflineRecognizer::OfflineRecognizer(const OfflineRecognizerConfig &config)
     : impl_(OfflineRecognizerImpl::Create(config)) {}

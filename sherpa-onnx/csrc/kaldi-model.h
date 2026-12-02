@@ -43,8 +43,8 @@ class KaldiModel {
 
   /** Run the acoustic model over one window (non-recurrent nets).
    *
-   * @param feats    [T, F] float32 MFCC rows (F = Meta().input_dim).
-   * @param ivector  [T, S] float32 i-vectors (S = Meta().ivector_dim),
+   * @param feats    [1, T, F] float32 MFCC rows (F = Meta().input_dim).
+   * @param ivector  [1, T, S] float32 i-vectors (S = Meta().ivector_dim),
    *                 one row per input frame.
    *
    * @return log_probs [1, ceil(T/factor), num_pdfs].
@@ -53,8 +53,8 @@ class KaldiModel {
 
   /** Run the acoustic model over one window (recurrent nets).
    *
-   * @param feats    [T, F] float32 MFCC rows (F = Meta().input_dim).
-   * @param ivector  [T, S] float32 i-vectors (S = Meta().ivector_dim),
+   * @param feats    [1, T, F] float32 MFCC rows (F = Meta().input_dim).
+   * @param ivector  [1, T, S] float32 i-vectors (S = Meta().ivector_dim),
    *                 one row per input frame.
    * @param state    [1, state_rows, state_dim] carried between windows
    *                 (zero at the start of a stream).

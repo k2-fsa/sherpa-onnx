@@ -68,13 +68,22 @@ std::unordered_map<std::string, std::string> ReadModelConf(
 float ConfFloat(const std::unordered_map<std::string, std::string> &conf,
                 const std::string &key, float default_value) {
   auto it = conf.find(key);
-  return it == conf.end() ? default_value : std::stof(it->second);
+  return it == conf.end() ? default_value
+                          : ToFloatOrDefault(it->second, default_value);
 }
 
 int32_t ConfInt(const std::unordered_map<std::string, std::string> &conf,
                 const std::string &key, int32_t default_value) {
   auto it = conf.find(key);
-  return it == conf.end() ? default_value : std::stoi(it->second);
+  return it == conf.end() ? default_value
+                          : ToIntOrDefault(it->second, default_value);
+}
+
+std::string ConfString(const std::unordered_map<std::string, std::string> &conf,
+                       const std::string &key,
+                       const std::string &default_value) {
+  auto it = conf.find(key);
+  return it == conf.end() ? default_value : it->second;
 }
 
 // kaldi's ParseOptions::ToBool is case-insensitive and accepts
@@ -149,15 +158,15 @@ FeatureExtractorConfig ParseMfccConf(const std::string &path) {
     if (key == "use-energy") {
       feat.use_energy = ParseBool(value);
     } else if (key == "sample-frequency") {
-      feat.sampling_rate = std::stoi(value);
+      feat.sampling_rate = ToIntOrDefault(value, feat.sampling_rate);
     } else if (key == "num-mel-bins") {
-      feat.feature_dim = std::stoi(value);
+      feat.feature_dim = ToIntOrDefault(value, feat.feature_dim);
     } else if (key == "num-ceps") {
-      feat.num_ceps = std::stoi(value);
+      feat.num_ceps = ToIntOrDefault(value, feat.num_ceps);
     } else if (key == "low-freq") {
-      feat.low_freq = std::stof(value);
+      feat.low_freq = ToFloatOrDefault(value, feat.low_freq);
     } else if (key == "high-freq") {
-      feat.high_freq = std::stof(value);
+      feat.high_freq = ToFloatOrDefault(value, feat.high_freq);
     } else if (key == "allow-upsample" || key == "allow-downsample" ||
                key == "dither") {
       // resampling is done by the caller; dither is always 0
@@ -300,7 +309,7 @@ class KaldiModel::Impl {
       auto value =
           LookupCustomModelMetaData(meta_data, "acoustic_scale", allocator);
       if (!value.empty()) {
-        meta_.acoustic_scale = std::stof(value);
+        meta_.acoustic_scale = ToFloatOrDefault(value, meta_.acoustic_scale);
       }
       // diagnostics only
       meta_.decimated_zone =
@@ -320,8 +329,7 @@ class KaldiModel::Impl {
     meta_.lattice_beam = ConfFloat(conf, "lattice-beam", meta_.lattice_beam);
     meta_.frames_per_chunk =
         ConfInt(conf, "frames-per-chunk", meta_.frames_per_chunk);
-    meta_.acoustic_scale =
-        ConfFloat(conf, "acoustic-scale", meta_.acoustic_scale);
+    meta_.acoustic_scale = ConfFloat(conf, "acoustic-scale", 0.1f);
     int32_t conf_factor = ConfInt(conf, "frame-subsampling-factor",
                                   meta_.frame_subsampling_factor);
     if (conf_factor != meta_.frame_subsampling_factor) {
@@ -360,7 +368,7 @@ class KaldiModel::Impl {
       o.global_frames = ConfInt(cmvn, "global-frames", o.global_frames);
       o.normalize_mean = ConfBool(cmvn, "norm-means", o.normalize_mean);
       o.normalize_variance = ConfBool(cmvn, "norm-vars", o.normalize_variance);
-      // skip-dims is a colon/comma list; keep the default when absent
+      o.skip_dims = ConfString(cmvn, "skip-dims", o.skip_dims);
     }
     {
       bool binary = false;
