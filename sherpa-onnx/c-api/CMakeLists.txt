@@ -12,27 +12,23 @@ add_library(sherpa-onnx-cxx-api cxx-api.cc)
 target_link_libraries(sherpa-onnx-cxx-api sherpa-onnx-c-api)
 target_include_directories(sherpa-onnx-cxx-api PUBLIC ${PROJECT_SOURCE_DIR})
 
-# Record the compiler's libstdc++ ABI in the installed C++ headers so
-# consumers can check it before exchanging standard-library types.
+# Compile the ABI marker with the library's configuration and target flags.
+# Keep the marker in native object code so static LTO archives can be read too.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  include(CheckCXXSourceCompiles)
-  foreach(abi IN ITEMS 1 0)
-    unset(SHERPA_ONNX_CXX11_ABI_MATCHES CACHE)
-    check_cxx_source_compiles("
-      #include <string>
-      #if !defined(__GLIBCXX__) || !defined(_GLIBCXX_USE_CXX11_ABI) || _GLIBCXX_USE_CXX11_ABI != ${abi}
-      #error Unsupported libstdc++ ABI
-      #endif
-      int main() { return 0; }
-    " SHERPA_ONNX_CXX11_ABI_MATCHES)
-    if(SHERPA_ONNX_CXX11_ABI_MATCHES)
-      set(SHERPA_ONNX_CXX11_ABI ${abi})
-      configure_file(cxx-api-build-config.h.in cxx-api-build-config.h @ONLY)
-      install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cxx-api-build-config.h
-        DESTINATION include/sherpa-onnx/c-api)
-      break()
-    endif()
-  endforeach()
+  target_sources(sherpa-onnx-cxx-api PRIVATE cxx-api-build-config.cc)
+  set_source_files_properties(cxx-api-build-config.cc PROPERTIES
+    COMPILE_OPTIONS -fno-lto)
+  if(BUILD_SHARED_LIBS)
+    # Preserve the hidden marker when the linker garbage-collects sections.
+    target_link_options(sherpa-onnx-cxx-api PRIVATE
+      "LINKER:--undefined=sherpa_onnx_cxx_api_libstdcxx_abi")
+  endif()
+
+  configure_file(install-cxx-api-build-config.cmake.in
+    install-cxx-api-build-config.cmake @ONLY)
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/install-cxx-api-build-config-$<CONFIG>.cmake"
+    INPUT "${CMAKE_CURRENT_BINARY_DIR}/install-cxx-api-build-config.cmake")
+  install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install-cxx-api-build-config-$<CONFIG>.cmake")
 endif()
 
 if(ANDROID OR (UNIX AND NOT APPLE))
