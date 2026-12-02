@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::{collections::HashSet, ffi::OsString};
 
 use bzip2::read::BzDecoder;
+use sha2::{Digest, Sha256};
 use tar::Archive;
 
 const RELEASE_BASE_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
@@ -46,6 +47,7 @@ fn main() {
 fn try_main() -> Result<(), DynError> {
     println!("cargo:rerun-if-env-changed=SHERPA_ONNX_LIB_DIR");
     println!("cargo:rerun-if-env-changed=SHERPA_ONNX_ARCHIVE_DIR");
+    println!("cargo:rerun-if-env-changed=SHERPA_ONNX_SKIP_CHECKSUM");
     println!("cargo:rerun-if-env-changed=DOCS_RS");
 
     if env::var_os("DOCS_RS").is_some() {
@@ -207,14 +209,14 @@ fn download_prebuilt_libs(
             let url = download_url(&archive_name);
             eprintln!("Downloading sherpa-onnx libs from {url}");
 
-            let response = ureq::builder()
-                .try_proxy_from_env(true)
-                .build()
+            let agent = ureq::builder().try_proxy_from_env(true).build();
+            let expected_sha256 = published_sha256(&agent, &archive_name)?;
+            let response = agent
                 .get(&url)
                 .call()
                 .map_err(|e| format!("Failed to download sherpa-onnx archive from {url}: {e}"))?;
             let mut reader = response.into_reader();
-            write_reader_atomically(&mut reader, &archive_path)?;
+            write_reader_atomically(&mut reader, &archive_path, expected_sha256.as_deref())?;
         }
     }
 
@@ -828,6 +830,49 @@ fn temp_path_for(path: &Path) -> PathBuf {
     path.with_file_name(temp_name)
 }
 
+/// SHA-256 of `archive_name` from the `checksum.txt` published with the release, or `None`
+/// when there is nothing to check it against. `SHERPA_ONNX_SKIP_CHECKSUM=1` skips the check.
+fn published_sha256(agent: &ureq::Agent, archive_name: &str) -> Result<Option<String>, DynError> {
+    if env::var_os("SHERPA_ONNX_SKIP_CHECKSUM").is_some_and(|v| v == "1") {
+        println!("cargo:warning=SHERPA_ONNX_SKIP_CHECKSUM=1: not verifying {archive_name}");
+        return Ok(None);
+    }
+    // checksum.txt sits next to the archive, in the same release.
+    let archive_url = download_url(archive_name);
+    let (release_url, _) = archive_url.rsplit_once('/').ok_or("archive URL has no '/'")?;
+    let url = format!("{release_url}/checksum.txt");
+    let checksums = match agent.get(&url).call() {
+        Ok(response) => response.into_string()?,
+        // checksum.txt is added to a release by a daily job, so it can be missing for a
+        // while after the crate is published.
+        Err(ureq::Error::Status(404, _)) => {
+            println!("cargo:warning={url} not found; using {archive_name} unverified");
+            return Ok(None);
+        }
+        Err(e) => {
+            return Err(format!(
+                "Failed to download {url}: {e} \
+                 (set SHERPA_ONNX_SKIP_CHECKSUM=1 to use the archive unverified)"
+            )
+            .into())
+        }
+    };
+    let expected = checksums.lines().find_map(|line| {
+        let (name, hash) = line.split_once(char::is_whitespace)?;
+        (name == archive_name).then(|| hash.trim().to_string())
+    });
+    if expected.is_none() {
+        println!("cargo:warning=No SHA-256 for {archive_name} in {url}; using it unverified");
+    }
+    Ok(expected)
+}
+
+fn sha256_hex(path: &Path) -> Result<String, DynError> {
+    let mut hasher = Sha256::new();
+    io::copy(&mut File::open(path)?, &mut hasher)?;
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 fn copy_file_atomically(src: &Path, dst: &Path) -> Result<(), DynError> {
     let temp_path = temp_path_for(dst);
     if temp_path.exists() {
@@ -838,7 +883,13 @@ fn copy_file_atomically(src: &Path, dst: &Path) -> Result<(), DynError> {
     Ok(())
 }
 
-fn write_reader_atomically(reader: &mut dyn io::Read, dst: &Path) -> Result<(), DynError> {
+/// Writes `reader` to `dst`. With `expected_sha256`, a download that does not match is deleted
+/// instead, so a bad archive never reaches the cache.
+fn write_reader_atomically(
+    reader: &mut dyn io::Read,
+    dst: &Path,
+    expected_sha256: Option<&str>,
+) -> Result<(), DynError> {
     let temp_path = temp_path_for(dst);
     if temp_path.exists() {
         let _ = fs::remove_file(&temp_path);
@@ -848,6 +899,18 @@ fn write_reader_atomically(reader: &mut dyn io::Read, dst: &Path) -> Result<(), 
         let mut file = File::create(&temp_path)?;
         io::copy(reader, &mut file)?;
         file.sync_all()?;
+    }
+
+    if let Some(expected) = expected_sha256 {
+        let actual = sha256_hex(&temp_path)?;
+        if !actual.eq_ignore_ascii_case(expected) {
+            let _ = fs::remove_file(&temp_path);
+            return Err(format!(
+                "SHA-256 mismatch for {}: expected {expected}, got {actual}",
+                dst.display()
+            )
+            .into());
+        }
     }
 
     fs::rename(&temp_path, dst)?;
