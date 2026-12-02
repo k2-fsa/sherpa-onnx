@@ -1,21 +1,18 @@
 #!/usr/bin/env python3
 # Copyright 2026 Hedy AI. Apache-2.0. Uses NVIDIA NeMo's Apache-2.0 grammars.
+"""Build english_tn.fst for sherpa-onnx --tts-rule-fsts.
+
+See the export-kokoro-english-tn workflow for pip installation commands.
+Run ``python3 build.py`` to write the FST to the current directory.
+"""
+
 import argparse
-import json
 import pathlib
 import sys
-import time
 import unicodedata
 
-parser = argparse.ArgumentParser(
-    description="Build a sherpa-compatible English NeMo rule FST"
-)
-parser.add_argument("--nemo-source", type=pathlib.Path, required=True)
-parser.add_argument("--output", type=pathlib.Path, required=True)
-args = parser.parse_args()
-sys.path.insert(0, str(args.nemo_source))
 import pynini
-from pynini.lib import pynutil, byte, rewrite
+from pynini.lib import byte, pynutil
 from nemo_text_processing.text_normalization.en.taggers.cardinal import (
     CardinalFst as CT,
 )
@@ -39,10 +36,7 @@ from nemo_text_processing.text_normalization.en.taggers.date import (
 )
 
 
-def main():
-    start = time.perf_counter()
-    out = args.output
-    out.mkdir(exist_ok=True)
+def number_rules(sigma):
     c = CT(deterministic=True)
     cv = CV(deterministic=True)
     d = DT(c, deterministic=True)
@@ -56,15 +50,10 @@ def main():
     ).optimize()
     # NeMo admits equally weighted dollar/us-dollar synonyms for bare "$".
     # Restrict that preference by input so explicit "US$" retains its currency.
-    sigma_money = byte.BYTE.star
-    bare_dollar = pynini.accep("$") + sigma_money
+    bare_dollar = pynini.accep("$") + sigma
     money = (
-        (pynini.difference(sigma_money, bare_dollar) @ money)
-        | (
-            bare_dollar
-            @ money
-            @ pynini.difference(sigma_money, sigma_money + "us dollar" + sigma_money)
-        )
+        (pynini.difference(sigma, bare_dollar) @ money)
+        | (bare_dollar @ money @ pynini.difference(sigma, sigma + "us dollar" + sigma))
     ).optimize()
     # Direct tagger/verbalizer composition misses whole-currency and .00 forms.
     digits = pynini.closure(byte.DIGIT | ",", 1)
@@ -77,7 +66,7 @@ def main():
     ]:
         whole = pynini.cross(sym + "1", "one " + singular) | (
             pynutil.delete(sym)
-            + (pynini.difference(digits, "1") @ (c.fst @ cv.fst))
+            + (pynini.difference(digits, "1") @ card)
             + pynutil.insert(" " + plural)
         )
         whole_money = whole if whole_money is None else whole_money | whole
@@ -91,7 +80,6 @@ def main():
     ordinal = (OT(c, deterministic=True).fst @ OV(deterministic=True).fst).optimize()
     percent = (decimal | card) + pynini.cross("%", " percent")
     year = get_four_digit_year_graph(deterministic=True).optimize()
-    sigma = byte.BYTE.star
     # Percent spans take precedence over their numeric substrings.
     # Money and time are rewritten first to prevent competing numeric spans.
     # Boundary restriction intentionally leaves version strings such as v3.14
@@ -119,8 +107,7 @@ def main():
     boundary = (pynini.difference(ascii_char, alnum) | unicode_separator).optimize()
     contextual_year = pynini.cdrewrite(
         year,
-        pynini.union(boundary, "[BOS]")
-        + pynini.union("In ", "in ", "year ", "Year "),
+        pynini.union(boundary, "[BOS]") + pynini.union("In ", "in ", "year ", "Year "),
         pynini.union(boundary, "[EOS]"),
         sigma,
     ).optimize()
@@ -161,94 +148,59 @@ def main():
         clock_with_suffix, time_left, time_right, sigma
     ).optimize()
     timed = pynini.cdrewrite(clock, time_left, time_right, sigma).optimize()
-    combined = (contextual_year @ monetary @ timed_suffix @ timed @ numeric).optimize()
-    combined.write(str(out / "english_tn.fst"))
-    with pynini.Far(
-        str(out / "english_tn.far"), mode="w", arc_type="standard", far_type="sttable"
-    ) as far:
-        far["english_tn"] = combined
-    tests = [
-        (
-            "The budget is 1969 dollars.",
-            "The budget is one thousand nine hundred and sixty nine dollars.",
-        ),
-        (
-            "The budget is nineteen sixty nine dollars.",
-            "The budget is nineteen sixty nine dollars.",
-        ),
-        (
-            "The price is $12.50 and the increase is 15%.",
-            "The price is twelve dollars fifty cents and the increase is fifteen percent.",
-        ),
-        (
-            "In 1969, people watched the moon landing.",
-            "In nineteen sixty nine, people watched the moon landing.",
-        ),
-        ("We meet at 9:30 AM.", "We meet at nine thirty AM."),
-        ("12:00 PM", "twelve PM"),
-        ("3:00 pm", "three PM"),
-        ("9:00", "nine o'clock"),
-        ("9:30 am", "nine thirty AM"),
-        ("I am calm.", "I am calm."),
-        ("There are 42 items.", "There are forty two items."),
-        ("The value is -3.14.", "The value is minus three point one four."),
-        ("Pay $1.01 or $2.00.", "Pay one dollar one cent or two dollars."),
-        ("$10", "ten dollars"),
-        ("US$10", "ten us dollars"),
-        ("US$10.00", "ten us dollars"),
-        ("US$12.50", "twelve us dollars fifty cents"),
-        ("café3.14", "café3.14"),
-        ("café 3.14", "café three point one four"),
-        ("café—3.14", "café—three point one four"),
-        (
-            "The bin 1969 is full.",
-            "The bin one thousand nine hundred and sixty nine is full.",
-        ),
-        ("The increase was 0.5%.", "The increase was zero point five percent."),
-        ("This is the 21st item.", "This is the twenty first item."),
-        (
-            "My neighbors can read aloud.",
-            "My neighbors can read aloud.",
-        ),
-        (
-            "The deployment uses SQL, API, and v3.14.",
-            "The deployment uses SQL, API, and v3.14.",
-        ),
-        ("No numbers here: café.", "No numbers here: café."),
-    ]
-    # These expectations cover english_tn.fst alone; test_runtime.py checks
-    # the ordered pack, including the final AM/PM symbol expansion.
-    rows = []
-    for text, expected in tests:
-        t = time.perf_counter()
-        actual = rewrite.one_top_rewrite(text, combined)
-        ms = (time.perf_counter() - t) * 1000
-        rows.append(
-            dict(
-                input=text,
-                expected=expected,
-                output=actual,
-                exact=actual == expected,
-                ms=ms,
-            )
-        )
-        print(rows[-1], flush=True)
-    assert all(row["exact"] for row in rows), "Main FST expectation changed"
-    result = dict(
-        build_s=time.perf_counter() - start,
-        states=combined.num_states(),
-        fst_bytes=(out / "english_tn.fst").stat().st_size,
-        far_bytes=(out / "english_tn.far").stat().st_size,
-        rows=rows,
-        pynini=pynini.__version__,
-        unicode_data_version=unicodedata.unidata_version,
-        format="OpenFst standard tropical byte labels",
-        scope="NeMo composed cardinal/decimal/money/time/ordinal; custom percent wrapper and contextual year rule",
+    return (contextual_year @ monetary @ timed_suffix @ timed @ numeric).optimize()
+
+
+def symbol_rules(sigma):
+    names = {
+        "+": "plus",
+        "=": "equals",
+        "&": "and",
+        "@": "at",
+        "#": "hash",
+        "*": "times",
+        "<": "less than",
+        ">": "greater than",
+        "%": "percent",
+        "$": "dollar",
+        "/": "slash",
+        "\\": "backslash",
+        "_": "underscore",
+        "|": "bar",
+        "^": "caret",
+        "~": "tilde",
+    }
+    boundary = pynini.union(
+        *(pynini.escape(c) for c in ' \t\r\n.,!?;:()[]{}"-' + "".join(names))
     )
-    (out / "build-results.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    meridiem = pynini.cdrewrite(
+        pynini.string_map([("AM", "a m"), ("PM", "p m")]),
+        boundary | "[BOS]",
+        boundary | "[EOS]",
+        sigma,
+    ).optimize()
+    symbols = pynini.string_map(
+        [(pynini.escape(c), f" {name} ") for c, name in names.items()]
     )
-    print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+    symbols = pynini.cdrewrite(symbols, "", "", sigma).optimize()
+
+    whitespace = pynini.union(" ", "\t", "\r", "\n")
+    plain = pynini.difference(byte.BYTE, whitespace)
+    space = pynini.cross(whitespace.plus, " ")
+    collapse = plain.star + (space + plain.plus).star + space.ques
+    return (meridiem @ symbols @ collapse.optimize()).optimize()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output", type=pathlib.Path, default=pathlib.Path("english_tn.fst")
+    )
+    args = parser.parse_args()
+
+    sigma = byte.BYTE.star
+    fst = (number_rules(sigma) @ symbol_rules(sigma)).optimize()
+    fst.write(str(args.output))
 
 
 if __name__ == "__main__":
