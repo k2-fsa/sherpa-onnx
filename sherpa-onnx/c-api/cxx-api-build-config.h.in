@@ -1,0 +1,13 @@
+// sherpa-onnx/c-api/cxx-api-build-config.h.in
+
+#ifndef SHERPA_ONNX_C_API_CXX_API_BUILD_CONFIG_H_
+#define SHERPA_ONNX_C_API_CXX_API_BUILD_CONFIG_H_
+
+#include <string>
+
+#if !defined(__GLIBCXX__) || !defined(_GLIBCXX_USE_CXX11_ABI) || \
+    _GLIBCXX_USE_CXX11_ABI != @SHERPA_ONNX_CXX11_ABI@
+#error sherpa-onnx C++ API requires -D_GLIBCXX_USE_CXX11_ABI=@SHERPA_ONNX_CXX11_ABI@
+#endif
+
+#endif  // SHERPA_ONNX_C_API_CXX_API_BUILD_CONFIG_H_

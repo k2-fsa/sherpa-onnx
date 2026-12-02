@@ -40,6 +40,10 @@
  *
  * Example programs are available in `cxx-api-examples/` and show concrete model
  * packages and end-to-end usage.
+ *
+ * When linking against the Linux x64 release built for GLIBC 2.17 with
+ * libstdc++, compile C++ callers with `-D_GLIBCXX_USE_CXX11_ABI=0`.
+ * Source builds must use the same libstdc++ ABI as their callers.
  */
 #ifndef SHERPA_ONNX_C_API_CXX_API_H_
 #define SHERPA_ONNX_C_API_CXX_API_H_
@@ -51,6 +55,10 @@
 #include <vector>
 
 #include "sherpa-onnx/c-api/c-api.h"
+
+#if __has_include("sherpa-onnx/c-api/cxx-api-build-config.h")
+#include "sherpa-onnx/c-api/cxx-api-build-config.h"
+#endif
 
 namespace sherpa_onnx::cxx {
 

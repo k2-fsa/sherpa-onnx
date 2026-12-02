@@ -145,7 +145,7 @@ jobs:
               mkdir build
               cd build
 
-              cmake \
+              CXXFLAGS="${CXXFLAGS:-} -D_GLIBCXX_USE_CXX11_ABI=0" cmake \
                 -DALSA_INCLUDE_DIR=$p/alsa-lib/include \
                 -DALSA_LIBRARY=$p/alsa-lib/src/.libs/libasound.so \
                 -D SHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
@@ -241,6 +241,40 @@ jobs:
           tar cjvf ${lib_dst}.tar.bz2 ${lib_dst}
 
           du -h -d1 .
+
+      - name: Test the C++ ABI of the Linux x64 release archive
+        if: matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && matrix.with_tts == 'OFF'
+        shell: bash
+        run: |
+          archive=$(realpath sherpa-onnx-*-linux-x64-shared-no-tts.tar.bz2)
+          work_dir=$(mktemp -d)
+          trap 'rm -rf "$work_dir"' EXIT
+          cd "$work_dir"
+          tar xjf "$archive" --strip-components=1
+
+          cat > smoke.cc <<'EOF'
+          #include <sherpa-onnx/c-api/cxx-api.h>
+          int main() {
+            sherpa_onnx::cxx::OfflineRecognizerConfig config;
+            config.model_config.transducer.encoder = "./missing-encoder.onnx";
+            config.model_config.transducer.decoder = "./missing-decoder.onnx";
+            config.model_config.transducer.joiner = "./missing-joiner.onnx";
+            config.model_config.tokens = "./missing-tokens.txt";
+            config.model_config.model_type = "transducer";
+            return sherpa_onnx::cxx::OfflineRecognizer::Create(config).Get() != nullptr;
+          }
+          EOF
+
+          if g++ -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=1 -Iinclude \
+              -fsyntax-only smoke.cc 2>abi-mismatch.log; then
+            echo "The installed C++ header accepted the wrong libstdc++ ABI"
+            exit 1
+          fi
+          grep -F -- 'sherpa-onnx C++ API requires -D_GLIBCXX_USE_CXX11_ABI=0' abi-mismatch.log
+
+          g++ -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Iinclude -Llib \
+            smoke.cc -lsherpa-onnx-cxx-api -o smoke
+          LD_LIBRARY_PATH="$work_dir/lib" ./smoke
 
       - name: Get sherpa-onnx version
         shell: bash
