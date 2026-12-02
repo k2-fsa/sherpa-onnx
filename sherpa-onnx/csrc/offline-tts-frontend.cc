@@ -185,7 +185,7 @@ static bool IsPhonemeBreak(char32_t p) {
 std::vector<std::vector<int64_t>> PiperPhonemesToIdsMatcha(
     const std::unordered_map<char32_t, int32_t> &token2id,
     const std::vector<char32_t> &phonemes_in, bool use_eos_bos,
-    int32_t max_token_len /*= 400*/) {
+    bool debug, int32_t max_token_len) {
   auto phonemes = MergeCombiningCedilla(token2id, phonemes_in);
   std::vector<std::vector<int64_t>> ans;
   std::vector<int64_t> current;
@@ -210,7 +210,7 @@ std::vector<std::vector<int64_t>> PiperPhonemesToIdsMatcha(
       if (IsPhonemeBreak(p)) {
         last_break = current.size();
       }
-    } else {
+    } else if (debug) {
       SHERPA_ONNX_LOGE("Skip unknown phonemes. Unicode codepoint: \\U+%04x.",
                        static_cast<uint32_t>(p));
     }
