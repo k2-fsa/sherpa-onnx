@@ -353,6 +353,14 @@ class OfflineTtsKittenImpl : public OfflineTtsImpl {
     }
 
     auto audio = Process(batch_x, sid, speed, gen_config.silence_scale);
+
+    // All sentences are generated in one batch, so the callback is invoked
+    // once with the whole audio. Its return value cannot stop anything here.
+    if (callback && !audio.samples.empty()) {
+      callback(audio.samples.data(), static_cast<int32_t>(audio.samples.size()),
+               1.0f);
+    }
+
     return audio;
   }
 
