@@ -12,9 +12,8 @@ by default.
 ## Configure and build
 
 ```bash
-mkdir -p build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release -DSHERPA_ONNX_ENABLE_TESTS=ON ..
-make -j$(nproc)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSHERPA_ONNX_ENABLE_TESTS=ON
+cmake --build build -j$(nproc)
 ```
 
 Useful options (defaults shown in `CMakeLists.txt`):
@@ -49,7 +48,7 @@ executable (name = filename without `.cc`) and is registered with ctest.
 cd build
 ctest -R circular-buffer-test --output-on-failure
 # Or run the binary directly (check build/bin or build/sherpa-onnx/csrc):
-./bin/circular-buffer-test --gtest_filter='Suite.Case'
+./bin/circular-buffer-test --gtest_filter='CircularBuffer.Push'
 ```
 
 When adding a test, append the new `*-test.cc` to `sherpa_onnx_test_srcs` in
@@ -86,6 +85,9 @@ cpplint **2.0.2** via:
 ./scripts/check_style_cpplint.sh 1    # uncommitted changes
 ./scripts/check_style_cpplint.sh 2    # whole repo
 ```
+
+Mode `1` uses `git status -uno`, so untracked files are skipped. Stage
+new C++ files (`git add`) before running it, or they will not be checked.
 
 Config: `CPPLINT.cfg`. CI: `.github/workflows/style_check.yaml`.
 
