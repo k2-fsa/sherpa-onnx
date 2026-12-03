@@ -15,6 +15,9 @@
 #include "sherpa-onnx/csrc/offline-model-config.h"
 #include "sherpa-onnx/csrc/offline-recognizer-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer.h"
+#include "sherpa-onnx/csrc/offline-whisper-decode-params.h"
+#include "sherpa-onnx/csrc/offline-whisper-lang-probs.h"
+#include "sherpa-onnx/csrc/offline-whisper-model-config.h"
 #include "sherpa-onnx/csrc/symbol-table.h"
 
 namespace sherpa_onnx {
@@ -82,12 +85,30 @@ class OfflineRecognizerWhisperTplImpl : public OfflineRecognizerImpl {
           "Whisper recognizer; ignoring the option and continuing recognition");
     }
 
+    // Per-stream 'language' overrides the configured one. Setting the option
+    // to an empty string explicitly switches the decode to auto-detect.
+    std::string language = config_.model_config.whisper.language;
     if (s->HasOption("language")) {
-      SHERPA_ONNX_LOGE(
-          "Warning: per-stream language override is not supported by the "
-          "QNN/Ascend Whisper recognizer; ignoring the option and continuing "
-          "recognition");
+      language = s->GetOption("language");
+
+      if (!model_->IsMultiLingual()) {
+        SHERPA_ONNX_LOGE(
+            "Warning: per-stream language is ignored by non-multilingual "
+            "Whisper models");
+      } else if (!language.empty() &&
+                 GetWhisperLanguageTokenId(language) < 0) {
+        // Clear stream result and warn on bad 'language' code override
+        SHERPA_ONNX_LOGE("Invalid language: '%s'", language.c_str());
+        s->SetResult({});
+        return;
+      }
     }
+
+    // Only language is supported. language_candidate_ids
+    // and max_tokens_per_second keep their defaults and are ignored
+    // (not implemented).
+    OfflineWhisperDecodeParams params;
+    params.language = std::move(language);
 
     int32_t feat_dim = s->FeatureDim();
     std::vector<float> f = s->GetFrames();
@@ -95,8 +116,10 @@ class OfflineRecognizerWhisperTplImpl : public OfflineRecognizerImpl {
 
     NormalizeWhisperFeatures(f.data(), num_frames, feat_dim);
 
-    auto r = model_->Run(std::move(f));
+    auto r = model_->Run(std::move(f), params);
     auto res = Convert(r, symbol_table_);
+
+    ApplyTopKLangProbs(s->GetOptionInt("top_k_langs", 0), &res.lang_probs);
 
     s->SetResult(res);
   }

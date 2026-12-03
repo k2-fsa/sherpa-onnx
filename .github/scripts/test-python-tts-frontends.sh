@@ -55,6 +55,7 @@ LEXICON=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexic
 VOCOS_22=https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx
 VOCOS_16=https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-16khz-univ.onnx
 VOCOS_24=https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos_24khz.onnx
+ENGLISH_TN=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/english-tn.tar.bz2
 
 run() {
   # run <example.py> <wav produced by the example>
@@ -88,16 +89,31 @@ download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts
 download $LEXICON
 run test-offline-tts-kitten-lexicon.py test-kitten-lexicon.wav
 run test-offline-tts-kitten-phonemize.py test-kitten-phonemize.wav
-rm -rf kitten-micro-en-v0_8 lexicon-en-us.txt
+
+# Unit tests that need a TTS model look for it in /tmp/icefall-models
+mkdir -p /tmp/icefall-models
+rm -rf /tmp/icefall-models/kitten-micro-en-v0_8 /tmp/icefall-models/lexicon-en-us.txt
+mv kitten-micro-en-v0_8 lexicon-en-us.txt /tmp/icefall-models/
+_sherpa_register_cleanup /tmp/icefall-models/kitten-micro-en-v0_8
+_sherpa_register_cleanup /tmp/icefall-models/lexicon-en-us.txt
+for t in test_offline_tts_callback.py test_offline_tts_silence_scale.py; do
+  t=sherpa-onnx/python/tests/$t
+  if [ -f $t ]; then
+    log "Run $t"
+    python3 $t --verbose
+  fi
+done
+rm -rf /tmp/icefall-models/kitten-micro-en-v0_8 /tmp/icefall-models/lexicon-en-us.txt
 
 log "------------------------------------------------------------"
 log "kokoro en"
 log "------------------------------------------------------------"
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-en-v0_19.tar.bz2
 download $LEXICON
+download_and_extract $ENGLISH_TN
 run test-offline-tts-kokoro-en-lexicon.py test-kokoro-en-lexicon.wav
 run test-offline-tts-kokoro-en-phonemize.py test-kokoro-en-phonemize.wav
-rm -rf kokoro-en-v0_19 lexicon-en-us.txt
+rm -rf kokoro-en-v0_19 lexicon-en-us.txt english-tn
 
 log "------------------------------------------------------------"
 log "kokoro multi-lang"
@@ -113,9 +129,10 @@ log "------------------------------------------------------------"
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/matcha-icefall-en_US-ljspeech.tar.bz2
 download $VOCOS_22
 download $LEXICON
+download_and_extract $ENGLISH_TN
 run test-offline-tts-matcha-en-lexicon.py test-matcha-en-lexicon.wav
 run test-offline-tts-matcha-en-phonemize.py test-matcha-en-phonemize.wav
-rm -rf matcha-icefall-en_US-ljspeech lexicon-en-us.txt
+rm -rf matcha-icefall-en_US-ljspeech lexicon-en-us.txt english-tn
 
 log "------------------------------------------------------------"
 log "matcha zh"
@@ -131,9 +148,10 @@ log "------------------------------------------------------------"
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/matcha-icefall-zh-en.tar.bz2
 download $VOCOS_16
 download $LEXICON
+download_and_extract $ENGLISH_TN
 run test-offline-tts-matcha-zh-en-lexicon.py test-matcha-zh-en-lexicon.wav
 run test-offline-tts-matcha-zh-en-phonemize.py test-matcha-zh-en-phonemize.wav
-rm -rf matcha-icefall-zh-en vocos-16khz-univ.onnx lexicon-en-us.txt
+rm -rf matcha-icefall-zh-en vocos-16khz-univ.onnx lexicon-en-us.txt english-tn
 
 log "------------------------------------------------------------"
 log "piper (vits)"
