@@ -132,6 +132,10 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
     return LastLang(model_->GetMetaData().voice);
   }
 
+  bool HasTextFrontend() const override {
+    return !lexicon_str_.empty();
+  }
+
   /**
    *
    * Supported options in GenerationConfig:

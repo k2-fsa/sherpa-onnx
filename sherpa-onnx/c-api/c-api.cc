@@ -1670,6 +1670,10 @@ void SherpaOnnxDestroyOfflineTtsLang(const char *s) {
   delete[] s;
 }
 
+int32_t SherpaOnnxOfflineTtsHasTextFrontend(const SherpaOnnxOfflineTts *tts) {
+  return tts->impl->HasTextFrontend() ? 1 : 0;
+}
+
 static const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateInternal(
     const SherpaOnnxOfflineTts *tts, const char *text, int32_t sid, float speed,
     std::function<int32_t(const float *, int32_t, float)> callback) {
@@ -2065,6 +2069,11 @@ const char *SherpaOnnxOfflineTtsLang(const SherpaOnnxOfflineTts *tts) {
 void SherpaOnnxDestroyOfflineTtsLang(const char *s) {
   if (!s) return;
   delete[] s;
+}
+
+int32_t SherpaOnnxOfflineTtsHasTextFrontend(const SherpaOnnxOfflineTts *tts) {
+  SHERPA_ONNX_LOGE("TTS is not enabled. Please rebuild sherpa-onnx");
+  return 0;
 }
 
 const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerate(

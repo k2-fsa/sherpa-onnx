@@ -173,6 +173,12 @@ class OfflineTts {
   // Language/voice of the model, e.g., "en-us". Empty if not available.
   std::string Lang() const;
 
+  // Return false if the model cannot convert plain text to tokens, e.g.,
+  // because no lexicon is available. In that case the caller must pass
+  // `tokens` or `phoneme_codepoints` in GenerationConfig; otherwise Generate()
+  // returns empty audio.
+  bool HasTextFrontend() const;
+
  private:
   std::unique_ptr<OfflineTtsImpl> impl_;
 };

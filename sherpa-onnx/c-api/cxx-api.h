@@ -1407,6 +1407,13 @@ class SHERPA_ONNX_API OfflineTts
    * Returns an empty string if such information is not available. */
   std::string Lang() const;
 
+  /** @brief Return whether the model can synthesize from plain text.
+   *
+   * False means that the model has no text frontend (e.g., no lexicon), so the
+   * caller must pass `tokens` or `phoneme_codepoints` in the generation config;
+   * otherwise Generate() returns empty audio. */
+  bool HasTextFrontend() const;
+
   /**
    * @brief Generate speech using the simple speaker-id and speed interface.
    *

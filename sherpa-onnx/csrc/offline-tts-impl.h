@@ -60,6 +60,11 @@ class OfflineTtsImpl {
   // Language/voice of the model, e.g., "en-us". Empty if not available.
   virtual std::string Lang() const { return ""; }
 
+  // Return false if the engine cannot convert plain text to tokens, e.g.,
+  // because no lexicon is available. Generate() then returns empty audio unless
+  // the tokens or phoneme codepoints are given in GenerationConfig.
+  virtual bool HasTextFrontend() const { return true; }
+
   std::vector<int64_t> AddBlank(const std::vector<int64_t> &x,
                                 int32_t blank_id = 0) const;
 

@@ -603,6 +603,10 @@ std::string OfflineTts::Lang() const {
   return ans;
 }
 
+bool OfflineTts::HasTextFrontend() const {
+  return SherpaOnnxOfflineTtsHasTextFrontend(p_) != 0;
+}
+
 GeneratedAudio OfflineTts::Generate(const std::string &text,
                                     int32_t sid /*= 0*/, float speed /*= 1.0*/,
                                     OfflineTtsCallback callback /*= nullptr*/,

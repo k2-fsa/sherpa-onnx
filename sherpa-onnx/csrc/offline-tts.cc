@@ -422,6 +422,8 @@ int32_t OfflineTts::NumSpeakers() const { return impl_->NumSpeakers(); }
 
 std::string OfflineTts::Lang() const { return impl_->Lang(); }
 
+bool OfflineTts::HasTextFrontend() const { return impl_->HasTextFrontend(); }
+
 #if __ANDROID_API__ >= 9
 template OfflineTts::OfflineTts(AAssetManager *mgr,
                                 const OfflineTtsConfig &config);

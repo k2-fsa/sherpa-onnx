@@ -125,6 +125,8 @@ class OfflineTtsZipvoiceImpl : public OfflineTtsImpl {
     return model_->GetMetaData().sample_rate;
   }
 
+  bool HasTextFrontend() const override { return !lexicon_str_.empty(); }
+
   /**
    *
    * Supported options in GenerationConfig:

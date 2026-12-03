@@ -81,6 +81,10 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
     return LastLang(model_->GetMetaData().voice);
   }
 
+  bool HasTextFrontend() const override {
+    return frontend_ != nullptr || !lexicon_.empty();
+  }
+
   GeneratedAudio Generate(
       const std::string &_text, const GenerationConfig &gen_config,
       GeneratedAudioCallback callback = nullptr) const override {

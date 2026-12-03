@@ -221,6 +221,10 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
     return LastLang(model_->GetMetaData().voice);
   }
 
+  bool HasTextFrontend() const override {
+    return !lexicon_.empty() || !lexicon_str_.empty();
+  }
+
   /**
    *
    * Supported options in GenerationConfig:
