@@ -495,8 +495,9 @@ if(SHERPA_ONNX_ENABLE_CHECK)
   endif()
 endif()
 
-if(NOT BUILD_SHARED_LIBS AND CMAKE_SYSTEM_NAME STREQUAL Linux)
-  # This is for linux arm32 and arm64
+if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+  # This is for linux arm32 and arm64, and for dladdr() in session.cc
+  # (in libdl before glibc 2.34)
   target_link_libraries(sherpa-onnx-core -ldl)
 endif()
 

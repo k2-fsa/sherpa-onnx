@@ -230,7 +230,13 @@ static bool AppendCudaProviderV2(
 }
 #endif
 
-#if ORT_API_VERSION >= 23
+// The Vulkan plugin EP is a Linux shared library; elsewhere --provider=vulkan
+// falls back to the CPU.
+#if ORT_API_VERSION >= 23 && defined(__linux__)
+#define SHERPA_ONNX_VULKAN_EP_SUPPORTED 1
+#endif
+
+#ifdef SHERPA_ONNX_VULKAN_EP_SUPPORTED
 // The Vulkan plugin EP (https://github.com/automataIA/onnx-vulkan-rs or the
 // like) is a shared library that onnxruntime loads at run time; it needs an
 // onnxruntime at least as new as the one it was built for. It is looked for
@@ -251,7 +257,6 @@ static bool AppendVulkanProvider(Ort::SessionOptions *sess_opts,
     if (from_env != nullptr && *from_env != '\0') {
       lib = from_env;
     } else {
-#if defined(__linux__)
       Dl_info info;
       if (dladdr(reinterpret_cast<void *>(&OrtGetApiBase), &info) != 0 &&
           info.dli_fname != nullptr) {
@@ -260,7 +265,6 @@ static bool AppendVulkanProvider(Ort::SessionOptions *sess_opts,
         lib = (slash == std::string::npos ? std::string() : lib.substr(0, slash + 1)) +
               "libonnxruntime_ep_vulkan.so";
       }
-#endif
     }
     if (lib.empty() || !FileExists(lib)) {
       SHERPA_ONNX_LOGE("No Vulkan execution provider library (%s). Fallback to cpu",
@@ -296,11 +300,12 @@ static bool AppendVulkanProvider(Ort::SessionOptions *sess_opts,
     api.ReleaseStatus(status);
     return false;
   }
-  // the first device of the plugin; the CPU provider is always there too
+  // the first device of the plugin ("VulkanEP"): the list also holds the
+  // CPU provider and the devices of other registered plugins
   std::vector<const OrtEpDevice *> chosen;
   for (size_t i = 0; i < num_devices && chosen.empty(); ++i) {
     const char *name = api.EpDevice_EpName(devices[i]);
-    if (name != nullptr && strcmp(name, "CPUExecutionProvider") != 0) {
+    if (name != nullptr && strstr(name, "Vulkan") != nullptr) {
       chosen.push_back(devices[i]);
     }
   }
@@ -736,8 +741,10 @@ Ort::SessionOptions GetSessionOptionsImpl(
       break;
     }
     case Provider::kVulkan: {
-#if ORT_API_VERSION >= 23
+#ifdef SHERPA_ONNX_VULKAN_EP_SUPPORTED
       AppendVulkanProvider(&sess_opts, config);
+#elif !defined(__linux__)
+      SHERPA_ONNX_LOGE("Vulkan is supported on Linux only. Fallback to cpu!");
 #else
       SHERPA_ONNX_LOGE(
           "Vulkan needs ONNX Runtime 1.23 or newer. Current API version: %d. "
