@@ -18,8 +18,12 @@ TEST(OfflineTransducerGreedySearchDecoder, JoinerOutputShapeValid) {
   EXPECT_TRUE(IsJoinerOutputShapeValid({1, 4}, 1, 4));
   // A trailing singleton dimension does not change the flat layout.
   EXPECT_TRUE(IsJoinerOutputShapeValid({3, 1, 4}, 3, 4));
-  // Zero frames to decode: an empty joiner output is consistent.
+  // Zero frames to decode: an empty joiner output is consistent,
+  // regardless of where the zero dimension sits.
   EXPECT_TRUE(IsJoinerOutputShapeValid({0, 4}, 0, 4));
+  EXPECT_TRUE(IsJoinerOutputShapeValid({0, 1, 4}, 0, 4));
+  EXPECT_TRUE(IsJoinerOutputShapeValid({1, 0, 4}, 0, 4));
+  EXPECT_TRUE(IsJoinerOutputShapeValid({1, 0, 1, 4}, 0, 4));
 }
 
 TEST(OfflineTransducerGreedySearchDecoder, JoinerOutputShapeMismatch) {
@@ -37,6 +41,9 @@ TEST(OfflineTransducerGreedySearchDecoder, JoinerOutputShapeMismatch) {
   EXPECT_FALSE(IsJoinerOutputShapeValid({2, 4}, 2, 0));
   EXPECT_FALSE(IsJoinerOutputShapeValid({2, 4}, 2, -1));
   EXPECT_FALSE(IsJoinerOutputShapeValid({2, -1}, 2, 4));
+  EXPECT_FALSE(IsJoinerOutputShapeValid({0, -1, 4}, 0, 4));
+  // Zero frames but a non-empty output is inconsistent.
+  EXPECT_FALSE(IsJoinerOutputShapeValid({1, 4}, 0, 4));
 }
 
 }  // namespace

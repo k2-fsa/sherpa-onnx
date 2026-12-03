@@ -32,6 +32,22 @@ bool IsJoinerOutputShapeValid(const std::vector<int64_t> &shape,
     return false;
   }
 
+  if (num_frames == 0) {
+    // An empty output is consistent regardless of where the zero
+    // dimension sits; the product check below would reject a leading
+    // non-zero dimension before reaching it.
+    bool has_zero_dim = false;
+    for (int64_t dim : shape) {
+      if (dim < 0) {
+        return false;
+      }
+      if (dim == 0) {
+        has_zero_dim = true;
+      }
+    }
+    return has_zero_dim;
+  }
+
   // The buffer must hold exactly num_frames rows of vocab_size logits.
   // The division below guards the product against overflow.
   int64_t expected = static_cast<int64_t>(num_frames) * vocab_size;
