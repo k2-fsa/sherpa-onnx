@@ -158,10 +158,12 @@ std::string Chunk(const std::string &id, const std::string &data) {
   return Chunk(id, data, static_cast<uint32_t>(data.size()));
 }
 
-// A RIFF/WAVE file whose "fmt " chunk is followed by `chunks`
+// A RIFF/WAVE file whose "fmt " chunk is preceded by `before_fmt` and
+// followed by `chunks`
 std::string MakeWave(int16_t audio_format, int16_t num_channels,
                      int32_t sample_rate, int16_t bits_per_sample,
-                     const std::string &chunks) {
+                     const std::string &chunks,
+                     const std::string &before_fmt = "") {
   std::string fmt;
   Put16(&fmt, audio_format);
   Put16(&fmt, num_channels);
@@ -170,7 +172,7 @@ std::string MakeWave(int16_t audio_format, int16_t num_channels,
   Put16(&fmt, num_channels * bits_per_sample / 8);
   Put16(&fmt, bits_per_sample);
 
-  std::string body = "WAVE" + Chunk("fmt ", fmt) + chunks;
+  std::string body = "WAVE" + before_fmt + Chunk("fmt ", fmt) + chunks;
   std::string riff = "RIFF";
   Put32(&riff, static_cast<uint32_t>(body.size()));
   return riff + body;
@@ -253,6 +255,19 @@ TEST(WaveReader, TestOddSizedChunkIsFollowedByAPadByte) {
   bool is_ok = false;
   auto channels =
       Read(MakeWave(1, 1, 16000, 16, list + Chunk("data", data)), &is_ok);
+
+  ASSERT_TRUE(is_ok);
+  EXPECT_EQ(channels[0], std::vector<float>{0.5});
+}
+
+TEST(WaveReader, TestOddSizedJunkChunkBeforeFmt) {
+  std::string data;
+  Put16(&data, 16384);
+  std::string junk = Chunk("JUNK", "abc") + std::string(1, '\0');
+
+  bool is_ok = false;
+  auto channels =
+      Read(MakeWave(1, 1, 16000, 16, Chunk("data", data), junk), &is_ok);
 
   ASSERT_TRUE(is_ok);
   EXPECT_EQ(channels[0], std::vector<float>{0.5});

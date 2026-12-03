@@ -107,8 +107,10 @@ std::vector<std::vector<float>> ReadWaveImpl(std::istream &is,
           sizeof(header.subchunk1_size));
 
   if (header.subchunk1_id == 0x4b4e554a) {
-    // skip junk padding
-    is.seekg(header.subchunk1_size, std::istream::cur);
+    // skip junk padding. A chunk with an odd size is followed by a pad byte
+    is.seekg(static_cast<std::streamoff>(header.subchunk1_size) +
+                 (header.subchunk1_size & 1),
+             std::istream::cur);
 
     is.read(reinterpret_cast<char *>(&header.subchunk1_id),
             sizeof(header.subchunk1_id));
