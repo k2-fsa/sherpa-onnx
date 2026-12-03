@@ -752,8 +752,8 @@ speaker embeddings and Kokoro text-to-speech.
 
 ### [Knovum](https://github.com/madebyzan/knovum)
 
-> Local-first desktop knowledge workspace (Tauri 2 + Rust + Vue 3, MIT) where notes, PDFs and
-> recordings sit on one infinite canvas. Offline speaker diarization turns a recording into speaker
+> Local-first desktop workspace for research, learning and creation, where notes, PDFs and
+> recordings live in one place. Offline speaker diarization turns a recording into speaker
 > tracks, and transcript segments stay citable, so a quote keeps pointing at the speaker and the
 > time range it came from even after the note around it is edited.
 
