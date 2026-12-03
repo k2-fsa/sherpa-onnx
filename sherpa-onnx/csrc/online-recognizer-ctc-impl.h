@@ -27,10 +27,11 @@
 namespace sherpa_onnx {
 
 static OnlineRecognizerResult ConvertCtc(const OnlineCtcDecoderResult &src,
-                                  const SymbolTable &sym_table,
-                                  float frame_shift_ms,
-                                  int32_t subsampling_factor, int32_t segment,
-                                  int32_t frames_since_start) {
+                                         const SymbolTable &sym_table,
+                                         float frame_shift_ms,
+                                         int32_t subsampling_factor,
+                                         int32_t segment,
+                                         int32_t frames_since_start) {
   OnlineRecognizerResult r;
   r.tokens.reserve(src.tokens.size());
   r.timestamps.reserve(src.tokens.size());
@@ -68,7 +69,7 @@ static OnlineRecognizerResult ConvertCtc(const OnlineCtcDecoderResult &src,
 
   r.num_trailing_blanks = src.num_trailing_blanks;
   r.segment = segment;
-  r.words = std::move(src.words);
+  r.words = src.words;
   r.start_time = frames_since_start * frame_shift_ms / 1000.;
 
   return r;
@@ -194,7 +195,7 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
 
     // TODO(fangjun): Remember to change these constants if needed
     int32_t frame_shift_ms = 10;
-    int32_t subsampling_factor = 4;
+    int32_t subsampling_factor = model_->SubsamplingFactor();
     if (!config_.model_config.t_one_ctc.model.empty()) {
       // each input frame is of 300ms long, which produces 10 output frames.
       // so frame_shift_ms is 300/10 = 30ms
@@ -206,6 +207,13 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
     auto r =
         ConvertCtc(decoder_result, sym_, frame_shift_ms, subsampling_factor,
                    s->GetCurrentSegment(), s->GetNumFramesSinceStart());
+    if (!config_.model_config.t_one_ctc.model.empty()) {
+      // GetNumFramesSinceStart() counts input frames, which are 300ms long
+      // for T-one, not 30ms
+      r.start_time = s->GetNumFramesSinceStart() *
+                     config_.feat_config.frame_shift_ms / 1000.;
+    }
+
     r.text = ApplyInverseTextNormalization(std::move(r.text));
     r.text = ApplyHomophoneReplacer(std::move(r.text));
     return r;
@@ -219,10 +227,15 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
     int32_t num_processed_frames = s->GetNumProcessedFrames();
 
     float frame_shift_in_seconds = 0.01;
-    int32_t subsampling_factor = 4;
+    int32_t subsampling_factor = model_->SubsamplingFactor();
     if (!config_.model_config.t_one_ctc.model.empty()) {
       frame_shift_in_seconds = 0.03;
       subsampling_factor = 1;
+
+      // num_processed_frames counts 300ms input frames, while
+      // frame_shift_in_seconds is for the 30ms output frames.
+      // Each input frame produces 10 output frames.
+      num_processed_frames *= 10;
     }
 
     int32_t trailing_silence_frames =
@@ -244,7 +257,19 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
     s->SetCtcResult({});
 
     // clear states
-    s->SetStates(model_->GetInitStates());
+    //
+    // T-one needs some silence after starting from the initial states (that
+    // is why we add left paddings at the start of a stream). If we reset its
+    // states here in the middle of the audio, the first words of the next
+    // segment are decoded badly, e.g., spaces between words are lost. So we
+    // keep the states for T-one and only clear the decoding result.
+    //
+    // Per-stream option "keep_encoder_states": use 1 or 0. Non-zero keeps the
+    // states of the other CTC models as well. 0 (default) resets them.
+    if (config_.model_config.t_one_ctc.model.empty() &&
+        !s->GetOptionInt("keep_encoder_states", 0)) {
+      s->SetStates(model_->GetInitStates());
+    }
 
     s->GetFasterDecoderProcessedFrames() = 0;
 
@@ -259,6 +284,15 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
       // WeNet CTC models assume input samples are in the range
       // [-32768, 32767], so we set normalize_samples to false
       config_.feat_config.normalize_samples = false;
+    }
+
+    if (!config_.model_config.nemo_ctc.model.empty()) {
+      config_.feat_config.low_freq = 0;
+      config_.feat_config.high_freq = 0;
+      config_.feat_config.is_librosa = true;
+      config_.feat_config.remove_dc_offset = false;
+      config_.feat_config.window_type = "hann";
+      config_.feat_config.use_nemo_log_guard = true;
     }
 
     if (!config_.model_config.t_one_ctc.model.empty()) {

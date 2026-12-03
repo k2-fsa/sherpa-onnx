@@ -49,6 +49,19 @@ jobs:
           ./new-release.sh
           git diff .
 
+      - name: Free disk space
+        shell: bash
+        run: |
+          # The Debug/RelWithDebInfo matrix jobs ran out of disk while
+          # linking (LNK1180/LNK1116 error 112). The .pdb/.ilk debug info
+          # is large; drop the debugging/development toolchains this job
+          # never uses to make room for it.
+          rm -rf /c/Android "/c/Program Files/Android" "/c/Program Files (x86)/Android"
+          rm -rf /c/ghcup /c/mingw64 /c/Miniconda /c/Strawberry /c/R
+          rm -rf "/c/Program Files/LLVM" "/c/Program Files/MongoDB"
+          rm -rf "/c/Program Files/MySQL" "/c/Program Files/dotnet"
+          df -h .
+
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
@@ -73,7 +86,6 @@ jobs:
             -D SHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
             -D BUILD_SHARED_LIBS=${{ matrix.shared_lib }} \
             -D CMAKE_INSTALL_PREFIX=./install \
-            -D BUILD_ESPEAK_NG_EXE=OFF \
             ..
 
       - name: Check 1
@@ -198,8 +210,6 @@ jobs:
           fi
 
           rm -rf $dst/lib/pkgconfig
-          rm -f $dst/lib/cargs.dll $dst/lib/cargs.lib $dst/lib/cargs.h
-          rm -f $dst/include/cargs.h
 
           ls -lh $dst/bin/
           echo "---"
@@ -212,10 +222,8 @@ jobs:
           if [[ $shared_lib == "ON" ]]; then
             cp -av build/install/lib/*.dll ${lib_dst}/lib/
             cp -av build/install/lib/*.lib ${lib_dst}/lib/
-            rm -f ${lib_dst}/lib/cargs.dll ${lib_dst}/lib/cargs.lib
           else
             cp -av build/install/lib/*.lib ${lib_dst}/lib/
-            rm -f ${lib_dst}/lib/cargs.lib
           fi
           ls -lh ${lib_dst}/lib/
           tar cjvf ${lib_dst}.tar.bz2 ${lib_dst}
@@ -223,6 +231,15 @@ jobs:
           ls -lh $dst/
 
           ls -lh *.tar.bz2
+
+          # The PDB debug symbols (~200 MB each) are already inside the release
+          # tarballs above. The loose copies in build/ and build/install are only
+          # needed for debugging a crash locally, not for running CI tests, so
+          # drop them here to free several GB for the publish/test steps below.
+          rm -f build/bin/${{ matrix.build_type }}/*.pdb
+          rm -f build/install/bin/*.pdb
+          echo "Freed PDB files. Disk now:"
+          df -h .
 
       # https://huggingface.co/docs/hub/spaces-github-actions
       - name: Publish to huggingface
@@ -258,6 +275,12 @@ jobs:
 
             git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/sherpa-onnx-libs main
 
+      - name: Get sherpa-onnx version
+        shell: bash
+        run: |
+          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d '"' -f 2)
+          echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
+          echo "SHERPA_ONNX_VERSION: $SHERPA_ONNX_VERSION"
       - name: Release pre-compiled binaries and libs for Windows x64
         if: github.repository_owner == 'csukuangfj' && github.event_name == 'push' && contains(github.ref, 'refs/tags/')
         uses: svenstaro/upload-release-action@v2
@@ -267,7 +290,7 @@ jobs:
           file: sherpa-onnx-*-win-x64*.tar.bz2
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: v1.12.31
+          tag: ${{ env.SHERPA_ONNX_VERSION }}
 
       - name: Release pre-compiled binaries and libs for Windows x64
         if: github.repository_owner == 'k2-fsa'&& github.event_name == 'push' && contains(github.ref, 'refs/tags/')
@@ -276,6 +299,69 @@ jobs:
           file_glob: true
           overwrite: true
           file: sherpa-onnx-*-win-x64*.tar.bz2
+
+      - name: Test fa
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+
+          .github/scripts/test-fa.sh
+
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+
+          .github/scripts/test-kaldi-offline.sh
+
+      - name: Show fa result zh-aishell3-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-aishell3-pinyin.TextGrid
+
+      - name: Show fa result zh-biaobei-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-biaobei-pinyin.TextGrid
+
+      - name: Show fa result zh-large-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-large-pinyin.TextGrid
+
+      - name: Show fa result english-mfa-v2.2.1
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v2.2.1.TextGrid
+
+      - name: Show fa result english-mfa-v3.0.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v3.0.0.TextGrid
+
+      - name: Show fa result english-mfa-v3.1.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v3.1.0.TextGrid
+
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          name: fa-textgrids-shared-${{ matrix.shared_lib }}-tts-${{ matrix.with_tts }}-static-crt-${{ matrix.use_static_crt }}-${{ matrix.build_type }}
+          path: |
+            ./*.TextGrid
+            ./*.wav
+
+      - name: Clean up fa files
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          rm -rf zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin
+          rm -rf english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0
+          rm -f ./*.TextGrid ./zh.wav ./en.wav
 
       - name: Test offline Cohere Transcribe for windows x64
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

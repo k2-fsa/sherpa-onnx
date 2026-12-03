@@ -95,7 +95,13 @@ See https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-ctc/yesno/ind
     ./sherpa-onnx-tdnn-yesno/test_wavs/0_0_0_1_0_0_0_1.wav \
     ./sherpa-onnx-tdnn-yesno/test_wavs/0_0_1_0_0_0_1_0.wav
 
-(7) FunASR-nano models
+(7) Kaldi nnet3 models (exported with scripts/vosk)
+
+  ./bin/sherpa-onnx-offline \
+    --kaldi-model-dir=/path/to/vosk-model-xxx-onnx \
+    /path/to/foo.wav [bar.wav foobar.wav ...]
+
+(8) FunASR-nano models
 
 See https://github.com/FunAudioLLM/Fun-ASR-Nano-2512
 
@@ -119,6 +125,13 @@ for a list of pre-trained models to download.
   sherpa_onnx::ParseOptions po(kUsageMessage);
   sherpa_onnx::OfflineRecognizerConfig config;
   config.Register(&po);
+
+  std::string length_reward;
+  po.Register("length-reward", &length_reward,
+              "Per-token reward for modified_beam_search with NeMo TDT "
+              "models. It is passed to each stream via "
+              "SetOption(\"length_reward\", ...) as given. "
+              "Empty (the default) leaves it unset.");
 
   po.Read(argc, argv);
   if (po.NumArgs() < 1) {
@@ -166,6 +179,9 @@ for a list of pre-trained models to download.
     duration += samples.size() / static_cast<float>(sampling_rate);
 
     auto s = recognizer.CreateStream();
+    if (!length_reward.empty()) {
+      s->SetOption("length_reward", length_reward);
+    }
     s->AcceptWaveform(sampling_rate, samples.data(), samples.size());
 
     ss.push_back(std::move(s));

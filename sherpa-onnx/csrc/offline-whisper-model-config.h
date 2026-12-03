@@ -4,7 +4,10 @@
 #ifndef SHERPA_ONNX_CSRC_OFFLINE_WHISPER_MODEL_CONFIG_H_
 #define SHERPA_ONNX_CSRC_OFFLINE_WHISPER_MODEL_CONFIG_H_
 
+#include <cstdint>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "sherpa-onnx/csrc/parse-options.h"
@@ -71,6 +74,12 @@ struct OfflineWhisperModelConfig {
   void Register(ParseOptions *po);
   bool Validate() const;
 
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
+
   std::string ToString() const;
 };
 
@@ -85,6 +94,10 @@ struct OfflineWhisperDecoderResult {
   /// The decoded token IDs
   std::vector<int32_t> tokens;
   std::string lang;
+
+  /// Per-language probabilities from Whisper's language-identification pass.
+  /// Populated for multilingual models, empty for monolingual models.
+  std::vector<std::pair<std::string, float>> lang_probs;
 
   /// Cross-attention weights for token-level timestamps (if enabled)
   /// Shape: (n_heads, n_tokens, n_audio_frames), flattened to 1D
@@ -110,7 +123,7 @@ struct OfflineWhisperDecoderResult {
 };
 
 // used by ascend/rknn/qnn/axera, etc.
-enum class WhisperModelType {
+enum class WhisperModelType : std::uint8_t {
   Tiny,
   TinyEn,
   Base,
@@ -128,6 +141,7 @@ bool IsMultilingual(WhisperModelType model_type);
 WhisperModelType ParseWhisperModelType(const std::string &name);
 int32_t GetWhisperLanguageTokenId(const std::string &lang);
 std::string GetWhisperLanguageCode(int32_t token_id);
+const std::unordered_map<int32_t, std::string> &GetWhisperId2Lang();
 const std::vector<int32_t> &GetAllWhisperLanguageTokenIds();
 const std::vector<std::string> &GetAllWhisperLanguageCodes();
 

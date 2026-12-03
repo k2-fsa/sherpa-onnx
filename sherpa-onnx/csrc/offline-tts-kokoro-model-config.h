@@ -20,6 +20,9 @@ struct OfflineTtsKokoroModelConfig {
   // Example: lexicon = "./lexicon-gb-en.txt,./lexicon-zh.txt";
   std::string lexicon;
 
+  // Deprecated. Ignored since v2.0.0: espeak-ng is no longer used.
+  // Use lexicon for text input, or GenerationConfig.phoneme_codepoints /
+  // GenerationConfig.tokens with an external phonemizer instead.
   std::string data_dir;
 
   std::string dict_dir;
@@ -54,6 +57,12 @@ struct OfflineTtsKokoroModelConfig {
 
   void Register(ParseOptions *po);
   bool Validate() const;
+
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
 
   std::string ToString() const;
 };

@@ -76,8 +76,9 @@ static OfflineSpeakerDiarizationConfig GetOfflineSpeakerDiarizationConfig(
   SHERPA_ONNX_JNI_READ_FLOAT(ans.clustering.threshold, threshold,
                              clustering_config_cls, clustering_config);
 
-  SHERPA_ONNX_JNI_READ_BOOL(ans.clustering.compute_confidence, computeConfidence,
-                            clustering_config_cls, clustering_config);
+  SHERPA_ONNX_JNI_READ_BOOL(ans.clustering.compute_confidence,
+                            computeConfidence, clustering_config_cls,
+                            clustering_config);
 
   SHERPA_ONNX_JNI_READ_FLOAT(ans.min_duration_on, minDurationOn, cls, config);
 
@@ -112,11 +113,30 @@ Java_com_k2fsa_sherpa_onnx_OfflineSpeakerDiarization_newFromAsset(
 
   SHERPA_ONNX_LOGE("config:\n%s", config.ToString().c_str());
 
-  auto sd = new sherpa_onnx::OfflineSpeakerDiarization(
 #if __ANDROID_API__ >= 9
-      mgr,
+  if (!config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+#else
+  if (!config.Validate()) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
 #endif
-      config);
+
+  sherpa_onnx::OfflineSpeakerDiarization *sd = nullptr;
+  try {
+    sd = new sherpa_onnx::OfflineSpeakerDiarization(
+#if __ANDROID_API__ >= 9
+        mgr,
+#endif
+        config);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e,
+                              "Failed to create OfflineSpeakerDiarization");
+    return 0;
+  }
 
   return (jlong)sd;
 }
@@ -141,7 +161,14 @@ Java_com_k2fsa_sherpa_onnx_OfflineSpeakerDiarization_newFromFile(
     return 0;
   }
 
-  auto sd = new sherpa_onnx::OfflineSpeakerDiarization(config);
+  sherpa_onnx::OfflineSpeakerDiarization *sd = nullptr;
+  try {
+    sd = new sherpa_onnx::OfflineSpeakerDiarization(config);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e,
+                              "Failed to create OfflineSpeakerDiarization");
+    return 0;
+  }
 
   return (jlong)sd;
 }
@@ -199,7 +226,8 @@ static jobjectArray ProcessImpl(
   for (int32_t i = 0; i != static_cast<int32_t>(segments.size()); ++i) {
     const auto &s = segments[i];
     jobject segment =
-        env->NewObject(cls, constructor, s.Start(), s.End(), s.Speaker(), s.Confidence());
+        env->NewObject(cls, constructor, s.Start(), s.End(), s.Speaker(),
+                       s.Confidence());
     env->SetObjectArrayElement(obj_arr, i, segment);
     env->DeleteLocalRef(segment);
   }
@@ -232,17 +260,49 @@ Java_com_k2fsa_sherpa_onnx_OfflineSpeakerDiarization_processWithCallback(
                       void *data) -> int {
     jclass cls = env->GetObjectClass(callback);
 
+    // The Java API and Kotlin lambdas compiled to classes provide
+    // invoke(IIJ)Ljava/lang/Integer;. Kotlin lambdas compiled with
+    // invokedynamic (the default since Kotlin 2.0) only provide the erased
+    // kotlin.jvm.functions.Function3.invoke, so fall back to it.
+    jobject ret = nullptr;
     jmethodID mid = env->GetMethodID(cls, "invoke", "(IIJ)Ljava/lang/Integer;");
-    if (mid == nullptr) {
-      SHERPA_ONNX_LOGE("Failed to get the callback. Ignore it.");
-      env->DeleteLocalRef(cls);
-      return 0;
+    if (mid != nullptr) {
+      ret = env->CallObjectMethod(callback, mid, num_processed_chunks,
+                                  num_total_chunks, (jlong)data);
+    } else {
+      env->ExceptionClear();
+      mid = env->GetMethodID(cls, "invoke",
+                             "(Ljava/lang/Object;Ljava/lang/Object;"
+                             "Ljava/lang/Object;)Ljava/lang/Object;");
+      if (mid == nullptr) {
+        env->ExceptionClear();
+        SHERPA_ONNX_LOGE("Failed to get the callback. Ignore it.");
+        env->DeleteLocalRef(cls);
+        return 0;
+      }
+
+      jobject processed = NewInteger(env, num_processed_chunks);
+      jobject total = NewInteger(env, num_total_chunks);
+      jobject arg = NewLong(env, (jlong)data);
+
+      ret = env->CallObjectMethod(callback, mid, processed, total, arg);
+
+      env->DeleteLocalRef(arg);
+      env->DeleteLocalRef(total);
+      env->DeleteLocalRef(processed);
     }
     env->DeleteLocalRef(cls);
 
-    jobject ret = env->CallObjectMethod(callback, mid, num_processed_chunks,
-                                        num_total_chunks, (jlong)data);
     if (ret == nullptr) {
+      return 0;
+    }
+
+    // The erased invoke can return any object; only an Integer is unboxed.
+    jclass integer_cls = env->FindClass("java/lang/Integer");
+    jboolean is_integer = env->IsInstanceOf(ret, integer_cls);
+    env->DeleteLocalRef(integer_cls);
+    if (!is_integer) {
+      env->DeleteLocalRef(ret);
       return 0;
     }
 

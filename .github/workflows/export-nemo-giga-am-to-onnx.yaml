@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest]
-        python-version: ["3.10"]
+        python-version: ["3.11"]
 
     steps:
       - uses: actions/checkout@v4
@@ -142,7 +142,7 @@ jobs:
           tar cjvf ${d}.tar.bz2 $d
 
       - name: Run CTC v3
-        if: true
+        if: false
         shell: bash
         run: |
           pushd scripts/nemo/GigaAM
@@ -172,7 +172,7 @@ jobs:
           ls -lh *.tar.bz2
 
       - name: Run CTC v3 with punctuations
-        if: true
+        if: false
         shell: bash
         run: |
           pushd scripts/nemo/GigaAM
@@ -250,6 +250,36 @@ jobs:
           mv -v scripts/nemo/GigaAM/tokens.txt $d/
           mv -v scripts/nemo/GigaAM/*.wav $d/test_wavs/
           mv -v scripts/nemo/GigaAM/run-rnnt-v3-punct.sh $d/
+          cp -v scripts/nemo/GigaAM/test-onnx-rnnt.py $d/
+
+          ls -lh scripts/nemo/GigaAM/
+
+          ls -lh $d
+
+          tar cjvf ${d}.tar.bz2 $d
+
+      - name: Run Transducer v4 with punctuations
+        if: true
+        shell: bash
+        run: |
+          pushd scripts/nemo/GigaAM
+          ./run-rnnt-v4-punct.sh
+          popd
+
+          d=sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28
+          mkdir $d
+          mkdir $d/test_wavs
+
+          mv -v scripts/nemo/GigaAM/encoder.int8.onnx $d/
+          mv -v scripts/nemo/GigaAM/decoder.onnx $d/
+          mv -v scripts/nemo/GigaAM/joiner.onnx $d/
+
+          cp -v scripts/nemo/GigaAM/*.md $d/
+          cp -v scripts/nemo/GigaAM/LICENSE $d/
+          mv -v scripts/nemo/GigaAM/tokens.txt $d/
+          mv -v scripts/nemo/GigaAM/*.wav $d/test_wavs/
+          mv -v scripts/nemo/GigaAM/run-rnnt-v4-punct.sh $d/
+          mv -v scripts/nemo/GigaAM/export-onnx-rnnt-v4-punct.py $d/
           cp -v scripts/nemo/GigaAM/test-onnx-rnnt.py $d/
 
           ls -lh scripts/nemo/GigaAM/
@@ -390,7 +420,7 @@ jobs:
             git commit -m "add models"
             git push https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$d main
 
-      - name: Publish v3 to huggingface
+      - name: Publish v3 and v4 to huggingface
         if: true
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -408,6 +438,7 @@ jobs:
              sherpa-onnx-nemo-ctc-punct-giga-am-v3-russian-2025-12-16
              sherpa-onnx-nemo-transducer-giga-am-v3-russian-2025-12-16
              sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16
+             sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28
             )
             for d in ${names[@]}; do
               if [ ! -d $d ]; then

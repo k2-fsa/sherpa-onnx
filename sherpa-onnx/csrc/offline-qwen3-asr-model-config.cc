@@ -45,93 +45,118 @@ void OfflineQwen3ASRModelConfig::Register(ParseOptions *po) {
   po->Register("qwen3-asr-seed", &seed, "Random seed for Qwen3-ASR");
 }
 
-bool OfflineQwen3ASRModelConfig::Validate() const {
-  if (conv_frontend.empty()) {
+// 'exists' resolves a path either against the file system or against a
+// resource manager.
+template <typename Exists>
+static bool ValidateOfflineQwen3ASRModelConfig(
+    const OfflineQwen3ASRModelConfig &config, const Exists &exists) {
+  if (config.conv_frontend.empty()) {
     SHERPA_ONNX_LOGE("--qwen3-asr-conv-frontend is required");
     return false;
   }
 
-  if (!FileExists(conv_frontend)) {
+  if (!exists(config.conv_frontend)) {
     SHERPA_ONNX_LOGE("--qwen3-asr-conv-frontend: '%s' does not exist",
-                     conv_frontend.c_str());
+                     config.conv_frontend.c_str());
     return false;
   }
 
-  if (encoder.empty()) {
+  if (config.encoder.empty()) {
     SHERPA_ONNX_LOGE("--qwen3-asr-encoder is required");
     return false;
   }
 
-  if (!FileExists(encoder)) {
+  if (!exists(config.encoder)) {
     SHERPA_ONNX_LOGE("--qwen3-asr-encoder: '%s' does not exist",
-                     encoder.c_str());
+                     config.encoder.c_str());
     return false;
   }
 
-  if (decoder.empty()) {
+  if (config.decoder.empty()) {
     SHERPA_ONNX_LOGE("--qwen3-asr-decoder is required");
     return false;
   }
 
-  if (!FileExists(decoder)) {
+  if (!exists(config.decoder)) {
     SHERPA_ONNX_LOGE("--qwen3-asr-decoder: '%s' does not exist",
-                     decoder.c_str());
+                     config.decoder.c_str());
     return false;
   }
 
-  if (tokenizer.empty()) {
+  if (config.tokenizer.empty()) {
     SHERPA_ONNX_LOGE("--qwen3-asr-tokenizer is required");
     return false;
   }
 
-  if (!FileExists(tokenizer + "/vocab.json")) {
+  if (!exists(config.tokenizer + "/vocab.json")) {
     SHERPA_ONNX_LOGE(
         "'%s/vocab.json' does not exist. Please check --qwen3-asr-tokenizer",
-        tokenizer.c_str());
+        config.tokenizer.c_str());
     return false;
   }
 
-  if (!FileExists(tokenizer + "/merges.txt")) {
+  if (!exists(config.tokenizer + "/merges.txt")) {
     SHERPA_ONNX_LOGE(
         "'%s/merges.txt' does not exist. Please check --qwen3-asr-tokenizer",
-        tokenizer.c_str());
+        config.tokenizer.c_str());
     return false;
   }
 
-  if (!FileExists(tokenizer + "/tokenizer_config.json")) {
+  if (!exists(config.tokenizer + "/tokenizer_config.json")) {
     SHERPA_ONNX_LOGE(
         "'%s/tokenizer_config.json' does not exist. Please check "
         "--qwen3-asr-tokenizer",
-        tokenizer.c_str());
+        config.tokenizer.c_str());
     return false;
   }
 
-  if (max_total_len <= 0) {
+  if (config.max_total_len <= 0) {
     SHERPA_ONNX_LOGE("--qwen3-asr-max-total-len should be > 0. Given: %d",
-                     max_total_len);
+                     config.max_total_len);
     return false;
   }
 
-  if (max_new_tokens <= 0) {
+  if (config.max_new_tokens <= 0) {
     SHERPA_ONNX_LOGE("--qwen3-asr-max-new-tokens should be > 0. Given: %d",
-                     max_new_tokens);
+                     config.max_new_tokens);
     return false;
   }
 
-  if (temperature < 0.0f) {
+  if (config.temperature < 0.0f) {
     SHERPA_ONNX_LOGE("--qwen3-asr-temperature should be >= 0.0. Given: %f",
-                     temperature);
+                     config.temperature);
     return false;
   }
 
-  if (top_p < 0.0f || top_p > 1.0f) {
+  if (config.top_p < 0.0f || config.top_p > 1.0f) {
     SHERPA_ONNX_LOGE("--qwen3-asr-top-p should be in [0.0, 1.0]. Given: %f",
-                     top_p);
+                     config.top_p);
     return false;
   }
 
   return true;
 }
+
+bool OfflineQwen3ASRModelConfig::Validate() const {
+  return ValidateOfflineQwen3ASRModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); });
+}
+
+template <typename Manager>
+bool OfflineQwen3ASRModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineQwen3ASRModelConfig(
+      *this,
+      [mgr](const std::string &p) -> bool { return FileExists(mgr, p); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineQwen3ASRModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineQwen3ASRModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineQwen3ASRModelConfig::ToString() const {
   std::ostringstream os;

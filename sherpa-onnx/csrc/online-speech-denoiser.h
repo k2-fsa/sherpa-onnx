@@ -20,6 +20,12 @@ struct OnlineSpeechDenoiserConfig {
   void Register(ParseOptions *po);
   bool Validate() const;
 
+  // Like Validate(), for model files given by a resource manager (Android
+  // asset manager / OHOS native resource manager): model paths are
+  // relative to the resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
+
   std::string ToString() const;
 };
 
@@ -48,6 +54,14 @@ class OnlineSpeechDenoiser {
 
   int32_t GetSampleRate() const;
   int32_t GetFrameShiftInSamples() const;
+
+  /*
+   * Set a PCM voice sample for VoxLock.
+   *
+   * See OfflineSpeechDenoiser::SetVoiceSample. On success the denoiser is
+   * reset so it uses the new clip.
+   */
+  bool SetVoiceSample(const float *samples, int32_t n, int32_t sample_rate);
 
  private:
   std::unique_ptr<OnlineSpeechDenoiserImpl> impl_;

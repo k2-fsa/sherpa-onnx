@@ -25,6 +25,20 @@ void OfflineSpeechDenoiserConfig::Register(ParseOptions *po) {
 
 bool OfflineSpeechDenoiserConfig::Validate() const { return model.Validate(); }
 
+template <typename Manager>
+bool OfflineSpeechDenoiserConfig::Validate(Manager *mgr) const {
+  return model.Validate(mgr);
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineSpeechDenoiserConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineSpeechDenoiserConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
+
 std::string OfflineSpeechDenoiserConfig::ToString() const {
   std::ostringstream os;
 
@@ -51,6 +65,14 @@ DenoisedAudio OfflineSpeechDenoiser::Run(const float *samples, int32_t n,
 
 int32_t OfflineSpeechDenoiser::GetSampleRate() const {
   return impl_->GetSampleRate();
+}
+
+bool OfflineSpeechDenoiser::SetVoiceSample(const float *samples, int32_t n,
+                                           int32_t sample_rate) {
+  if (!impl_) {
+    return false;
+  }
+  return impl_->SetVoiceSample(samples, n, sample_rate);
 }
 
 #if __ANDROID_API__ >= 9

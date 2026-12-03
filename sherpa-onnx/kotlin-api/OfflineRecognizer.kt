@@ -32,6 +32,7 @@ data class OfflineParaformerModelConfig(
 
 data class OfflineNemoEncDecCtcModelConfig(
     var model: String = "",
+    var qnnConfig: QnnConfig = QnnConfig(),
 )
 
 data class OfflineDolphinModelConfig(
@@ -96,6 +97,7 @@ data class OfflineWhisperModelConfig(
     var tailPaddings: Int = 1000, // Padding added at the end of the samples
     var enableTokenTimestamps: Boolean = false,
     var enableSegmentTimestamps: Boolean = false,
+    var qnnConfig: QnnConfig = QnnConfig(),
 )
 
 data class OfflineCanaryModelConfig(
@@ -114,6 +116,10 @@ data class OfflineCohereTranscribeModelConfig(
     var useItn: Boolean = true,
 )
 
+data class OfflineW2vBertCtcModelConfig(
+    var model: String = "",
+)
+
 data class OfflineFireRedAsrModelConfig(
     var encoder: String = "",
     var decoder: String = "",
@@ -129,6 +135,7 @@ data class OfflineMoonshineModelConfig(
     var uncachedDecoder: String = "",
     var cachedDecoder: String = "",
     var mergedDecoder: String = "",
+    var qnnConfig: QnnConfig = QnnConfig(),
 )
 
 data class OfflineSenseVoiceModelConfig(
@@ -157,6 +164,7 @@ data class OfflineModelConfig(
     var canary: OfflineCanaryModelConfig = OfflineCanaryModelConfig(),
     var cohereTranscribe: OfflineCohereTranscribeModelConfig =
         OfflineCohereTranscribeModelConfig(),
+    var w2vBertCtc: OfflineW2vBertCtcModelConfig = OfflineW2vBertCtcModelConfig(),
     var teleSpeech: String = "",
     var numThreads: Int = 1,
     var debug: Boolean = false,

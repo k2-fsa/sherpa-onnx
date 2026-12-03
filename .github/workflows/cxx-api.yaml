@@ -121,6 +121,117 @@ jobs:
           ls -lh $name
           ./$name
 
+      - name: Test forced alignment (english-mfa-v3.1.0)
+        shell: bash
+        run: |
+          name=forced-alignment-en-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
+          tar xvf english-mfa-v3.1.0.tar.bz2
+          rm english-mfa-v3.1.0.tar.bz2
+
+          ./$name
+
+          grep -q 'name = "phones"' en.TextGrid
+          grep -q 'name = "words"' en.TextGrid
+
+      - name: Show fa result english-mfa-v3.1.0
+        shell: bash
+        run: cat en.TextGrid
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Extract word wavs from the TextGrid (english-mfa-v3.1.0)
+        shell: bash
+        run: |
+          python3 -m pip install soundfile
+          python3 ./python-api-examples/textgrid-to-word-wavs.py \
+            --wav english-mfa-v3.1.0/en.wav \
+            --textgrid en.TextGrid \
+            --out-dir word-clips-en
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-english-mfa-v3.1.0-cxx-api-${{ matrix.os }}
+          path: |
+            english-mfa-v3.1.0/en.wav
+            en.TextGrid
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-word-clips-english-mfa-v3.1.0-cxx-api-${{ matrix.os }}
+          path: ./word-clips-en
+
+      - name: Clean up fa files (english-mfa-v3.1.0)
+        shell: bash
+        run: |
+          rm -rf english-mfa-v3.1.0 word-clips-en
+          rm -f en.TextGrid forced-alignment-en-cxx-api
+
+      - name: Test forced alignment (zh-aishell3-pinyin)
+        shell: bash
+        run: |
+          name=forced-alignment-zh-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-aishell3-pinyin.tar.bz2
+          tar xvf zh-aishell3-pinyin.tar.bz2
+          rm zh-aishell3-pinyin.tar.bz2
+
+          ./$name
+
+          grep -q 'name = "phones"' zh.TextGrid
+          grep -q 'name = "words"' zh.TextGrid
+
+      - name: Show fa result zh-aishell3-pinyin
+        shell: bash
+        run: cat zh.TextGrid
+
+      - name: Extract word wavs from the TextGrid (zh-aishell3-pinyin)
+        shell: bash
+        run: |
+          python3 -m pip install soundfile
+          python3 ./python-api-examples/textgrid-to-word-wavs.py \
+            --wav zh-aishell3-pinyin/zh.wav \
+            --textgrid zh.TextGrid \
+            --out-dir word-clips-zh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-zh-aishell3-pinyin-cxx-api-${{ matrix.os }}
+          path: |
+            zh-aishell3-pinyin/zh.wav
+            zh.TextGrid
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-word-clips-zh-aishell3-pinyin-cxx-api-${{ matrix.os }}
+          path: ./word-clips-zh
+
+      - name: Clean up fa files (zh-aishell3-pinyin)
+        shell: bash
+        run: |
+          rm -rf zh-aishell3-pinyin word-clips-zh
+          rm -f zh.TextGrid forced-alignment-zh-cxx-api
+
       - name: Test Cohere Transcribe
         shell: bash
         run: |
@@ -214,6 +325,30 @@ jobs:
           rm -rf sherpa-onnx-fire-red-*
           rm -v ./$name
 
+      - name: Test w2v-BERT 2.0 CTC
+        shell: bash
+        run: |
+          name=w2v-bert-ctc-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+          tar xvf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+          rm sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+
+          echo "---"
+
+          ./$name
+
+          rm -rf sherpa-onnx-w2v-bert-*
+          rm -v ./$name
+
       - name: Test Zipformer CTC with an HLG graph
         shell: bash
         run: |
@@ -241,6 +376,35 @@ jobs:
           grep -q '"words": \[[0-9]' /tmp/hlg.txt
 
           rm -rf sherpa-onnx-zipformer-ctc-en-*
+          rm -v ./$name
+
+      - name: Test streaming Zipformer CTC with an HLG graph
+        shell: bash
+        run: |
+          name=streaming-hlg-decode-file-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18.tar.bz2
+          tar xvf sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18.tar.bz2
+          rm sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18.tar.bz2
+
+          echo "---"
+
+          # A clean exit proves nothing here: without a graph the decoder
+          # still succeeds, it just decodes freely. The word ids show up only
+          # when the FST decoder ran.
+          ./$name > /tmp/hlg-streaming.txt 2>&1
+          cat /tmp/hlg-streaming.txt
+          grep -q '"words": \[[0-9]' /tmp/hlg-streaming.txt
+
+          rm -rf sherpa-onnx-streaming-zipformer-ctc-*
           rm -v ./$name
 
       - name: Test FunASR Nano
@@ -818,12 +982,15 @@ jobs:
 
           curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos_24khz.onnx
 
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
           echo "---"
 
           ./$name
 
           rm -rf sherpa-onnx-zipvoice-distill-int8-zh-en-emilia
           rm -f vocos_24khz.onnx
+          rm -f lexicon-en-us.txt
           rm -v ./$name
 
           ls -lh ./generated-zipvoice-zh-en-cxx.wav
@@ -850,11 +1017,14 @@ jobs:
           tar xf kitten-nano-en-v0_1-fp16.tar.bz2
           rm kitten-nano-en-v0_1-fp16.tar.bz2
 
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
           echo "---"
 
           ./$name
 
           rm -rf kitten-nano-en-v0_1-fp16
+          rm -f lexicon-en-us.txt
           rm -v ./$name
 
       - uses: actions/upload-artifact@v4
@@ -895,10 +1065,13 @@ jobs:
           tar xf kokoro-en-v0_19.tar.bz2
           rm kokoro-en-v0_19.tar.bz2
 
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
           ./kokoro-tts-en-cxx-api
 
           rm kokoro-tts-en-cxx-api
           rm -rf kokoro-en-*
+          rm -f lexicon-en-us.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -943,11 +1116,14 @@ jobs:
 
           curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx
 
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
           ./matcha-tts-en-cxx-api
 
           rm matcha-tts-en-cxx-api
           rm -rf matcha-icefall-*
           rm vocos-22khz-univ.onnx
+          rm -f lexicon-en-us.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -971,9 +1147,12 @@ jobs:
           tar xf vits-piper-en_US-lessac-medium.tar.bz2
           rm vits-piper-en_US-lessac-medium.tar.bz2
 
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
           ./$name
 
           rm -rf vits-piper-en_US-lessac-medium
+          rm -f lexicon-en-us.txt
           rm -v ./$name
 
           ls -lh ./generated-piper-en-cxx.wav
@@ -1386,3 +1565,164 @@ jobs:
 
           rm -rf sherpa-onnx-whisper-tiny
           rm -v ./$name
+
+  test-speech-enhancement:
+    name: Test Speech Enhancement ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, ubuntu-22.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ matrix.os }}
+          path: build/install
+
+      - name: Set up library path
+        shell: bash
+        run: |
+          echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test version
+        shell: bash
+        run: |
+          name=version-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+          ./$name
+      - name: Test Speech Enhancement (VoxLock)
+        shell: bash
+        run: |
+          name=speech-enhancement-voxlock-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/sherpa-onnx-voxlock-int8.tar.bz2
+          tar xvf sherpa-onnx-voxlock-int8.tar.bz2
+          rm sherpa-onnx-voxlock-int8.tar.bz2
+
+          ./$name
+
+          rm $name
+          mkdir -p $name
+          mv -v voxlock-enhanced-16k.wav $name/
+          cp -v sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav $name/
+
+          rm -rf sherpa-onnx-voxlock-int8
+
+      - name: Test Speech Enhancement (VoxLock, with voice sample)
+        shell: bash
+        run: |
+          name=speech-enhancement-voxlock-with-voice-sample-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/sherpa-onnx-voxlock-int8.tar.bz2
+          tar xvf sherpa-onnx-voxlock-int8.tar.bz2
+          rm sherpa-onnx-voxlock-int8.tar.bz2
+
+          ./$name
+
+          rm $name
+          mkdir -p $name
+          mv -v voxlock-enhanced-with-voice-sample-16k.wav $name/
+          cp -v sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav $name/
+          cp -v sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav $name/
+
+          rm -rf sherpa-onnx-voxlock-int8
+
+      - name: Test Online Speech Enhancement (VoxLock)
+        shell: bash
+        run: |
+          name=online-speech-enhancement-voxlock-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/sherpa-onnx-voxlock-int8.tar.bz2
+          tar xvf sherpa-onnx-voxlock-int8.tar.bz2
+          rm sherpa-onnx-voxlock-int8.tar.bz2
+
+          ./$name
+
+          rm $name
+          mkdir -p $name
+          mv -v voxlock-enhanced-online-16k.wav $name/
+          cp -v sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav $name/
+
+          rm -rf sherpa-onnx-voxlock-int8
+
+      - name: Test Online Speech Enhancement (VoxLock, with voice sample)
+        shell: bash
+        run: |
+          name=online-speech-enhancement-voxlock-with-voice-sample-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/sherpa-onnx-voxlock-int8.tar.bz2
+          tar xvf sherpa-onnx-voxlock-int8.tar.bz2
+          rm sherpa-onnx-voxlock-int8.tar.bz2
+
+          ./$name
+
+          rm $name
+          mkdir -p $name
+          mv -v voxlock-enhanced-online-with-voice-sample-16k.wav $name/
+          cp -v sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav $name/
+          cp -v sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav $name/
+
+          rm -rf sherpa-onnx-voxlock-int8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speech-enhancement-voxlock-cxx-api-${{ matrix.os }}
+          path: speech-enhancement-voxlock-cxx-api
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speech-enhancement-voxlock-with-voice-sample-cxx-api-${{ matrix.os }}
+          path: speech-enhancement-voxlock-with-voice-sample-cxx-api
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: online-speech-enhancement-voxlock-cxx-api-${{ matrix.os }}
+          path: online-speech-enhancement-voxlock-cxx-api
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: online-speech-enhancement-voxlock-with-voice-sample-cxx-api-${{ matrix.os }}
+          path: online-speech-enhancement-voxlock-with-voice-sample-cxx-api

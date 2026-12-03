@@ -66,7 +66,7 @@ struct KeywordSpotterConfig {
 
   /// if keywords_buf is non-empty,
   /// the keywords will be loaded from the buffer instead of from the
-  /// "keywrods_file"
+  /// "keywords_file"
   std::string keywords_buf;
 
   KeywordSpotterConfig() = default;
@@ -86,6 +86,12 @@ struct KeywordSpotterConfig {
 
   void Register(ParseOptions *po);
   bool Validate() const;
+
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
 
   std::string ToString() const;
 };

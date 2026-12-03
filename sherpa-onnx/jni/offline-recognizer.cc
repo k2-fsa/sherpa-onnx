@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include <memory>
+#include <string>
 
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/text-utils.h"
@@ -119,6 +120,10 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
       ans.model_config.transducer.qnn_config.system_lib, systemLib,
       transducer_qnn_config_cls, transducer_qnn_config);
 
+  SHERPA_ONNX_JNI_READ_BOOL(
+      ans.model_config.transducer.qnn_config.htp_perf_mode, htpPerfMode,
+      transducer_qnn_config_cls, transducer_qnn_config);
+
   fid = env->GetFieldID(model_config_cls, "paraformer",
                         "Lcom/k2fsa/sherpa/onnx/OfflineParaformerModelConfig;");
   jobject paraformer_config = env->GetObjectField(model_config, fid);
@@ -142,6 +147,10 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
 
   SHERPA_ONNX_JNI_READ_STRING(ans.model_config.paraformer.qnn_config.system_lib,
                               systemLib, qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_BOOL(
+      ans.model_config.paraformer.qnn_config.htp_perf_mode, htpPerfMode,
+      qnn_config_cls, qnn_config);
 
   fid = env->GetFieldID(model_config_cls, "whisper",
                         "Lcom/k2fsa/sherpa/onnx/OfflineWhisperModelConfig;");
@@ -170,6 +179,24 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
   SHERPA_ONNX_JNI_READ_BOOL(ans.model_config.whisper.enable_segment_timestamps,
                             enableSegmentTimestamps, whisper_config_cls,
                             whisper_config);
+
+  fid = env->GetFieldID(whisper_config_cls, "qnnConfig",
+                        "Lcom/k2fsa/sherpa/onnx/QnnConfig;");
+  qnn_config = env->GetObjectField(whisper_config, fid);
+  qnn_config_cls = env->GetObjectClass(qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.whisper.qnn_config.backend_lib,
+                              backendLib, qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(
+      ans.model_config.whisper.qnn_config.context_binary, contextBinary,
+      qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.whisper.qnn_config.system_lib,
+                              systemLib, qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_BOOL(ans.model_config.whisper.qnn_config.htp_perf_mode,
+                            htpPerfMode, qnn_config_cls, qnn_config);
 
   fid = env->GetFieldID(model_config_cls, "fireRedAsr",
                         "Lcom/k2fsa/sherpa/onnx/OfflineFireRedAsrModelConfig;");
@@ -207,6 +234,24 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
                               mergedDecoder, moonshine_config_cls,
                               moonshine_config);
 
+  fid = env->GetFieldID(moonshine_config_cls, "qnnConfig",
+                        "Lcom/k2fsa/sherpa/onnx/QnnConfig;");
+  qnn_config = env->GetObjectField(moonshine_config, fid);
+  qnn_config_cls = env->GetObjectClass(qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.moonshine.qnn_config.backend_lib,
+                              backendLib, qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(
+      ans.model_config.moonshine.qnn_config.context_binary, contextBinary,
+      qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.moonshine.qnn_config.system_lib,
+                              systemLib, qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_BOOL(ans.model_config.moonshine.qnn_config.htp_perf_mode,
+                            htpPerfMode, qnn_config_cls, qnn_config);
+
   fid = env->GetFieldID(model_config_cls, "senseVoice",
                         "Lcom/k2fsa/sherpa/onnx/OfflineSenseVoiceModelConfig;");
   jobject sense_voice_config = env->GetObjectField(model_config, fid);
@@ -239,6 +284,10 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
       ans.model_config.sense_voice.qnn_config.system_lib, systemLib,
       qnn_config_cls, qnn_config);
 
+  SHERPA_ONNX_JNI_READ_BOOL(
+      ans.model_config.sense_voice.qnn_config.htp_perf_mode, htpPerfMode,
+      qnn_config_cls, qnn_config);
+
   // nemo
   fid = env->GetFieldID(
       model_config_cls, "nemo",
@@ -248,6 +297,24 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
 
   SHERPA_ONNX_JNI_READ_STRING(ans.model_config.nemo_ctc.model, model,
                               nemo_config_cls, nemo_config);
+
+  fid = env->GetFieldID(nemo_config_cls, "qnnConfig",
+                        "Lcom/k2fsa/sherpa/onnx/QnnConfig;");
+  qnn_config = env->GetObjectField(nemo_config, fid);
+  qnn_config_cls = env->GetObjectClass(qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.nemo_ctc.qnn_config.backend_lib,
+                              backendLib, qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(
+      ans.model_config.nemo_ctc.qnn_config.context_binary, contextBinary,
+      qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.nemo_ctc.qnn_config.system_lib,
+                              systemLib, qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_BOOL(ans.model_config.nemo_ctc.qnn_config.htp_perf_mode,
+                            htpPerfMode, qnn_config_cls, qnn_config);
 
   // zipformer ctc
   fid =
@@ -275,6 +342,10 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
 
   SHERPA_ONNX_JNI_READ_STRING(
       ans.model_config.zipformer_ctc.qnn_config.system_lib, systemLib,
+      qnn_config_cls, qnn_config);
+
+  SHERPA_ONNX_JNI_READ_BOOL(
+      ans.model_config.zipformer_ctc.qnn_config.htp_perf_mode, htpPerfMode,
       qnn_config_cls, qnn_config);
 
   // wenet ctc
@@ -446,6 +517,15 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
                             cohere_transcribe_config_cls,
                             cohere_transcribe_config);
 
+  // w2v-bert ctc
+  fid = env->GetFieldID(model_config_cls, "w2vBertCtc",
+                        "Lcom/k2fsa/sherpa/onnx/OfflineW2vBertCtcModelConfig;");
+  jobject w2v_bert_ctc_config = env->GetObjectField(model_config, fid);
+  jclass w2v_bert_ctc_config_cls = env->GetObjectClass(w2v_bert_ctc_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.w2v_bert_ctc.model, model,
+                              w2v_bert_ctc_config_cls, w2v_bert_ctc_config);
+
   fid = env->GetFieldID(model_config_cls, "dolphin",
                         "Lcom/k2fsa/sherpa/onnx/OfflineDolphinModelConfig;");
   jobject dolphin_config = env->GetObjectField(model_config, fid);
@@ -508,6 +588,18 @@ Java_com_k2fsa_sherpa_onnx_OfflineRecognizer_newFromAsset(JNIEnv *env,
 #endif
   }
 
+#if __ANDROID_API__ >= 9
+  if (!config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+#else
+  if (!config.Validate()) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+#endif
+
   auto model = new sherpa_onnx::OfflineRecognizer(
 #if __ANDROID_API__ >= 9
       mgr,
@@ -546,7 +638,13 @@ Java_com_k2fsa_sherpa_onnx_OfflineRecognizer_newFromFile(JNIEnv *env,
     return 0;
   }
 
-  auto model = new sherpa_onnx::OfflineRecognizer(config);
+  sherpa_onnx::OfflineRecognizer *model = nullptr;
+  try {
+    model = new sherpa_onnx::OfflineRecognizer(config);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e, "Failed to create OfflineRecognizer");
+    return 0;
+  }
 
   return (jlong)model;
 }

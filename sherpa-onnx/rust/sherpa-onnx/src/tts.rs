@@ -4,11 +4,11 @@
 //! Pocket TTS, and Supertonic. See the repository examples:
 //!
 //! - `rust-api-examples/examples/pocket_tts.rs`
-//! - `rust-api-examples/examples/kokoro_tts_en.rs`
-//! - `rust-api-examples/examples/kokoro_tts_zh_en.rs`
-//! - `rust-api-examples/examples/matcha_tts_en.rs`
-//! - `rust-api-examples/examples/matcha_tts_zh.rs`
-//! - `rust-api-examples/examples/zipvoice_tts.rs`
+//! - `rust-api-examples/examples/kokoro_tts_en_lexicon.rs`
+//! - `rust-api-examples/examples/kokoro_tts_zh_en_lexicon.rs`
+//! - `rust-api-examples/examples/matcha_tts_en_lexicon.rs`
+//! - `rust-api-examples/examples/matcha_tts_zh_lexicon.rs`
+//! - `rust-api-examples/examples/zipvoice_tts_lexicon.rs`
 //! - `rust-api-examples/examples/supertonic_tts.rs`
 //!
 //! # Example
@@ -49,16 +49,17 @@
 //!     ..Default::default()
 //! };
 //! let audio = tts
-//!     .generate_with_config("Hello from sherpa-onnx", &generation_config, None)
+//!     .generate_with_config("Hello from sherpa-onnx", &generation_config, None::<fn(&[f32], f32) -> bool>)
 //!     .expect("generate");
 //! println!("{}", audio.sample_rate());
 //! ```
 
 use crate::utils::to_c_ptr;
+use serde::{Deserialize, Serialize};
 use sherpa_onnx_sys as sys;
 use std::collections::HashMap;
 use std::ffi::CString;
-use std::os::raw::c_void;
+use std::os::raw::{c_char, c_void};
 use std::ptr;
 use std::slice;
 
@@ -67,12 +68,15 @@ type BoxedProgressCallback = Box<ProgressCallback>;
 
 // --- Model config structs ---
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 /// VITS model configuration.
 pub struct OfflineTtsVitsModelConfig {
     pub model: Option<String>,
     pub lexicon: Option<String>,
     pub tokens: Option<String>,
+    /// Deprecated. Ignored since v2.0.0. Use `lexicon` or
+    /// [`GenerationConfig::phoneme_codepoints`] instead.
     pub data_dir: Option<String>,
     pub noise_scale: f32,
     pub noise_scale_w: f32,
@@ -110,13 +114,16 @@ impl OfflineTtsVitsModelConfig {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 /// Matcha model configuration.
 pub struct OfflineTtsMatchaModelConfig {
     pub acoustic_model: Option<String>,
     pub vocoder: Option<String>,
     pub lexicon: Option<String>,
     pub tokens: Option<String>,
+    /// Deprecated. Ignored since v2.0.0. Use `lexicon` or
+    /// [`GenerationConfig::phoneme_codepoints`] instead.
     pub data_dir: Option<String>,
     pub noise_scale: f32,
     pub length_scale: f32,
@@ -131,7 +138,7 @@ impl Default for OfflineTtsMatchaModelConfig {
             lexicon: None,
             tokens: None,
             data_dir: None,
-            noise_scale: 0.667,
+            noise_scale: 1.0,
             length_scale: 1.0,
             dict_dir: None,
         }
@@ -153,12 +160,15 @@ impl OfflineTtsMatchaModelConfig {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 /// Kokoro model configuration.
 pub struct OfflineTtsKokoroModelConfig {
     pub model: Option<String>,
     pub voices: Option<String>,
     pub tokens: Option<String>,
+    /// Deprecated. Ignored since v2.0.0. Use `lexicon` or
+    /// [`GenerationConfig::phoneme_codepoints`] instead.
     pub data_dir: Option<String>,
     pub length_scale: f32,
     pub dict_dir: Option<String>,
@@ -196,14 +206,18 @@ impl OfflineTtsKokoroModelConfig {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 /// Kitten model configuration.
 pub struct OfflineTtsKittenModelConfig {
     pub model: Option<String>,
     pub voices: Option<String>,
     pub tokens: Option<String>,
+    /// Deprecated. Ignored since v2.0.0. Use `lexicon` or
+    /// [`GenerationConfig::phoneme_codepoints`] instead.
     pub data_dir: Option<String>,
     pub length_scale: f32,
+    pub lexicon: Option<String>,
 }
 
 impl Default for OfflineTtsKittenModelConfig {
@@ -214,6 +228,7 @@ impl Default for OfflineTtsKittenModelConfig {
             tokens: None,
             data_dir: None,
             length_scale: 1.0,
+            lexicon: None,
         }
     }
 }
@@ -226,17 +241,22 @@ impl OfflineTtsKittenModelConfig {
             tokens: to_c_ptr(&self.tokens, cstrings),
             data_dir: to_c_ptr(&self.data_dir, cstrings),
             length_scale: self.length_scale,
+            lexicon: to_c_ptr(&self.lexicon, cstrings),
         }
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 /// ZipVoice model configuration.
 pub struct OfflineTtsZipvoiceModelConfig {
     pub tokens: Option<String>,
     pub encoder: Option<String>,
     pub decoder: Option<String>,
     pub vocoder: Option<String>,
+    /// Deprecated. Ignored since v2.0.0. Use `lexicon` or
+    /// [`GenerationConfig::tokens`] instead. (ZipVoice does not support
+    /// `phoneme_codepoints`.)
     pub data_dir: Option<String>,
     pub lexicon: Option<String>,
     pub feat_scale: f32,
@@ -279,7 +299,8 @@ impl OfflineTtsZipvoiceModelConfig {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Pocket TTS model configuration.
 pub struct OfflineTtsPocketModelConfig {
     pub lm_flow: Option<String>,
@@ -307,7 +328,8 @@ impl OfflineTtsPocketModelConfig {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Supertonic model configuration.
 pub struct OfflineTtsSupertonicModelConfig {
     pub duration_predictor: Option<String>,
@@ -335,7 +357,8 @@ impl OfflineTtsSupertonicModelConfig {
 
 // --- Aggregate config structs ---
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Aggregate model configuration for [`OfflineTts`].
 ///
 /// Configure exactly one model family for typical use.
@@ -354,36 +377,31 @@ pub struct OfflineTtsModelConfig {
 
 impl OfflineTtsModelConfig {
     fn to_sys(&self, cstrings: &mut Vec<CString>) -> sys::OfflineTtsModelConfig {
+        let vits = self.vits.to_sys(cstrings);
+        let provider = to_c_ptr(&self.provider, cstrings);
+        let matcha = self.matcha.to_sys(cstrings);
+        let kokoro = self.kokoro.to_sys(cstrings);
+        let kitten = self.kitten.to_sys(cstrings);
+        let zipvoice = self.zipvoice.to_sys(cstrings);
+        let pocket = self.pocket.to_sys(cstrings);
+        let supertonic = self.supertonic.to_sys(cstrings);
         sys::OfflineTtsModelConfig {
-            vits: self
-                .vits
-                .to_sys(cstrings),
+            vits,
             num_threads: self.num_threads,
             debug: self.debug as i32,
-            provider: to_c_ptr(&self.provider, cstrings),
-            matcha: self
-                .matcha
-                .to_sys(cstrings),
-            kokoro: self
-                .kokoro
-                .to_sys(cstrings),
-            kitten: self
-                .kitten
-                .to_sys(cstrings),
-            zipvoice: self
-                .zipvoice
-                .to_sys(cstrings),
-            pocket: self
-                .pocket
-                .to_sys(cstrings),
-            supertonic: self
-                .supertonic
-                .to_sys(cstrings),
+            provider,
+            matcha,
+            kokoro,
+            kitten,
+            zipvoice,
+            pocket,
+            supertonic,
         }
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Top-level configuration for [`OfflineTts`].
 pub struct OfflineTtsConfig {
     pub model: OfflineTtsModelConfig,
@@ -395,13 +413,14 @@ pub struct OfflineTtsConfig {
 
 impl OfflineTtsConfig {
     fn to_sys(&self, cstrings: &mut Vec<CString>) -> sys::OfflineTtsConfig {
+        let model = self.model.to_sys(cstrings);
+        let rule_fsts = to_c_ptr(&self.rule_fsts, cstrings);
+        let rule_fars = to_c_ptr(&self.rule_fars, cstrings);
         sys::OfflineTtsConfig {
-            model: self
-                .model
-                .to_sys(cstrings),
-            rule_fsts: to_c_ptr(&self.rule_fsts, cstrings),
+            model,
+            rule_fsts,
             max_num_sentences: self.max_num_sentences,
-            rule_fars: to_c_ptr(&self.rule_fars, cstrings),
+            rule_fars,
             silence_scale: self.silence_scale,
         }
     }
@@ -409,7 +428,8 @@ impl OfflineTtsConfig {
 
 // --- Generation config ---
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 /// Per-request generation options for [`OfflineTts::generate_with_config`].
 pub struct GenerationConfig {
     pub silence_scale: f32,
@@ -420,6 +440,15 @@ pub struct GenerationConfig {
     pub reference_text: Option<String>,
     pub num_steps: i32,
     pub extra: Option<HashMap<String, serde_json::Value>>,
+
+    /// Pre-phonemized input as Unicode codepoints. Each inner vector is one
+    /// sentence. When set, it is used in place of the `text` argument; leave
+    /// empty to use `text` with a lexicon. Mutually exclusive with `tokens`.
+    pub phoneme_codepoints: Option<Vec<Vec<i32>>>,
+
+    /// Pre-tokenized input, e.g., Chinese pinyin like "zhong1". Each inner
+    /// vector is one sentence. Mutually exclusive with `phoneme_codepoints`.
+    pub tokens: Option<Vec<Vec<String>>>,
 }
 
 impl Default for GenerationConfig {
@@ -433,6 +462,8 @@ impl Default for GenerationConfig {
             reference_text: None,
             num_steps: 5,
             extra: None,
+            phoneme_codepoints: None,
+            tokens: None,
         }
     }
 }
@@ -548,6 +579,21 @@ impl OfflineTts {
         unsafe { sys::SherpaOnnxOfflineTtsNumSpeakers(self.ptr) }
     }
 
+    /// Return the language/voice of the model, e.g., "en-us".
+    ///
+    /// Returns an empty string if such information is not available.
+    pub fn lang(&self) -> String {
+        unsafe {
+            let p = sys::SherpaOnnxOfflineTtsLang(self.ptr);
+            if p.is_null() {
+                return String::new();
+            }
+            let s = std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned();
+            sys::SherpaOnnxDestroyOfflineTtsLang(p);
+            s
+        }
+    }
+
     /// Generate audio for `text`.
     ///
     /// The optional callback receives the samples generated so far together
@@ -579,6 +625,33 @@ impl OfflineTts {
             None => (ptr::null(), 0),
         };
 
+        // Flatten phoneme_codepoints; the C API takes a flat array plus the
+        // length of each sentence.
+        let mut flat_codepoints: Vec<i32> = Vec::new();
+        let mut codepoint_lens: Vec<i32> = Vec::new();
+        if let Some(sentences) = &config.phoneme_codepoints {
+            for sentence in sentences {
+                flat_codepoints.extend_from_slice(sentence);
+                codepoint_lens.push(sentence.len() as i32);
+            }
+        }
+        let has_codepoints = !codepoint_lens.is_empty() && !flat_codepoints.is_empty();
+
+        // Flatten tokens the same way. The C strings are kept alive in
+        // `cstrings` until the call returns.
+        let mut flat_tokens: Vec<*const c_char> = Vec::new();
+        let mut token_lens: Vec<i32> = Vec::new();
+        if let Some(sentences) = &config.tokens {
+            for sentence in sentences {
+                for tok in sentence {
+                    cstrings.push(CString::new(tok.as_str()).unwrap_or_default());
+                    flat_tokens.push(cstrings.last().unwrap().as_ptr());
+                }
+                token_lens.push(sentence.len() as i32);
+            }
+        }
+        let has_tokens = !token_lens.is_empty() && !flat_tokens.is_empty();
+
         let sys_gen_config = sys::SherpaOnnxGenerationConfig {
             silence_scale: config.silence_scale,
             speed: config.speed,
@@ -589,6 +662,36 @@ impl OfflineTts {
             reference_text: c_ref_text,
             num_steps: config.num_steps,
             extra: c_extra.as_ptr(),
+            phoneme_codepoints: if has_codepoints {
+                flat_codepoints.as_ptr()
+            } else {
+                ptr::null()
+            },
+            phoneme_codepoints_lens: if has_codepoints {
+                codepoint_lens.as_ptr()
+            } else {
+                ptr::null()
+            },
+            phoneme_codepoints_num_sentences: if has_codepoints {
+                codepoint_lens.len() as i32
+            } else {
+                0
+            },
+            tokens: if has_tokens {
+                flat_tokens.as_ptr()
+            } else {
+                ptr::null()
+            },
+            tokens_lens: if has_tokens {
+                token_lens.as_ptr()
+            } else {
+                ptr::null()
+            },
+            tokens_num_sentences: if has_tokens {
+                token_lens.len() as i32
+            } else {
+                0
+            },
         };
 
         let (c_callback, c_arg): (
@@ -651,5 +754,23 @@ unsafe extern "C" fn progress_callback_trampoline(
         1
     } else {
         0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{from_value, json, to_value};
+
+    #[test]
+    fn partial_tts_keeps_defaults() {
+        let config: OfflineTtsConfig = from_value(json!({
+            "model": {"kokoro": {"model": "kokoro.onnx", "voices": "voices.bin"}}
+        }))
+        .unwrap();
+        let mut expected = to_value(OfflineTtsConfig::default()).unwrap();
+        expected["model"]["kokoro"]["model"] = json!("kokoro.onnx");
+        expected["model"]["kokoro"]["voices"] = json!("voices.bin");
+        assert_eq!(to_value(config).unwrap(), expected);
     }
 }

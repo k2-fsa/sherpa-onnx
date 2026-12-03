@@ -23,14 +23,14 @@
 //! In other words, the default setup for most users is simply:
 //!
 //! ```toml
-//! sherpa-onnx = "1.13.8"
+//! sherpa-onnx = "2.0.3"
 //! ```
 //!
 //! If you want shared libraries instead, disable the default feature and enable
 //! `shared`:
 //!
 //! ```toml
-//! sherpa-onnx = { version = "1.13.8", default-features = false, features = ["shared"] }
+//! sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }
 //! ```
 //!
 //! For advanced use cases, set `SHERPA_ONNX_LIB_DIR` to a directory that already
@@ -46,7 +46,7 @@
 //! pre-downloaded archive files (`.tar.bz2` or `.xcframework.zip`). The build
 //! script copies the archive from this directory instead of downloading it from
 //! the internet. The archive must have the same filename that would normally be
-//! downloaded (e.g. `sherpa-onnx-v1.13.8-linux-x64-shared-lib.tar.bz2`).
+//! downloaded (e.g. `sherpa-onnx-v2.0.3-linux-x64-shared-lib.tar.bz2`).
 //!
 //! ```bash
 //! export SHERPA_ONNX_ARCHIVE_DIR=/path/to/downloaded/archives
@@ -63,39 +63,39 @@
 //! So most users do not need to manually set `LD_LIBRARY_PATH` or
 //! `DYLD_LIBRARY_PATH`.
 //!
-//! Example `v1.13.8` archives used by the build script:
+//! Example `v2.0.3` archives used by the build script:
 //!
 //! Default static archives:
 //!
 //! - Linux x86_64:
-//!   [sherpa-onnx-v1.13.8-linux-x64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-x64-static-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-linux-x64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-x64-static-lib.tar.bz2)
 //! - Linux aarch64:
-//!   [sherpa-onnx-v1.13.8-linux-aarch64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-aarch64-static-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-linux-aarch64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-aarch64-static-lib.tar.bz2)
 //! - macOS x86_64:
-//!   [sherpa-onnx-v1.13.8-osx-x64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-osx-x64-static-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-osx-x64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-osx-x64-static-lib.tar.bz2)
 //! - macOS arm64:
-//!   [sherpa-onnx-v1.13.8-osx-arm64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-osx-arm64-static-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-osx-arm64-static-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-osx-arm64-static-lib.tar.bz2)
 //! - Windows x64:
-//!   [sherpa-onnx-v1.13.8-win-x64-static-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x64-static-MT-Release-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-win-x64-static-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-x64-static-MT-Release-lib.tar.bz2)
 //! - Windows arm64:
-//!   [sherpa-onnx-v1.13.8-win-arm64-static-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-arm64-static-MT-Release-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-win-arm64-static-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-arm64-static-MT-Release-lib.tar.bz2)
 //!
 //! Optional shared archives:
 //!
 //! - Linux x86_64:
-//!   [sherpa-onnx-v1.13.8-linux-x64-shared-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-x64-shared-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-linux-x64-shared-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-x64-shared-lib.tar.bz2)
 //! - Linux aarch64:
-//!   [sherpa-onnx-v1.13.8-linux-aarch64-shared-cpu-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-aarch64-shared-cpu-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-linux-aarch64-shared-cpu-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-aarch64-shared-cpu-lib.tar.bz2)
 //! - macOS x86_64:
-//!   [sherpa-onnx-v1.13.8-osx-x64-shared-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-osx-x64-shared-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-osx-x64-shared-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-osx-x64-shared-lib.tar.bz2)
 //! - macOS arm64:
-//!   [sherpa-onnx-v1.13.8-osx-arm64-shared-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-osx-arm64-shared-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-osx-arm64-shared-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-osx-arm64-shared-lib.tar.bz2)
 //! - Windows x64:
-//!   [sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MT-Release-lib.tar.bz2)
 //! - Windows arm64:
-//!   [sherpa-onnx-v1.13.8-win-arm64-shared-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-arm64-shared-MT-Release-lib.tar.bz2)
+//!   [sherpa-onnx-v2.0.3-win-arm64-shared-MT-Release-lib.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-arm64-shared-MT-Release-lib.tar.bz2)
 //! - iOS arm64 (shared xcframework, onnxruntime statically linked in):
-//!   [sherpa-onnx-v1.13.8-ios-shared-onnxruntime-static.xcframework.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/xcframework/sherpa-onnx-v1.13.8-ios-shared-onnxruntime-static.xcframework.zip)
+//!   [sherpa-onnx-v2.0.3-ios-shared-onnxruntime-static.xcframework.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/xcframework/sherpa-onnx-v2.0.3-ios-shared-onnxruntime-static.xcframework.zip)
 //!
 //! # How the Rust API is organized
 //!
@@ -139,15 +139,20 @@
 //!
 //! ## TTS
 //!
-//! - [`kitten_tts_en.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kitten_tts_en.rs)
-//! - [`kokoro_tts_en.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kokoro_tts_en.rs)
-//! - [`kokoro_tts_zh_en.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kokoro_tts_zh_en.rs)
-//! - [`matcha_tts_en.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/matcha_tts_en.rs)
-//! - [`matcha_tts_zh.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/matcha_tts_zh.rs)
+//! - [`kitten_tts_en_lexicon.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kitten_tts_en_lexicon.rs)
+//! - [`kitten_tts_en_phonemize.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kitten_tts_en_phonemize.rs)
+//! - [`kokoro_tts_en_lexicon.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kokoro_tts_en_lexicon.rs)
+//! - [`kokoro_tts_en_phonemize.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kokoro_tts_en_phonemize.rs)
+//! - [`kokoro_tts_zh_en_lexicon.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/kokoro_tts_zh_en_lexicon.rs)
+//! - [`matcha_tts_en_lexicon.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/matcha_tts_en_lexicon.rs)
+//! - [`matcha_tts_en_phonemize.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/matcha_tts_en_phonemize.rs)
+//! - [`matcha_tts_zh_lexicon.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/matcha_tts_zh_lexicon.rs)
 //! - [`pocket_tts.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/pocket_tts.rs)
 //! - [`supertonic_tts.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/supertonic_tts.rs)
-//! - [`vits_tts.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/vits_tts.rs)
-//! - [`zipvoice_tts.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/zipvoice_tts.rs)
+//! - [`vits_tts_de_phonemize.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/vits_tts_de_phonemize.rs)
+//! - [`vits_tts_lexicon.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/vits_tts_lexicon.rs)
+//! - [`vits_tts_phonemize.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/vits_tts_phonemize.rs)
+//! - [`zipvoice_tts_lexicon.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/zipvoice_tts_lexicon.rs)
 //!
 //! ## Audio tagging
 //!
@@ -170,8 +175,12 @@
 //! - [`offline_punctuation.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/offline_punctuation.rs)
 //! - [`offline_speech_enhancement_gtcrn.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/offline_speech_enhancement_gtcrn.rs)
 //! - [`offline_speech_enhancement_dpdfnet.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/offline_speech_enhancement_dpdfnet.rs)
+//! - [`offline_speech_enhancement_voxlock.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/offline_speech_enhancement_voxlock.rs)
+//! - [`offline_speech_enhancement_voxlock_with_voice_sample.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/offline_speech_enhancement_voxlock_with_voice_sample.rs)
 //! - [`streaming_speech_enhancement_gtcrn.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/streaming_speech_enhancement_gtcrn.rs)
 //! - [`streaming_speech_enhancement_dpdfnet.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/streaming_speech_enhancement_dpdfnet.rs)
+//! - [`streaming_speech_enhancement_voxlock.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/streaming_speech_enhancement_voxlock.rs)
+//! - [`streaming_speech_enhancement_voxlock_with_voice_sample.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/streaming_speech_enhancement_voxlock_with_voice_sample.rs)
 //! - [`keyword_spotter.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/keyword_spotter.rs)
 //!
 //! ## Misc
@@ -271,6 +280,7 @@
 //! ```
 mod audio_tagging;
 mod display;
+mod forced_alignment;
 mod kws;
 mod offline_asr;
 mod offline_punctuation;
@@ -289,6 +299,7 @@ mod wave;
 
 pub use audio_tagging::*;
 pub use display::*;
+pub use forced_alignment::*;
 pub use kws::*;
 pub use offline_asr::*;
 pub use offline_punctuation::*;
@@ -304,3 +315,100 @@ pub use tts::*;
 pub use utils::*;
 pub use vad::*;
 pub use wave::*;
+
+#[cfg(test)]
+mod serde_tests {
+    use super::*;
+    use serde::de::DeserializeOwned;
+    use serde::Serialize;
+    use serde_json::{from_value, json, to_value};
+
+    fn assert_empty_is_default<T: Default + Serialize + DeserializeOwned>() {
+        let name = std::any::type_name::<T>();
+        let config: T = from_value(json!({})).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            to_value(config).unwrap(),
+            to_value(T::default()).unwrap(),
+            "{name}"
+        );
+    }
+
+    macro_rules! assert_all_empty_is_default {
+        ($($t:ty),* $(,)?) => {
+            $(assert_empty_is_default::<$t>();)*
+        };
+    }
+
+    #[test]
+    fn every_config_accepts_an_empty_object() {
+        assert_all_empty_is_default!(
+            AudioTaggingConfig,
+            AudioTaggingModelConfig,
+            FastClusteringConfig,
+            ForcedAlignerConfig,
+            ForcedAlignmentOptions,
+            GenerationConfig,
+            HomophoneReplacerConfig,
+            KeywordSpotterConfig,
+            OfflineCanaryModelConfig,
+            OfflineCohereTranscribeModelConfig,
+            OfflineCtcFstDecoderConfig,
+            OfflineDolphinModelConfig,
+            OfflineFireRedAsrCtcModelConfig,
+            OfflineFireRedAsrModelConfig,
+            OfflineFunASRNanoModelConfig,
+            OfflineLMConfig,
+            OfflineMedAsrCtcModelConfig,
+            OfflineModelConfig,
+            OfflineMoonshineModelConfig,
+            OfflineNemoEncDecCtcModelConfig,
+            OfflineOmnilingualAsrCtcModelConfig,
+            OfflineParaformerModelConfig,
+            OfflinePunctuationConfig,
+            OfflinePunctuationModelConfig,
+            OfflineQwen3ASRModelConfig,
+            OfflineRecognizerConfig,
+            OfflineSenseVoiceModelConfig,
+            OfflineSpeakerDiarizationConfig,
+            OfflineSpeakerSegmentationModelConfig,
+            OfflineSpeakerSegmentationPyannoteModelConfig,
+            OfflineSpeechDenoiserConfig,
+            OfflineSpeechDenoiserDpdfNetModelConfig,
+            OfflineSpeechDenoiserGtcrnModelConfig,
+            OfflineSpeechDenoiserModelConfig,
+            OfflineSpeechDenoiserVoxLockModelConfig,
+            OfflineTdnnModelConfig,
+            OfflineTransducerModelConfig,
+            OfflineTtsConfig,
+            OfflineTtsKittenModelConfig,
+            OfflineTtsKokoroModelConfig,
+            OfflineTtsMatchaModelConfig,
+            OfflineTtsModelConfig,
+            OfflineTtsPocketModelConfig,
+            OfflineTtsSupertonicModelConfig,
+            OfflineTtsVitsModelConfig,
+            OfflineTtsZipvoiceModelConfig,
+            OfflineWenetCtcModelConfig,
+            OfflineWhisperModelConfig,
+            OfflineZipformerAudioTaggingModelConfig,
+            OfflineZipformerCtcModelConfig,
+            OnlineCtcFstDecoderConfig,
+            OnlineModelConfig,
+            OnlineNemoCtcModelConfig,
+            OnlineParaformerModelConfig,
+            OnlinePunctuationConfig,
+            OnlinePunctuationModelConfig,
+            OnlineRecognizerConfig,
+            OnlineSpeechDenoiserConfig,
+            OnlineToneCtcModelConfig,
+            OnlineTransducerModelConfig,
+            OnlineZipformer2CtcModelConfig,
+            SileroVadModelConfig,
+            SpeakerEmbeddingExtractorConfig,
+            SpokenLanguageIdentificationConfig,
+            SpokenLanguageIdentificationWhisperConfig,
+            TenVadModelConfig,
+            VadModelConfig,
+        );
+    }
+}

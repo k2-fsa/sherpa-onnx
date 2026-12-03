@@ -72,7 +72,12 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '>=1.17'
+          # windows/arm64 needs Go >= 1.27: Go 1.26 cgo passes the MinGW-only
+          # -mthreads flag, which clang rejects when it targets
+          # aarch64-pc-windows-msvc (the ABI used to link the MSVC-built
+          # sherpa-onnx-c-api.dll). Go 1.27 passes -pthread instead.
+          # Other platforms keep the flexible spec.
+          go-version: ${{ matrix.os == 'windows-11-arm' && '1.27.x' || '>=1.17' }}
 
       - name: Set GOARCH for x86
         if: matrix.os == 'windows-2022' && matrix.arch == 'x86'
@@ -226,7 +231,7 @@ jobs:
           - os: macos-latest
             arch: arm64
             index: 0
-            tests: "hello-world non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: macos-latest
             arch: arm64
             index: 1
@@ -234,11 +239,11 @@ jobs:
           - os: macos-latest
             arch: arm64
             index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
           - os: macos-latest
             arch: arm64
             index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts streaming-decode-files"
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
           - os: macos-latest
             arch: arm64
             index: 4
@@ -250,7 +255,7 @@ jobs:
           - os: macos-latest
             arch: arm64
             index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding"
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
           - os: macos-latest
             arch: arm64
             index: 7
@@ -259,11 +264,15 @@ jobs:
             arch: arm64
             index: 8
             tests: "non-streaming-speaker-diarization"
+          - os: macos-latest
+            arch: arm64
+            index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
           # macOS x64
           - os: macos-15-intel
             arch: amd64
             index: 0
-            tests: "hello-world non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: macos-15-intel
             arch: amd64
             index: 1
@@ -271,11 +280,11 @@ jobs:
           - os: macos-15-intel
             arch: amd64
             index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
           - os: macos-15-intel
             arch: amd64
             index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts streaming-decode-files"
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
           - os: macos-15-intel
             arch: amd64
             index: 4
@@ -287,7 +296,7 @@ jobs:
           - os: macos-15-intel
             arch: amd64
             index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding"
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
           - os: macos-15-intel
             arch: amd64
             index: 7
@@ -296,11 +305,15 @@ jobs:
             arch: amd64
             index: 8
             tests: "non-streaming-speaker-diarization"
+          - os: macos-15-intel
+            arch: amd64
+            index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
           # Linux x64
           - os: ubuntu-latest
             arch: amd64
             index: 0
-            tests: "hello-world non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: ubuntu-latest
             arch: amd64
             index: 1
@@ -308,11 +321,11 @@ jobs:
           - os: ubuntu-latest
             arch: amd64
             index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
           - os: ubuntu-latest
             arch: amd64
             index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts streaming-decode-files"
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
           - os: ubuntu-latest
             arch: amd64
             index: 4
@@ -324,7 +337,7 @@ jobs:
           - os: ubuntu-latest
             arch: amd64
             index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding"
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
           - os: ubuntu-latest
             arch: amd64
             index: 7
@@ -333,11 +346,15 @@ jobs:
             arch: amd64
             index: 8
             tests: "non-streaming-speaker-diarization"
+          - os: ubuntu-latest
+            arch: amd64
+            index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
           # Linux arm64
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 0
-            tests: "hello-world non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 1
@@ -345,11 +362,11 @@ jobs:
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts streaming-decode-files"
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 4
@@ -361,7 +378,7 @@ jobs:
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding"
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 7
@@ -370,11 +387,15 @@ jobs:
             arch: arm64
             index: 8
             tests: "non-streaming-speaker-diarization"
+          - os: ubuntu-22.04-arm
+            arch: arm64
+            index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
           # Windows x64
           - os: windows-2022
             arch: x64
             index: 0
-            tests: "hello-world non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: windows-2022
             arch: x64
             index: 1
@@ -382,11 +403,11 @@ jobs:
           - os: windows-2022
             arch: x64
             index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
           - os: windows-2022
             arch: x64
             index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts streaming-decode-files"
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
           - os: windows-2022
             arch: x64
             index: 4
@@ -398,7 +419,7 @@ jobs:
           - os: windows-2022
             arch: x64
             index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding"
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
           - os: windows-2022
             arch: x64
             index: 7
@@ -407,11 +428,15 @@ jobs:
             arch: x64
             index: 8
             tests: "non-streaming-speaker-diarization"
+          - os: windows-2022
+            arch: x64
+            index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
           # Windows x86 (source-separation skipped on x86)
           - os: windows-2022
             arch: x86
             index: 0
-            tests: "hello-world non-streaming-decode-files speaker-identification"
+            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification"
           - os: windows-2022
             arch: x86
             index: 1
@@ -419,11 +444,11 @@ jobs:
           - os: windows-2022
             arch: x86
             index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
           - os: windows-2022
             arch: x86
             index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts streaming-decode-files"
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
           - os: windows-2022
             arch: x86
             index: 4
@@ -435,7 +460,7 @@ jobs:
           - os: windows-2022
             arch: x86
             index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding"
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
           - os: windows-2022
             arch: x86
             index: 7
@@ -444,11 +469,15 @@ jobs:
             arch: x86
             index: 8
             tests: "non-streaming-speaker-diarization"
+          - os: windows-2022
+            arch: x86
+            index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
           # Windows arm64
           - os: windows-11-arm
             arch: arm64
             index: 0
-            tests: "hello-world non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: windows-11-arm
             arch: arm64
             index: 1
@@ -456,11 +485,11 @@ jobs:
           - os: windows-11-arm
             arch: arm64
             index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
           - os: windows-11-arm
             arch: arm64
             index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts streaming-decode-files"
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
           - os: windows-11-arm
             arch: arm64
             index: 4
@@ -472,7 +501,7 @@ jobs:
           - os: windows-11-arm
             arch: arm64
             index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding"
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
           - os: windows-11-arm
             arch: arm64
             index: 7
@@ -481,13 +510,22 @@ jobs:
             arch: arm64
             index: 8
             tests: "non-streaming-speaker-diarization"
+          - os: windows-11-arm
+            arch: arm64
+            index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '>=1.17'
+          # windows/arm64 needs Go >= 1.27: Go 1.26 cgo passes the MinGW-only
+          # -mthreads flag, which clang rejects when it targets
+          # aarch64-pc-windows-msvc (the ABI used to link the MSVC-built
+          # sherpa-onnx-c-api.dll). Go 1.27 passes -pthread instead.
+          # Other platforms keep the flexible spec.
+          go-version: ${{ matrix.os == 'windows-11-arm' && '1.27.x' || '>=1.17' }}
 
       - name: Set up MinGW for x86
         if: matrix.os == 'windows-2022' && matrix.arch == 'x86'
@@ -521,9 +559,19 @@ jobs:
           # Add replace directives so go-api-examples use the local package
           for dir in go-api-examples/*/; do
             if [ -f "$dir/go.mod" ]; then
-              echo 'replace github.com/k2-fsa/sherpa-onnx-go/sherpa_onnx => ../../scripts/go/_internal' >> "$dir/go.mod"
+              echo 'replace github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx => ../../scripts/go/_internal' >> "$dir/go.mod"
             fi
           done
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          python3 -m pip install --upgrade soundfile
 
       - name: Run tests
         shell: bash
@@ -537,3 +585,59 @@ jobs:
             .github/scripts/go/${test}.sh
             echo "=== ${test} passed ==="
           done
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'non-streaming-tts') || contains(matrix.tests, 'zero-shot-zipvoice-tts') || contains(matrix.tests, 'zero-shot-pocket-tts') || contains(matrix.tests, 'supertonic-tts')
+        with:
+          name: tts-waves-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            go-api-examples/non-streaming-tts/*.wav
+            go-api-examples/non-streaming-tts-phonemize/*.wav
+            go-api-examples/offline-tts-play/*.wav
+            go-api-examples/zero-shot-zipvoice-tts/*.wav
+            go-api-examples/zero-shot-zipvoice-tts-play/*.wav
+            go-api-examples/zero-shot-pocket-tts/*.wav
+            go-api-examples/zero-shot-pocket-tts-play/*.wav
+            go-api-examples/supertonic-tts/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.arch }}
+          path: go-api-examples/speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.arch }}
+          path: go-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: streaming-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.arch }}
+          path: go-api-examples/streaming-speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.arch }}
+          path: go-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-english-mfa-v3.1.0-go-${{ matrix.os }}-${{ matrix.arch }}
+          # each dir holds the test wav, the TextGrid and the word clips
+          path: test-forced-alignment-english
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-zh-aishell3-pinyin-go-${{ matrix.os }}-${{ matrix.arch }}
+          path: test-forced-alignment-chinese
+          if-no-files-found: warn

@@ -4,12 +4,14 @@
 //! example that removes non-speech segments from a WAV file.
 
 use crate::utils::to_c_ptr;
+use serde::{Deserialize, Serialize};
 use std::ffi::CString;
 use std::slice;
 
 use sherpa_onnx_sys as sys;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Silero VAD configuration.
 pub struct SileroVadModelConfig {
     pub model: Option<String>,
@@ -33,7 +35,8 @@ impl SileroVadModelConfig {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Ten VAD configuration.
 pub struct TenVadModelConfig {
     pub model: Option<String>,
@@ -57,7 +60,8 @@ impl TenVadModelConfig {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Top-level model configuration for [`VoiceActivityDetector`].
 ///
 /// Configure exactly one model family for typical use.
@@ -115,7 +119,7 @@ impl CircularBuffer {
     }
 
     /// Copy `n` samples starting at `start_index`.
-    pub fn get(&self, start_index: i32, n: i32) -> Vec<f32> {
+    pub fn get(&self, start_index: i64, n: i32) -> Vec<f32> {
         unsafe {
             let p = sys::SherpaOnnxCircularBufferGet(self.ptr, start_index, n);
             if p.is_null() {
@@ -139,7 +143,7 @@ impl CircularBuffer {
     }
 
     /// Return the logical head position.
-    pub fn head(&self) -> i32 {
+    pub fn head(&self) -> i64 {
         unsafe { sys::SherpaOnnxCircularBufferHead(self.ptr) }
     }
 
@@ -166,7 +170,7 @@ unsafe impl Sync for SpeechSegment {}
 
 impl SpeechSegment {
     /// Start index, in samples, relative to the input seen so far.
-    pub fn start(&self) -> i32 {
+    pub fn start(&self) -> i64 {
         unsafe { (*self.ptr).start }
     }
 

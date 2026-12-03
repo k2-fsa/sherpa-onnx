@@ -12,6 +12,7 @@
 #include "sherpa-onnx/csrc/fast-clustering-config.h"
 #include "sherpa-onnx/csrc/offline-speaker-diarization-result.h"
 #include "sherpa-onnx/csrc/offline-speaker-segmentation-model-config.h"
+#include "sherpa-onnx/csrc/offline-stream.h"
 #include "sherpa-onnx/csrc/speaker-embedding-extractor.h"
 
 namespace sherpa_onnx {
@@ -44,6 +45,12 @@ struct OfflineSpeakerDiarizationConfig {
 
   void Register(ParseOptions *po);
   bool Validate() const;
+
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
   std::string ToString() const;
 };
 
@@ -72,6 +79,21 @@ class OfflineSpeakerDiarization {
 
   OfflineSpeakerDiarizationResult Process(
       const float *audio, int32_t n,
+      OfflineSpeakerDiarizationProgressCallback callback = nullptr,
+      void *callback_arg = nullptr) const;
+
+  std::unique_ptr<OfflineStream> CreateStream() const;
+
+  // Options can be set with stream->SetOption(key, value). Supported keys:
+  //  - min_active_ratio: only the embeddings with at least this ratio of the
+  //    window as clean speech are clustered. It must be in [0, 1]. Default
+  //    0.2. Use 0 to cluster all of them.
+  //  - min_duration_on, min_duration_off: override the values in the config.
+  //    They must be >= 0.
+  //  - window_shift_ratio: overrides segmentation.pyannote.window_shift_ratio
+  //    in the config. It must be in (0, 1].
+  OfflineSpeakerDiarizationResult Process(
+      const OfflineStream *stream,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const;
 

@@ -26,10 +26,14 @@
 
 namespace sherpa_onnx {
 
+namespace {
+
 struct SilenceInterval {
   int32_t start;
   int32_t end;
 };
+
+}  // namespace
 
 // Supported range for --tts-silence-scale. The lower bound keeps a pause from
 // collapsing to nothing; the upper bound is a sanity limit, far below the
@@ -60,7 +64,7 @@ GeneratedAudio GeneratedAudio::ScaleSilence(float scale) const {
   int32_t num_samples = static_cast<int32_t>(samples.size());
 
   int32_t last = -1;
-  int32_t i;
+  int32_t i = 0;
   for (i = 0; i != num_samples; ++i) {
     if (fabs(samples[i]) <= 0.01) {
       if (last == -1) {
@@ -174,6 +178,15 @@ std::string GenerationConfig::ToString() const {
     os << "}";
   }
 
+  if (!phoneme_codepoints.empty()) {
+    os << ", phoneme_codepoints=[" << phoneme_codepoints.size()
+       << " sentences]";
+  }
+
+  if (!tokens.empty()) {
+    os << ", tokens=[" << tokens.size() << " sentences]";
+  }
+
   os << ")";
   return os.str();
 }
@@ -205,38 +218,64 @@ void OfflineTtsConfig::Register(ParseOptions *po) {
                "value leads to a shorter pause. Must be in [0.01, 10].");
 }
 
-bool OfflineTtsConfig::Validate() const {
-  if (!rule_fsts.empty()) {
+// 'exists' resolves a rule file and 'validate_model' checks the model config,
+// either against the file system or against a resource manager.
+template <typename Exists, typename ValidateModel>
+static bool ValidateOfflineTtsConfig(const OfflineTtsConfig &config,
+                                     const Exists &exists,
+                                     const ValidateModel &validate_model) {
+  if (!config.rule_fsts.empty()) {
     std::vector<std::string> files;
-    SplitStringToVector(rule_fsts, ",", false, &files);
+    SplitStringToVector(config.rule_fsts, ",", false, &files);
     for (const auto &f : files) {
-      if (!FileExists(f)) {
+      if (!exists(f)) {
         SHERPA_ONNX_LOGE("Rule fst '%s' does not exist. ", f.c_str());
         return false;
       }
     }
   }
 
-  if (!rule_fars.empty()) {
+  if (!config.rule_fars.empty()) {
     std::vector<std::string> files;
-    SplitStringToVector(rule_fars, ",", false, &files);
+    SplitStringToVector(config.rule_fars, ",", false, &files);
     for (const auto &f : files) {
-      if (!FileExists(f)) {
+      if (!exists(f)) {
         SHERPA_ONNX_LOGE("Rule far '%s' does not exist. ", f.c_str());
         return false;
       }
     }
   }
 
-  if (!(silence_scale >= kMinSilenceScale &&
-        silence_scale <= kMaxSilenceScale)) {
+  if (!(config.silence_scale >= kMinSilenceScale &&
+        config.silence_scale <= kMaxSilenceScale)) {
     SHERPA_ONNX_LOGE("--tts-silence-scale '%.3f' is not in [%.2f, %.2f]",
-                     silence_scale, kMinSilenceScale, kMaxSilenceScale);
+                     config.silence_scale, kMinSilenceScale, kMaxSilenceScale);
     return false;
   }
 
-  return model.Validate();
+  return validate_model();
 }
+
+bool OfflineTtsConfig::Validate() const {
+  return ValidateOfflineTtsConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); },
+      [this]() -> bool { return model.Validate(); });
+}
+
+template <typename Manager>
+bool OfflineTtsConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineTtsConfig(
+      *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
+      [this, mgr]() -> bool { return model.Validate(mgr); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineTtsConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineTtsConfig::Validate(NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineTtsConfig::ToString() const {
   std::ostringstream os;
@@ -336,6 +375,24 @@ GeneratedAudio OfflineTts::Generate(
 GeneratedAudio OfflineTts::Generate(
     const std::string &text, const GenerationConfig &config,
     GeneratedAudioCallback callback /*= nullptr*/) const {
+  // phoneme_codepoints and tokens are mutually exclusive.
+  //
+  // This overload is the funnel for every caller that passes a
+  // GenerationConfig: C++, Python and JNI call it directly, and the C API
+  // calls tts->impl->Generate where impl is a std::unique_ptr<OfflineTts>, so
+  // it lands here as well. The C API additionally pre-checks in
+  // SherpaOnnxOfflineTtsGenerateInternal and returns nullptr (its own failure
+  // convention), so C callers normally never reach this line. The deprecated
+  // overloads above call impl_->Generate and skip this funnel, but they build
+  // their own GenerationConfig with both fields empty and cannot trigger it.
+  if (!config.phoneme_codepoints.empty() && !config.tokens.empty()) {
+    SHERPA_ONNX_LOGE(
+        "Both GenerationConfig.phoneme_codepoints and GenerationConfig.tokens "
+        "are given. They are mutually exclusive; please set only one of them. "
+        "Return an empty result.");
+    return GeneratedAudio{{}, 0};
+  }
+
 #if !defined(_WIN32)
   return impl_->Generate(text, config, std::move(callback));
 #else
@@ -362,6 +419,8 @@ GeneratedAudio OfflineTts::Generate(
 int32_t OfflineTts::SampleRate() const { return impl_->SampleRate(); }
 
 int32_t OfflineTts::NumSpeakers() const { return impl_->NumSpeakers(); }
+
+std::string OfflineTts::Lang() const { return impl_->Lang(); }
 
 #if __ANDROID_API__ >= 9
 template OfflineTts::OfflineTts(AAssetManager *mgr,

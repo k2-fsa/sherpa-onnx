@@ -24,6 +24,7 @@
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/math.h"
+#include "sherpa-onnx/csrc/offline-whisper-lang-probs.h"
 #include "sherpa-onnx/csrc/offline-whisper-model-config.h"
 #include "sherpa-onnx/csrc/qnn/macros.h"
 #include "sherpa-onnx/csrc/qnn/qnn-backend.h"
@@ -76,8 +77,12 @@ class OfflineWhisperModelQnn::Impl {
     SHERPA_ONNX_EXIT(-1);
   }
 
-  OfflineWhisperDecoderResult Run(std::vector<float> features) const {
+  OfflineWhisperDecoderResult Run(
+    std::vector<float> features,
+    const OfflineWhisperDecodeParams &params) const {
     std::lock_guard<std::mutex> lock(mutex_);
+
+    const std::string &language = params.language;
 
     OfflineWhisperDecoderResult r;
 
@@ -144,14 +149,13 @@ class OfflineWhisperModelQnn::Impl {
         SHERPA_ONNX_EXIT(-1);
       }
 
-      if (!config_.whisper.language.empty()) {
-        int32_t lang_id = GetWhisperLanguageTokenId(config_.whisper.language);
+      if (!language.empty()) {
+        int32_t lang_id = GetWhisperLanguageTokenId(language);
         if (lang_id < 0) {
-          SHERPA_ONNX_LOGE("Unsupported language: '%s'",
-                           config_.whisper.language.c_str());
+          SHERPA_ONNX_LOGE("Unsupported language: '%s'", language.c_str());
           SHERPA_ONNX_EXIT(-1);
         }
-        r.lang = config_.whisper.language;
+        r.lang = language;
         sot_sequence[1] = lang_id;
       } else {
         if (config_.debug) {
@@ -176,6 +180,13 @@ class OfflineWhisperModelQnn::Impl {
     // Run sot_sequence
     for (int32_t i = 0; i < static_cast<int32_t>(sot_sequence.size()); ++i) {
       logits = RunDecoder(sot_sequence[i], offset, cross_kv, self_kv_data, mask);
+
+      // The logits after sot are the language distribution.
+      if (i == 0 && IsMultilingual(model_type_)) {
+        ComputeWhisperLangProbs(logits.data(), GetAllWhisperLanguageTokenIds(),
+                                GetWhisperId2Lang(), &r.lang_probs);
+      }
+
       UpdateSelfKvCache(self_kv_data, offset);
       mask[offset] = 0;
       offset += 1;
@@ -204,12 +215,15 @@ class OfflineWhisperModelQnn::Impl {
 
   int32_t FeatureDim() const { return feat_dim_; }
 
+  bool IsMultiLingual() const { return IsMultilingual(model_type_); }
+
  private:
   void InitEncoder() {
     const auto &qnn_config = config_.whisper.qnn_config;
 
-    encoder_backend_ = std::make_unique<QnnBackend>(qnn_config.backend_lib,
-                                                    config_.debug);
+    encoder_backend_ = std::make_unique<QnnBackend>(
+        qnn_config.backend_lib,
+        QnnBackendOptions{config_.debug, qnn_config.htp_perf_mode});
 
     const auto &context_binary = qnn_config.context_binary;
 
@@ -257,8 +271,9 @@ class OfflineWhisperModelQnn::Impl {
   void InitDecoder() {
     const auto &qnn_config = config_.whisper.qnn_config;
 
-    decoder_backend_ = std::make_unique<QnnBackend>(qnn_config.backend_lib,
-                                                    config_.debug);
+    decoder_backend_ = std::make_unique<QnnBackend>(
+        qnn_config.backend_lib,
+        QnnBackendOptions{config_.debug, qnn_config.htp_perf_mode});
 
     const auto &context_binary = qnn_config.context_binary;
 
@@ -725,12 +740,17 @@ OfflineWhisperModelQnn::OfflineWhisperModelQnn(
 OfflineWhisperModelQnn::~OfflineWhisperModelQnn() = default;
 
 OfflineWhisperDecoderResult OfflineWhisperModelQnn::Run(
-    std::vector<float> features) const {
-  return impl_->Run(std::move(features));
+    std::vector<float> features,
+    const OfflineWhisperDecodeParams &params) const {
+  return impl_->Run(std::move(features), params);
 }
 
 int32_t OfflineWhisperModelQnn::FeatureDim() const {
   return impl_->FeatureDim();
+}
+
+bool OfflineWhisperModelQnn::IsMultiLingual() const {
+  return impl_->IsMultiLingual();
 }
 
 #if __ANDROID_API__ >= 9
