@@ -35,7 +35,10 @@ class OfflineStream::Impl {
       mfcc_opts_.frame_opts.frame_shift_ms = config_.frame_shift_ms;
       mfcc_opts_.frame_opts.frame_length_ms = config_.frame_length_ms;
       mfcc_opts_.frame_opts.remove_dc_offset = config_.remove_dc_offset;
+      mfcc_opts_.frame_opts.preemph_coeff = config_.preemph_coeff;
       mfcc_opts_.frame_opts.window_type = config_.window_type;
+      mfcc_opts_.frame_opts.round_to_power_of_two =
+          config_.round_to_power_of_two;
 
       mfcc_opts_.mel_opts.num_bins = config_.feature_dim;
 
@@ -55,7 +58,9 @@ class OfflineStream::Impl {
       opts_.frame_opts.frame_shift_ms = config.frame_shift_ms;
       opts_.frame_opts.frame_length_ms = config.frame_length_ms;
       opts_.frame_opts.remove_dc_offset = config.remove_dc_offset;
+      opts_.frame_opts.preemph_coeff = config.preemph_coeff;
       opts_.frame_opts.window_type = config.window_type;
+      opts_.frame_opts.round_to_power_of_two = config.round_to_power_of_two;
 
       opts_.mel_opts.num_bins = config.feature_dim;
 
