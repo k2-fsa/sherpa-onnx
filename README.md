@@ -753,7 +753,7 @@ speaker embeddings and Kokoro text-to-speech.
 ### [Knovum](https://github.com/madebyzan/knovum)
 
 > A local-first AI knowledge workspace that connects notes, PDFs and recordings into cited answers
-> and finished content. It uses sherpa-onnx for offline speaker diarization: a recording becomes
+> and finished content. It uses sherpa-onnx for offline speaker diarization — a recording becomes
 > speaker tracks, transcript segments stay citable, so a quote keeps pointing at the speaker and
 > the time range it came from even after the note around it is edited.
 
