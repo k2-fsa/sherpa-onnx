@@ -49,6 +49,7 @@ cd build
 ctest -R circular-buffer-test --output-on-failure
 # Or run the binary directly (check build/bin or build/sherpa-onnx/csrc):
 ./bin/circular-buffer-test --gtest_filter='CircularBuffer.Push'
+cd ..
 ```
 
 When adding a test, append the new `*-test.cc` to `sherpa_onnx_test_srcs` in
@@ -83,8 +84,15 @@ cpplint **2.0.2** via:
 ```bash
 ./scripts/check_style_cpplint.sh      # last commit
 ./scripts/check_style_cpplint.sh 1    # uncommitted changes
-./scripts/check_style_cpplint.sh 2    # whole repo
+./scripts/check_style_cpplint.sh 2    # selected source dirs
 ```
+
+Mode `2` checks selected directories (`*.h`/`*.cc` under
+`cxx-api-examples-ignored`, `c-api-examples-ignored`, `sherpa-onnx/csrc`,
+`sherpa-onnx/python`, `scripts/node-addon-api/src`, `sherpa-onnx/jni`,
+`sherpa-onnx/c-api`, plus `*.cc` under
+`harmony-os/SherpaOnnxHar/sherpa_onnx/src/main/cpp`); it does not cover
+the whole repo (e.g. `cxx-api-examples` is excluded).
 
 Mode `1` uses `git status -uno`, so untracked files are skipped. Stage
 new C++ files (`git add`) before running it, or they will not be checked.
