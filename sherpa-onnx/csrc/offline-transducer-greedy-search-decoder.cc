@@ -5,16 +5,50 @@
 #include "sherpa-onnx/csrc/offline-transducer-greedy-search-decoder.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/math.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/packed-sequence.h"
 #include "sherpa-onnx/csrc/slice.h"
 
 namespace sherpa_onnx {
+
+bool IsJoinerOutputShapeValid(const std::vector<int64_t> &shape,
+                              int32_t num_frames, int32_t vocab_size) {
+  if (vocab_size <= 0 || num_frames < 0 || shape.empty()) {
+    return false;
+  }
+
+  // The last dimension is the per-frame logit width and must match the
+  // vocab_size declared in the decoder metadata.
+  if (shape.back() != vocab_size) {
+    return false;
+  }
+
+  // The buffer must hold exactly num_frames rows of vocab_size logits.
+  // The division below guards the product against overflow.
+  int64_t expected = static_cast<int64_t>(num_frames) * vocab_size;
+  int64_t num_elements = 1;
+  for (int64_t dim : shape) {
+    if (dim < 0) {
+      return false;
+    }
+
+    if (dim != 0 && num_elements > expected / dim) {
+      return false;
+    }
+    num_elements *= dim;
+  }
+
+  return num_elements == expected;
+}
 
 std::vector<OfflineTransducerDecoderResult>
 OfflineTransducerGreedySearchDecoder::Decode(Ort::Value encoder_out,
@@ -48,6 +82,33 @@ OfflineTransducerGreedySearchDecoder::Decode(Ort::Value encoder_out,
     start += n;
     Ort::Value logit = model_->RunJoiner(std::move(cur_encoder_out),
                                          std::move(cur_decoder_out));
+
+    // vocab_size comes from the decoder.onnx metadata and is not validated
+    // against the joiner output anywhere else. If a model pack declares a
+    // larger vocab_size than the joiner actually emits, the loop below
+    // would read and write past the end of the joiner output buffer (see
+    // https://github.com/k2-fsa/sherpa-onnx/issues/3983). Fail loudly
+    // instead of decoding over out-of-bounds memory.
+    std::vector<int64_t> logit_shape =
+        logit.GetTensorTypeAndShapeInfo().GetShape();
+    if (!IsJoinerOutputShapeValid(logit_shape, n, vocab_size)) {
+      std::ostringstream os;
+      os << "vocab_size (" << vocab_size
+         << ") from decoder.onnx metadata does not match the joiner output "
+            "shape (";
+      for (size_t i = 0; i != logit_shape.size(); ++i) {
+        if (i != 0) {
+          os << ", ";
+        }
+        os << logit_shape[i];
+      }
+      os << ") for " << n << " frame(s). The model files are inconsistent; "
+         << "refusing to decode. Please check that the decoder.onnx "
+         << "vocab_size metadata matches the joiner.onnx output width";
+      SHERPA_ONNX_LOGE("%s", os.str().c_str());
+      SHERPA_ONNX_EXIT(-1);
+    }
+
     float *p_logit = logit.GetTensorMutableData<float>();
     bool emitted = false;
     for (int32_t i = 0; i != n; ++i) {
