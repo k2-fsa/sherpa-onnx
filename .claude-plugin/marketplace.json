@@ -1,0 +1,25 @@
+{
+  "name": "sherpa-onnx",
+  "description": "Agent skills for developing and extending sherpa-onnx",
+  "owner": {
+    "name": "k2-fsa",
+    "url": "https://github.com/k2-fsa"
+  },
+  "plugins": [
+    {
+      "name": "sherpa-onnx",
+      "displayName": "sherpa-onnx",
+      "source": "./plugins/sherpa-onnx",
+      "description": "Build, test, and extend sherpa-onnx: offline/streaming ASR, TTS, VAD, diarization, and related ONNX Runtime speech tooling across C++ and language bindings.",
+      "category": "development",
+      "keywords": [
+        "sherpa-onnx",
+        "asr",
+        "tts",
+        "vad",
+        "onnxruntime",
+        "speech"
+      ]
+    }
+  ]
+}

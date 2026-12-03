@@ -91,6 +91,20 @@ It also supports WebAssembly.
 
 [Join our discord](https://discord.gg/fJdxzg2VbG)
 
+## Agent skills marketplace
+
+This repository ships an agent-agnostic skills marketplace at
+[`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)
+(plugin name: `sherpa-onnx`). Add that marketplace from a clone of this repo,
+then install/enable `sherpa-onnx@sherpa-onnx`. The plugin lives under
+[`plugins/sherpa-onnx/`](plugins/sherpa-onnx/) and covers CMake build/test/lint,
+the model-dispatch architecture, and language-binding mirroring.
+
+Claude Code and Codex can use the same plugin via
+[`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) and the
+Codex overlay under `plugins/sherpa-onnx/.codex-plugin/` (for example
+`claude plugin marketplace add k2-fsa/sherpa-onnx` then
+`claude plugin install sherpa-onnx@sherpa-onnx`).
 
 ## Introduction
 
