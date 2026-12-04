@@ -393,7 +393,8 @@ impl OfflineCohereTranscribeModelConfig {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Offline w2v-BERT 2.0 CTC model configuration.
 pub struct OfflineW2vBertCtcModelConfig {
     pub model: Option<String>,
