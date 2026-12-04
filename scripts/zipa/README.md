@@ -25,6 +25,10 @@ true time.
   do not change, and decodes three test waves with [./test.py](./test.py)
 - [./test.py](./test.py) decodes a wave with onnxruntime and the same
   features as sherpa-onnx, and prints the tokens and their timestamps
+- [export-zipa-to-onnx.yaml](../../.github/workflows/export-zipa-to-onnx.yaml)
+  runs [./run.sh](./run.sh) and publishes one package per model to the
+  `asr-models` release, with [./README-package.md](./README-package.md) as
+  its `README.md` and the three test waves in `test_wavs/`
 
 ```bash
 ./build/bin/sherpa-onnx-offline \
