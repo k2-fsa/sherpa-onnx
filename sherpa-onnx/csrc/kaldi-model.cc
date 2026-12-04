@@ -152,9 +152,7 @@ FeatureExtractorConfig ParseMfccConf(const std::string &path) {
   feat.snip_edges = true;
 
   auto conf = ReadModelConf(path);
-  for (const auto &kv : conf) {
-    const auto &key = kv.first;
-    const auto &value = kv.second;
+  for (const auto &[key, value] : conf) {
     if (key == "use-energy") {
       feat.use_energy = ParseBool(value);
     } else if (key == "sample-frequency") {
