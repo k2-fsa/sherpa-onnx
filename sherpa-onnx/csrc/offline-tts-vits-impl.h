@@ -82,7 +82,8 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
   }
 
   bool HasTextFrontend() const override {
-    return frontend_ != nullptr || !lexicon_.empty();
+    return (frontend_ != nullptr && !melo_without_lexicon_) ||
+           !lexicon_.empty();
   }
 
   GeneratedAudio Generate(
@@ -479,6 +480,9 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
       frontend_ = std::make_unique<MeloTtsLexicon>(
           config_.model.vits.lexicon, config_.model.vits.tokens,
           model_->GetMetaData(), config_.model.debug);
+      // MeloTtsLexicon is created without a lexicon, too, but then it has
+      // no words to convert text to tokens.
+      melo_without_lexicon_ = config_.model.vits.lexicon.empty();
     } else if (meta_data.jieba || meta_data.use_g2pw) {
       frontend_ = std::make_unique<CharacterLexicon>(
           config_.model.vits.lexicon, config_.model.vits.tokens,
@@ -516,6 +520,7 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
       frontend_ = std::make_unique<MeloTtsLexicon>(
           mgr, config_.model.vits.lexicon, config_.model.vits.tokens,
           model_->GetMetaData(), config_.model.debug);
+      melo_without_lexicon_ = config_.model.vits.lexicon.empty();
     } else if (meta_data.jieba || meta_data.use_g2pw) {
       frontend_ = std::make_unique<CharacterLexicon>(
           mgr, config_.model.vits.lexicon, config_.model.vits.tokens,
@@ -850,6 +855,7 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
   std::unordered_map<char32_t, int32_t> token2id_;
   std::unique_ptr<OfflineTtsFrontend> frontend_;
   std::unordered_map<std::string, std::vector<int32_t>> lexicon_;
+  bool melo_without_lexicon_ = false;
   int32_t max_lexicon_phrase_len_ = 1;
 };
 

@@ -175,8 +175,8 @@ class OfflineTts {
 
   // Return false if the model cannot convert plain text to tokens, e.g.,
   // because no lexicon is available. In that case the caller must pass
-  // `tokens` or `phoneme_codepoints` in GenerationConfig; otherwise Generate()
-  // returns empty audio.
+  // `tokens` or, except for ZipVoice, `phoneme_codepoints` in
+  // GenerationConfig; otherwise Generate() returns empty audio.
   bool HasTextFrontend() const;
 
  private:

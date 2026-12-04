@@ -1410,8 +1410,8 @@ class SHERPA_ONNX_API OfflineTts
   /** @brief Return whether the model can synthesize from plain text.
    *
    * False means that the model has no text frontend (e.g., no lexicon), so the
-   * caller must pass `tokens` or `phoneme_codepoints` in the generation config;
-   * otherwise Generate() returns empty audio. */
+   * caller must pass `tokens` or, except for ZipVoice, `phoneme_codepoints` in
+   * the generation config; otherwise Generate() returns empty audio. */
   bool HasTextFrontend() const;
 
   /**

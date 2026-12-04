@@ -2646,8 +2646,8 @@ SherpaOnnxOfflineTtsLang(const SherpaOnnxOfflineTts *tts);
  *
  * A return value of 0 means that the model has no text frontend (e.g., no
  * lexicon was provided), so it cannot convert plain text to tokens. The caller
- * must then pass tokens or phoneme codepoints in the generation config;
- * otherwise generation returns empty audio.
+ * must then pass tokens or, except for ZipVoice, phoneme codepoints in the
+ * generation config; otherwise generation returns empty audio.
  *
  * @param tts A pointer returned by SherpaOnnxCreateOfflineTts().
  * @return 1 if plain text can be synthesized, 0 otherwise.
