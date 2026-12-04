@@ -13,7 +13,7 @@ by default.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSHERPA_ONNX_ENABLE_TESTS=ON
-cmake --build build -j$(nproc)
+cmake --build build --parallel 4
 ```
 
 Useful options (defaults shown in `CMakeLists.txt`):
@@ -29,7 +29,7 @@ Useful options (defaults shown in `CMakeLists.txt`):
 | `SHERPA_ONNX_ENABLE_WEBSOCKET` | ON | Websocket server/client |
 | `SHERPA_ONNX_ENABLE_JNI` | OFF | JNI |
 | `SHERPA_ONNX_ENABLE_RKNN` / `_QNN` / `_AXERA` / `_AXCL` / `_ASCEND_NPU` | OFF | NPU backends |
-| `BUILD_SHARED_LIBS` | (CMake default) | Shared vs static libs |
+| `BUILD_SHARED_LIBS` | OFF | Shared vs static libs. Enabling Python, GPU, or DirectML forces it ON. |
 
 Cross-compile / platform builds use top-level `build-*.sh` scripts (Android,
 iOS, WASM, aarch64, riscv64, RKNN, HarmonyOS, macOS, etc.). Prefer those over
