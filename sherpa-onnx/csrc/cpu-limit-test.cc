@@ -13,6 +13,7 @@
 
 namespace sherpa_onnx {
 
+#if defined(__linux__)
 namespace {
 
 class FakeCgroupRoot {
@@ -98,6 +99,17 @@ TEST(CpuLimit, AffinitySmallerThanQuotaWins) {
   r.Write("cpu.max", "400000 100000\n");
   EXPECT_EQ(ComputeCpuLimit(2, r.root()), 2);
   EXPECT_EQ(ComputeCpuLimit(8, r.root()), 4);
+}
+
+#endif  // defined(__linux__)
+
+TEST(CpuLimit, CapThreadsToCpuLimit) {
+  EXPECT_EQ(CapThreadsToCpuLimit(4, 0), 4);   // no limit
+  EXPECT_EQ(CapThreadsToCpuLimit(0, 0), 0);   // no limit, ORT default
+  EXPECT_EQ(CapThreadsToCpuLimit(4, 2), 2);   // capped
+  EXPECT_EQ(CapThreadsToCpuLimit(1, 2), 1);   // below the limit
+  EXPECT_EQ(CapThreadsToCpuLimit(0, 2), 2);   // ORT default -> limit
+  EXPECT_EQ(CapThreadsToCpuLimit(-1, 1), 1);  // ORT default -> limit
 }
 
 TEST(CpuLimit, GetCpuLimitIsAtLeastOneOrNoLimit) {
