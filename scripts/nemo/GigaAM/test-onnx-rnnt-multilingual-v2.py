@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Run the exported GigaAM Multilingual-v2 E2E graphs directly with ONNX Runtime.
 
-Run on 16 kHz mono PCM16 WAVs with numpy, onnxruntime and sentencepiece:
+Run on 16 kHz mono PCM16 WAVs with numpy, onnxruntime, sentencepiece,
+soundfile and kaldi-native-fbank:
 
   python test-onnx-rnnt-multilingual-v2.py --model-dir model/fp32 example.wav
   python test-onnx-rnnt-multilingual-v2.py --model-dir model/fp32 --language ba example.wav
 
-The frontend uses the exported Hann window and HTK mel filters. This runs the
-original model's greedy search with at most three tokens per encoder frame.
+The frontend uses the original model's Hann window and HTK mel settings. This
+runs its greedy search with at most three tokens per encoder frame.
 Each WAV produces one JSON object with the text and token IDs. Stock Sherpa
 NeMo uses a different frontend and greedy limit, so its outputs can differ.
 
@@ -16,34 +17,62 @@ A language hint selects the corresponding encoder exported with that default.
 
 import argparse
 import json
-import wave
+import re
 from pathlib import Path
 
+import kaldi_native_fbank as knf
 import numpy as np
 import onnxruntime as ort
 import sentencepiece as spm
+import soundfile as sf
 
 
-def read_features(path, window, filterbank):
-    with wave.open(str(path), "rb") as wav:
-        if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (
-            16000,
-            1,
-            2,
+def read_audio(path):
+    with sf.SoundFile(path) as wav:
+        if (
+            wav.format not in ("WAV", "WAVEX")
+            or wav.endian == "BIG"
+            or (wav.samplerate, wav.channels, wav.subtype) != (16000, 1, "PCM_16")
         ):
             raise ValueError(f"{path}: expected a 16 kHz mono PCM16 WAV")
-        sample_count = wav.getnframes()
+        # libsndfile can shorten the frame count to fit a truncated data chunk.
+        if re.search(r"^data : \d+ \(should be ", wav.extra_info, re.MULTILINE):
+            raise ValueError(f"{path}: truncated PCM data")
+        sample_count = wav.frames
         if not 320 <= sample_count <= 30 * 16000:
             raise ValueError(f"{path}: expected a single clip from 20 ms to 30 s")
-        pcm = wav.readframes(sample_count)
-    if len(pcm) != sample_count * 2:
+        audio = wav.read(frames=sample_count, dtype="float32")
+    if len(audio) != sample_count:
         raise ValueError(f"{path}: truncated PCM data")
-    audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
-    # Uncentered 20 ms periodic Hann windows, 10 ms hop and FFT size 320.
-    frames = np.lib.stride_tricks.sliding_window_view(audio, 320)[::160]
-    spectrum = np.fft.rfft(frames * window, n=320)
-    power = spectrum.real**2 + spectrum.imag**2
-    return np.log(np.clip(power @ filterbank, 1e-9, 1e9)).astype(np.float32)
+    return audio
+
+
+def read_features(path):
+    audio = read_audio(path)
+    opts = knf.FbankOptions()
+    opts.frame_opts.samp_freq = 16000
+    opts.frame_opts.frame_length_ms = 20
+    opts.frame_opts.frame_shift_ms = 10
+    opts.frame_opts.dither = 0
+    opts.frame_opts.preemph_coeff = 0
+    opts.frame_opts.remove_dc_offset = False
+    opts.frame_opts.window_type = "hann"
+    opts.frame_opts.round_to_power_of_two = False
+    opts.frame_opts.snip_edges = True
+    opts.mel_opts.num_bins = 64
+    opts.mel_opts.low_freq = 0
+    opts.mel_opts.high_freq = 8000
+    # Use triangles linear in Hz, with HTK-spaced peaks and no area scaling.
+    opts.mel_opts.is_librosa = True
+    opts.mel_opts.use_slaney_mel_scale = False
+    opts.mel_opts.norm = ""
+    opts.use_log_floor = True
+    opts.eps = 1e-9
+
+    fbank = knf.OnlineFbank(opts)
+    fbank.accept_waveform(16000, audio)
+    fbank.input_finished()
+    return np.stack([fbank.get_frame(i) for i in range(fbank.num_frames_ready)])
 
 
 class OnnxModel:
@@ -70,9 +99,6 @@ class OnnxModel:
             raise ValueError("The tokenizer vocabulary does not match the encoder")
         self.decoder_inputs = [item.name for item in self.decoder.get_inputs()]
         self.joiner_inputs = [item.name for item in self.joiner.get_inputs()]
-        with np.load(model_dir / "mel.npz") as mel:
-            self.window = mel["window"]
-            self.filterbank = mel["filterbank"]
 
     def predict(self, token, hidden, cell):
         inputs = (
@@ -132,7 +158,7 @@ def main():
         parser.error(f"encoder for {args.language!r} is missing: {encoder}")
     model = OnnxModel(encoder, args.model_dir, args.num_threads)
     for path in args.wav:
-        features = read_features(path, model.window, model.filterbank)
+        features = read_features(path)
         print(json.dumps(model.decode(features), ensure_ascii=False))
 
 

@@ -4,58 +4,40 @@ This folder contains scripts for converting models from
 https://github.com/salute-developers/GigaAM
 to sherpa-onnx.
 
+The ASR models are for Russian speech recognition in this folder.
+
 Please see the license of the models at
 https://github.com/salute-developers/GigaAM/blob/main/LICENSE
 
 ## GigaAM Multilingual-v2 offline RNN-T
 
-The formatted-text head supports English, Russian, Armenian, Azerbaijani,
-Bashkir, Belarusian, Dutch, French, Georgian, German, Italian, Kazakh, Kyrgyz,
-Polish, Portuguese, Romanian, Spanish, Tajik, Tatar, Turkmen and Uzbek.
-The encoder defaults to automatic language selection.
+Multilingual-v2 supports English, Russian, and 19 other languages. See the
+[model guide](README-multilingual-v2.md) for all 21 language presets, downloads,
+and inference with the offline CLI or ONNX Runtime.
 
-From the root of sherpa-onnx, install the export dependencies in a Python 3.12
-environment and download the pinned checkpoint from the model's
-[`rnnt` branch](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2/tree/c21483b5e185ff32f6fb2e2c801f92f4e7fbfee8).
-
-```bash
-python -m pip install 'gigaam @ git+https://github.com/salute-developers/GigaAM.git@e9bbf2e773eedd217c6f0d3b89b9728c41332b7d' \
-  torch==2.10.0 torchaudio==2.10.0 onnx==1.19.1 onnxruntime==1.23.2 \
-  safetensors huggingface_hub
-hf download ai-sage/GigaAM-Multilingual-v2 config.json model.safetensors \
-  e2e_tokenizer.model raw_tokenizer.model LICENSE \
-  --revision c21483b5e185ff32f6fb2e2c801f92f4e7fbfee8 --local-dir checkpoint
-cp LICENSE checkpoint/LICENSE-APACHE-2.0
-python scripts/nemo/GigaAM/export-onnx-rnnt-multilingual-v2.py \
-  --model-dir checkpoint --output-dir model --language en --language ru --language ba --int8
-```
-
-The exporter writes an FP32 package and, with `--int8`, a second package with
-an INT8 encoder. Each language hint adds a small encoder graph referencing the
-same weights within that package. Keep the graph files next to
-`encoder.weights.data` when copying a package.
-
-Run the Python example on a 16 kHz mono PCM16 recording containing one
-utterance (20 ms to 30 seconds). The commands below use the Russian WAV from
-the GigaAM v4 example.
+From the root of sherpa-onnx, run the export in a Python 3.12 environment. The
+script installs pinned dependencies, verifies the source checkpoint and sample,
+and smoke-tests automatic language selection and the Russian preset. Use a
+working directory outside the checkout with enough space for the checkpoint
+and both exports.
 
 ```bash
-curl -fL https://huggingface.co/csukuangfj/tmp-files/resolve/b05ba5ae1fa5c44882ad099397e8a28034ad6e29/GigaAM/example.wav -o speech.wav
-python scripts/nemo/GigaAM/test-onnx-rnnt-multilingual-v2.py \
-  --model-dir model/int8 speech.wav
-python scripts/nemo/GigaAM/test-onnx-rnnt-multilingual-v2.py \
-  --model-dir model/int8 --language ru speech.wav
+work=$(mktemp -d)
+python3.12 -m venv "$work/.venv"
+source "$work/.venv/bin/activate"
+scripts/nemo/GigaAM/run-rnnt-multilingual-v2.sh "$work"
+name=sherpa-onnx-nemo-transducer-punct-giga-am-multilingual-v2-2026-12-04
+scripts/nemo/GigaAM/package-rnnt-multilingual-v2.sh "$work/model" "$work/assets" "$name"
 ```
 
-To run the same recording with the offline CLI:
+The full run writes `model/fp32` and `model/int8` with Auto and all 21 presets.
+Pass `--smoke` after the working directory for the PR check, which exports
+FP32 with Auto and the Russian preset. The export requires a new `model`
+directory and can reuse checkpoint files in `source` after verifying them.
+Each release archive contains one precision and its file checksums.
 
-```bash
-d=model/int8
-sherpa-onnx-offline --encoder="$d/encoder.onnx" --decoder="$d/decoder.onnx" \
-  --joiner="$d/joiner.onnx" --tokens="$d/tokens.txt" speech.wav
-```
-
-For a known language, select its exported encoder, e.g. `encoder.ba.onnx` for
-Bashkir. Use `encoder.onnx` for Auto. The Python example uses the original
-GigaAM feature extraction and greedy decoder settings. The stock NeMo CLI
-uses different settings and can produce different transcripts.
+The [release workflow](../../../.github/workflows/export-giga-am-multilingual-v2-to-onnx.yaml)
+runs the smoke export on pull requests. A manual run builds both packages.
+Enable `publish` on upstream `master` to publish the verified archives to
+GitHub Releases and the unpacked FP32 and INT8 directories to the
+`csukuangfj` model repository on Hugging Face.
