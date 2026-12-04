@@ -752,10 +752,10 @@ speaker embeddings and Kokoro text-to-speech.
 
 ### [Knovum](https://github.com/madebyzan/knovum)
 
-> Local-first desktop knowledge workspace (Tauri 2 + Rust + Vue 3, MIT) where notes, PDFs and
-> recordings sit on one infinite canvas. Offline speaker diarization turns a recording into speaker
-> tracks, and transcript segments stay citable, so a quote keeps pointing at the speaker and the
-> time range it came from even after the note around it is edited.
+> A local-first AI knowledge workspace that connects notes, PDFs and recordings into cited answers
+> and finished content. It uses sherpa-onnx for offline speaker diarization — a recording becomes
+> speaker tracks, transcript segments stay citable, so a quote keeps pointing at the speaker and
+> the time range it came from even after the note around it is edited.
 
 It binds the sherpa-onnx C API from Rust through generated bindings over `sherpa-onnx.h`
 (`SherpaOnnxCreateOfflineSpeakerDiarization` and the `OfflineSpeakerDiarization*` functions),
