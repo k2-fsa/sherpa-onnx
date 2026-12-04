@@ -86,13 +86,16 @@ struct GenerationConfig {
   // e.g., in ./offline-tts-pocket-impl.h
   std::unordered_map<std::string, std::string> extra;
 
+  // Not supported by ZipVoice. Among VITS models only Piper, Coqui, icefall
+  // and inflect models accept it.
   std::vector<std::vector<int32_t>> phoneme_codepoints;
 
   // For models that use string-based tokens (e.g., Chinese pinyin like
   // "zhong1", "ang2"). Each inner vector is a sentence of token strings.
-  // ZipVoice: the first sentence holds the tokens of the reference text and
-  // the following sentences the tokens of the text to generate. ZipVoice
-  // still needs reference_audio, reference_sample_rate and reference_text.
+  // Among VITS models only Piper, Coqui, icefall and inflect models accept
+  // it. ZipVoice takes the reference text from the first sentence and the
+  // text to generate from the following ones, and still needs
+  // reference_audio, reference_sample_rate and reference_text.
   //
   // Mutually exclusive with phoneme_codepoints: if both are set, a warning is
   // printed and generation fails with an empty result.
@@ -178,11 +181,9 @@ class OfflineTts {
 
   // Return false if the model cannot convert the words of plain text to
   // tokens, e.g., because no lexicon is available. Generate() then drops the
-  // words and returns empty audio or audio of only the characters that are
-  // tokens themselves, such as punctuation. To get speech, provide a lexicon,
-  // or pass `tokens` or `phoneme_codepoints` in GenerationConfig if the model
-  // accepts them: ZipVoice accepts only `tokens`, and VITS models other than
-  // Piper, Coqui, icefall and inflect accept neither.
+  // words: the audio is empty or holds only characters that are tokens
+  // themselves, such as punctuation. Provide a lexicon, or pass `tokens` or
+  // `phoneme_codepoints` in GenerationConfig where the model accepts them.
   bool HasTextFrontend() const;
 
  private:

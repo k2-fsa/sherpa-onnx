@@ -2644,13 +2644,10 @@ SherpaOnnxOfflineTtsLang(const SherpaOnnxOfflineTts *tts);
 /**
  * @brief Return whether the model can synthesize from plain text.
  *
- * A return value of 0 means that the model has no text frontend (e.g., no
- * lexicon was provided), so it cannot convert the words of plain text to
- * tokens. The words are then dropped and the audio is empty or holds only
- * characters that are tokens themselves, such as punctuation. To get speech,
- * provide a lexicon, or pass tokens or phoneme codepoints in the generation
- * config if the model accepts them: ZipVoice accepts only tokens, and VITS
- * models other than Piper, Coqui, icefall and inflect accept neither.
+ * With 0 (e.g., no lexicon was provided), the words of the text are dropped:
+ * the audio is empty or holds only characters that are tokens themselves,
+ * such as punctuation. Provide a lexicon, or pass @c tokens or
+ * @c phoneme_codepoints in the generation config where the model accepts them.
  *
  * @param tts A pointer returned by SherpaOnnxCreateOfflineTts().
  * @return 1 if plain text can be synthesized, 0 otherwise.
@@ -2850,6 +2847,9 @@ typedef struct SherpaOnnxGenerationConfig {
    *
    * Each sentence is one sub-array. All codepoints of all sentences are stored
    * flattened in this array; see @c phoneme_codepoints_lens for the boundaries.
+   *
+   * Not supported by ZipVoice. Among VITS models only Piper, Coqui, icefall
+   * and inflect models accept it.
    */
   const int32_t *phoneme_codepoints;
 
@@ -2867,10 +2867,10 @@ typedef struct SherpaOnnxGenerationConfig {
    * Each sentence is one sub-array. All token strings of all sentences are
    * stored flattened in this array; see @c tokens_lens for the boundaries.
    *
-   * ZipVoice: the first sentence holds the tokens of the reference text and
-   * the following sentences the tokens of the text to generate. ZipVoice
-   * still needs @c reference_audio, @c reference_sample_rate and
-   * @c reference_text.
+   * Among VITS models only Piper, Coqui, icefall and inflect models accept
+   * it. ZipVoice takes the reference text from the first sentence and the
+   * text to generate from the following ones, and still needs
+   * @c reference_audio, @c reference_sample_rate and @c reference_text.
    *
    * Mutually exclusive with @c phoneme_codepoints: if both are set, a warning
    * is printed and generation fails.
