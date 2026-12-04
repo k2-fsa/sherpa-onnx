@@ -30,6 +30,13 @@ namespace sherpa_onnx {
 Ort::Value TrimAudioFeatures(Ort::Value audio_features, OrtAllocator *allocator,
                              bool *all_silent = nullptr);
 
+// Builds the system-role content for Qwen3-ASR prompts. When the model
+// tokenizer defines Reson8 control tokens (e.g. Rumble-2-Flash), prepends
+// |default_control_tokens| unless |hotwords| already carries <digits> or
+// <nodigits>.
+std::string BuildQwen3SystemPromptText(
+    const std::string &hotwords, const std::string &default_control_tokens);
+
 class OfflineRecognizerQwen3ASRImpl : public OfflineRecognizerImpl {
  public:
   explicit OfflineRecognizerQwen3ASRImpl(const OfflineRecognizerConfig &config);
@@ -79,6 +86,7 @@ class OfflineRecognizerQwen3ASRImpl : public OfflineRecognizerImpl {
   std::unique_ptr<QwenAsrTokenizer> tokenizer_;
   std::vector<int64_t> audio_pad_ids_;
   std::vector<int64_t> prompt_ids_after_;
+  std::string default_system_control_tokens_;
   int64_t asr_text_token_id_ = -1;
   mutable std::mt19937 rng_;
   // Protects rng_, which is shared and drawn from by

@@ -632,6 +632,9 @@ static sherpa_onnx::OfflineRecognizerConfig GetOfflineRecognizerConfig(
   recognizer_config.model_config.fire_red_asr_ctc.model =
       SHERPA_ONNX_OR(config->model_config.fire_red_asr_ctc.model, "");
 
+  recognizer_config.model_config.w2v_bert_ctc.model =
+      SHERPA_ONNX_OR(config->model_config.w2v_bert_ctc.model, "");
+
   recognizer_config.model_config.qwen3_asr.conv_frontend =
       SHERPA_ONNX_OR(config->model_config.qwen3_asr.conv_frontend, "");
   recognizer_config.model_config.qwen3_asr.encoder =
@@ -1086,9 +1089,10 @@ const SherpaOnnxOnlineStream *SherpaOnnxCreateKeywordStream(
 const SherpaOnnxOnlineStream *SherpaOnnxCreateKeywordStreamWithKeywords(
     const SherpaOnnxKeywordSpotter *spotter, const char *keywords) {
   if (!spotter) return nullptr;
-  SherpaOnnxOnlineStream *stream =
-      new SherpaOnnxOnlineStream(spotter->impl->CreateStream(keywords));
-  return stream;
+  if (!keywords) return nullptr;
+  auto stream = spotter->impl->CreateStream(keywords);
+  if (!stream) return nullptr;
+  return new SherpaOnnxOnlineStream(std::move(stream));
 }
 
 int32_t SherpaOnnxIsKeywordStreamReady(const SherpaOnnxKeywordSpotter *spotter,

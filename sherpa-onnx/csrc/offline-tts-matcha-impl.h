@@ -129,6 +129,12 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
         SHERPA_ONNX_EXIT(-1);
       }
 
+      if (!FileExists(mgr, config.model.matcha.vocoder)) {
+        SHERPA_ONNX_LOGE("The vocoder '%s' does not exist",
+                         config.model.matcha.vocoder.c_str());
+        SHERPA_ONNX_EXIT(-1);
+      }
+
       vocoder_ = Vocoder::Create(mgr, config.model);
     } else if (!config.model.matcha.vocoder.empty()) {
       SHERPA_ONNX_LOGE(
@@ -763,7 +769,7 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
       for (const auto &phonemes : codepoints) {
         std::vector<char32_t> phonemes_c32(phonemes.begin(), phonemes.end());
         auto ids_list = PiperPhonemesToIdsMatcha(token2id_, phonemes_c32,
-                                                 meta_data.use_eos_bos);
+                                                meta_data.use_eos_bos, debug);
         for (auto &ids : ids_list) {
           if (debug) {
             std::ostringstream os;
@@ -1003,7 +1009,7 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
             std::vector<char32_t> phonemes_c32(it_ipa->second.begin(),
                                                it_ipa->second.end());
             auto ids_list =
-                PiperPhonemesToIdsMatcha(token2id_, phonemes_c32, false);
+                PiperPhonemesToIdsMatcha(token2id_, phonemes_c32, false, debug);
             for (auto &ids : ids_list) {
               sentence_ids.insert(sentence_ids.end(), ids.begin(), ids.end());
             }

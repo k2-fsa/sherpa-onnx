@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/Dense"
 #include "sherpa-onnx/csrc/bbpe.h"
 #include "sherpa-onnx/csrc/log.h"
 #include "sherpa-onnx/csrc/macros.h"
@@ -248,6 +249,23 @@ bool EncodeKeywords(std::istream &is, const SymbolTable &symbol_table,
   }
   return EncodeBase(lines, symbol_table, keywords_id, keywords, boost_scores,
                     threshold);
+}
+
+khg::FloatMatrix PadFeatures(const std::vector<float> &feats, int32_t T,
+                             int32_t feat_dim, int32_t pad_left,
+                             int32_t pad_right) {
+  Eigen::Map<const khg::FloatMatrix> in(feats.data(), T, feat_dim);
+
+  khg::FloatMatrix out(pad_left + T + pad_right, feat_dim);
+  out.topRows(pad_left) = in.row(0).replicate(pad_left, 1);
+  out.middleRows(pad_left, T) = in;
+  out.bottomRows(pad_right) = in.row(T - 1).replicate(pad_right, 1);
+  return out;
+}
+
+khg::FloatMatrix PadIvector(const khg::FloatVector &ivector,
+                            int32_t num_rows) {
+  return ivector.transpose().replicate(num_rows, 1);
 }
 
 }  // namespace sherpa_onnx

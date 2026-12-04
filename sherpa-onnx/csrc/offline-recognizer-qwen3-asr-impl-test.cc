@@ -4,9 +4,18 @@
 
 #include "sherpa-onnx/csrc/offline-recognizer-qwen3-asr-impl.h"
 
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 #include <array>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
@@ -14,11 +23,31 @@
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
+#include "sherpa-onnx/csrc/qwen-asr-tokenizer.h"
 #include "sherpa-onnx/csrc/qwen3-asr-continuation.h"
 #include "sherpa-onnx/csrc/qwen3-asr-simulated-streaming.h"
 #include "sherpa-onnx/csrc/wave-reader.h"
 
 namespace sherpa_onnx {
+namespace {
+
+void MakeDir(const std::string &dir) {
+#ifdef _WIN32
+  _mkdir(dir.c_str());
+#else
+  mkdir(dir.c_str(), 0755);
+#endif
+}
+
+void RemoveDir(const std::string &dir) {
+#ifdef _WIN32
+  _rmdir(dir.c_str());
+#else
+  rmdir(dir.c_str());
+#endif
+}
+
+}  // namespace
 
 class QwenContinuationTest : public ::testing::Test {
  protected:
@@ -441,6 +470,66 @@ TEST(TrimAudioFeatures, NoTrailingSilenceFlagStaysFalse) {
   auto trimmed_shape = trimmed.GetTensorTypeAndShapeInfo().GetShape();
   ASSERT_EQ(trimmed_shape.size(), 3u);
   EXPECT_EQ(trimmed_shape[1], kFrames);
+}
+
+TEST(QwenAsrTokenizer, EncodesSpecialAddedControlTokensAtomically) {
+  const std::string tmp_dir = "sherpa_onnx_qwen_tok_test_tmp";
+  const std::string vocab_path = tmp_dir + "/vocab.json";
+  const std::string merges_path = tmp_dir + "/merges.txt";
+  const std::string config_path = tmp_dir + "/tokenizer_config.json";
+  MakeDir(tmp_dir);
+
+  {
+    std::ofstream f(vocab_path);
+    f << R"({"a": 1, "Ċ": 2, "<": 3, ">": 4, "d": 5, "i": 6, "g": 7, "t": 8, )"
+      << R"("s": 9, "n": 10, "o": 11, "f": 12, "l": 13, "e": 14, "r": 15, )"
+      << R"("v": 16, "b": 17, "m": 19})";
+  }
+  {
+    std::ofstream f(merges_path);
+    f << "#version: 0.2\n";
+  }
+  {
+    std::ofstream f(config_path);
+    f << R"({
+      "added_tokens_decoder": {
+        "100": {"content": "<|im_start|>", "special": true},
+        "101": {"content": "<|im_end|>", "special": true},
+        "102": {"content": "<asr_text>", "special": false},
+        "103": {"content": "<digits>", "special": true},
+        "104": {"content": "<nodigits>", "special": true},
+        "105": {"content": "<nofiller>", "special": true},
+        "106": {"content": "<verbatim>", "special": true}
+      }
+    })";
+  }
+
+  QwenAsrTokenizer tok(tmp_dir);
+  const std::vector<int64_t> ids =
+      tok.Encode("<|im_start|>a\n<digits><nofiller><verbatim><|im_end|>\n");
+  const std::vector<int64_t> expected{100, 1, 2, 103, 105, 106, 101, 2};
+  EXPECT_EQ(ids, expected);
+  EXPECT_EQ(tok.Decode({103, 105, 106}), "<digits><nofiller><verbatim>");
+
+  const std::vector<int64_t> no_digits_ids = tok.Encode("<nodigits>");
+  EXPECT_EQ(no_digits_ids, (std::vector<int64_t>{104}));
+
+  std::remove(vocab_path.c_str());
+  std::remove(merges_path.c_str());
+  std::remove(config_path.c_str());
+  RemoveDir(tmp_dir);
+}
+
+TEST(BuildQwen3SystemPromptText, PrependsDefaultControlTokensWhenApplicable) {
+  const std::string ctl = "<digits><nofiller><verbatim>";
+  EXPECT_EQ(BuildQwen3SystemPromptText("", ctl), ctl);
+  EXPECT_EQ(BuildQwen3SystemPromptText("foo bar", ctl), ctl + "foo bar");
+  EXPECT_EQ(BuildQwen3SystemPromptText("<nodigits><filler><noverbatim>", ctl),
+            "<nodigits><filler><noverbatim>");
+  EXPECT_EQ(BuildQwen3SystemPromptText("<digits><nofiller><verbatim>foo", ctl),
+            "<digits><nofiller><verbatim>foo");
+  EXPECT_EQ(BuildQwen3SystemPromptText("foo bar", ""), "foo bar");
+  EXPECT_EQ(BuildQwen3SystemPromptText("", ""), "");
 }
 
 }  // namespace sherpa_onnx

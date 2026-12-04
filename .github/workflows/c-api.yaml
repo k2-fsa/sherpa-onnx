@@ -311,6 +311,30 @@ jobs:
           rm $name
           rm -rf sherpa-onnx-fire-*
 
+      - name: Test w2v-BERT 2.0 CTC
+        shell: bash
+        run: |
+          name=w2v-bert-ctc-c-api
+          gcc -o $name ./c-api-examples/$name.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+          tar xvf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+          rm sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+
+          ./$name
+
+          rm $name
+          rm -rf sherpa-onnx-w2v-bert-*
+
       - name: Test FunASR Nano
         shell: bash
         run: |
@@ -1268,6 +1292,44 @@ jobs:
         with:
           name: matcha-tts-${{ matrix.os }}
           path: ./generated-matcha-*.wav
+
+      - name: Test Offline TTS Piper Vietnamese
+        shell: bash
+        run: |
+          name=offline-tts-piper-vi-c-api
+          gcc -o $name ./c-api-examples/$name.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+          tar xf vits-piper-vi_VN-vais1000-medium.tar.bz2
+          rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+          tar xf vietnamese-tn.tar.bz2
+          rm vietnamese-tn.tar.bz2
+
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+
+          ./$name
+
+          rm -rf vits-piper-vi_VN-vais1000-medium vietnamese-tn
+          rm -f lexicon-vi.txt
+          rm -v ./$name
+
+          ls -lh ./generated-piper-vi-c.wav
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piper-vi-tts-${{ matrix.os }}
+          path: ./generated-piper-vi-c.wav
 
   test-vad-punct:
     name: Test VAD Punct ${{ matrix.os }}
