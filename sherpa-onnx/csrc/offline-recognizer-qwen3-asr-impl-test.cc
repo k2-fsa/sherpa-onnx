@@ -11,6 +11,7 @@
 #include <unistd.h>
 #endif
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -294,7 +295,8 @@ TEST_F(QwenContinuationTest, StreamingRejectsTokenizerControls) {
   Qwen3ASRSimulatedStreamingRecognizer recognizer(config_);
   for (const char *control : {"<digits>", "<nodigits>", "<filler>",
                               "<nofiller>", "<verbatim>", "<noverbatim>",
-                              "[[custom_control]]"}) {
+                              "[[custom_control]]", "[[custom control]]",
+                              "[[custom,control]]", "[[custom , control]]"}) {
     SCOPED_TRACE(control);
     const std::string hotwords = std::string("before") + control + "after";
     Qwen3ASRSimulatedStreamingOptions options;
@@ -313,8 +315,31 @@ TEST_F(QwenContinuationTest, StreamingRejectsTokenizerControls) {
   EXPECT_NO_THROW(recognizer.CreateStream(options));
 }
 
+TEST_F(QwenContinuationTest, StrictEmptyVocabularyIsDecodeError) {
+  for (const char *name : {"zero_vocab_prefill", "zero_vocab_step"}) {
+    SCOPED_TRACE(name);
+    config_.model_config.qwen3_asr.decoder = dir_ + "/" + name + ".onnx";
+    OfflineRecognizerQwen3ASRImpl impl(config_);
+    const auto result = Run(impl, {});
+    EXPECT_EQ(result.stop_reason, Qwen3ASRStopReason::kDecodeError);
+    EXPECT_EQ(std::count(result.raw_output_ids.begin(),
+                         result.raw_output_ids.end(), 0), 0);
+    Qwen3ASRSimulatedStreamingRecognizer recognizer(config_);
+    auto stream = recognizer.CreateStream();
+    std::vector<float> pcm(32000, 0.1f);
+    const auto out = stream->AcceptWaveform(pcm.data(), pcm.size());
+    EXPECT_EQ(out.status, Qwen3ASRStreamingStatus::kDecodeError);
+    EXPECT_TRUE(out.updates.empty());
+    EXPECT_EQ(out.processed_samples, 0);
+    const auto final = stream->Finish();
+    EXPECT_EQ(final.status, Qwen3ASRStreamingStatus::kDecodeError);
+    EXPECT_TRUE(final.updates.empty());
+  }
+}
+
 TEST_F(QwenContinuationTest, ControlDefaultsKeepBudgetAndLegacyOverrides) {
   config_.model_config.qwen3_asr.hotwords = "plain";
+  config_.model_config.qwen3_asr.tokenizer = dir_ + "/tokenizer-baseline";
   OfflineRecognizerQwen3ASRImpl plain(config_);
   const auto without_controls = Run(plain, {32});
   config_.model_config.qwen3_asr.tokenizer = dir_ + "/tokenizer-controls";

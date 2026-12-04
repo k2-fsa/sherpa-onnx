@@ -30,6 +30,10 @@ namespace sherpa_onnx {
 Ort::Value TrimAudioFeatures(Ort::Value audio_features, OrtAllocator *allocator,
                              bool *all_silent = nullptr);
 
+// Normalizes ASCII comma-separated hotwords into the text used by the prompt.
+// Shared with strict validation so it checks the exact text being tokenized.
+std::string Qwen3FormatHotwordsForPrompt(const std::string &csv);
+
 // Builds the system-role content for Qwen3-ASR prompts. When the model
 // tokenizer defines Reson8 control tokens (e.g. Rumble-2-Flash), prepends
 // |default_control_tokens| unless |hotwords| already carries <digits> or
