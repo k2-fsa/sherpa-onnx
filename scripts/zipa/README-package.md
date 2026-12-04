@@ -33,8 +33,12 @@ sherpa-onnx: English, Mandarin and German.
 
 # Usage
 
+Run this in the directory of the extracted package. Replace
+`/path/to/sherpa-onnx-offline` with the binary from a sherpa-onnx build
+(`build/bin/`) or from a sherpa-onnx release archive (`bin/`).
+
 ```bash
-./build/bin/sherpa-onnx-offline \
+/path/to/sherpa-onnx-offline \
   --zipformer-ctc-model=./model.onnx \
   --tokens=./tokens.txt \
   ./test_wavs/en.wav

@@ -5,7 +5,7 @@
 Greedy CTC decoding of a ZIPA model with onnxruntime, with the same features
 as sherpa-onnx, so that its output can be compared with
 
-./build/bin/sherpa-onnx-offline \
+../../build/bin/sherpa-onnx-offline \
   --zipformer-ctc-model=./model.int8.onnx \
   --tokens=./tokens.txt \
   ./en-16k.wav

@@ -31,7 +31,7 @@ true time.
   its `README.md` and the three test waves in `test_wavs/`
 
 ```bash
-./build/bin/sherpa-onnx-offline \
+../../build/bin/sherpa-onnx-offline \
   --zipformer-ctc-model=./model.int8.onnx \
   --tokens=./tokens.txt \
   ./en-16k.wav
