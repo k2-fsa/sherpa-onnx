@@ -4,7 +4,7 @@
 
 #include "sherpa-onnx/csrc/session.h"
 
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <dlfcn.h>
 #endif
 #include <stdlib.h>
@@ -230,9 +230,9 @@ static bool AppendCudaProviderV2(
 }
 #endif
 
-// The Vulkan plugin EP is a Linux shared library; elsewhere --provider=vulkan
-// falls back to the CPU.
-#if ORT_API_VERSION >= 23 && defined(__linux__)
+// The Vulkan plugin EP is a Linux shared library; elsewhere (including
+// Android) --provider=vulkan falls back to the CPU.
+#if ORT_API_VERSION >= 23 && defined(__linux__) && !defined(__ANDROID__)
 #define SHERPA_ONNX_VULKAN_EP_SUPPORTED 1
 #endif
 
@@ -743,7 +743,7 @@ Ort::SessionOptions GetSessionOptionsImpl(
     case Provider::kVulkan: {
 #ifdef SHERPA_ONNX_VULKAN_EP_SUPPORTED
       AppendVulkanProvider(&sess_opts, config);
-#elif !defined(__linux__)
+#elif !defined(__linux__) || defined(__ANDROID__)
       SHERPA_ONNX_LOGE("Vulkan is supported on Linux only. Fallback to cpu!");
 #else
       SHERPA_ONNX_LOGE(
