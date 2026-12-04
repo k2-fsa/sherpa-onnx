@@ -5,7 +5,6 @@
 #include "sherpa-onnx/csrc/session.h"
 
 #include <algorithm>
-#include <atomic>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -232,13 +231,10 @@ int32_t CapNumThreads(int32_t num_threads) {
     return capped;
   }
 
-  static std::atomic<bool> logged{false};
-  if (!logged.exchange(true)) {
-    SHERPA_ONNX_LOGE(
-        "num_threads %d is larger than the %d CPU(s) this process may use "
-        "(CPU affinity / cgroup quota). Use %d instead.",
-        num_threads, cpu_limit, cpu_limit);
-  }
+  SHERPA_ONNX_LOGE(
+      "num_threads %d is larger than the %d CPU(s) this process may use "
+      "(CPU affinity / cgroup quota). Use %d instead.",
+      num_threads, cpu_limit, cpu_limit);
   return cpu_limit;
 }
 

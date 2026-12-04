@@ -1,6 +1,6 @@
 // sherpa-onnx/csrc/cpu-limit.h
 //
-// Copyright (c)  2026  Xiaomi Corporation
+// Copyright (c)  2026  akirilyuk
 #ifndef SHERPA_ONNX_CSRC_CPU_LIMIT_H_
 #define SHERPA_ONNX_CSRC_CPU_LIMIT_H_
 
@@ -13,17 +13,26 @@ namespace sherpa_onnx {
 // (cgroup v2 cpu.max, cgroup v1 cpu.cfs_quota_us / cpu.cfs_period_us),
 // rounded up to a whole CPU. Returns 0 if there is no limit: the quota is
 // "max" or -1, or the files are missing or cannot be parsed.
-int32_t ReadCgroupCpuLimit(const std::string &cgroup_root);
+//
+// cgroup_root itself is always read, which covers a container that sees its
+// own cgroup as the mount root. If proc_cgroup_file (normally
+// "/proc/self/cgroup") is not empty, the cgroup the process belongs to is
+// resolved from it, and its quota and the quotas of all its ancestors up to
+// cgroup_root are read as well. The smallest limit wins.
+int32_t ReadCgroupCpuLimit(const std::string &cgroup_root,
+                           const std::string &proc_cgroup_file = "");
 
 // Returns min(affinity_count, cgroup limit under cgroup_root), at least 1.
 // affinity_count <= 0 means unknown. Returns 0 if neither gives a limit.
-int32_t ComputeCpuLimit(int32_t affinity_count, const std::string &cgroup_root);
+int32_t ComputeCpuLimit(int32_t affinity_count, const std::string &cgroup_root,
+                        const std::string &proc_cgroup_file = "");
 
 // Returns the number of CPUs this process may use: the size of its CPU
 // affinity mask and the CPU quota of its cgroup (for example a container
 // limited to 1 CPU on a 40-core host), whichever is smaller.
 // Linux only. Returns 0 ("no limit known") on other platforms.
-// The result is computed once and cached.
+// The result is computed on every call, since the affinity mask of the calling
+// thread and the cgroup limits can change at runtime.
 int32_t GetCpuLimit();
 
 // Thread count for an ONNX Runtime session given the CPU limit from
