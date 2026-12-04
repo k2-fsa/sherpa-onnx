@@ -64,6 +64,11 @@ def main():
             "Lúc mười bốn giờ ba mươi phút họp, kết thúc lúc mười sáu giờ.",
         ),
         (
+            "Họp lúc 9g30 và thêm 5g muối.",
+            "Họp lúc chín giờ ba mươi phút và thêm năm gam muối.",
+        ),
+        ("Bài 1:", "Bài một:"),
+        (
             "Tăng 25% hoặc 0,5% so với năm trước.",
             "Tăng hai mươi lăm phần trăm hoặc không phẩy năm phần trăm so với năm trước.",
         ),

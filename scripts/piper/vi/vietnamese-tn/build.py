@@ -275,8 +275,9 @@ def build_time(non_neg):
             min_map.append((str(m), spoken))
     minute = pynini.string_map(min_map).optimize()
 
+    h_only = pynini.union("h", "H")
     h_sep = pynini.union("h", "H", "g", "G")
-    # 14h30 / 14h05 / 14h
+    # Bare g/G without minutes is gram (5g -> năm gam), not clock time.
     t_h_min = (
         hour
         + pynutil.delete(h_sep)
@@ -285,7 +286,11 @@ def build_time(non_neg):
         + pynutil.insert(" phút")
     )
     t_h_zero = (
-        hour + pynutil.delete(h_sep + pynini.union("00", "")) + pynutil.insert(" giờ")
+        hour
+        + pynutil.delete(
+            pynini.union(h_only + pynini.union("00", ""), pynini.union("g", "G") + "00")
+        )
+        + pynutil.insert(" giờ")
     )
     # 14:30 / 07:05 / 09:00
     t_colon_min = (
@@ -494,7 +499,9 @@ def build_normalizer():
         "," + pynini.difference(byte.BYTE, byte.DIGIT),
         "," + pynini.accep("[EOS]"),
         "/" + pynini.difference(byte.BYTE, byte.DIGIT),
+        "/" + pynini.accep("[EOS]"),
         ":" + pynini.difference(byte.BYTE, byte.DIGIT),
+        ":" + pynini.accep("[EOS]"),
     ).optimize()
 
     main_pass = pynini.cdrewrite(graph, left, right, sigma).optimize()
