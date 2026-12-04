@@ -6,11 +6,14 @@ Test Kokoro English TTS model using lexicon
 Supported extra parameters in gen_config.extra (all optional):
   - debug, int, default from model config.
 
-Download model:
+Download model, lexicon, and text normalization rules:
   wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-en-v0_19.tar.bz2
   tar xf kokoro-en-v0_19.tar.bz2
 
   wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
+  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/english-tn.tar.bz2
+  tar xf english-tn.tar.bz2
 """
 
 import time
@@ -28,10 +31,15 @@ tts_config = sherpa_onnx.OfflineTtsConfig(
         ),
         debug=True,
     ),
+    rule_fsts="./english-tn/english_tn.fst",
 )
 tts = sherpa_onnx.OfflineTts(tts_config)
 
-text = "Today as always, men fall into two groups: slaves and free men. Friends fell out often because life was changing so fast. The easiest thing in the world was to lose touch with someone."
+text = (
+    "Today as always, men fall into two groups: slaves and free men. "
+    "The meeting starts at 10:30 AM on May 5th, 2025. "
+    "Tickets cost $12.50, about 15% less than last year."
+)
 
 gen_config = sherpa_onnx.GenerationConfig()
 gen_config.sid = 0

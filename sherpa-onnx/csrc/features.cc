@@ -55,7 +55,10 @@ std::string FeatureExtractorConfig::ToString() const {
   os << "high_freq=" << high_freq << ", ";
   os << "dither=" << dither << ", ";
   os << "normalize_samples=" << (normalize_samples ? "True" : "False") << ", ";
-  os << "snip_edges=" << (snip_edges ? "True" : "False") << ")";
+  os << "snip_edges=" << (snip_edges ? "True" : "False") << ", ";
+  os << "is_mfcc=" << (is_mfcc ? "True" : "False") << ", ";
+  os << "num_ceps=" << num_ceps << ", ";
+  os << "use_energy=" << (use_energy ? "True" : "False") << ")";
 
   return os.str();
 }

@@ -1,0 +1,97 @@
+name: export-vietnamese-tn
+
+on:
+  push:
+    branches:
+      - export-vietnamese-tn
+  pull_request:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/export-vietnamese-tn.yaml'
+      - 'scripts/piper/vi/vietnamese-tn/**'
+
+  workflow_dispatch:
+
+concurrency:
+  group: export-vietnamese-tn-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-vietnamese-tn:
+    name: export vietnamese tn
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pynini
+        shell: bash
+        run: |
+          pip install pynini -f https://csukuangfj.github.io/pynini/download.html --no-index
+
+      - name: Install test dependencies
+        run: pip install kaldifst sherpa-onnx soundfile
+
+      - name: Build
+        shell: bash
+        run: |
+          mkdir vietnamese-tn
+          python3 scripts/piper/vi/vietnamese-tn/build.py --output vietnamese-tn/vietnamese_tn.fst
+          tar cjfv vietnamese-tn.tar.bz2 vietnamese-tn
+
+      - name: Test
+        shell: bash
+        run: |
+          mkdir test
+          tar xf vietnamese-tn.tar.bz2 -C test
+          python3 scripts/piper/vi/vietnamese-tn/example.py test/vietnamese-tn/vietnamese_tn.fst
+
+          if curl -fsSL -o lexicon-vi.txt https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt; then
+            curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+            tar xf vits-piper-vi_VN-vais1000-medium.tar.bz2
+            rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+            python3 python-api-examples/offline-tts.py \
+              --vits-model=vits-piper-vi_VN-vais1000-medium/vi_VN-vais1000-medium.onnx \
+              --vits-tokens=vits-piper-vi_VN-vais1000-medium/tokens.txt \
+              --vits-lexicon=lexicon-vi.txt \
+              --tts-rule-fsts=test/vietnamese-tn/vietnamese_tn.fst \
+              --output-filename=piper-vietnamese-tn.wav \
+              'Ngày 2/12/2026, giá 15.000đ, nhiệt độ 36,5°C và tăng 25% lúc 14h30.'
+
+            test -s piper-vietnamese-tn.wav
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vietnamese-tn
+          path: vietnamese-tn.tar.bz2
+
+      - name: Release
+        if: github.repository_owner == 'csukuangfj' && github.event_name != 'pull_request'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: vietnamese-tn.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: tts-models
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa' && github.event_name != 'pull_request'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: vietnamese-tn.tar.bz2
+          overwrite: true
+          tag: tts-models

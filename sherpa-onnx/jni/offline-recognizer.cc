@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include <memory>
+#include <string>
 
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/text-utils.h"
@@ -516,6 +517,15 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
                             cohere_transcribe_config_cls,
                             cohere_transcribe_config);
 
+  // w2v-bert ctc
+  fid = env->GetFieldID(model_config_cls, "w2vBertCtc",
+                        "Lcom/k2fsa/sherpa/onnx/OfflineW2vBertCtcModelConfig;");
+  jobject w2v_bert_ctc_config = env->GetObjectField(model_config, fid);
+  jclass w2v_bert_ctc_config_cls = env->GetObjectClass(w2v_bert_ctc_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.w2v_bert_ctc.model, model,
+                              w2v_bert_ctc_config_cls, w2v_bert_ctc_config);
+
   fid = env->GetFieldID(model_config_cls, "dolphin",
                         "Lcom/k2fsa/sherpa/onnx/OfflineDolphinModelConfig;");
   jobject dolphin_config = env->GetObjectField(model_config, fid);
@@ -577,6 +587,18 @@ Java_com_k2fsa_sherpa_onnx_OfflineRecognizer_newFromAsset(JNIEnv *env,
     SHERPA_ONNX_LOGE("%s", config.ToString().c_str());
 #endif
   }
+
+#if __ANDROID_API__ >= 9
+  if (!config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+#else
+  if (!config.Validate()) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+#endif
 
   auto model = new sherpa_onnx::OfflineRecognizer(
 #if __ANDROID_API__ >= 9

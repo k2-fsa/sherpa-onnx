@@ -79,7 +79,7 @@ from recognizer import round_up
 from flatten import build_flat, remap_state_dict
 from torch_model import Nnet3Torch, VoskAmWrapper, nnet_modulus
 
-OPSET = 17
+OPSET = 13
 # time length of the dummy input used for tracing; T is a dynamic axis,
 # so any length works (check_onnx_vs_torch runs several)
 TRACE_NUM_FRAMES = 40

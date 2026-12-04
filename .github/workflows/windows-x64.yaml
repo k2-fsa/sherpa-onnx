@@ -308,6 +308,14 @@ jobs:
 
           .github/scripts/test-fa.sh
 
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+
+          .github/scripts/test-kaldi-offline.sh
+
       - name: Show fa result zh-aishell3-pinyin
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         shell: bash

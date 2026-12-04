@@ -261,10 +261,10 @@ class OfflineSpeakerDiarizationPyannoteImpl
 
  private:
   struct Options {
-    float min_active_ratio;
-    float min_duration_on;
-    float min_duration_off;
-    int32_t window_shift;
+    float min_active_ratio = 0;
+    float min_duration_on = 0;
+    float min_duration_off = 0;
+    int32_t window_shift = 0;
   };
 
   // The checks are written so that NaN, which fails every comparison, is

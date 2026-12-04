@@ -935,6 +935,12 @@ typedef struct SherpaOnnxOfflineFireRedAsrCtcModelConfig {
   const char *model;
 } SherpaOnnxOfflineFireRedAsrCtcModelConfig;
 
+/** @brief Configuration for a w2v-BERT 2.0 CTC model. */
+typedef struct SherpaOnnxOfflineW2vBertCtcModelConfig {
+  /** Path to the ONNX model, exported by scripts/w2v-bert/export_onnx.py. */
+  const char *model;
+} SherpaOnnxOfflineW2vBertCtcModelConfig;
+
 /** @brief Configuration for a Moonshine model. */
 typedef struct SherpaOnnxOfflineMoonshineModelConfig {
   /** Path to the preprocessor ONNX model. */
@@ -1069,7 +1075,7 @@ typedef struct SherpaOnnxOfflineMedAsrCtcModelConfig {
  * @c whisper, @c tdnn, @c sense_voice, @c moonshine, @c fire_red_asr,
  * @c dolphin, @c zipformer_ctc, @c canary, @c cohere_transcribe,
  * @c wenet_ctc, @c omnilingual, @c medasr, @c funasr_nano,
- * @c fire_red_asr_ctc, or @c qwen3_asr.
+ * @c fire_red_asr_ctc, @c qwen3_asr, or @c w2v_bert_ctc.
  *
  * If multiple model families are configured at the same time, the
  * implementation will choose one of them, and which one is used is
@@ -1129,6 +1135,8 @@ typedef struct SherpaOnnxOfflineModelConfig {
   SherpaOnnxOfflineQwen3ASRModelConfig qwen3_asr;
   /** Cohere Transcribe configuration. */
   SherpaOnnxOfflineCohereTranscribeModelConfig cohere_transcribe;
+  /** w2v-BERT 2.0 CTC configuration. */
+  SherpaOnnxOfflineW2vBertCtcModelConfig w2v_bert_ctc;
 } SherpaOnnxOfflineModelConfig;
 
 /**
@@ -1776,7 +1784,8 @@ SHERPA_ONNX_API const SherpaOnnxOnlineStream *SherpaOnnxCreateKeywordStream(
  *
  * @param spotter A pointer returned by SherpaOnnxCreateKeywordSpotter().
  * @param keywords Inline keyword definition string.
- * @return A newly allocated stream. Free it with
+ * @return A newly allocated stream, or NULL if spotter or keywords is NULL
+ * or the keywords cannot be encoded. Free it with
  * SherpaOnnxDestroyOnlineStream().
  */
 SHERPA_ONNX_API const SherpaOnnxOnlineStream *
@@ -2824,6 +2833,9 @@ typedef struct SherpaOnnxGenerationConfig {
    *
    * Each sentence is one sub-array. All codepoints of all sentences are stored
    * flattened in this array; see @c phoneme_codepoints_lens for the boundaries.
+   * Kokoro splits long sentences around 400 tokens, preferring word or
+   * punctuation boundaries. It skips unknown codepoints and logs them only
+   * when debug is enabled.
    */
   const int32_t *phoneme_codepoints;
 
