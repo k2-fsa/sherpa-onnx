@@ -227,8 +227,9 @@ static bool AppendCudaProviderV2(
 
 int32_t CapNumThreads(int32_t num_threads) {
   int32_t cpu_limit = GetCpuLimit();
+  int32_t capped = CapThreadsToCpuLimit(num_threads, cpu_limit);
   if (cpu_limit <= 0 || num_threads <= cpu_limit) {
-    return num_threads;
+    return capped;
   }
 
   static std::atomic<bool> logged{false};

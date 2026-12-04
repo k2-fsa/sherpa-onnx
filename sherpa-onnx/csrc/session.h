@@ -40,7 +40,8 @@ bool GetCudaDeviceId(
     int32_t *device_id);
 
 // Caps num_threads at the number of CPUs this process may use
-// (see GetCpuLimit()). Logs once when it lowers the value.
+// (see GetCpuLimit() and CapThreadsToCpuLimit()). num_threads <= 0 becomes
+// that limit when there is one. Logs once when it lowers a positive value.
 int32_t CapNumThreads(int32_t num_threads);
 
 // Session options for a throwaway session that only reads model metadata,

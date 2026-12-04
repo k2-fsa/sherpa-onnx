@@ -111,4 +111,14 @@ int32_t GetCpuLimit() {
 #endif
 }
 
+int32_t CapThreadsToCpuLimit(int32_t num_threads, int32_t cpu_limit) {
+  if (cpu_limit <= 0) {
+    return num_threads;
+  }
+  if (num_threads <= 0 || num_threads > cpu_limit) {
+    return cpu_limit;
+  }
+  return num_threads;
+}
+
 }  // namespace sherpa_onnx
