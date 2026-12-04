@@ -5,6 +5,7 @@
 #include "sherpa-onnx/csrc/session.h"
 
 #include <algorithm>
+#include <atomic>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -12,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "sherpa-onnx/csrc/cpu-limit.h"
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/provider.h"
@@ -223,6 +225,29 @@ static bool AppendCudaProviderV2(
 }
 #endif
 
+int32_t CapNumThreads(int32_t num_threads) {
+  int32_t cpu_limit = GetCpuLimit();
+  if (cpu_limit <= 0 || num_threads <= cpu_limit) {
+    return num_threads;
+  }
+
+  static std::atomic<bool> logged{false};
+  if (!logged.exchange(true)) {
+    SHERPA_ONNX_LOGE(
+        "num_threads %d is larger than the %d CPU(s) this process may use "
+        "(CPU affinity / cgroup quota). Use %d instead.",
+        num_threads, cpu_limit, cpu_limit);
+  }
+  return cpu_limit;
+}
+
+Ort::SessionOptions GetProbeSessionOptions() {
+  Ort::SessionOptions sess_opts;
+  sess_opts.SetIntraOpNumThreads(1);
+  sess_opts.SetInterOpNumThreads(1);
+  return sess_opts;
+}
+
 Ort::SessionOptions GetSessionOptionsImpl(
     int32_t num_threads, const std::string &provider_str,
     const ProviderConfig *provider_config /*= nullptr*/) {
@@ -243,6 +268,8 @@ Ort::SessionOptions GetSessionOptionsImpl(
   SplitProviderAndConfig(provider_str, new_provider_str, config);
 
   Provider p = StringToProvider(new_provider_str);
+
+  num_threads = CapNumThreads(num_threads);
 
   Ort::SessionOptions sess_opts;
   sess_opts.SetIntraOpNumThreads(num_threads);

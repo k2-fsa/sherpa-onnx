@@ -107,9 +107,7 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
   if (!config.model_config.transducer.encoder.empty()) {
     Ort::Env env = ORT_LOGGING_LEVEL_ERROR;
 
-    Ort::SessionOptions sess_opts;
-    sess_opts.SetIntraOpNumThreads(1);
-    sess_opts.SetInterOpNumThreads(1);
+    Ort::SessionOptions sess_opts = GetProbeSessionOptions();
 
     auto sess = std::make_unique<Ort::Session>(
         env, SHERPA_ONNX_TO_ORT_PATH(config.model_config.transducer.decoder),
@@ -197,9 +195,7 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
   if (!config.model_config.transducer.encoder.empty()) {
     Ort::Env env = ORT_LOGGING_LEVEL_ERROR;
 
-    Ort::SessionOptions sess_opts;
-    sess_opts.SetIntraOpNumThreads(1);
-    sess_opts.SetInterOpNumThreads(1);
+    Ort::SessionOptions sess_opts = GetProbeSessionOptions();
 
     auto decoder_model = ReadFile(mgr, config.model_config.transducer.decoder);
     auto sess = std::make_unique<Ort::Session>(env, decoder_model.data(),
