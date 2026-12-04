@@ -59,9 +59,9 @@ TEST(PiperPhonemesToIdsMatcha, LongInputIsSplitAtWordBoundary) {
   }
 
   // nothing is lost or duplicated
-  auto unsplit =
-      PiperPhonemesToIdsMatcha(token2id, phonemes, false, /*max_token_len*/
-                               100000);
+  auto unsplit = PiperPhonemesToIdsMatcha(token2id, phonemes, false,
+                                         /*debug=*/false,
+                                         /*max_token_len=*/100000);
   ASSERT_EQ(unsplit.size(), 1u);
   EXPECT_EQ(Flatten(chunks), unsplit[0]);
 }
@@ -109,6 +109,29 @@ TEST(PiperPhonemesToIdsMatcha, ShortInputIsNotSplit) {
   ASSERT_EQ(chunks.size(), 1u);
   EXPECT_EQ(chunks[0].size(), phonemes.size());
 }
+
+#if GTEST_HAS_STREAM_REDIRECTION && !SHERPA_ONNX_ENABLE_WASM && \
+    !defined(__OHOS__)
+TEST(PiperPhonemesToIdsMatcha, UnknownInputIsSkippedQuietly) {
+  const auto token2id = MakeTokens();
+  const std::vector<char32_t> phonemes = {U'w', U'\u2753', U'd'};
+
+  testing::internal::CaptureStderr();
+  const auto chunks = PiperPhonemesToIdsMatcha(token2id, phonemes, false);
+  const auto log = testing::internal::GetCapturedStderr();
+
+  EXPECT_EQ(chunks, (std::vector<std::vector<int64_t>>{{6, 10}}));
+  EXPECT_TRUE(log.empty()) << log;
+
+  testing::internal::CaptureStderr();
+  const auto debug_chunks =
+      PiperPhonemesToIdsMatcha(token2id, phonemes, false, /*debug=*/true);
+  const auto debug_log = testing::internal::GetCapturedStderr();
+
+  EXPECT_EQ(debug_chunks, chunks);
+  EXPECT_NE(debug_log.find("U+2753"), std::string::npos);
+}
+#endif
 
 TEST(OfflineTtsFrontend, CombiningCedillaIsMerged) {
   std::unordered_map<char32_t, int32_t> token2id = {

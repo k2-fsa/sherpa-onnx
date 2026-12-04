@@ -331,7 +331,8 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
       int32_t si = 0;
       for (const auto &sentence : gen_config.phoneme_codepoints) {
         std::vector<char32_t> phonemes(sentence.begin(), sentence.end());
-        auto ids_list = PiperPhonemesToIdsMatcha(token2id_, phonemes, false);
+        auto ids_list =
+            PiperPhonemesToIdsMatcha(token2id_, phonemes, false, debug);
         for (auto &ids : ids_list) {
           if (debug) {
             std::ostringstream os;

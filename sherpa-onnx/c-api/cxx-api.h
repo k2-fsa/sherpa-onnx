@@ -1318,7 +1318,9 @@ struct GenerationConfig {
    * the resulting codepoints here. When set, it is used in place of the `text`
    * argument. Leave empty to use `text` with a lexicon.
    *
-   * Each inner vector is one sentence.
+   * Each inner vector is one sentence. Kokoro splits long sentences around
+   * 400 tokens, preferring word or punctuation boundaries. It skips unknown
+   * codepoints and logs them only when debug is enabled.
    */
   std::vector<std::vector<int32_t>> phoneme_codepoints;
 

@@ -39,7 +39,12 @@ static void PybindGenerationConfig(py::module *m) {
       .def_readwrite("reference_text", &PyClass::reference_text)
       .def_readwrite("num_steps", &PyClass::num_steps)
       .def_readwrite("extra", &PyClass::extra)
-      .def_readwrite("phoneme_codepoints", &PyClass::phoneme_codepoints)
+      .def_readwrite(
+          "phoneme_codepoints", &PyClass::phoneme_codepoints,
+          "Pre-phonemized Unicode codepoints, one sequence per sentence. "
+          "Kokoro splits long sentences around 400 tokens, preferring word or "
+          "punctuation boundaries. It skips unknown codepoints and logs them "
+          "only when debug is enabled.")
       .def_readwrite("tokens", &PyClass::tokens)
       .def("__str__", &PyClass::ToString);
 }

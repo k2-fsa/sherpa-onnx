@@ -68,7 +68,7 @@ std::vector<int64_t> PiperPhonemesToIdsVits(
 std::vector<std::vector<int64_t>> PiperPhonemesToIdsMatcha(
     const std::unordered_map<char32_t, int32_t> &token2id,
     const std::vector<char32_t> &phonemes, bool use_eos_bos,
-    int32_t max_token_len = 400);
+    bool debug = false, int32_t max_token_len = 400);
 
 std::vector<std::vector<int64_t>> PiperPhonemesToIdsKitten(
     const std::unordered_map<char32_t, int32_t> &token2id,
