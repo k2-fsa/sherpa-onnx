@@ -1,0 +1,160 @@
+name: export-rumble-2-flash-to-onnx
+
+on:
+  push:
+    branches:
+      - export-rumble-2-flash-to-onnx
+  workflow_dispatch:
+
+concurrency:
+  group: export-rumble-2-flash-to-onnx-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-rumble-2-flash-to-onnx:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: export Rumble-2-Flash to onnx
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run
+        shell: bash
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          cd scripts/qwen3-asr
+          chmod +x run.sh
+          ./run.sh
+
+      - name: Download test data
+        shell: bash
+        run: |
+          cd scripts/qwen3-asr
+          mkdir -p test_wavs
+          curl -fSL -o test_wavs/en.wav \
+            https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
+          curl -fSL -o test_wavs/vi.wav \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vi.wav
+          ls -lh test_wavs
+
+      - name: Test fp32
+        shell: bash
+        run: |
+          cd scripts/qwen3-asr
+          python3 ./test_onnx.py \
+            --conv-frontend ./rumble-2-flash-onnx/conv_frontend.onnx \
+            --encoder ./rumble-2-flash-onnx/encoder.onnx \
+            --decoder ./rumble-2-flash-onnx/decoder.onnx \
+            --tokenizer ./rumble-2-flash-onnx/tokenizer \
+            --language English \
+            --wav test_wavs/en.wav
+          python3 ./test_onnx.py \
+            --conv-frontend ./rumble-2-flash-onnx/conv_frontend.onnx \
+            --encoder ./rumble-2-flash-onnx/encoder.onnx \
+            --decoder ./rumble-2-flash-onnx/decoder.onnx \
+            --tokenizer ./rumble-2-flash-onnx/tokenizer \
+            --language Vietnamese \
+            --wav test_wavs/vi.wav
+
+      - name: Test int8
+        shell: bash
+        run: |
+          cd scripts/qwen3-asr
+          python3 ./test_onnx.py \
+            --conv-frontend ./rumble-2-flash-onnx/conv_frontend.onnx \
+            --encoder ./rumble-2-flash-onnx/encoder.int8.onnx \
+            --decoder ./rumble-2-flash-onnx/decoder.int8.onnx \
+            --tokenizer ./rumble-2-flash-onnx/tokenizer \
+            --language English \
+            --wav test_wavs/en.wav
+          python3 ./test_onnx.py \
+            --conv-frontend ./rumble-2-flash-onnx/conv_frontend.onnx \
+            --encoder ./rumble-2-flash-onnx/encoder.int8.onnx \
+            --decoder ./rumble-2-flash-onnx/decoder.int8.onnx \
+            --tokenizer ./rumble-2-flash-onnx/tokenizer \
+            --language Vietnamese \
+            --wav test_wavs/vi.wav
+
+      - name: Collect fp32 files
+        shell: bash
+        run: |
+          cd scripts/qwen3-asr
+          d=sherpa-onnx-rumble-2-flash-2026-12-04
+          mkdir -p "$d"
+          cp -v rumble-2-flash-onnx/conv_frontend.onnx "$d/"
+          cp -v rumble-2-flash-onnx/encoder.onnx "$d/"
+          cp -v rumble-2-flash-onnx/decoder.onnx "$d/"
+          cp -av rumble-2-flash-onnx/tokenizer "$d/"
+          cp -av test_wavs "$d/"
+          cp -v rumble-2-flash-hf/LICENSE "$d/"
+          tar cjvf "$d.tar.bz2" "$d"
+          ls -lh "$d" "$d.tar.bz2"
+          mv "$d" "$d.tar.bz2" ../..
+
+      - name: Collect int8 files
+        shell: bash
+        run: |
+          cd scripts/qwen3-asr
+          d=sherpa-onnx-rumble-2-flash-int8-2026-12-04
+          mkdir -p "$d"
+          cp -v rumble-2-flash-onnx/conv_frontend.onnx "$d/"
+          cp -v rumble-2-flash-onnx/encoder.int8.onnx "$d/"
+          cp -v rumble-2-flash-onnx/decoder.int8.onnx "$d/"
+          cp -av rumble-2-flash-onnx/tokenizer "$d/"
+          cp -av test_wavs "$d/"
+          cp -v rumble-2-flash-hf/LICENSE "$d/"
+          tar cjvf "$d.tar.bz2" "$d"
+          ls -lh "$d" "$d.tar.bz2"
+          mv "$d" "$d.tar.bz2" ../..
+
+      - name: Release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./*.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
+
+      - name: Publish to huggingface
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        uses: nick-fields/retry@v3
+        with:
+          max_attempts: 5
+          timeout_seconds: 200
+          shell: bash
+          command: |
+            git config --global user.email "csukuangfj@gmail.com"
+            git config --global user.name "Fangjun Kuang"
+
+            names=(
+              sherpa-onnx-rumble-2-flash-2026-12-04
+              sherpa-onnx-rumble-2-flash-int8-2026-12-04
+            )
+            for d in "${names[@]}"; do
+              if [ ! -d "$d" ]; then
+                echo "$d does not exist - skip it"
+                continue
+              fi
+
+              export GIT_LFS_SKIP_SMUDGE=1
+              export GIT_CLONE_PROTECTION_ACTIVE=false
+              rm -rf huggingface
+              git clone "https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$d" huggingface
+              cp -av "$d"/* ./huggingface
+              cd huggingface
+              git lfs track "*.onnx"
+              git lfs track "*.wav"
+              git add .
+              git commit -m "add models"
+              git push "https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$d" main
+              cd ..
+            done
