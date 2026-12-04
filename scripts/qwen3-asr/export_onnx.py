@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Tran Hoai Phu. Apache-2.0.
 """Export native Hugging Face Qwen3-ASR checkpoints (e.g. Reson8/Rumble-2-Flash)
-to ONNX models compatible with sherpa-onnx's OfflineQwen3AsrModel:
+to single-file ONNX models compatible with sherpa-onnx's OfflineQwen3AsrModel:
 
   - conv_frontend.onnx
   - encoder.onnx / encoder.int8.onnx
@@ -9,7 +9,8 @@ to ONNX models compatible with sherpa-onnx's OfflineQwen3AsrModel:
   - tokenizer/{vocab.json,merges.txt,tokenizer_config.json,tokenizer.json,config.json}
 
 Loads weights directly from config.json + model.safetensors without requiring
-bleeding-edge transformers versions.
+bleeding-edge transformers versions. Each exported FP32 graph is written as a
+single protobuf and must fit under the 2 GiB ONNX protobuf limit.
 """
 
 import argparse
@@ -546,11 +547,33 @@ REDUCE_OPS = {
 }
 
 
+REQUIRED_TOKENIZER_FILES = ("vocab.json",)
+OPTIONAL_TOKENIZER_FILES = (
+    "merges.txt",
+    "tokenizer_config.json",
+    "tokenizer.json",
+    "added_tokens.json",
+    "special_tokens_map.json",
+    "config.json",
+    "generation_config.json",
+)
+
+
+def _reduce_axes_is_attr(op_type: str, opset: int) -> bool:
+    if op_type == "ReduceSum":
+        return opset < 13
+    return opset < 18
+
+
 def patch_onnx(path_in: str, path_out: str, opset: int = 17, ir: int = 9) -> None:
     m = onnx.load_model(path_in, load_external_data=True)
     inits = {it.name: it for it in m.graph.initializer}
     for node in m.graph.node:
-        if node.op_type in REDUCE_OPS and len(node.input) == 2:
+        if (
+            node.op_type in REDUCE_OPS
+            and len(node.input) == 2
+            and _reduce_axes_is_attr(node.op_type, opset)
+        ):
             axes_name = node.input[1]
             if axes_name in inits:
                 axes = [
@@ -562,9 +585,10 @@ def patch_onnx(path_in: str, path_out: str, opset: int = 17, ir: int = 9) -> Non
                 node.attribute.extend(keep)
                 node.attribute.append(helper.make_attribute("axes", axes))
         if node.op_type == "Split":
-            keep = [a for a in node.attribute if a.name != "num_outputs"]
-            del node.attribute[:]
-            node.attribute.extend(keep)
+            if opset < 18:
+                keep = [a for a in node.attribute if a.name != "num_outputs"]
+                del node.attribute[:]
+                node.attribute.extend(keep)
             if len(node.output) == 1:
                 inp0, out0 = node.input[0], node.output[0]
                 node.op_type = "Identity"
@@ -580,31 +604,41 @@ def patch_onnx(path_in: str, path_out: str, opset: int = 17, ir: int = 9) -> Non
     m.opset_import.append(helper.make_operatorsetid("", int(opset)))
     m.ir_version = int(ir)
 
-    same = os.path.abspath(path_in) == os.path.abspath(path_out)
-    target = path_out + ".tmp.onnx" if same else path_out
-    onnx.save_model(m, target, save_as_external_data=False)
-    if same:
+    proto_limit = (1 << 31) - 1
+    byte_size = m.ByteSize()
+    if byte_size >= proto_limit:
+        raise ValueError(
+            f"{path_out} serialized size ({byte_size} bytes) exceeds the 2 GiB "
+            "single-file ONNX protobuf limit"
+        )
+
+    target = path_out + ".tmp.onnx"
+    try:
+        onnx.save_model(m, target, save_as_external_data=False)
+        onnx.checker.check_model(target)
         os.replace(target, path_out)
-    onnx.checker.check_model(path_out)
+    except Exception:
+        if os.path.exists(target):
+            os.remove(target)
+        raise
 
 
-def quantize_int8(src: str, dst: str, symmetric: bool) -> None:
+def quantize_int8(src: str, dst: str, symmetric: bool, opset: int = 17) -> None:
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
     quantize_dynamic(
         model_input=src,
         model_output=dst,
+        op_types_to_quantize=["MatMul", "Gemm", "Gather"],
         weight_type=QuantType.QInt8 if symmetric else QuantType.QUInt8,
         per_channel=True,
         reduce_range=False,
         extra_options={
             "WeightSymmetric": symmetric,
             "PerChannel": True,
-            "OpTypesToQuantize": ["MatMul", "Gemm"],
-            "OpTypesToExclude": ["Conv", "ConvInteger", "Slice", "Reshape", "Cast"],
         },
     )
-    patch_onnx(dst, dst, opset=17, ir=9)
+    patch_onnx(dst, dst, opset=opset, ir=9)
 
 
 def verify_ort(
@@ -621,19 +655,23 @@ def verify_ort(
     return outs
 
 
+def validate_tokenizer_files(src_dir: Path) -> None:
+    missing = [
+        name for name in REQUIRED_TOKENIZER_FILES if not (src_dir / name).is_file()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            f"Missing required tokenizer file(s) in {src_dir}: {', '.join(missing)}"
+        )
+
+
 def copy_tokenizer_files(src_dir: Path, dst_dir: Path) -> None:
+    validate_tokenizer_files(src_dir)
     tok_dir = dst_dir / "tokenizer"
     tok_dir.mkdir(parents=True, exist_ok=True)
-    for name in (
-        "vocab.json",
-        "merges.txt",
-        "tokenizer_config.json",
-        "tokenizer.json",
-        "added_tokens.json",
-        "special_tokens_map.json",
-        "config.json",
-        "generation_config.json",
-    ):
+    for name in REQUIRED_TOKENIZER_FILES:
+        shutil.copy2(src_dir / name, tok_dir / name)
+    for name in OPTIONAL_TOKENIZER_FILES:
         src = src_dir / name
         if src.is_file():
             shutil.copy2(src, tok_dir / name)
@@ -654,7 +692,12 @@ def get_args():
         help="Output directory for ONNX models and tokenizer",
     )
     p.add_argument("--max-total-len", type=int, default=512)
-    p.add_argument("--chunk-size", type=int, default=100)
+    p.add_argument(
+        "--chunk-size",
+        type=int,
+        default=100,
+        help="Conv frontend mel chunk size (must be 100 for sherpa-onnx)",
+    )
     p.add_argument("--opset", type=int, default=17)
     p.add_argument("--no-int8", action="store_true")
     p.add_argument("--verify", action="store_true")
@@ -663,6 +706,14 @@ def get_args():
 
 def main():
     args = get_args()
+    if args.chunk_size != 100:
+        raise ValueError(
+            f"Unsupported --chunk-size={args.chunk_size}; "
+            "sherpa-onnx Qwen3-ASR recognizer requires chunk_size=100"
+        )
+    if args.max_total_len <= 0:
+        raise ValueError(f"--max-total-len must be positive, got {args.max_total_len}")
+    validate_tokenizer_files(args.model_dir)
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     with open(args.model_dir / "config.json", encoding="utf-8") as f:
@@ -785,8 +836,8 @@ def main():
         "logits": {0: "batch", 1: "seq"},
     }
     for i in range(num_layers):
-        dec_dyn[f"cache_key_{i}"] = {0: "batch", 1: "max_total_len"}
-        dec_dyn[f"cache_value_{i}"] = {0: "batch", 1: "max_total_len"}
+        dec_dyn[f"cache_key_{i}"] = {0: "batch"}
+        dec_dyn[f"cache_value_{i}"] = {0: "batch"}
         dec_dyn[f"key_delta_{i}"] = {0: "batch", 1: "seq"}
         dec_dyn[f"value_delta_{i}"] = {0: "batch", 1: "seq"}
 
@@ -814,18 +865,22 @@ def main():
     if not args.no_int8:
         enc_i8 = str(args.out_dir / "encoder.int8.onnx")
         dec_i8 = str(args.out_dir / "decoder.int8.onnx")
-        quantize_int8(enc_path, enc_i8, symmetric=True)
+        quantize_int8(enc_path, enc_i8, symmetric=True, opset=args.opset)
         print(f"[int8]   {enc_i8}")
-        quantize_int8(dec_path, dec_i8, symmetric=True)
+        quantize_int8(dec_path, dec_i8, symmetric=True, opset=args.opset)
         print(f"[int8]   {dec_i8}")
 
     if args.verify:
         (conv_ort,) = verify_ort(
             conv_path, {"input_features": dummy_mel.numpy()}, ["conv_output"]
         )
-        print(
-            f"[verify] conv_frontend max_diff={np.max(np.abs(conv_ort - conv_out_pt.numpy())):.6f}"
-        )
+        conv_diff = float(np.max(np.abs(conv_ort - conv_out_pt.numpy())))
+        print(f"[verify] conv_frontend max_diff={conv_diff:.6f}")
+        if conv_diff > 1e-3:
+            raise RuntimeError(
+                f"conv_frontend parity check failed: max_diff={conv_diff:.6f} > 1e-3"
+            )
+
         (enc_ort,) = verify_ort(
             enc_path,
             {
@@ -834,9 +889,13 @@ def main():
             },
             ["audio_features"],
         )
-        print(
-            f"[verify] encoder       max_diff={np.max(np.abs(enc_ort - audio_feat_pt.numpy())):.6f}"
-        )
+        enc_diff = float(np.max(np.abs(enc_ort - audio_feat_pt.numpy())))
+        print(f"[verify] encoder       max_diff={enc_diff:.6f}")
+        if enc_diff > 1e-3:
+            raise RuntimeError(
+                f"encoder parity check failed: max_diff={enc_diff:.6f} > 1e-3"
+            )
+
         dec_feed = {
             "input_ids": input_ids.numpy(),
             "audio_features": enc_ort,
@@ -847,9 +906,16 @@ def main():
             dec_feed[f"cache_key_{i}"] = caches[2 * i].numpy()
             dec_feed[f"cache_value_{i}"] = caches[2 * i + 1].numpy()
         (dec_ort,) = verify_ort(dec_path, dec_feed, ["logits"])
-        print(
-            f"[verify] decoder       max_diff={np.max(np.abs(dec_ort - dec_out_pt[0].numpy())):.6f}"
-        )
+        dec_pt = dec_out_pt[0].numpy()
+        dec_diff = float(np.max(np.abs(dec_ort - dec_pt)))
+        print(f"[verify] decoder       max_diff={dec_diff:.6f}")
+        if dec_diff > 1e-2:
+            raise RuntimeError(
+                f"decoder parity check failed: max_diff={dec_diff:.6f} > 1e-2"
+            )
+        if not np.array_equal(dec_ort.argmax(axis=-1), dec_pt.argmax(axis=-1)):
+            raise RuntimeError("decoder parity check failed: argmax token mismatch")
+
         if not args.no_int8:
             verify_ort(
                 str(args.out_dir / "encoder.int8.onnx"),

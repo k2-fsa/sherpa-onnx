@@ -132,6 +132,7 @@ jobs:
           timeout_seconds: 200
           shell: bash
           command: |
+            set -e
             git config --global user.email "csukuangfj@gmail.com"
             git config --global user.name "Fangjun Kuang"
 
@@ -154,7 +155,9 @@ jobs:
               git lfs track "*.onnx"
               git lfs track "*.wav"
               git add .
-              git commit -m "add models"
-              git push "https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$d" main
+              if ! git diff --cached --quiet; then
+                git commit -m "add models"
+                git push "https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$d" main
+              fi
               cd ..
             done
