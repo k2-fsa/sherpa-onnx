@@ -234,7 +234,7 @@ std::string KaldiDecoder::Decode(const float *log_probs, int32_t num_rows,
       word = "<" + std::to_string(w) + ">";
     }
     if (!text.empty()) {
-      text += " ";
+      text += ' ';
     }
     text += word;
   }
