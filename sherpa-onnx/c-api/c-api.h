@@ -2646,10 +2646,11 @@ SherpaOnnxOfflineTtsLang(const SherpaOnnxOfflineTts *tts);
  *
  * A return value of 0 means that the model has no text frontend (e.g., no
  * lexicon was provided), so it cannot convert the words of plain text to
- * tokens. The caller must then pass tokens or, except for ZipVoice, phoneme
- * codepoints in the generation config; otherwise the words are dropped and
- * the audio is empty or holds only characters that are tokens themselves,
- * such as punctuation.
+ * tokens. The words are then dropped and the audio is empty or holds only
+ * characters that are tokens themselves, such as punctuation. To get speech,
+ * provide a lexicon, or pass tokens or phoneme codepoints in the generation
+ * config if the model accepts them: ZipVoice accepts only tokens, and VITS
+ * models other than Piper, Coqui, icefall and inflect accept neither.
  *
  * @param tts A pointer returned by SherpaOnnxCreateOfflineTts().
  * @return 1 if plain text can be synthesized, 0 otherwise.
@@ -2867,7 +2868,9 @@ typedef struct SherpaOnnxGenerationConfig {
    * stored flattened in this array; see @c tokens_lens for the boundaries.
    *
    * ZipVoice: the first sentence holds the tokens of the reference text and
-   * the following sentences the tokens of the text to generate.
+   * the following sentences the tokens of the text to generate. ZipVoice
+   * still needs @c reference_audio, @c reference_sample_rate and
+   * @c reference_text.
    *
    * Mutually exclusive with @c phoneme_codepoints: if both are set, a warning
    * is printed and generation fails.

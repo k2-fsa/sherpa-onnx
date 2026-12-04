@@ -1327,7 +1327,8 @@ struct GenerationConfig {
    *
    * Each inner vector is one sentence. ZipVoice: the first sentence holds the
    * tokens of the reference text and the following sentences the tokens of
-   * the text to generate.
+   * the text to generate. ZipVoice still needs `reference_audio`,
+   * `reference_sample_rate` and `reference_text`.
    *
    * Mutually exclusive with `phoneme_codepoints`: if both are set, a warning
    * is printed and generation fails.
@@ -1412,11 +1413,12 @@ class SHERPA_ONNX_API OfflineTts
   /** @brief Return whether the model can synthesize from plain text.
    *
    * False means that the model has no text frontend (e.g., no lexicon), so it
-   * cannot convert the words of plain text to tokens. The caller must pass
-   * `tokens` or, except for ZipVoice, `phoneme_codepoints` in the generation
-   * config; otherwise the words are dropped and Generate() returns empty
-   * audio or audio of only the characters that are tokens themselves, such
-   * as punctuation. */
+   * cannot convert the words of plain text to tokens. Generate() then drops
+   * the words and returns empty audio or audio of only the characters that
+   * are tokens themselves, such as punctuation. To get speech, provide a
+   * lexicon, or pass `tokens` or `phoneme_codepoints` in the generation config
+   * if the model accepts them: ZipVoice accepts only `tokens`, and VITS models
+   * other than Piper, Coqui, icefall and inflect accept neither. */
   bool HasTextFrontend() const;
 
   /**
