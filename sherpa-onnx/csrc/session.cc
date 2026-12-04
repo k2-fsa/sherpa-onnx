@@ -21,8 +21,16 @@
 #include "coreml_provider_factory.h"  // NOLINT
 #endif
 
-#if __ANDROID_API__ >= 27
+#if defined(__ANDROID__)
+#include <android/api-level.h>
+
+// The static onnxruntime packages for Android ship no nnapi_provider_factory.h
+#if defined(__has_include)
+#if __has_include("nnapi_provider_factory.h")
 #include "nnapi_provider_factory.h"  // NOLINT
+#define SHERPA_ONNX_HAS_NNAPI_FACTORY 1
+#endif
+#endif
 #endif
 
 #if defined(_WIN32) && SHERPA_ONNX_ENABLE_DIRECTML == 1
@@ -505,8 +513,26 @@ Ort::SessionOptions GetSessionOptionsImpl(
       break;
     }
     case Provider::kNNAPI: {
-#if __ANDROID_API__ >= 27
-      SHERPA_ONNX_LOGE("Current API level %d ", (int32_t)__ANDROID_API__);
+#if defined(__ANDROID__) && defined(SHERPA_ONNX_HAS_NNAPI_FACTORY)
+      const int32_t api_level = android_get_device_api_level();
+      if (api_level < 27) {
+        SHERPA_ONNX_LOGE(
+            "Android NNAPI requires API level >= 27. Current API level %d. "
+            "Fallback to cpu!",
+            api_level);
+        break;
+      }
+
+      if (std::find(available_providers.begin(), available_providers.end(),
+                    "NnapiExecutionProvider") == available_providers.end()) {
+        SHERPA_ONNX_LOGE(
+            "NNAPI is not available. Available providers: %s. Fallback to "
+            "cpu!",
+            os.str().c_str());
+        break;
+      }
+
+      SHERPA_ONNX_LOGE("Current API level %d ", api_level);
 
       // Please see
       // https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html#usage
@@ -528,11 +554,9 @@ Ort::SessionOptions GetSessionOptionsImpl(
       } else {
         SHERPA_ONNX_LOGE("Use nnapi");
       }
-#elif defined(__ANDROID_API__)
+#elif defined(__ANDROID__)
       SHERPA_ONNX_LOGE(
-          "Android NNAPI requires API level >= 27. Current API level %d "
-          "Fallback to cpu!",
-          (int32_t)__ANDROID_API__);
+          "This onnxruntime has no NNAPI support. Fallback to cpu!");
 #else
       SHERPA_ONNX_LOGE("NNAPI is for Android only. Fallback to cpu");
 #endif
