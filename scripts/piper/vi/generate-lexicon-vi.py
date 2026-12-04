@@ -153,6 +153,12 @@ def generate_syllables() -> List[str]:
         elif rhyme.startswith("i") and not rhyme.startswith("ia"):
             for r in toned_rhymes(rhyme):
                 syllables.add("g" + r)  # gì, gìn, gịt
+
+    # "qu" already includes the u-glide, so uy + coda drops the leading u:
+    # quýt, quỵt, quỳnh, quýnh, quỵch. (qu + y/yên/yêt are already covered above.)
+    for rhyme in ("ych", "yn", "ynh", "yp", "yt"):
+        for r in toned_rhymes(rhyme):
+            syllables.add("qu" + r)
     return sorted(syllables)
 
 
