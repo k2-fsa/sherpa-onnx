@@ -57,6 +57,7 @@ VOCOS_22=https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/
 VOCOS_16=https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-16khz-univ.onnx
 VOCOS_24=https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos_24khz.onnx
 ENGLISH_TN=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/english-tn.tar.bz2
+VIETNAMESE_TN=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
 
 run() {
   # run <example.py> <wav produced by the example>
@@ -169,8 +170,9 @@ log "piper vi (vits)"
 log "------------------------------------------------------------"
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
 download $LEXICON_VI
+download_and_extract $VIETNAMESE_TN
 run test-offline-tts-piper-vi-lexicon.py test-piper-vi-lexicon.wav
-rm -rf vits-piper-vi_VN-vais1000-medium lexicon-vi.txt
+rm -rf vits-piper-vi_VN-vais1000-medium lexicon-vi.txt vietnamese-tn
 
 log "------------------------------------------------------------"
 log "zipvoice"
