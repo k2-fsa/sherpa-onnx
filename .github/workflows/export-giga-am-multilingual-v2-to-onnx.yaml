@@ -30,23 +30,21 @@ jobs:
       OMP_NUM_THREADS: "4"
       MKL_NUM_THREADS: "4"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12.16"
 
-      - name: Smoke-test FP32 Auto and the Russian preset
-        if: github.event_name == 'pull_request'
-        run: ./run-rnnt-multilingual-v2.sh "$RUNNER_TEMP/gigaam" --smoke
+      - name: Export and test
+        run: ./run-rnnt-multilingual-v2.sh "$RUNNER_TEMP/gigaam"
 
-      - name: Build and verify both release packages
+      - name: Package release assets
         if: github.event_name == 'workflow_dispatch'
         run: |
           work="$RUNNER_TEMP/gigaam"
-          ./run-rnnt-multilingual-v2.sh "$work"
           rm "$work/source/model.safetensors"
           ./package-rnnt-multilingual-v2.sh "$work/model" "$RUNNER_TEMP/assets" "$MODEL_NAME"
 
@@ -84,7 +82,7 @@ jobs:
           done
           cp model/int8/{README.md,LICENSE,LICENSE-APACHE-2.0,NOTICE} model/
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12.16"
 

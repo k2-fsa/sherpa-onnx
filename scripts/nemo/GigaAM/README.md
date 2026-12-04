@@ -31,13 +31,14 @@ scripts/nemo/GigaAM/package-rnnt-multilingual-v2.sh "$work/model" "$work/assets"
 ```
 
 The full run writes `model/fp32` and `model/int8` with Auto and all 21 presets.
-Pass `--smoke` after the working directory for the PR check, which exports
-FP32 with Auto and the Russian preset. The export requires a new `model`
+For a quicker local check, pass `--smoke` after the working directory to
+export FP32 with Auto and the Russian preset. The export requires a new `model`
 directory and can reuse checkpoint files in `source` after verifying them.
 Each release archive contains one precision and its file checksums.
 
 The [release workflow](../../../.github/workflows/export-giga-am-multilingual-v2-to-onnx.yaml)
-runs the smoke export on pull requests. A manual run builds both packages.
+exports both precisions and smoke-tests Auto and the Russian preset on pull
+requests and manual runs. Manual runs also build the release archives.
 Enable `publish` on upstream `master` to publish the verified archives to
 GitHub Releases and the unpacked FP32 and INT8 directories to the
 `csukuangfj` model repository on Hugging Face.
