@@ -234,7 +234,6 @@ Run from the directory containing the two ONNX models.
     if (overflowed) {
       fprintf(stderr, "Microphone overflow. Restarting detection.\n");
       vad->Reset();
-      speaking = false;
     }
     if (samples.empty()) {
       continue;
