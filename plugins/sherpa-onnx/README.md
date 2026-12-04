@@ -10,19 +10,25 @@ Claude Code and Codex consume the same plugin folder via their overlays.
 
 ## Install from the marketplace
 
-From a clone of [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx):
-
-```sh
-# Agent-agnostic / Codex-style marketplace
-# Point your agent at this repo's .agents/plugins/marketplace.json, then
-# enable the sherpa-onnx plugin (sherpa-onnx@sherpa-onnx).
-```
-
-Claude Code:
+### Claude Code
 
 ```sh
 claude plugin marketplace add k2-fsa/sherpa-onnx
 claude plugin install sherpa-onnx@sherpa-onnx
 ```
 
-Codex: add `k2-fsa/sherpa-onnx` as a marketplace and enable `sherpa-onnx@sherpa-onnx`.
+### Codex
+
+```sh
+codex plugin marketplace add k2-fsa/sherpa-onnx
+codex plugin add sherpa-onnx@sherpa-onnx
+```
+
+To test a branch before it lands, clone and check out the branch, then run
+the same commands from the parent directory with `./sherpa-onnx` in place
+of `k2-fsa/sherpa-onnx` in the marketplace command.
+
+The plugin includes three skills: `sherpa-onnx-build`,
+`sherpa-onnx-architecture`, and `sherpa-onnx-bindings`.
+Clean installs from a local checkout were verified on Windows with
+Claude Code 2.1.336 and Codex CLI 0.173.0-alpha.4.1.
