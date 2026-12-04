@@ -88,6 +88,9 @@ The default and maximum utterance length is 480000 samples (30 s). This is a
 resource bound, not a guarantee that every prompt fits model context. New
 configuration/options throw `std::invalid_argument`; hotwords are bounded to
 16384 UTF-8 bytes and cannot contain control bytes or prompt control tokens.
+This includes tokenizer-declared special tokens and Rumble control overrides
+such as `<nodigits>`. Model-supplied default controls remain in the prompt;
+ordinary offline recognition retains its upstream control-override behavior.
 Model files are trusted inputs. Existing fatal initialization errors in the
 core library are not converted; catchable decode exceptions become
 `kDecodeError`. Invalid model-output UTF-8 is displayed with one U+FFFD per

@@ -61,12 +61,17 @@ Status ReadBoundedWave(const std::string &path, std::vector<float> *pcm) {
       ReadLe(bytes.data() + 8, 4) != 0x45564157 ||
       ReadLe(bytes.data() + 4, 4) > size - 8)
     return Status::kInvalidArgument;
+  const std::streamoff riff_end =
+      static_cast<std::streamoff>(ReadLe(bytes.data() + 4, 4)) + 8;
+  if (riff_end < 12) return Status::kInvalidArgument;
   bool format_ok = false;
-  while (file && file.tellg() <= size - 8) {
+  while (file && file.tellg() <= riff_end - 8) {
     file.read(reinterpret_cast<char *>(bytes.data()), 8);
+    if (!file) return Status::kInvalidArgument;
     auto id = ReadLe(bytes.data(), 4);
     auto n = ReadLe(bytes.data() + 4, 4);
-    if (n > size - static_cast<std::streamoff>(file.tellg())) {
+    const auto padded_size = static_cast<std::streamoff>(n) + n % 2;
+    if (padded_size > riff_end - static_cast<std::streamoff>(file.tellg())) {
       return Status::kInvalidArgument;
     }
     if (id == 0x20746d66) {

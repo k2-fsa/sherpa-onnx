@@ -289,6 +289,59 @@ TEST_F(QwenContinuationTest, StrictDigitalSilenceSkipsBiasedEncoder) {
   EXPECT_EQ(r.decoder_calls, 0);
 }
 
+TEST_F(QwenContinuationTest, StreamingRejectsTokenizerControls) {
+  config_.model_config.qwen3_asr.tokenizer = dir_ + "/tokenizer-controls";
+  Qwen3ASRSimulatedStreamingRecognizer recognizer(config_);
+  for (const char *control : {"<digits>", "<nodigits>", "<filler>",
+                              "<nofiller>", "<verbatim>", "<noverbatim>",
+                              "[[custom_control]]"}) {
+    SCOPED_TRACE(control);
+    const std::string hotwords = std::string("before") + control + "after";
+    Qwen3ASRSimulatedStreamingOptions options;
+    options.hotwords = hotwords;
+    EXPECT_THROW(recognizer.CreateStream(options), std::invalid_argument);
+    config_.model_config.qwen3_asr.hotwords = hotwords;
+    EXPECT_THROW(
+        std::make_unique<Qwen3ASRSimulatedStreamingRecognizer>(config_),
+        std::invalid_argument);
+  }
+  config_.model_config.qwen3_asr.hotwords = "plain<literal>hotword";
+  EXPECT_NO_THROW(
+      std::make_unique<Qwen3ASRSimulatedStreamingRecognizer>(config_));
+  Qwen3ASRSimulatedStreamingOptions options;
+  options.hotwords = "plain<literal>hotword";
+  EXPECT_NO_THROW(recognizer.CreateStream(options));
+}
+
+TEST_F(QwenContinuationTest, ControlDefaultsKeepBudgetAndLegacyOverrides) {
+  config_.model_config.qwen3_asr.hotwords = "plain";
+  OfflineRecognizerQwen3ASRImpl plain(config_);
+  const auto without_controls = Run(plain, {32});
+  config_.model_config.qwen3_asr.tokenizer = dir_ + "/tokenizer-controls";
+  OfflineRecognizerQwen3ASRImpl controlled(config_);
+  const auto with_controls = Run(controlled, {32});
+  EXPECT_EQ(with_controls.prompt_tokens, without_controls.prompt_tokens + 3);
+  EXPECT_EQ(with_controls.stop_reason, Qwen3ASRStopReason::kEos);
+  EXPECT_EQ(Run(controlled, {32}, "", with_controls.prompt_tokens).stop_reason,
+            Qwen3ASRStopReason::kContextLimit);
+  EXPECT_EQ(Run(controlled, {32}, "", with_controls.prompt_tokens + 1)
+                .stop_reason,
+            Qwen3ASRStopReason::kEos);
+
+  auto stream = controlled.CreateStream();
+  std::vector<float> pcm(32000, 0.1f);
+  stream->AcceptWaveform(16000, pcm.data(), pcm.size());
+  stream->SetOption("hotwords", "<digits><filler><noverbatim>plain");
+  const auto ordinary = controlled.DecodeWithPrefix(stream.get(), {{}, false});
+  EXPECT_EQ(ordinary.stop_reason, Qwen3ASRStopReason::kEos);
+  EXPECT_EQ(ordinary.prompt_tokens, with_controls.prompt_tokens - 1);
+  EXPECT_EQ(ordinary.result.text, "A");
+  auto *ptr = stream.get();
+  controlled.DecodeStreams(&ptr, 1);
+  EXPECT_EQ(stream->GetResult().text, ordinary.result.text);
+  EXPECT_EQ(stream->GetResult().tokens, ordinary.result.tokens);
+}
+
 TEST_F(QwenContinuationTest, MalformedFrontendIsAFailure) {
   for (const char *name : {"malformed", "empty"}) {
     config_.model_config.qwen3_asr.conv_frontend = dir_ + "/" + name + ".onnx";
