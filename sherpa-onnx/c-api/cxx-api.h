@@ -1325,7 +1325,9 @@ struct GenerationConfig {
   /**
    * Pre-tokenized input, e.g. Chinese pinyin like "zhong1".
    *
-   * Each inner vector is one sentence.
+   * Each inner vector is one sentence. ZipVoice: the first sentence holds the
+   * tokens of the reference text and the following sentences the tokens of
+   * the text to generate.
    *
    * Mutually exclusive with `phoneme_codepoints`: if both are set, a warning
    * is printed and generation fails.
@@ -1409,9 +1411,12 @@ class SHERPA_ONNX_API OfflineTts
 
   /** @brief Return whether the model can synthesize from plain text.
    *
-   * False means that the model has no text frontend (e.g., no lexicon), so the
-   * caller must pass `tokens` or, except for ZipVoice, `phoneme_codepoints` in
-   * the generation config; otherwise Generate() returns empty audio. */
+   * False means that the model has no text frontend (e.g., no lexicon), so it
+   * cannot convert the words of plain text to tokens. The caller must pass
+   * `tokens` or, except for ZipVoice, `phoneme_codepoints` in the generation
+   * config; otherwise the words are dropped and Generate() returns empty
+   * audio or audio of only the characters that are tokens themselves, such
+   * as punctuation. */
   bool HasTextFrontend() const;
 
   /**

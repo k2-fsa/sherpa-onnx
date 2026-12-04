@@ -90,6 +90,8 @@ struct GenerationConfig {
 
   // For models that use string-based tokens (e.g., Chinese pinyin like
   // "zhong1", "ang2"). Each inner vector is a sentence of token strings.
+  // ZipVoice: the first sentence holds the tokens of the reference text and
+  // the following sentences the tokens of the text to generate.
   //
   // Mutually exclusive with phoneme_codepoints: if both are set, a warning is
   // printed and generation fails with an empty result.
@@ -173,10 +175,12 @@ class OfflineTts {
   // Language/voice of the model, e.g., "en-us". Empty if not available.
   std::string Lang() const;
 
-  // Return false if the model cannot convert plain text to tokens, e.g.,
-  // because no lexicon is available. In that case the caller must pass
-  // `tokens` or, except for ZipVoice, `phoneme_codepoints` in
-  // GenerationConfig; otherwise Generate() returns empty audio.
+  // Return false if the model cannot convert the words of plain text to
+  // tokens, e.g., because no lexicon is available. In that case the caller
+  // must pass `tokens` or, except for ZipVoice, `phoneme_codepoints` in
+  // GenerationConfig; otherwise the words are dropped and Generate() returns
+  // empty audio or audio of only the characters that are tokens themselves,
+  // such as punctuation.
   bool HasTextFrontend() const;
 
  private:

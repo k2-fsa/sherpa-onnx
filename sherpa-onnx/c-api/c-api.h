@@ -2645,9 +2645,11 @@ SherpaOnnxOfflineTtsLang(const SherpaOnnxOfflineTts *tts);
  * @brief Return whether the model can synthesize from plain text.
  *
  * A return value of 0 means that the model has no text frontend (e.g., no
- * lexicon was provided), so it cannot convert plain text to tokens. The caller
- * must then pass tokens or, except for ZipVoice, phoneme codepoints in the
- * generation config; otherwise generation returns empty audio.
+ * lexicon was provided), so it cannot convert the words of plain text to
+ * tokens. The caller must then pass tokens or, except for ZipVoice, phoneme
+ * codepoints in the generation config; otherwise the words are dropped and
+ * the audio is empty or holds only characters that are tokens themselves,
+ * such as punctuation.
  *
  * @param tts A pointer returned by SherpaOnnxCreateOfflineTts().
  * @return 1 if plain text can be synthesized, 0 otherwise.
@@ -2863,6 +2865,9 @@ typedef struct SherpaOnnxGenerationConfig {
    *
    * Each sentence is one sub-array. All token strings of all sentences are
    * stored flattened in this array; see @c tokens_lens for the boundaries.
+   *
+   * ZipVoice: the first sentence holds the tokens of the reference text and
+   * the following sentences the tokens of the text to generate.
    *
    * Mutually exclusive with @c phoneme_codepoints: if both are set, a warning
    * is printed and generation fails.
