@@ -4,6 +4,7 @@
 #include "sherpa-onnx/csrc/speaker-embedding-extractor-impl.h"
 
 #include <memory>
+#include <string>
 
 #if __ANDROID_API__ >= 9
 #include "android/asset_manager.h"
