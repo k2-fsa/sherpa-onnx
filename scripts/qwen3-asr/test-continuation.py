@@ -33,39 +33,45 @@ def model(path, nodes, inputs, outputs, constants):
     save(m, path)
 
 
+def byte_tokenizer(tok):
+    tok.mkdir()
+    bs = list(range(33, 127)) + list(range(161, 173)) + list(range(174, 256))
+    cs = bs.copy()
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + len(cs) - 188)
+    # GPT-2 byte-to-Unicode mapping; original visible alphabet has 188 bytes.
+    vocab = {chr(c): i for i, c in enumerate(cs)}
+    vocab.update(
+        {
+            "<|endoftext|>": 151643,
+            "<|im_start|>": 151644,
+            "<|im_end|>": 151645,
+            "<|audio_start|>": 151669,
+            "<|audio_end|>": 151670,
+            "<|audio_pad|>": 151676,
+            "<asr_text>": 151704,
+        }
+    )
+    (tok / "vocab.json").write_text(json.dumps(vocab), encoding="utf-8")
+    (tok / "merges.txt").write_text("#version: 0.2\n", encoding="utf-8")
+    (tok / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+
+
 def fixtures(directory, tokenizer):
     directory.mkdir(parents=True, exist_ok=False)
+    baseline = directory / "tokenizer-baseline"
+    byte_tokenizer(baseline)
     tok = directory / "tokenizer"
     if tokenizer:
         tok.mkdir()
         for name in ["vocab.json", "merges.txt", "tokenizer_config.json"]:
             shutil.copyfile(tokenizer / name, tok / name)
     else:
-        tok.mkdir()
-        bs = list(range(33, 127)) + list(range(161, 173)) + list(range(174, 256))
-        cs = bs.copy()
-        for b in range(256):
-            if b not in bs:
-                bs.append(b)
-                cs.append(256 + len(cs) - 188)
-        # GPT-2 byte-to-Unicode mapping; original visible alphabet has 188 bytes.
-        vocab = {chr(c): i for i, c in enumerate(cs)}
-        vocab.update(
-            {
-                "<|endoftext|>": 151643,
-                "<|im_start|>": 151644,
-                "<|im_end|>": 151645,
-                "<|audio_start|>": 151669,
-                "<|audio_end|>": 151670,
-                "<|audio_pad|>": 151676,
-                "<asr_text>": 151704,
-            }
-        )
-        (tok / "vocab.json").write_text(json.dumps(vocab), encoding="utf-8")
-        (tok / "merges.txt").write_text("#version: 0.2\n", encoding="utf-8")
-        (tok / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+        shutil.copytree(baseline, tok)
     controls = directory / "tokenizer-controls"
-    shutil.copytree(tok, controls)
+    shutil.copytree(baseline, controls)
     config_path = controls / "tokenizer_config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     added = config.setdefault("added_tokens_decoder", {})
@@ -78,6 +84,7 @@ def fixtures(directory, tokenizer):
             "<verbatim>",
             "<noverbatim>",
             "[[custom_control]]",
+            "[[custom control]]",
         ],
         start=200000,
     ):
@@ -132,10 +139,13 @@ def fixtures(directory, tokenizer):
         "alt_observe",
         "dual_eos",
         "dual_alt_eos",
+        "zero_vocab_prefill",
+        "zero_vocab_step",
     ]:
         behavior = mode[4:] if mode.startswith("alt_") else mode
         dual_eos = mode in ["dual_eos", "dual_alt_eos"]
-        if dual_eos:
+        empty_vocab = mode.startswith("zero_vocab_")
+        if dual_eos or empty_vocab:
             behavior = "eos"
         constants = {
             k: np.array(v, dtype=np.int64)
@@ -210,13 +220,40 @@ def fixtures(directory, tokenizer):
             ),
             h.make_node("Where", ["best", "high", "alternate_row"], ["row"]),
             h.make_node("Concat", ["shape", "vocab_tail"], ["logits_shape"], axis=0),
-            h.make_node("Expand", ["row", "logits_shape"], ["logits"]),
+            h.make_node(
+                "Expand",
+                ["row", "logits_shape"],
+                ["full_logits" if empty_vocab else "logits"],
+            ),
             h.make_node("Add", ["cache_position", "one"], ["kv_pos"]),
             h.make_node("Cast", ["kv_pos"], ["kv_float"], to=T.FLOAT),
             h.make_node("Unsqueeze", ["kv_float", "axes"], ["key_delta"]),
             h.make_node("Identity", ["key_delta"], ["value_delta"]),
         ]
-        model(directory / (mode + ".onnx"), nodes, inputs, outputs, constants)
+        mode_outputs = outputs
+        if empty_vocab:
+            # The step fixture is empty after A, then would return EOS after
+            # a wrongly synthesized token 0. KV outputs remain valid.
+            empty_inputs = (
+                ["start", "zero"] if mode.endswith("prefill") else ["last_id", "A"]
+            )
+            constants.update(
+                slice_start=np.array([0], dtype=np.int64),
+                slice_axis=np.array([2], dtype=np.int64),
+                one_value=np.array([1], dtype=np.int64),
+            )
+            nodes += [
+                h.make_node("Equal", empty_inputs, ["empty_vocab"]),
+                h.make_node("Where", ["empty_vocab", "zero", "vocab_size"], ["width"]),
+                h.make_node("Reshape", ["width", "one_value"], ["slice_end"]),
+                h.make_node(
+                    "Slice",
+                    ["full_logits", "slice_start", "slice_end", "slice_axis"],
+                    ["logits"],
+                ),
+            ]
+            mode_outputs = [value("logits", T.FLOAT, [1, "seq", "vocab"])] + outputs[1:]
+        model(directory / (mode + ".onnx"), nodes, inputs, mode_outputs, constants)
 
 
 def main():

@@ -69,6 +69,10 @@ void ValidateHotwords(const std::string &text,
                   [](unsigned char c) { return c < 32 || c == 127; })) {
     throw std::invalid_argument("Invalid Qwen3-ASR hotwords");
   }
+  if (tokenizer && tokenizer->ContainsSpecialToken(
+                       Qwen3FormatHotwordsForPrompt(text))) {
+    throw std::invalid_argument("Invalid Qwen3-ASR hotwords");
+  }
 }
 
 const std::vector<std::string> &Qwen3Languages() {

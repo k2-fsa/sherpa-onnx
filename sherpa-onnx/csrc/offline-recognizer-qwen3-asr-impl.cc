@@ -52,13 +52,6 @@ constexpr char kQwen3SystemPromptPrefix[] = "<|im_start|>system\n";
 constexpr char kQwen3SystemPromptSuffix[] =
     "<|im_end|>\n<|im_start|>user\n<|audio_start|>";  // NOLINT
 
-// Format hotwords for the Qwen3 chat template: ASCII comma-separated list
-// (e.g. "foo,bar,baz");
-static std::string Qwen3FormatHotwordsForPrompt(const std::string &csv) {
-  const std::vector<std::string> parts = SplitStringAndTrim(csv, ',');
-  return Join(parts, " ");
-}
-
 static void Qwen3LogMaxTotalLenSuggestions(int32_t max_seq_len,
                                            int32_t model_max_len) {
   SHERPA_ONNX_LOGE(
@@ -126,6 +119,11 @@ inline float ReadFloatOrHalfBitsValue(const float *data_f32,
 }
 
 }  // namespace
+
+std::string Qwen3FormatHotwordsForPrompt(const std::string &csv) {
+  const std::vector<std::string> parts = SplitStringAndTrim(csv, ',');
+  return Join(parts, " ");
+}
 
 std::string BuildQwen3SystemPromptText(
     const std::string &hotwords, const std::string &default_control_tokens) {
@@ -1025,7 +1023,7 @@ Qwen3ASRContinuationResult OfflineRecognizerQwen3ASRImpl::GenerateText(
   };
 
   auto log_shape = logits.GetTensorTypeAndShapeInfo().GetShape();
-  if (log_shape.size() < 3) {
+  if (log_shape.size() < 3 || (strict && log_shape[2] <= 0)) {
     result.text = "";
     return output;
   }
@@ -1149,7 +1147,7 @@ Qwen3ASRContinuationResult OfflineRecognizerQwen3ASRImpl::GenerateText(
     }
 
     const int32_t time_dim2 = static_cast<int32_t>(log_shape2[1]);
-    if (time_dim2 < 1) {
+    if (time_dim2 < 1 || (strict && log_shape2[2] <= 0)) {
       output.stop_reason = Qwen3ASRStopReason::kDecodeError;
       break;
     }
