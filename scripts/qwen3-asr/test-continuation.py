@@ -64,6 +64,27 @@ def fixtures(directory, tokenizer):
         (tok / "vocab.json").write_text(json.dumps(vocab), encoding="utf-8")
         (tok / "merges.txt").write_text("#version: 0.2\n", encoding="utf-8")
         (tok / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+    controls = directory / "tokenizer-controls"
+    shutil.copytree(tok, controls)
+    config_path = controls / "tokenizer_config.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    added = config.setdefault("added_tokens_decoder", {})
+    for index, content in enumerate(
+        [
+            "<digits>",
+            "<nodigits>",
+            "<filler>",
+            "<nofiller>",
+            "<verbatim>",
+            "<noverbatim>",
+            "[[custom_control]]",
+        ],
+        start=200000,
+    ):
+        # The prompt builder interprets <nodigits> even if the tokenizer does
+        # not mark it special. The strict API must reject both entry points.
+        added[str(index)] = {"content": content, "special": content != "<nodigits>"}
+    config_path.write_text(json.dumps(config), encoding="utf-8")
     for name, fill in [("conv", 1), ("silence", 0)]:
         model(
             directory / (name + ".onnx"),

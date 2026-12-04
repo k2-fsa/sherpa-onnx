@@ -57,10 +57,14 @@ void ValidateConfig(const Qwen3ASRSimulatedStreamingConfig &c) {
   }
 }
 
-void ValidateHotwords(const std::string &text) {
+void ValidateHotwords(const std::string &text,
+                      const QwenAsrTokenizer *tokenizer = nullptr) {
   if (text.size() > 16384 || !IsValidUtf8(text) ||
       text.find("<|") != std::string::npos ||
       text.find("<asr_text>") != std::string::npos ||
+      text.find("<digits>") != std::string::npos ||
+      text.find("<nodigits>") != std::string::npos ||
+      (tokenizer && tokenizer->ContainsSpecialToken(text)) ||
       std::any_of(text.begin(), text.end(),
                   [](unsigned char c) { return c < 32 || c == 127; })) {
     throw std::invalid_argument("Invalid Qwen3-ASR hotwords");
@@ -89,13 +93,14 @@ bool IsIncompleteLanguageScaffold(const std::string &text) {
   return false;
 }
 
-void ValidateOptions(const Qwen3ASRSimulatedStreamingOptions &options) {
+void ValidateOptions(const Qwen3ASRSimulatedStreamingOptions &options,
+                      const QwenAsrTokenizer &tokenizer) {
   const auto &languages = Qwen3Languages();
   if (std::find(languages.begin(), languages.end(), options.language) ==
       languages.end()) {
     throw std::invalid_argument("Invalid Qwen3-ASR language");
   }
-  if (options.hotwords) ValidateHotwords(*options.hotwords);
+  if (options.hotwords) ValidateHotwords(*options.hotwords, &tokenizer);
 }
 
 Qwen3ASRStreamingStatus StatusFor(Qwen3ASRStopReason reason) {
@@ -364,12 +369,13 @@ Qwen3ASRSimulatedStreamingRecognizer::Qwen3ASRSimulatedStreamingRecognizer(
         "Qwen3-ASR streaming requires CPU greedy decoding");
   }
   engine_ = std::make_shared<OfflineRecognizerQwen3ASRImpl>(model_config);
+  ValidateHotwords(q.hotwords, &engine_->Tokenizer());
 }
 
 std::unique_ptr<Qwen3ASRSimulatedStreamingStream>
 Qwen3ASRSimulatedStreamingRecognizer::CreateStream(
     const Qwen3ASRSimulatedStreamingOptions &options) const {
-  ValidateOptions(options);
+  ValidateOptions(options, engine_->Tokenizer());
   auto engine = engine_;
   auto decode = [engine, options](const std::vector<float> &pcm,
                                   const Qwen3ASRContinuationRequest &request) {
