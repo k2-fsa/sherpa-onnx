@@ -132,7 +132,10 @@ class OfflineWebsocketServer {
   asio::io_context &GetConnectionContext() { return io_conn_; }
   server &GetServer() { return server_; }
 
-  void Run(uint16_t port);
+  // Listens on `host`:`port` (see websocket-server-listen.h). With
+  // `reject_browser_connections`, handshakes from web pages are refused.
+  void Run(const std::string &host, uint16_t port,
+           bool reject_browser_connections = false);
 
   const OfflineWebsocketServerConfig &GetConfig() const { return config_; }
 

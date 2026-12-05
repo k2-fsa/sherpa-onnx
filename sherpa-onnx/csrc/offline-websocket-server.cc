@@ -2,12 +2,14 @@
 //
 // Copyright (c)  2022-2023  Xiaomi Corporation
 
+#include <string>
 #include <vector>
 
 #include "asio.hpp"  // NOLINT
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/offline-websocket-server-impl.h"
 #include "sherpa-onnx/csrc/parse-options.h"
+#include "sherpa-onnx/csrc/websocket-server-listen.h"
 
 static constexpr const char *kUsageMessage = R"(
 Automatic speech recognition with sherpa-onnx using websocket.
@@ -66,6 +68,17 @@ int32_t main(int32_t argc, char *argv[]) {
 
   po.Register("port", &port, "The port on which the server will listen.");
 
+  // the server will listen on this address
+  std::string host = sherpa_onnx::kDefaultWebsocketHost;
+  po.Register("host", &host,
+              "The IP address on which the server will listen. Use 127.0.0.1 "
+              "to accept connections only from this computer.");
+
+  bool reject_browser_connections = false;
+  po.Register("reject-browser-connections", &reject_browser_connections,
+              "Refuse websocket handshakes that carry an Origin header, i.e. "
+              "connections opened by web pages. Native clients send none.");
+
   config.Register(&po);
   po.DisableOption("sample-rate");
 
@@ -88,10 +101,11 @@ int32_t main(int32_t argc, char *argv[]) {
   asio::io_context io_work;  // for neural network and decoding
 
   sherpa_onnx::OfflineWebsocketServer server(io_conn, io_work, config);
-  server.Run(port);
+  server.Run(host, port, reject_browser_connections);
 
   SHERPA_ONNX_LOGE("Started!");
   SHERPA_ONNX_LOGE("Listening on: %d", port);
+  SHERPA_ONNX_LOGE("Listening address: %s", host.c_str());
   SHERPA_ONNX_LOGE("Number of work threads: %d", num_work_threads);
 
   // give some work to do for the io_work pool

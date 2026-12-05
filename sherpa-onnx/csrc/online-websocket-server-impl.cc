@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/csrc/online-websocket-server-impl.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/websocket-server-listen.h"
 
 #include <iostream>
 #include <memory>
@@ -255,9 +256,10 @@ OnlineWebsocketServer::OnlineWebsocketServer(
       });
 }
 
-void OnlineWebsocketServer::Run(uint16_t port) {
-  server_.set_reuse_addr(true);
-  server_.listen(asio::ip::tcp::v4(), port);
+void OnlineWebsocketServer::Run(const std::string &host, uint16_t port,
+                                bool reject_browser_connections) {
+  if (reject_browser_connections) RejectBrowserHandshakes(&server_);
+  ListenOnHost(&server_, host, port);
   server_.start_accept();
   auto recognizer_config = config_.decoder_config.recognizer_config;
   int32_t warm_up = recognizer_config.model_config.warm_up;
