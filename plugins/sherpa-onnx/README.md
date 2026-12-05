@@ -29,17 +29,23 @@ codex plugin add sherpa-onnx@sherpa-onnx
 Check out the branch, then run the same commands from the parent directory
 with `./sherpa-onnx` in place of `k2-fsa/sherpa-onnx`.
 
-In Claude Code, the local and published marketplaces have the same name.
-Use a separate Claude Code profile if you want to leave your usual install
-untouched. Otherwise, if `claude plugin marketplace list` shows the published
-`sherpa-onnx` marketplace, note the scope of any installed plugin and run
-`claude plugin marketplace remove sherpa-onnx` before adding the local copy.
-Removing the marketplace also uninstalls its plugins.
+In Claude Code, the local and published marketplaces share a name. Use a
+separate [Claude Code configuration directory](https://code.claude.com/docs/en/env-vars)
+for the test so adding the branch does not replace your usual registration.
+For example, from the parent directory on macOS or Linux:
 
-After testing, remove the local registration with the same `remove` command
-and restore the published one with
-`claude plugin marketplace add k2-fsa/sherpa-onnx`. Reinstall the plugin at
-its previous scope if you had it installed.
+```sh
+test_config="$(mktemp -d)"
+CLAUDE_CONFIG_DIR="$test_config" claude plugin marketplace add ./sherpa-onnx
+CLAUDE_CONFIG_DIR="$test_config" claude plugin install sherpa-onnx@sherpa-onnx
+CLAUDE_CONFIG_DIR="$test_config" claude plugin list
+```
+
+If you are intentionally switching sources in your regular profile, add the
+local source, then restore it with `claude plugin marketplace add
+k2-fsa/sherpa-onnx` after testing. If your Claude Code version refuses to
+replace the existing registration, use the separate configuration directory
+above rather than removing your regular marketplace.
 
 The plugin includes three skills: `sherpa-onnx-build`,
 `sherpa-onnx-architecture`, and `sherpa-onnx-bindings`.
