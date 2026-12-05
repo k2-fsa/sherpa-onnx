@@ -214,6 +214,19 @@ void OfflineWebsocketServer::OnMessage(connection_hdl hdl,
         connection_data->expected_byte_size =
             *reinterpret_cast<const int32_t *>(p + 4);
 
+        if (connection_data->sample_rate <= 0 ||
+            connection_data->expected_byte_size <= 0) {
+          // A zero or negative byte size would leave data empty or make
+          // data.resize() throw, and the std::copy below would then write
+          // outside the buffer. Clearing the state also makes a message
+          // that arrives before the close completes start a new header
+          // instead of appending to an empty buffer.
+          connection_data->Clear();
+          Close(hdl, websocketpp::close::status::normal,
+                "Invalid sample rate or expected byte size");
+          break;
+        }
+
         int32_t max_byte_size_ = decoder_.GetConfig().max_utterance_length *
                                  connection_data->sample_rate * sizeof(float);
         if (connection_data->expected_byte_size > max_byte_size_) {
@@ -227,7 +240,19 @@ void OfflineWebsocketServer::OnMessage(connection_hdl hdl,
              << decoder_.GetConfig().max_utterance_length
              << " seconds, received length is " << duration << " seconds. "
              << "Payload is too large!";
+          // See the comment above for why the state is cleared here.
+          connection_data->Clear();
           Close(hdl, websocketpp::close::status::message_too_big, os.str());
+          break;
+        }
+
+        if (payload.size() - 8 >
+            static_cast<size_t>(connection_data->expected_byte_size)) {
+          // The client sent more audio than it announced. Never copy past
+          // the end of data, which is sized from the announced value.
+          connection_data->Clear();
+          Close(hdl, websocketpp::close::status::message_too_big,
+                "Payload is larger than the announced byte size");
           break;
         }
 
@@ -236,6 +261,16 @@ void OfflineWebsocketServer::OnMessage(connection_hdl hdl,
                   connection_data->data.data());
         connection_data->cur = payload.size() - 8;
       } else {
+        // data.size() is the real size of the destination buffer. It is
+        // empty after a close was requested, so such a message is rejected.
+        if (static_cast<size_t>(connection_data->cur) + payload.size() >
+            connection_data->data.size()) {
+          // The client sent more audio than it announced.
+          connection_data->Clear();
+          Close(hdl, websocketpp::close::status::message_too_big,
+                "Received more bytes than the announced byte size");
+          break;
+        }
         std::copy(payload.begin(), payload.end(),
                   connection_data->data.data() + connection_data->cur);
         connection_data->cur += payload.size();
