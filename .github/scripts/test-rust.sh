@@ -154,6 +154,8 @@ bash ./run-silero-vad-remove-silence.sh
 bash ./run-ten-vad-remove-silence.sh
 
 bash ./run-nemo-parakeet-en.sh
+bash ./run-nemo-canary.sh
+rm -rf sherpa-onnx-nemo-canary-*
 bash ./run-zipformer-vi.sh
 bash ./run-zipformer-zh-en.sh
 bash ./run-zipformer-en.sh
