@@ -39,6 +39,16 @@ bool GetCudaDeviceId(
     const std::unordered_map<std::string, std::string> &options,
     int32_t *device_id);
 
+// Caps num_threads at the number of CPUs this process may use
+// (see GetCpuLimit() and CapThreadsToCpuLimit()). num_threads <= 0 becomes
+// that limit when there is one. Logs once when it lowers a positive value.
+int32_t CapNumThreads(int32_t num_threads);
+
+// Session options for a throwaway session that only reads model metadata,
+// e.g., to detect the model type. Uses 1 intra-op and 1 inter-op thread so
+// the probe does not start a thread pool sized from the host's cores.
+Ort::SessionOptions GetProbeSessionOptions();
+
 Ort::SessionOptions GetSessionOptionsImpl(
     int32_t num_threads, const std::string &provider_str,
     const ProviderConfig *provider_config = nullptr);
