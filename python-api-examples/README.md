@@ -13,6 +13,8 @@
 - [vad-with-non-streaming-asr.py](./vad-with-non-streaming-asr.py) It shows
   how to use VAD with a non-streaming ASR model for speech recognition from
   a microphone
+- Enroll one speaker from a recording or the microphone and report when that
+  speaker starts and stops talking. [NOMO-PVAD microphone example](./nomo-pvad-microphone.py)
 - [offline-speech-enhancement-gtcrn.py](./offline-speech-enhancement-gtcrn.py)
   It shows how to use the offline speech denoiser API with GTCRN.
 
