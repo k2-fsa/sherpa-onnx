@@ -5,8 +5,10 @@
 #include "sherpa-onnx/csrc/session.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <unordered_map>
 
@@ -18,6 +20,7 @@
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/provider.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
 
@@ -286,6 +289,211 @@ TEST(Provider, OpenVINOSessionOptionsDoNotThrow) {
     auto sess_opts = GetSessionOptionsImpl(1, "openvino");
     (void)sess_opts;
   });
+}
+
+TEST(Provider, CoreMLConfigFileDoesNotThrow) {
+  // On non-Apple platforms, static macOS builds and onnxruntime without the
+  // CoreML EP this falls back to the CPU provider.
+  TempConfigFile config(
+      "ModelFormat=MLProgram\n"
+      "MLComputeUnits=CPUAndNeuralEngine\n"
+      "sherpa_test_invalid_coreml_option=1\n");
+  ASSERT_TRUE(config.Ok());
+  EXPECT_NO_THROW({
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+    auto a = GetSessionOptionsImpl(1, "coreml");
+    auto b = GetSessionOptionsImpl(1, "  CoreML : " + config.Path() + "  ");
+    (void)a;
+    (void)b;
+  });
+}
+
+// y = Relu(x), x and y are float tensors of shape [1, 4], opset 13. Generated
+// with onnx.helper (make_node("Relu", ["x"], ["y"]), ir_version=7) and
+// SerializeToString().
+static const uint8_t kReluModel[] = {
+    0x08, 0x07, 0x12, 0x00, 0x3a, 0x3b, 0x0a, 0x0c, 0x0a, 0x01, 0x78, 0x12,
+    0x01, 0x79, 0x22, 0x04, 0x52, 0x65, 0x6c, 0x75, 0x12, 0x01, 0x72, 0x5a,
+    0x13, 0x0a, 0x01, 0x78, 0x12, 0x0e, 0x0a, 0x0c, 0x08, 0x01, 0x12, 0x08,
+    0x0a, 0x02, 0x08, 0x01, 0x0a, 0x02, 0x08, 0x04, 0x62, 0x13, 0x0a, 0x01,
+    0x79, 0x12, 0x0e, 0x0a, 0x0c, 0x08, 0x01, 0x12, 0x08, 0x0a, 0x02, 0x08,
+    0x01, 0x0a, 0x02, 0x08, 0x04, 0x42, 0x04, 0x0a, 0x00, 0x10, 0x0d};
+
+// Run kReluModel once with |sess_opts| and return the execution provider that
+// ran its node, as recorded by onnxruntime profiling. This shows which EP was
+// actually registered, not which Apple compute unit Core ML picked.
+static std::string RunReluAndGetProvider(Ort::Env *env,
+                                         Ort::SessionOptions *sess_opts) {
+  // Only used for a unique temporary path; ORT appends a timestamp to it.
+  TempConfigFile prefix("");
+  sess_opts->EnableProfiling(SHERPA_ONNX_TO_ORT_PATH(prefix.Path()));
+  Ort::Session sess(*env, kReluModel, sizeof(kReluModel), *sess_opts);
+
+  float x[4] = {-1.0f, 2.0f, -3.0f, 4.0f};
+  int64_t shape[2] = {1, 4};
+  auto memory_info =
+      Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+  Ort::Value input =
+      Ort::Value::CreateTensor<float>(memory_info, x, 4, shape, 2);
+  const char *input_names[] = {"x"};
+  const char *output_names[] = {"y"};
+  auto out = sess.Run({}, input_names, &input, 1, output_names, 1);
+  const float *y = out[0].GetTensorData<float>();
+  EXPECT_EQ(y[0], 0.0f);
+  EXPECT_EQ(y[1], 2.0f);
+
+  Ort::AllocatorWithDefaultOptions allocator;
+  std::string profile = sess.EndProfilingAllocated(allocator).get();
+  std::ifstream is(profile);
+  std::string json((std::istreambuf_iterator<char>(is)),
+                   std::istreambuf_iterator<char>());
+  is.close();
+  std::remove(profile.c_str());
+
+  for (const char *ep : {"CoreMLExecutionProvider", "CPUExecutionProvider"}) {
+    if (json.find(std::string("\"provider\" : \"") + ep + "\"") !=
+        std::string::npos) {
+      return ep;
+    }
+  }
+  return "unknown";
+}
+
+#if defined(__APPLE__) && (ORT_API_VERSION >= 15) && \
+    !defined(SHERPA_ONNX_DISABLE_COREML)
+#define SHERPA_ONNX_TEST_COREML 1
+
+static bool HasCoreMLProvider() {
+  const auto providers = Ort::GetAvailableProviders();
+  return std::find(providers.begin(), providers.end(),
+                   "CoreMLExecutionProvider") != providers.end();
+}
+#endif
+
+TEST(CoreMLProvider, PlainCoreMLUsesCoreML) {
+#ifdef SHERPA_ONNX_TEST_COREML
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+  if (!HasCoreMLProvider()) {
+    GTEST_SKIP() << "Requires onnxruntime with the CoreML EP";
+  }
+  auto sess_opts = GetSessionOptionsImpl(1, "coreml");
+  EXPECT_EQ(RunReluAndGetProvider(&env, &sess_opts), "CoreMLExecutionProvider");
+#else
+  GTEST_SKIP() << "CoreML is not enabled in this build";
+#endif
+}
+
+TEST(CoreMLProvider, ConfigWithOnlySherpaKeysUsesCoreML) {
+#ifdef SHERPA_ONNX_TEST_COREML
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+  if (!HasCoreMLProvider()) {
+    GTEST_SKIP() << "Requires onnxruntime with the CoreML EP";
+  }
+  TempConfigFile config(
+      "DEBUG=0\n"
+      "GraphOptimizationLevel=1\n"
+      "SessionConfig.session.disable_prepacking=1\n");
+  ASSERT_TRUE(config.Ok());
+  auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+  EXPECT_EQ(GetConfigEntry(sess_opts, "session.disable_prepacking"), "1");
+  EXPECT_EQ(RunReluAndGetProvider(&env, &sess_opts), "CoreMLExecutionProvider");
+#else
+  GTEST_SKIP() << "CoreML is not enabled in this build";
+#endif
+}
+
+TEST(CoreMLProvider, ForwardsProviderOptionsButNotSherpaKeys) {
+#ifdef SHERPA_ONNX_TEST_COREML
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+  if (!HasCoreMLProvider()) {
+    GTEST_SKIP() << "Requires onnxruntime with the CoreML EP";
+  }
+  // onnxruntime rejects unknown CoreML options, so CoreML is only used if
+  // DEBUG, GraphOptimizationLevel and SessionConfig.* are not forwarded.
+  TempConfigFile config(
+      "DEBUG=1\n"
+      "GraphOptimizationLevel=1\n"
+      "SessionConfig.session.disable_prepacking=1\n"
+      "ModelFormat=MLProgram\n"
+      "MLComputeUnits = CPUOnly\n"
+      "RequireStaticInputShapes=1\n");
+  ASSERT_TRUE(config.Ok());
+  auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+  EXPECT_EQ(GetConfigEntry(sess_opts, "session.disable_prepacking"), "1");
+  EXPECT_FALSE(HasConfigEntry(sess_opts, "ModelFormat"));
+  EXPECT_EQ(RunReluAndGetProvider(&env, &sess_opts), "CoreMLExecutionProvider");
+#else
+  GTEST_SKIP() << "CoreML is not enabled in this build";
+#endif
+}
+
+TEST(CoreMLProvider, InvalidOptionsFallBackToCpu) {
+#if defined(SHERPA_ONNX_TEST_COREML) && ORT_API_VERSION >= 21
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+  if (!HasCoreMLProvider()) {
+    GTEST_SKIP() << "Requires onnxruntime with the CoreML EP";
+  }
+  for (const char *contents :
+       {"sherpa_test_invalid_coreml_option=1\n",
+        "MLComputeUnits=sherpa_test_invalid_value\n",
+        "ModelFormat=MLProgram\nsherpa_test_invalid_coreml_option=1\n"}) {
+    SCOPED_TRACE(contents);
+    TempConfigFile config(contents);
+    ASSERT_TRUE(config.Ok());
+    auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+    EXPECT_EQ(RunReluAndGetProvider(&env, &sess_opts), "CPUExecutionProvider");
+  }
+#else
+  GTEST_SKIP() << "Requires CoreML and onnxruntime >= 1.21";
+#endif
+}
+
+TEST(CoreMLProvider, OptionsAreIgnoredBeforeOrt121) {
+#if defined(SHERPA_ONNX_TEST_COREML) && ORT_API_VERSION < 21
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+  if (!HasCoreMLProvider()) {
+    GTEST_SKIP() << "Requires onnxruntime with the CoreML EP";
+  }
+  // The legacy API cannot take these options; sherpa-onnx warns and keeps
+  // CoreML with default flags, even for options newer runtimes would reject.
+  TempConfigFile config(
+      "ModelFormat=MLProgram\n"
+      "sherpa_test_invalid_coreml_option=1\n");
+  ASSERT_TRUE(config.Ok());
+  auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+  EXPECT_EQ(RunReluAndGetProvider(&env, &sess_opts), "CoreMLExecutionProvider");
+#else
+  GTEST_SKIP() << "Requires CoreML and onnxruntime < 1.21";
+#endif
+}
+
+TEST(CoreMLProvider, UnavailableCoreMLFallsBackToCpu) {
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+#ifdef SHERPA_ONNX_TEST_COREML
+  if (HasCoreMLProvider()) {
+    GTEST_SKIP() << "Requires a build without a usable CoreML EP";
+  }
+#endif
+  TempConfigFile config("ModelFormat=MLProgram\n");
+  ASSERT_TRUE(config.Ok());
+  for (const std::string &provider :
+       {std::string("coreml"), "coreml:" + config.Path()}) {
+    SCOPED_TRACE(provider);
+    auto sess_opts = GetSessionOptionsImpl(1, provider);
+    EXPECT_EQ(RunReluAndGetProvider(&env, &sess_opts), "CPUExecutionProvider");
+  }
+}
+
+TEST(CoreMLProvider, CoreMLOptionsDoNotAffectOtherProviders) {
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+  TempConfigFile config(
+      "ModelFormat=MLProgram\n"
+      "MLComputeUnits=CPUAndNeuralEngine\n");
+  ASSERT_TRUE(config.Ok());
+  auto sess_opts = GetSessionOptionsImpl(1, "cpu:" + config.Path());
+  EXPECT_FALSE(HasConfigEntry(sess_opts, "ModelFormat"));
+  EXPECT_FALSE(HasConfigEntry(sess_opts, "MLComputeUnits"));
+  EXPECT_EQ(RunReluAndGetProvider(&env, &sess_opts), "CPUExecutionProvider");
 }
 
 }  // namespace sherpa_onnx
