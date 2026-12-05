@@ -275,6 +275,53 @@ TEST(Provider, CudaConfigFileDoesNotThrowWithoutCudaEp) {
   });
 }
 
+TEST(CoreMLProviderOptions, EmptyWhenConfigIsEmpty) {
+  EXPECT_TRUE(BuildCoreMLProviderOptions({}).empty());
+  EXPECT_TRUE(BuildCoreMLProviderOptions({{"DEBUG", "1"}}).empty());
+}
+
+TEST(CoreMLProviderOptions, DropsDebugAndPassesKeys) {
+  std::unordered_map<std::string, std::string> config = {
+      {"ModelFormat", "MLProgram"},
+      {"MLComputeUnits", "ALL"},
+      {"ModelCacheDirectory", "/tmp/coreml-cache"},
+      {"DEBUG", "1"},
+  };
+  auto opts = BuildCoreMLProviderOptions(config);
+  EXPECT_EQ(opts.at("ModelFormat"), "MLProgram");
+  EXPECT_EQ(opts.at("MLComputeUnits"), "ALL");
+  EXPECT_EQ(opts.at("ModelCacheDirectory"), "/tmp/coreml-cache");
+  EXPECT_EQ(opts.count("DEBUG"), 0);
+  EXPECT_EQ(opts.size(), 3);
+}
+
+#if defined(__APPLE__)
+TEST(Provider, CoreMLConfigFileDoesNotThrow) {
+  TempConfigFile config(
+      "ModelFormat=MLProgram\n"
+      "MLComputeUnits=ALL\n"
+      "LogSeverityLevel=2\n");
+  ASSERT_TRUE(config.Ok());
+  EXPECT_NO_THROW({
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+    auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+    (void)sess_opts;
+  });
+}
+
+TEST(Provider, CoreMLBadOptionFallsBackToCpu) {
+  // onnxruntime rejects the unknown key; the session options stay usable and
+  // run on cpu.
+  TempConfigFile config("NoSuchCoreMLOption=1\n");
+  ASSERT_TRUE(config.Ok());
+  EXPECT_NO_THROW({
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+    auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+    (void)sess_opts;
+  });
+}
+#endif
+
 TEST(Provider, ConvertsOpenVINOCaseInsensitively) {
   EXPECT_EQ(StringToProvider("openvino"), Provider::kOpenVINO);
   EXPECT_EQ(StringToProvider("OpenVINO"), Provider::kOpenVINO);
