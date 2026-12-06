@@ -49,7 +49,7 @@ class VadStreamState {
   ~VadStreamState();
 
   // The VAD sample rate the accepted samples are converted to.
-  int32_t ExpectedSampleRate() const { return sample_rate_; }
+  int32_t ExpectedSampleRate() const { return config_.sample_rate; }
 
   // Resample `waveform` to the VAD sample rate if needed and buffer it.
   //
@@ -138,7 +138,6 @@ class VadStreamState {
 
   VadModelConfig config_;
 
-  int32_t sample_rate_ = 16000;
   int32_t max_utterance_length_ = -1;  // in samples
 
   int64_t start_ = -1;

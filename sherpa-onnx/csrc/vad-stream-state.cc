@@ -16,8 +16,7 @@ VadStreamState::VadStreamState(const VadModelConfig& config,
                                float buffer_size_in_seconds)
     : buffer_(
           static_cast<int32_t>(buffer_size_in_seconds * config.sample_rate)),
-      config_(config),
-      sample_rate_(config.sample_rate) {
+      config_(config) {
   if (!config_.silero_vad.model.empty()) {
     max_utterance_length_ =
         config_.sample_rate * config_.silero_vad.max_speech_duration;
@@ -36,19 +35,19 @@ void VadStreamState::AcceptWaveform(int32_t sampling_rate,
                                     const float* waveform, int32_t n) {
   std::lock_guard<std::mutex> lock(mutex_);
 
-  if (!resampler_ && sampling_rate != sample_rate_) {
+  if (!resampler_ && sampling_rate != config_.sample_rate) {
     SHERPA_ONNX_LOGE(
         "Creating a resampler:\n"
         "   in_sample_rate: %d\n"
         "   output_sample_rate: %d\n",
-        sampling_rate, sample_rate_);
+        sampling_rate, config_.sample_rate);
 
-    float min_freq = std::min<int32_t>(sampling_rate, sample_rate_);
+    float min_freq = std::min<int32_t>(sampling_rate, config_.sample_rate);
     float lowpass_cutoff = 0.99 * 0.5 * min_freq;
 
     int32_t lowpass_filter_width = 6;
     resampler_ = std::make_unique<LinearResample>(
-        sampling_rate, sample_rate_, lowpass_cutoff, lowpass_filter_width);
+        sampling_rate, config_.sample_rate, lowpass_cutoff, lowpass_filter_width);
   }
 
   if (resampler_) {
