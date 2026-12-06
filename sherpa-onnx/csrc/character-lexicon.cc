@@ -189,7 +189,7 @@ class CharacterLexicon::Impl {
       }
     }  // for (const std::string &w : matcher)
 
-    if (!this_sentence.empty()) {
+    if (!this_sentence.empty() && (!use_g2pw_ || this_sentence.size() > 1)) {
       if (use_g2pw_) {
         this_sentence.push_back(eos_id_);
       }

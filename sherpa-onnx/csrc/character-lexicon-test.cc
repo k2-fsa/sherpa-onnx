@@ -80,4 +80,12 @@ TEST(CharacterLexiconTest, G2pwBosEosWithNormalizedPunctuation) {
   EXPECT_EQ(ans[1].tokens, (std::vector<int64_t>{1, 5, 6, 2}));
 }
 
+TEST(CharacterLexiconTest, G2pwTerminalPunctuationDoesNotEmitBosOnlySentence) {
+  CharacterLexicon lexicon = MakeLexicon(/*use_g2pw=*/true);
+  auto ans = lexicon.ConvertTextToTokenIds("你：");
+
+  ASSERT_EQ(ans.size(), 1u);
+  EXPECT_EQ(ans[0].tokens, (std::vector<int64_t>{1, 3, 4, 7, 2}));
+}
+
 }  // namespace sherpa_onnx
