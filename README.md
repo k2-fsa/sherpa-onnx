@@ -362,10 +362,28 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [multi-speaker-agent-demo](https://github.com/nia-teams/multi-speaker-agent-demo)
+
+> A browser audio workbench using `sherpa-onnx-node` with ERes2Net speaker
+> embeddings for session-scoped speaker attribution. It combines local voiceprint
+> clustering with cloud streaming ASR and Agent suggestions for multi-speaker conversations.
+
+### [Off Grid AI Desktop](https://github.com/off-grid-ai/OGAD)
+
+> Private on-device AI assistant for macOS, Windows and Linux (Electron, AGPL-3.0).
+> It uses the sherpa-onnx offline CLI to transcribe speech locally with NVIDIA Parakeet models,
+> next to local LLM chat, image generation and file search. No cloud or account.
+
 ### [VocaRead](https://apps.apple.com/us/app/vocaread/id6757822401)
 
 > iOS app for reading EPUBs, PDFs, and documents aloud. It uses sherpa-onnx
 > to synthesize speech locally with Piper voices and can import books from OPDS catalogs.
+
+### [Murmur](https://www.murmurtts.com)
+
+> Offline text-to-speech app for Mac and Windows. On Intel Macs it uses sherpa-onnx
+> to run Kokoro (`kokoro-int8-multi-lang-v1_0`) locally, since MLX needs Apple Silicon.
+> It also offers voice cloning, multi-speaker projects and batch export. Closed source, with a free plan.
 
 ### [Sherpa Voice / @siteed/sherpa-onnx.rn](https://github.com/deeeed/audiolab)
 
@@ -705,6 +723,48 @@ llama-server.
 
 - [Website](https://tomoru.acane.dev)
 - [Releases](https://github.com/ACAne0320/Tomoru/releases)
+
+### [ambivox](https://github.com/whispem/ambivox)
+
+> A self-hosted voice call app with live translation. Two people open a web page
+> on the same server, each picks a language, and each hears the other in theirs,
+> with live captions on both sides. English, French, Spanish and Italian.
+> No audio leaves the machine.
+
+It uses the C API of sherpa-onnx (`SherpaOnnxOfflineTts`) with Piper VITS voices to speak the translated text, next to whisper.cpp for recognition and [sussurro.cpp](https://github.com/whispem/sussurro.cpp) for translation.
+
+- [Releases](https://github.com/whispem/ambivox/releases)
+- Docker images for x86-64 and arm64 · MIT
+
+### [Onigio](https://onigio.com)
+
+> A desktop AI agent for Windows and Linux with hands-free voice conversation:
+> it keeps listening, answers out loud, and you can interrupt it at any time.
+> Speech runs on the device.
+
+It uses the Rust bindings of sherpa-onnx for speech recognition with SenseVoice and Paraformer,
+streaming recognition, voice activity detection with Silero VAD, wake-word spotting,
+speaker embeddings and Kokoro text-to-speech.
+
+- [Website](https://onigio.com)
+- [Download](https://onigio.com/download)
+- [Voice conversation docs](https://github.com/stareing/onigio/blob/main/docs/voice.md)
+
+### [Knovum](https://github.com/madebyzan/knovum)
+
+> A local-first AI knowledge workspace that connects notes, PDFs and recordings into cited answers
+> and finished content. It uses sherpa-onnx for offline speaker diarization — a recording becomes
+> speaker tracks, transcript segments stay citable, so a quote keeps pointing at the speaker and
+> the time range it came from even after the note around it is edited.
+
+It binds the sherpa-onnx C API from Rust through generated bindings over `sherpa-onnx.h`
+(`SherpaOnnxCreateOfflineSpeakerDiarization` and the `OfflineSpeakerDiarization*` functions),
+running the pyannote 3.0 segmentation exports with 3D-Speaker embeddings: INT8 pyannote +
+ERes2Net base by default, CAM++ for the fast profile, FP32 + ERes2Net Large for precision.
+Diarization runs in a separate inference worker process, off the canvas render path, and is
+bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1-32 speaker count.
+
+- Prebuilt macOS and Windows app bundles ship the pinned library · MIT
 
 [sherpa-onnx-node]: https://www.npmjs.com/package/sherpa-onnx-node
 [silero-vad]: https://github.com/snakers4/silero-vad

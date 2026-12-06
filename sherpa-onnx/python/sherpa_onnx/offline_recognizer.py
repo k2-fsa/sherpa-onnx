@@ -6,6 +6,7 @@ from typing import List, Optional
 from sherpa_onnx.lib._sherpa_onnx import (
     FeatureExtractorConfig,
     HomophoneReplacerConfig,
+    KaldiModelConfig,
     OfflineCanaryModelConfig,
     OfflineCohereTranscribeModelConfig,
     OfflineFunASRNanoModelConfig,
@@ -29,6 +30,7 @@ from sherpa_onnx.lib._sherpa_onnx import (
     OfflineStream,
     OfflineTdnnModelConfig,
     OfflineTransducerModelConfig,
+    OfflineW2vBertCtcModelConfig,
     OfflineWenetCtcModelConfig,
     OfflineWhisperModelConfig,
     OfflineZipformerCtcModelConfig,
@@ -860,6 +862,62 @@ class OfflineRecognizer(object):
         return self
 
     @classmethod
+    def from_w2v_bert_ctc(
+        cls,
+        model: str,
+        tokens: str,
+        num_threads: int = 1,
+        decoding_method: str = "greedy_search",
+        debug: bool = False,
+        provider: str = "cpu",
+    ):
+        """
+        Please refer to
+        `<https://github.com/k2-fsa/sherpa-onnx/tree/master/scripts/w2v-bert>`_
+        for how to export a w2v-BERT 2.0 CTC model.
+
+        Args:
+          model:
+            Path to ``model.onnx`` or ``model.int8.onnx``. The weights of
+            ``model.onnx`` are in ``model.weights``, which must be in the
+            same directory. With ``model.onnx``, ``decode_streams`` gives
+            each stream what ``decode_stream`` gives it alone. The int8
+            model quantizes activations over the whole batch, so a batch
+            can change a transcript by a word or a character, though in
+            our tests not the word error rate.
+          tokens:
+            Path to ``tokens.txt``. Each line in ``tokens.txt`` contains two
+            columns::
+
+                symbol integer_id
+
+          num_threads:
+            Number of threads for neural network computation.
+          decoding_method:
+            The only supported decoding method is greedy_search.
+          debug:
+            True to show debug messages.
+          provider:
+            onnxruntime execution providers. Valid values are: cpu, cuda, coreml.
+        """
+        self = cls.__new__(cls)
+        model_config = OfflineModelConfig(
+            w2v_bert_ctc=OfflineW2vBertCtcModelConfig(model=model),
+            tokens=tokens,
+            num_threads=num_threads,
+            debug=debug,
+            provider=provider,
+        )
+
+        recognizer_config = OfflineRecognizerConfig(
+            model_config=model_config,
+            decoding_method=decoding_method,
+        )
+        self.recognizer = _Recognizer(recognizer_config)
+        self.config = recognizer_config
+        return self
+
+    @classmethod
     def from_medasr_ctc(
         cls,
         model: str,
@@ -1017,7 +1075,8 @@ class OfflineRecognizer(object):
             model.
           ctc_max_active:
             Used only when ctc_graph is not empty. It specifies the maximum
-            number of active tokens during CTC+FST decoding. 0 means 3000.
+            number of active tokens during CTC+FST decoding. It must be
+            greater than 20.
         """
         self = cls.__new__(cls)
         model_config = OfflineModelConfig(
@@ -1803,6 +1862,71 @@ class OfflineRecognizer(object):
             feat_config=feat_config,
             model_config=model_config,
             decoding_method=decoding_method,
+            rule_fsts=rule_fsts,
+            rule_fars=rule_fars,
+            hr=HomophoneReplacerConfig(
+                dict_dir=hr_dict_dir,
+                lexicon=hr_lexicon,
+                rule_fsts=hr_rule_fsts,
+            ),
+        )
+        self.recognizer = _Recognizer(recognizer_config)
+        self.config = recognizer_config
+        return self
+
+    @classmethod
+    def from_kaldi(
+        cls,
+        model_dir: str,
+        num_threads: int = 1,
+        debug: bool = False,
+        provider: str = "cpu",
+        rule_fsts: str = "",
+        rule_fars: str = "",
+        hr_dict_dir: str = "",
+        hr_rule_fsts: str = "",
+        hr_lexicon: str = "",
+    ):
+        """
+        Creates a recognizer for an exported kaldi nnet3 model
+        (the ``scripts/vosk`` output).
+
+        The model directory is self-contained: the acoustic model, the
+        features, the decoder options and the word symbols are all read
+        from it (``am/``, ``conf/``, ``ivector/``, ``graph/``).
+
+        Args:
+          model_dir:
+            Path to the exported kaldi nnet3 model directory.
+          num_threads:
+            Number of threads for neural network computation.
+          debug:
+            True to show debug messages.
+          provider:
+            onnxruntime execution providers. Valid values are: cpu, cuda, coreml.
+          rule_fsts:
+            If not empty, it specifies fsts for inverse text normalization.
+            If there are multiple fsts, they are separated by a comma.
+          rule_fars:
+            If not empty, it specifies fst archives for inverse text normalization.
+            If there are multiple archives, they are separated by a comma.
+          hr_dict_dir:
+            Path to the dict directory for the homophone replacer.
+          hr_rule_fsts:
+            Path to the rule fsts for the homophone replacer.
+          hr_lexicon:
+            Path to the lexicon for the homophone replacer.
+        """
+        self = cls.__new__(cls)
+        model_config = OfflineModelConfig(
+            kaldi=KaldiModelConfig(model_dir=model_dir),
+            num_threads=num_threads,
+            debug=debug,
+            provider=provider,
+        )
+
+        recognizer_config = OfflineRecognizerConfig(
+            model_config=model_config,
             rule_fsts=rule_fsts,
             rule_fars=rule_fars,
             hr=HomophoneReplacerConfig(

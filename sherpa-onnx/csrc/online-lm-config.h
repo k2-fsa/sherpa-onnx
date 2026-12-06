@@ -34,10 +34,10 @@ struct OnlineLMConfig {
         scale(scale),
         lm_num_threads(lm_num_threads),
         lm_provider(lm_provider),
-        shallow_fusion(shallow_fusion),
         lodr_fst(lodr_fst),
         lodr_scale(lodr_scale),
-        lodr_backoff_id(lodr_backoff_id) {}
+        lodr_backoff_id(lodr_backoff_id),
+        shallow_fusion(shallow_fusion) {}
 
   void Register(ParseOptions *po);
   bool Validate() const;

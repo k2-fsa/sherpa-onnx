@@ -9,6 +9,7 @@ set(srcs
   features.cc
   forced-aligner.cc
   homophone-replacer.cc
+  kaldi-model-config.cc
   keyword-spotter.cc
   offline-canary-model-config.cc
   offline-cohere-transcribe-model-config.cc
@@ -41,6 +42,7 @@ set(srcs
   offline-stream.cc
   offline-tdnn-model-config.cc
   offline-transducer-model-config.cc
+  offline-w2v-bert-ctc-model-config.cc
   offline-wenet-ctc-model-config.cc
   offline-whisper-model-config.cc
   offline-zipformer-ctc-model-config.cc

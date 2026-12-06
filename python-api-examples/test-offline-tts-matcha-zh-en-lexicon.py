@@ -18,13 +18,16 @@ Supported extra parameters in gen_config.extra (all optional):
     Splits at punctuation or space boundaries.
   - debug, int, default from model config.
 
-Download model, vocoder, and lexicon:
+Download model, vocoder, lexicon, and English text normalization rules:
   wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/matcha-icefall-zh-en.tar.bz2
   tar xf matcha-icefall-zh-en.tar.bz2
 
   wget https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-16khz-univ.onnx
 
   wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
+  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/english-tn.tar.bz2
+  tar xf english-tn.tar.bz2
 """
 
 import time
@@ -42,7 +45,17 @@ tts_config = sherpa_onnx.OfflineTtsConfig(
         ),
         debug=True,
     ),
-    rule_fsts="./matcha-icefall-zh-en/phone-zh.fst,./matcha-icefall-zh-en/date-zh.fst,./matcha-icefall-zh-en/number-zh.fst",
+    # english_tn.fst goes first so that numbers in English sentences are
+    # read in English. For the text below, the Chinese part is normalized
+    # the same as without it. It can still rewrite some numbers in Chinese
+    # text, e.g., decimals, ISO dates, and phone numbers with dashes, so
+    # drop it if your input is mostly Chinese.
+    rule_fsts=(
+        "./english-tn/english_tn.fst,"
+        "./matcha-icefall-zh-en/phone-zh.fst,"
+        "./matcha-icefall-zh-en/date-zh.fst,"
+        "./matcha-icefall-zh-en/number-zh.fst"
+    ),
 )
 tts = sherpa_onnx.OfflineTts(tts_config)
 
@@ -51,6 +64,7 @@ text = (
     "在这次vocation中，我们计划去Paris欣赏埃菲尔铁塔和卢浮宫的美景。"
     "某某银行的副行长和一些行政领导表示，他们去过长江和长白山; 经济不断增长。"
     "开始数字测试。2025年12月4号，拨打110或者189202512043。123456块钱。"
+    "The meeting starts at 10:30 AM. Tickets cost $12.50, about 15% less than last year. "
     "在这个快速发展的时代，人工智能技术正在改变我们的生活方式。"
     "语音合成作为人工智能的重要应用之一，让机器能够用自然流畅的语音与人类进行交流。"
 )

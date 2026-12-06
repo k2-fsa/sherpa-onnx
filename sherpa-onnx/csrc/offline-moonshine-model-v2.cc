@@ -31,7 +31,7 @@ class OfflineMoonshineModelV2::Impl {
   explicit Impl(const OfflineModelConfig &config)
       : config_(config),
         env_(ORT_LOGGING_LEVEL_ERROR),
-        sess_opts_(GetSessionOptions(config)),
+        sess_opts_(GetSessionOptions(config, &cuda_provider_info_)),
         allocator_{} {
     encoder_sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.moonshine.encoder), sess_opts_);
@@ -47,7 +47,7 @@ class OfflineMoonshineModelV2::Impl {
   Impl(Manager *mgr, const OfflineModelConfig &config)
       : config_(config),
         env_(ORT_LOGGING_LEVEL_ERROR),
-        sess_opts_(GetSessionOptions(config)),
+        sess_opts_(GetSessionOptions(config, &cuda_provider_info_)),
         allocator_{} {
     {
       auto buf = ReadFile(mgr, config.moonshine.encoder);
@@ -80,9 +80,8 @@ class OfflineMoonshineModelV2::Impl {
       inputs.push_back(std::move(mask_tensor));
     }
 
-    auto features = encoder_sess_->Run(
-        {}, encoder_input_names_ptr_.data(), inputs.data(), inputs.size(),
-        encoder_output_names_ptr_.data(), encoder_output_names_ptr_.size());
+    auto features = Run(*encoder_sess_, inputs, encoder_input_names_ptr_,
+                        encoder_output_names_ptr_, /*has_logits=*/false);
 
     return std::move(features[0]);
   }
@@ -137,9 +136,8 @@ class OfflineMoonshineModelV2::Impl {
 
     inputs.push_back(std::move(tensor));
 
-    auto out = decoder_sess_->Run(
-        {}, decoder_input_names_ptr_.data(), inputs.data(), inputs.size(),
-        decoder_output_names_ptr_.data(), decoder_output_names_ptr_.size());
+    auto out = Run(*decoder_sess_, inputs, decoder_input_names_ptr_,
+                   decoder_output_names_ptr_, /*has_logits=*/true);
 
     if (!use_cache_branch) {
       // update encoder and decoder
@@ -268,8 +266,38 @@ class OfflineMoonshineModelV2::Impl {
   }
 
  private:
+  std::vector<Ort::Value> Run(Ort::Session &session,
+                              const std::vector<Ort::Value> &inputs,
+                              const std::vector<const char *> &input_names,
+                              const std::vector<const char *> &output_names,
+                              bool has_logits) const {
+    if (!cuda_provider_info_.enabled) {
+      return session.Run({}, input_names.data(), inputs.data(), inputs.size(),
+                         output_names.data(), output_names.size());
+    }
+
+    const auto device = cuda_provider_info_.device_id;
+    Ort::ThrowOnError(Ort::GetApi().SetCurrentGpuDeviceId(device));
+    Ort::MemoryInfo gpu("Cuda", OrtDeviceAllocator, device, OrtMemTypeDefault);
+    auto cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+    Ort::IoBinding binding(session);
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      binding.BindInput(input_names[i], inputs[i]);
+    }
+    // Greedy search reads logits on the host. The encoder output and decoder
+    // caches are only inputs to later decoder steps.
+    for (size_t i = 0; i < output_names.size(); ++i) {
+      binding.BindOutput(output_names[i], has_logits && i == 0 ? cpu : gpu);
+    }
+    binding.SynchronizeInputs();
+    session.Run(Ort::RunOptions{nullptr}, binding);
+    binding.SynchronizeOutputs();
+    return binding.GetOutputValues();
+  }
+
   OfflineModelConfig config_;
   Ort::Env env_;
+  CudaProviderInfo cuda_provider_info_;
   Ort::SessionOptions sess_opts_;
   Ort::AllocatorWithDefaultOptions allocator_;
 

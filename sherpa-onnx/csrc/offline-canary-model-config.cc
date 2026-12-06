@@ -29,31 +29,56 @@ void OfflineCanaryModelConfig::Register(ParseOptions *po) {
                "true to enable punctuations and casing. false to disable them");
 }
 
-bool OfflineCanaryModelConfig::Validate() const {
-  if (encoder.empty()) {
+// 'exists' resolves a path either against the file system or against a
+// resource manager.
+template <typename Exists>
+static bool ValidateOfflineCanaryModelConfig(
+    const OfflineCanaryModelConfig &config, const Exists &exists) {
+  if (config.encoder.empty()) {
     SHERPA_ONNX_LOGE("Please provide --canary-encoder");
     return false;
   }
 
-  if (!FileExists(encoder)) {
+  if (!exists(config.encoder)) {
     SHERPA_ONNX_LOGE("Canary encoder file '%s' does not exist",
-                     encoder.c_str());
+                     config.encoder.c_str());
     return false;
   }
 
-  if (decoder.empty()) {
+  if (config.decoder.empty()) {
     SHERPA_ONNX_LOGE("Please provide --canary-decoder");
     return false;
   }
 
-  if (!FileExists(decoder)) {
+  if (!exists(config.decoder)) {
     SHERPA_ONNX_LOGE("Canary decoder file '%s' does not exist",
-                     decoder.c_str());
+                     config.decoder.c_str());
     return false;
   }
 
   return true;
 }
+
+bool OfflineCanaryModelConfig::Validate() const {
+  return ValidateOfflineCanaryModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); });
+}
+
+template <typename Manager>
+bool OfflineCanaryModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineCanaryModelConfig(
+      *this,
+      [mgr](const std::string &p) -> bool { return FileExists(mgr, p); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineCanaryModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineCanaryModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineCanaryModelConfig::ToString() const {
   std::ostringstream os;

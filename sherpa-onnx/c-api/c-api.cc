@@ -632,6 +632,9 @@ static sherpa_onnx::OfflineRecognizerConfig GetOfflineRecognizerConfig(
   recognizer_config.model_config.fire_red_asr_ctc.model =
       SHERPA_ONNX_OR(config->model_config.fire_red_asr_ctc.model, "");
 
+  recognizer_config.model_config.w2v_bert_ctc.model =
+      SHERPA_ONNX_OR(config->model_config.w2v_bert_ctc.model, "");
+
   recognizer_config.model_config.qwen3_asr.conv_frontend =
       SHERPA_ONNX_OR(config->model_config.qwen3_asr.conv_frontend, "");
   recognizer_config.model_config.qwen3_asr.encoder =
@@ -1086,9 +1089,10 @@ const SherpaOnnxOnlineStream *SherpaOnnxCreateKeywordStream(
 const SherpaOnnxOnlineStream *SherpaOnnxCreateKeywordStreamWithKeywords(
     const SherpaOnnxKeywordSpotter *spotter, const char *keywords) {
   if (!spotter) return nullptr;
-  SherpaOnnxOnlineStream *stream =
-      new SherpaOnnxOnlineStream(spotter->impl->CreateStream(keywords));
-  return stream;
+  if (!keywords) return nullptr;
+  auto stream = spotter->impl->CreateStream(keywords);
+  if (!stream) return nullptr;
+  return new SherpaOnnxOnlineStream(std::move(stream));
 }
 
 int32_t SherpaOnnxIsKeywordStreamReady(const SherpaOnnxKeywordSpotter *spotter,
@@ -3135,15 +3139,19 @@ int32_t SherpaOnnxOfflineSourceSeparationGetNumberOfStems(
   return ss ? ss->impl->GetNumberOfStems() : 0;
 }
 
-const SherpaOnnxSourceSeparationOutput *
-SherpaOnnxOfflineSourceSeparationProcess(
+static const SherpaOnnxSourceSeparationOutput *ProcessOfflineSourceSeparation(
     const SherpaOnnxOfflineSourceSeparation *ss, const float *const *samples,
-    int32_t num_channels, int32_t num_samples, int32_t sample_rate) {
+    int32_t num_channels, int32_t num_samples, int32_t sample_rate,
+    sherpa_onnx::OfflineSourceSeparationProgressCallback callback, void *arg) {
   if (ss == nullptr) {
     return nullptr;
   }
 
   if (samples == nullptr) {
+    return nullptr;
+  }
+
+  if (num_samples <= 0) {
     return nullptr;
   }
 
@@ -3154,7 +3162,7 @@ SherpaOnnxOfflineSourceSeparationProcess(
     input.samples.data[i].assign(samples[i], samples[i] + num_samples);
   }
 
-  auto output = ss->impl->Process(input);
+  auto output = ss->impl->Process(input, std::move(callback), arg);
 
   auto *ans = new SherpaOnnxSourceSeparationOutput;
   ans->sample_rate = output.sample_rate;
@@ -3177,6 +3185,42 @@ SherpaOnnxOfflineSourceSeparationProcess(
   ans->stems = stems;
 
   return ans;
+}
+
+const SherpaOnnxSourceSeparationOutput *
+SherpaOnnxOfflineSourceSeparationProcess(
+    const SherpaOnnxOfflineSourceSeparation *ss, const float *const *samples,
+    int32_t num_channels, int32_t num_samples, int32_t sample_rate) {
+  return ProcessOfflineSourceSeparation(ss, samples, num_channels, num_samples,
+                                        sample_rate, nullptr, nullptr);
+}
+
+const SherpaOnnxSourceSeparationOutput *
+SherpaOnnxOfflineSourceSeparationProcessWithCallback(
+    const SherpaOnnxOfflineSourceSeparation *ss, const float *const *samples,
+    int32_t num_channels, int32_t num_samples, int32_t sample_rate,
+    SherpaOnnxOfflineSourceSeparationProgressCallback callback, void *arg) {
+  return ProcessOfflineSourceSeparation(ss, samples, num_channels, num_samples,
+                                        sample_rate, callback, arg);
+}
+
+const SherpaOnnxSourceSeparationOutput *
+SherpaOnnxOfflineSourceSeparationProcessWithCallbackNoArg(
+    const SherpaOnnxOfflineSourceSeparation *ss, const float *const *samples,
+    int32_t num_channels, int32_t num_samples, int32_t sample_rate,
+    SherpaOnnxOfflineSourceSeparationProgressCallbackNoArg callback) {
+  if (callback == nullptr) {
+    return ProcessOfflineSourceSeparation(
+        ss, samples, num_channels, num_samples, sample_rate, nullptr, nullptr);
+  }
+
+  auto wrapper = [callback](int32_t num_processed_chunks,
+                            int32_t num_total_chunks, void *) {
+    return callback(num_processed_chunks, num_total_chunks);
+  };
+
+  return ProcessOfflineSourceSeparation(ss, samples, num_channels, num_samples,
+                                        sample_rate, wrapper, nullptr);
 }
 
 void SherpaOnnxDestroySourceSeparationOutput(
@@ -3533,6 +3577,49 @@ SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg(
 
   return ans;
 }
+
+const SherpaOnnxOfflineStream *
+SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
+    const SherpaOnnxOfflineSpeakerDiarization *sd) {
+  if (!sd) return nullptr;
+  return new SherpaOnnxOfflineStream(sd->impl->CreateStream());
+}
+
+const SherpaOnnxOfflineSpeakerDiarizationResult *
+SherpaOnnxOfflineSpeakerDiarizationProcessStream(
+    const SherpaOnnxOfflineSpeakerDiarization *sd,
+    const SherpaOnnxOfflineStream *stream) {
+  return SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
+      sd, stream, nullptr, nullptr);
+}
+
+const SherpaOnnxOfflineSpeakerDiarizationResult *
+SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
+    const SherpaOnnxOfflineSpeakerDiarization *sd,
+    const SherpaOnnxOfflineStream *stream,
+    SherpaOnnxOfflineSpeakerDiarizationProgressCallback callback, void *arg) {
+  if (!sd || !stream) return nullptr;
+  return new SherpaOnnxOfflineSpeakerDiarizationResult{
+      sd->impl->Process(stream->impl.get(), callback, arg)};
+}
+
+const SherpaOnnxOfflineSpeakerDiarizationResult *
+SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg(
+    const SherpaOnnxOfflineSpeakerDiarization *sd,
+    const SherpaOnnxOfflineStream *stream,
+    SherpaOnnxOfflineSpeakerDiarizationProgressCallbackNoArg callback) {
+  if (!callback) {
+    return SherpaOnnxOfflineSpeakerDiarizationProcessStream(sd, stream);
+  }
+  if (!sd || !stream) return nullptr;
+
+  auto wrapper = [callback](int32_t num_processed_chunks,
+                            int32_t num_total_chunks, void *) {
+    return callback(num_processed_chunks, num_total_chunks);
+  };
+  return new SherpaOnnxOfflineSpeakerDiarizationResult{
+      sd->impl->Process(stream->impl.get(), wrapper)};
+}
 #else
 
 const SherpaOnnxOfflineSpeakerDiarization *
@@ -3614,6 +3701,43 @@ const SherpaOnnxOfflineSpeakerDiarizationResult *
 SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg(
     const SherpaOnnxOfflineSpeakerDiarization *sd, const float *samples,
     int32_t n,
+    SherpaOnnxOfflineSpeakerDiarizationProgressCallbackNoArg callback) {
+  SHERPA_ONNX_LOGE(
+      "Speaker diarization is not enabled. Please rebuild sherpa-onnx");
+  return nullptr;
+}
+
+const SherpaOnnxOfflineStream *
+SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
+    const SherpaOnnxOfflineSpeakerDiarization *sd) {
+  SHERPA_ONNX_LOGE(
+      "Speaker diarization is not enabled. Please rebuild sherpa-onnx");
+  return nullptr;
+}
+
+const SherpaOnnxOfflineSpeakerDiarizationResult *
+SherpaOnnxOfflineSpeakerDiarizationProcessStream(
+    const SherpaOnnxOfflineSpeakerDiarization *sd,
+    const SherpaOnnxOfflineStream *stream) {
+  SHERPA_ONNX_LOGE(
+      "Speaker diarization is not enabled. Please rebuild sherpa-onnx");
+  return nullptr;
+}
+
+const SherpaOnnxOfflineSpeakerDiarizationResult *
+SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
+    const SherpaOnnxOfflineSpeakerDiarization *sd,
+    const SherpaOnnxOfflineStream *stream,
+    SherpaOnnxOfflineSpeakerDiarizationProgressCallback callback, void *arg) {
+  SHERPA_ONNX_LOGE(
+      "Speaker diarization is not enabled. Please rebuild sherpa-onnx");
+  return nullptr;
+}
+
+const SherpaOnnxOfflineSpeakerDiarizationResult *
+SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg(
+    const SherpaOnnxOfflineSpeakerDiarization *sd,
+    const SherpaOnnxOfflineStream *stream,
     SherpaOnnxOfflineSpeakerDiarizationProgressCallbackNoArg callback) {
   SHERPA_ONNX_LOGE(
       "Speaker diarization is not enabled. Please rebuild sherpa-onnx");
