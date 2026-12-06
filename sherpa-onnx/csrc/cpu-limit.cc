@@ -191,14 +191,17 @@ int32_t GetCpuLimit() {
 #endif
 }
 
-int32_t CapThreadsToCpuLimit(int32_t num_threads, int32_t cpu_limit) {
+int32_t CapThreadsToCpuLimit(int32_t num_threads, int32_t cpu_limit,
+                             int32_t host_cpus) {
   if (cpu_limit <= 0) {
     return num_threads;
   }
-  if (num_threads <= 0 || num_threads > cpu_limit) {
-    return cpu_limit;
+  if (num_threads <= 0) {
+    // Keep ONNX Runtime's default unless this process is constrained, that is,
+    // it may use fewer CPUs than the host has online.
+    return (host_cpus > 0 && cpu_limit < host_cpus) ? cpu_limit : num_threads;
   }
-  return num_threads;
+  return num_threads > cpu_limit ? cpu_limit : num_threads;
 }
 
 }  // namespace sherpa_onnx

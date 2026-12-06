@@ -41,7 +41,10 @@ bool GetCudaDeviceId(
 
 // Caps num_threads at the number of CPUs this process may use
 // (see GetCpuLimit() and CapThreadsToCpuLimit()). num_threads <= 0 becomes
-// that limit when there is one. Logs once when it lowers a positive value.
+// that limit only when the process is constrained, i.e., the limit is below
+// the number of CPUs online on the host; otherwise it is left unchanged so
+// that ONNX Runtime keeps its default. Logs when it lowers a positive value
+// and the (num_threads, limit) pair differs from the last one logged.
 int32_t CapNumThreads(int32_t num_threads);
 
 // Session options for a throwaway session that only reads model metadata,

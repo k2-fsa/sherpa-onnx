@@ -36,11 +36,16 @@ int32_t ComputeCpuLimit(int32_t affinity_count, const std::string &cgroup_root,
 int32_t GetCpuLimit();
 
 // Thread count for an ONNX Runtime session given the CPU limit from
-// GetCpuLimit(). With no limit (cpu_limit <= 0) it returns num_threads as is.
-// Otherwise it returns num_threads capped at cpu_limit, and cpu_limit when
-// num_threads <= 0 (which would let ONNX Runtime size its pool from the
-// host's cores).
-int32_t CapThreadsToCpuLimit(int32_t num_threads, int32_t cpu_limit);
+// GetCpuLimit() and the number of CPUs online on the host (host_cpus, e.g.,
+// std::thread::hardware_concurrency(); 0 means unknown).
+// - With no limit (cpu_limit <= 0) it returns num_threads as is.
+// - A positive num_threads is capped at cpu_limit.
+// - num_threads <= 0 (ONNX Runtime sizes its pool by itself) becomes cpu_limit
+//   only when the process is constrained, i.e., cpu_limit < host_cpus.
+//   Otherwise (not constrained, or host_cpus is unknown) it is returned
+//   unchanged so that ONNX Runtime keeps its default.
+int32_t CapThreadsToCpuLimit(int32_t num_threads, int32_t cpu_limit,
+                             int32_t host_cpus);
 
 }  // namespace sherpa_onnx
 

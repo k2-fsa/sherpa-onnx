@@ -5,9 +5,12 @@
 #include "sherpa-onnx/csrc/session.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>  // NOLINT
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -226,16 +229,23 @@ static bool AppendCudaProviderV2(
 
 int32_t CapNumThreads(int32_t num_threads) {
   int32_t cpu_limit = GetCpuLimit();
-  int32_t capped = CapThreadsToCpuLimit(num_threads, cpu_limit);
-  if (cpu_limit <= 0 || num_threads <= cpu_limit) {
+  int32_t host_cpus = static_cast<int32_t>(std::thread::hardware_concurrency());
+  int32_t capped = CapThreadsToCpuLimit(num_threads, cpu_limit, host_cpus);
+  if (cpu_limit <= 0 || num_threads <= 0 || num_threads <= cpu_limit) {
     return capped;
   }
 
-  SHERPA_ONNX_LOGE(
-      "num_threads %d is larger than the %d CPU(s) this process may use "
-      "(CPU affinity / cgroup quota). Use %d instead.",
-      num_threads, cpu_limit, cpu_limit);
-  return cpu_limit;
+  // Log once per distinct (num_threads, cpu_limit) pair.
+  static std::atomic<int64_t> last_logged{-1};
+  int64_t key = (static_cast<int64_t>(num_threads) << 32) |
+                static_cast<uint32_t>(cpu_limit);
+  if (last_logged.exchange(key) != key) {
+    SHERPA_ONNX_LOGE(
+        "num_threads %d is larger than the %d CPU(s) this process may use "
+        "(CPU affinity / cgroup quota). Use %d instead.",
+        num_threads, cpu_limit, cpu_limit);
+  }
+  return capped;
 }
 
 Ort::SessionOptions GetProbeSessionOptions() {

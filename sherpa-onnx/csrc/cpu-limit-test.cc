@@ -182,12 +182,17 @@ TEST(CpuLimit, GetCpuLimitFollowsThreadAffinity) {
 #endif  // defined(__linux__)
 
 TEST(CpuLimit, CapThreadsToCpuLimit) {
-  EXPECT_EQ(CapThreadsToCpuLimit(4, 0), 4);   // no limit
-  EXPECT_EQ(CapThreadsToCpuLimit(0, 0), 0);   // no limit, ORT default
-  EXPECT_EQ(CapThreadsToCpuLimit(4, 2), 2);   // capped
-  EXPECT_EQ(CapThreadsToCpuLimit(1, 2), 1);   // below the limit
-  EXPECT_EQ(CapThreadsToCpuLimit(0, 2), 2);   // ORT default -> limit
-  EXPECT_EQ(CapThreadsToCpuLimit(-1, 1), 1);  // ORT default -> limit
+  EXPECT_EQ(CapThreadsToCpuLimit(4, 0, 16), 4);    // no limit
+  EXPECT_EQ(CapThreadsToCpuLimit(0, 0, 16), 0);    // no limit, ORT default
+  EXPECT_EQ(CapThreadsToCpuLimit(8, 2, 16), 2);    // capped
+  EXPECT_EQ(CapThreadsToCpuLimit(2, 4, 16), 2);    // below the limit
+  EXPECT_EQ(CapThreadsToCpuLimit(0, 1, 40), 1);    // constrained -> limit
+  EXPECT_EQ(CapThreadsToCpuLimit(-1, 4, 16), 4);   // constrained -> limit
+  EXPECT_EQ(CapThreadsToCpuLimit(0, 16, 16), 0);   // not constrained
+  EXPECT_EQ(CapThreadsToCpuLimit(-1, 16, 16), -1);  // not constrained
+  EXPECT_EQ(CapThreadsToCpuLimit(0, 4, 0), 0);     // unknown host
+  EXPECT_EQ(CapThreadsToCpuLimit(-1, 4, 0), -1);   // unknown host
+  EXPECT_EQ(CapThreadsToCpuLimit(8, 4, 0), 4);     // positive still capped
 }
 
 TEST(CpuLimit, GetCpuLimitIsAtLeastOneOrNoLimit) {
