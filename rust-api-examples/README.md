@@ -105,6 +105,7 @@ in your own Cargo project, see
 | 62 | [medasr_ctc](#example-62-asr-with-non-streaming-medasr-ctc-english) | Non-streaming ASR with MedASR CTC (English) |
 | 63 | [telespeech_ctc](#example-63-asr-with-non-streaming-telespeech-ctc-chinese) | Non-streaming ASR with TeleSpeech CTC (Chinese) |
 | 64 | [omnilingual_asr_ctc](#example-64-asr-with-non-streaming-omnilingual-asr-ctc-1600-languages) | Non-streaming ASR with Omnilingual ASR CTC (1600 languages) |
+| 65 | [wenet_ctc](#example-65-asr-with-non-streaming-wenet-ctc) | Non-streaming ASR with WeNet CTC (Chinese, English, and Cantonese) |
 
 ## Run it
 
@@ -539,4 +540,10 @@ voices. The model is from https://github.com/arbazsiddiqui/voxlock
 
 ```bash
 ./run-omnilingual-asr-ctc.sh
+```
+
+### Example 65: ASR with non-streaming WeNet CTC
+
+```bash
+./run-wenet-ctc.sh
 ```
