@@ -1,6 +1,6 @@
 // sherpa-onnx/csrc/vad-stream-state-test.cc
 //
-// Copyright (c)  2026  Xiaomi Corporation
+// Copyright (c)  2026  sainimal1ba-hue
 
 #include "sherpa-onnx/csrc/vad-stream-state.h"
 
