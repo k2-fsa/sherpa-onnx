@@ -35,9 +35,26 @@ class OnlineRecognizer {
           'OnlineRecognizer not found. Is sherpa-onnx-asr.js loaded?');
     }
 
-    final handle = recognizerCtor.callAsConstructor(_buildConfig(config), m);
+    final handle =
+        recognizerCtor.callAsConstructor(_buildConfig(config), m) as JSObject?;
     if (handle == null) {
-      throw Exception('Failed to create OnlineRecognizer');
+      throw StateError('Failed to create OnlineRecognizer');
+    }
+
+    // The wrapper stores the pointer it got back from WASM, and that pointer is
+    // 0 when the models could not be loaded. A zero handle is never usable:
+    // creating a stream from it aborts inside WASM, so fail here instead.
+    final rawHandle = handle.getProperty('handle'.toJS);
+    final ptrValue = rawHandle == null || rawHandle.isUndefinedOrNull
+        ? 0
+        : (rawHandle as JSNumber).toDartInt;
+    if (ptrValue == 0) {
+      final freeFn = handle.getProperty('free'.toJS) as JSFunction?;
+      freeFn?.callAsFunction(handle);
+      throw StateError(
+          'Failed to create OnlineRecognizer: sherpa-onnx returned a null '
+          'handle. Check that every model path in the config exists and that '
+          'the model files match the recognizer type.');
     }
 
     return OnlineRecognizer._(ptr: handle, config: config);
