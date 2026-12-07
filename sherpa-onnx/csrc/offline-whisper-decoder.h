@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "onnxruntime_cxx_api.h"  // NOLINT
+#include "sherpa-onnx/csrc/offline-whisper-decode-params.h"
 #include "sherpa-onnx/csrc/offline-whisper-model-config.h"
 
 namespace sherpa_onnx {
@@ -19,19 +20,18 @@ class OfflineWhisperDecoder {
 
   /** Run beam search given the output from the whisper encoder model.
    *
-   * @param n_layer_cross_k       A 4-D tensor of shape
-   *                              (n_text_layer, N, n_audio_ctx, n_text_state).
-   * @param n_layer_cross_v       A 4-D tensor of shape
-   *                              (n_text_layer, N, n_audio_ctx, n_text_state).
-   * @param language_candidate_ids Ordered metadata language IDs for automatic
-   *                               detection; empty means unrestricted.
+   * @param n_layer_cross_k A 4-D tensor of shape
+   *                        (n_text_layer, N, n_audio_ctx, n_text_state).
+   * @param n_layer_cross_v A 4-D tensor of shape
+   *                        (n_text_layer, N, n_audio_ctx, n_text_state).
+   * @param params          Per-call inputs (language override, candidate IDs).
    *
    * @return Return a vector of size `N` containing the decoded results.
    */
   virtual std::vector<OfflineWhisperDecoderResult> Decode(
       Ort::Value n_layer_cross_k, Ort::Value n_layer_cross_v,
       int32_t num_feature_frames,
-      const std::vector<int32_t> &language_candidate_ids) = 0;
+      const OfflineWhisperDecodeParams &params) = 0;
 
   virtual void SetConfig(const OfflineWhisperModelConfig &config) = 0;
 };

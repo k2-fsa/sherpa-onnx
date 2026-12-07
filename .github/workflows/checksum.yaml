@@ -9,12 +9,16 @@ jobs:
   checksum:
     if: github.repository_owner == 'k2-fsa'
     runs-on: macos-latest
+    permissions:
+      contents: write # upload checksum.txt to the releases
     strategy:
+      fail-fast: false
       matrix:
-        tag: [null, asr-models, tts-models, kws-models, speaker-recongition-models, audio-tagging-models, punctuation-models]
+        tag: [null, asr-models, tts-models, kws-models, speaker-recongition-models, audio-tagging-models, punctuation-models, source-separation-models, fa-models, asr-models-qnn, asr-models-qnn-2, asr-models-qnn-3, asr-models-qnn-binary, asr-models-qnn-binary-2, asr-models-qnn-binary-3]
     steps:
       - name: Run checksum action
-        uses: thewh1teagle/checksum@v1
+        # Pin by commit SHA: this job uploads release assets with GITHUB_TOKEN write access.
+        uses: XDcobra/checksum@07cdeb7af5bdc1c057c128e52f3759846fcac31a # v1.1.2
         with:
           tag: ${{ matrix.tag }}
         env:

@@ -1,5 +1,8 @@
 import {
   acceptWaveformOffline,
+  offlineStreamSetOption,
+  offlineStreamGetOption,
+  offlineStreamHasOption,
   createOfflineRecognizer,
   createOfflineStream,
   decodeOfflineStream,
@@ -24,6 +27,31 @@ export class OfflineStream {
   // sampleRate is a number
   acceptWaveform(obj: Samples) {
     acceptWaveformOffline(this.handle, obj)
+  }
+
+  /**
+   * Set a per-stream option; it overrides the config for this stream only.
+   * For example setOption('debug', '1') prints the per-utterance alignment
+   * info of this stream.
+   */
+  setOption(key: string, value: string): void {
+    offlineStreamSetOption(this.handle, key, value);
+  }
+
+  /**
+   * Get a string option of this stream. Returns an empty string if the
+   * option has not been set; use hasOption() to distinguish an unset
+   * option from an empty value.
+   */
+  getOption(key: string): string {
+    return offlineStreamGetOption(this.handle, key);
+  }
+
+  /**
+   * Check whether an option has been set on this stream.
+   */
+  hasOption(key: string): boolean {
+    return offlineStreamHasOption(this.handle, key);
   }
 }
 
@@ -110,6 +138,10 @@ export class OfflineFireRedAsrCtcModelConfig {
   public model: string = '';
 }
 
+export class OfflineW2vBertCtcModelConfig {
+  public model: string = '';
+}
+
 export class OfflineWhisperModelConfig {
   public encoder: string = '';
   public decoder: string = '';
@@ -172,6 +204,7 @@ export class OfflineModelConfig {
   public funasrNano: OfflineFunASRNanoModelConfig = new OfflineFunASRNanoModelConfig();
   public qwen3Asr: OfflineQwen3AsrModelConfig = new OfflineQwen3AsrModelConfig();
   public fireRedAsrCtc: OfflineFireRedAsrCtcModelConfig = new OfflineFireRedAsrCtcModelConfig();
+  public w2vBertCtc: OfflineW2vBertCtcModelConfig = new OfflineW2vBertCtcModelConfig();
 }
 
 export class OfflineLMConfig {

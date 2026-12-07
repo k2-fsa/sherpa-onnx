@@ -381,6 +381,9 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
   c.model_config.fire_red_asr_ctc.model =
       config.model_config.fire_red_asr_ctc.model.c_str();
 
+  c.model_config.w2v_bert_ctc.model =
+      config.model_config.w2v_bert_ctc.model.c_str();
+
   c.lm_config.model = config.lm_config.model.c_str();
   c.lm_config.scale = config.lm_config.scale;
 
@@ -876,6 +879,15 @@ int32_t OfflineSpeechDenoiser::GetSampleRate() const {
   return SherpaOnnxOfflineSpeechDenoiserGetSampleRate(p_);
 }
 
+bool OfflineSpeechDenoiser::SetVoiceSample(const float *samples, int32_t n,
+                                           int32_t sample_rate) const {
+  if (!p_) {
+    return false;
+  }
+  return SherpaOnnxOfflineSpeechDenoiserSetVoiceSample(p_, samples, n,
+                                                       sample_rate) == 0;
+}
+
 OnlineSpeechDenoiser OnlineSpeechDenoiser::Create(
     const OnlineSpeechDenoiserConfig &config) {
   struct SherpaOnnxOnlineSpeechDenoiserConfig c;
@@ -923,6 +935,15 @@ DenoisedAudio OnlineSpeechDenoiser::Flush() const {
 
 void OnlineSpeechDenoiser::Reset() const {
   SherpaOnnxOnlineSpeechDenoiserReset(p_);
+}
+
+bool OnlineSpeechDenoiser::SetVoiceSample(const float *samples, int32_t n,
+                                          int32_t sample_rate) const {
+  if (!p_) {
+    return false;
+  }
+  return SherpaOnnxOnlineSpeechDenoiserSetVoiceSample(p_, samples, n,
+                                                      sample_rate) == 0;
 }
 
 int32_t OnlineSpeechDenoiser::GetSampleRate() const {
@@ -1020,7 +1041,7 @@ bool VoiceActivityDetector::IsEmpty() const {
   return SherpaOnnxVoiceActivityDetectorEmpty(p_);
 }
 
-bool VoiceActivityDetector ::IsDetected() const {
+bool VoiceActivityDetector::IsDetected() const {
   return SherpaOnnxVoiceActivityDetectorDetected(p_);
 }
 
@@ -1268,11 +1289,8 @@ OfflineSourceSeparation::OfflineSourceSeparation(
     const SherpaOnnxOfflineSourceSeparation *p)
     : MoveOnly<OfflineSourceSeparation, SherpaOnnxOfflineSourceSeparation>(p) {}
 
-SourceSeparationOutput OfflineSourceSeparation::Process(
-    const float *const *samples, int32_t num_channels, int32_t num_samples,
-    int32_t sample_rate) const {
-  auto output = SherpaOnnxOfflineSourceSeparationProcess(
-      p_, samples, num_channels, num_samples, sample_rate);
+static SourceSeparationOutput CollectStems(
+    const SherpaOnnxSourceSeparationOutput *output) {
   if (output == nullptr) {
     return {};
   }
@@ -1291,6 +1309,34 @@ SourceSeparationOutput OfflineSourceSeparation::Process(
 
   SherpaOnnxDestroySourceSeparationOutput(output);
   return ans;
+}
+
+static int32_t SourceSeparationProgressCallback(int32_t num_processed_chunks,
+                                                int32_t num_total_chunks,
+                                                void *arg) {
+  auto *cb = static_cast<OfflineSourceSeparationProgressCallback *>(arg);
+  (*cb)(num_processed_chunks, num_total_chunks);
+  return 0;
+}
+
+SourceSeparationOutput OfflineSourceSeparation::Process(
+    const float *const *samples, int32_t num_channels, int32_t num_samples,
+    int32_t sample_rate) const {
+  return CollectStems(SherpaOnnxOfflineSourceSeparationProcess(
+      p_, samples, num_channels, num_samples, sample_rate));
+}
+
+SourceSeparationOutput OfflineSourceSeparation::Process(
+    const float *const *samples, int32_t num_channels, int32_t num_samples,
+    int32_t sample_rate,
+    const OfflineSourceSeparationProgressCallback &callback) const {
+  if (!callback) {
+    return Process(samples, num_channels, num_samples, sample_rate);
+  }
+  OfflineSourceSeparationProgressCallback cb = callback;
+  return CollectStems(SherpaOnnxOfflineSourceSeparationProcessWithCallback(
+      p_, samples, num_channels, num_samples, sample_rate,
+      SourceSeparationProgressCallback, &cb));
 }
 
 int32_t OfflineSourceSeparation::GetOutputSampleRate() const {
@@ -1369,8 +1415,8 @@ SpeakerEmbeddingExtractor SpeakerEmbeddingExtractor::Create(
 
 SpeakerEmbeddingExtractor::SpeakerEmbeddingExtractor(
     const SherpaOnnxSpeakerEmbeddingExtractor *p)
-    : MoveOnly<SpeakerEmbeddingExtractor,
-               SherpaOnnxSpeakerEmbeddingExtractor>(p) {}
+    : MoveOnly<SpeakerEmbeddingExtractor, SherpaOnnxSpeakerEmbeddingExtractor>(
+          p) {}
 
 void SpeakerEmbeddingExtractor::Destroy(
     const SherpaOnnxSpeakerEmbeddingExtractor *p) const {
@@ -1444,8 +1490,7 @@ bool SpeakerEmbeddingManager::Remove(const std::string &name) const {
 
 std::string SpeakerEmbeddingManager::Search(const float *v,
                                             float threshold) const {
-  const char *name =
-      SherpaOnnxSpeakerEmbeddingManagerSearch(p_, v, threshold);
+  const char *name = SherpaOnnxSpeakerEmbeddingManagerSearch(p_, v, threshold);
   if (!name) return {};
   std::string ans(name);
   SherpaOnnxSpeakerEmbeddingManagerFreeSearch(name);
@@ -1529,8 +1574,7 @@ OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(
     const OfflineSpeakerDiarizationConfig &config) {
   struct SherpaOnnxOfflineSpeakerDiarizationConfig c;
   memset(&c, 0, sizeof(c));
-  c.segmentation.pyannote.model =
-      config.segmentation.pyannote.model.c_str();
+  c.segmentation.pyannote.model = config.segmentation.pyannote.model.c_str();
   c.segmentation.pyannote.window_shift_ratio =
       config.segmentation.pyannote.window_shift_ratio;
   c.segmentation.num_threads = config.segmentation.num_threads;
@@ -1542,7 +1586,8 @@ OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(
   c.embedding.provider = config.embedding.provider.c_str();
   c.clustering.num_clusters = config.clustering.num_clusters;
   c.clustering.threshold = config.clustering.threshold;
-  c.clustering.compute_confidence = config.clustering.compute_confidence ? 1 : 0;
+  c.clustering.compute_confidence =
+      config.clustering.compute_confidence ? 1 : 0;
   c.min_duration_on = config.min_duration_on;
   c.min_duration_off = config.min_duration_off;
 
@@ -1553,8 +1598,8 @@ OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(
 
 OfflineSpeakerDiarization::OfflineSpeakerDiarization(
     const SherpaOnnxOfflineSpeakerDiarization *p)
-    : MoveOnly<OfflineSpeakerDiarization,
-               SherpaOnnxOfflineSpeakerDiarization>(p) {}
+    : MoveOnly<OfflineSpeakerDiarization, SherpaOnnxOfflineSpeakerDiarization>(
+          p) {}
 
 void OfflineSpeakerDiarization::Destroy(
     const SherpaOnnxOfflineSpeakerDiarization *p) const {
@@ -1571,7 +1616,8 @@ void OfflineSpeakerDiarization::SetConfig(
   memset(&c, 0, sizeof(c));
   c.clustering.num_clusters = config.clustering.num_clusters;
   c.clustering.threshold = config.clustering.threshold;
-  c.clustering.compute_confidence = config.clustering.compute_confidence ? 1 : 0;
+  c.clustering.compute_confidence =
+      config.clustering.compute_confidence ? 1 : 0;
   SherpaOnnxOfflineSpeakerDiarizationSetConfig(p_, &c);
 }
 
@@ -1644,18 +1690,86 @@ OfflineDiacritization OfflineDiacritization::Create(
   return OfflineDiacritization(diacrt);
 }
 
-OfflineDiacritization::OfflineDiacritization(const SherpaOnnxOfflineDiacritization *diacrt)
-    : MoveOnly<OfflineDiacritization, SherpaOnnxOfflineDiacritization>(diacrt) {}
+OfflineDiacritization::OfflineDiacritization(
+    const SherpaOnnxOfflineDiacritization *diacrt)
+    : MoveOnly<OfflineDiacritization, SherpaOnnxOfflineDiacritization>(diacrt) {
+}
 
-void OfflineDiacritization::Destroy(const SherpaOnnxOfflineDiacritization *diacrt) const {
+void OfflineDiacritization::Destroy(
+    const SherpaOnnxOfflineDiacritization *diacrt) const {
   SherpaOnnxDestroyOfflineDiacritization(diacrt);
 }
 
-std::string OfflineDiacritization::AddDiacritics(const std::string &text) const {
-  const char *result = SherpaOfflineDiacritizationAddDiacritics(p_, text.c_str());
+std::string OfflineDiacritization::AddDiacritics(
+    const std::string &text) const {
+  const char *result =
+      SherpaOfflineDiacritizationAddDiacritics(p_, text.c_str());
   if (!result) return {};
   std::string ans(result);
   SherpaOfflineDiacritizationFreeText(result);
+  return ans;
+}
+
+// ============================================================
+// For forced alignment
+// ============================================================
+ForcedAligner ForcedAligner::Create(const ForcedAlignerConfig &config) {
+  struct SherpaOnnxForcedAlignerConfig c;
+  memset(&c, 0, sizeof(c));
+  c.model_dir = config.model_dir.c_str();
+  c.lexicon = config.lexicon.c_str();
+  c.options.beam = config.options.beam;
+  c.options.retry_beam = config.options.retry_beam;
+  c.options.transition_scale = config.options.transition_scale;
+  c.options.self_loop_scale = config.options.self_loop_scale;
+  c.options.acoustic_scale = config.options.acoustic_scale;
+  c.debug = config.debug;
+
+  return ForcedAligner(SherpaOnnxCreateForcedAligner(&c));
+}
+
+ForcedAligner::ForcedAligner(const SherpaOnnxForcedAligner *p)
+    : MoveOnly<ForcedAligner, SherpaOnnxForcedAligner>(p) {}
+
+void ForcedAligner::Destroy(const SherpaOnnxForcedAligner *p) const {
+  SherpaOnnxDestroyForcedAligner(p);
+}
+
+OfflineStream ForcedAligner::CreateStream() const {
+  return OfflineStream(SherpaOnnxForcedAlignerCreateStream(p_));
+}
+
+ForcedAlignmentResult ForcedAligner::Compute(const OfflineStream &stream,
+                                             const std::string &text) const {
+  const SherpaOnnxForcedAlignmentResult *r =
+      SherpaOnnxForcedAlignerCompute(p_, stream.Get(), text.c_str());
+
+  ForcedAlignmentResult ans;
+  if (!r) {
+    return ans;
+  }
+
+  ans.duration = r->duration;
+  ans.textgrid = r->textgrid ? r->textgrid : "";
+
+  for (int32_t i = 0; i != r->num_tiers; ++i) {
+    const SherpaOnnxForcedAlignmentTier &t = r->tiers[i];
+
+    ForcedAlignmentTier tier;
+    tier.name = t.name ? t.name : "";
+
+    for (int32_t k = 0; k != t.num_intervals; ++k) {
+      ForcedAlignmentInterval interval;
+      interval.start = t.intervals[k].start;
+      interval.end = t.intervals[k].end;
+      interval.text = t.intervals[k].text ? t.intervals[k].text : "";
+      tier.intervals.push_back(std::move(interval));
+    }
+
+    ans.tiers.push_back(std::move(tier));
+  }
+
+  SherpaOnnxDestroyForcedAlignmentResult(r);
   return ans;
 }
 

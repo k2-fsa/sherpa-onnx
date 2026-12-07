@@ -585,7 +585,7 @@ class OnlineRecognizer(object):
             H.fst, HL.fst, or HLG.fst
           ctc_max_active:
             Used only when ctc_graph is not empty. It specifies the maximum
-            active paths at a time.
+            active paths at a time. It must be greater than 20.
           provider:
             onnxruntime execution providers. Valid values are: cpu, cuda, coreml.
           rule_fsts:
@@ -1207,6 +1207,11 @@ class OnlineRecognizer(object):
 
         Call this after :meth:`is_endpoint` returns True to prepare the
         stream for the next utterance.
+
+        For CTC models (except T-one) and NeMo transducer models, this also
+        resets the encoder states. To keep them for a stream, call
+        ``s.set_option("keep_encoder_states", "1")`` (not supported with
+        RKNN or QNN).
 
         Args:
           s:

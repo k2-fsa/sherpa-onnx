@@ -44,42 +44,68 @@ void OfflineCohereTranscribeModelConfig::Register(ParseOptions *po) {
       "text normalization");
 }
 
-bool OfflineCohereTranscribeModelConfig::Validate() const {
-  if (encoder.empty()) {
+// 'exists' resolves a path either against the file system or against a
+// resource manager.
+template <typename Exists>
+static bool ValidateOfflineCohereTranscribeModelConfig(
+    const OfflineCohereTranscribeModelConfig &config, const Exists &exists) {
+  if (config.encoder.empty()) {
     SHERPA_ONNX_LOGE("Please provide --cohere-transcribe-encoder");
     return false;
   }
 
-  if (!FileExists(encoder)) {
+  if (!exists(config.encoder)) {
     SHERPA_ONNX_LOGE("cohere-transcribe encoder file '%s' does not exist",
-                     encoder.c_str());
+                     config.encoder.c_str());
     return false;
   }
 
-  if (decoder.empty()) {
+  if (config.decoder.empty()) {
     SHERPA_ONNX_LOGE("Please provide --cohere-transcribe-decoder");
     return false;
   }
 
-  if (!FileExists(decoder)) {
+  if (!exists(config.decoder)) {
     SHERPA_ONNX_LOGE("cohere-transcribe decoder file '%s' does not exist",
-                     decoder.c_str());
+                     config.decoder.c_str());
     return false;
   }
 
-  if (!language.empty()) {
-    if (!IsValidCohereTranscribeLanguage(language)) {
+  if (!config.language.empty()) {
+    if (!IsValidCohereTranscribeLanguage(config.language)) {
       SHERPA_ONNX_LOGE(
           "Invalid --cohere-transcribe-language: '%s'. "
           "Supported values: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, "
           "vi, zh",
-          language.c_str());
+          config.language.c_str());
       return false;
     }
   }
 
   return true;
 }
+
+bool OfflineCohereTranscribeModelConfig::Validate() const {
+  return ValidateOfflineCohereTranscribeModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); });
+}
+
+template <typename Manager>
+bool OfflineCohereTranscribeModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineCohereTranscribeModelConfig(
+      *this,
+      [mgr](const std::string &p) -> bool { return FileExists(mgr, p); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineCohereTranscribeModelConfig::Validate(
+    AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineCohereTranscribeModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineCohereTranscribeModelConfig::ToString() const {
   std::ostringstream os;

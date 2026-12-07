@@ -24,6 +24,12 @@ struct OfflineSpeechDenoiserConfig {
   void Register(ParseOptions *po);
   bool Validate() const;
 
+  // Like Validate(), for model files given by a resource manager (Android
+  // asset manager / OHOS native resource manager): model paths are
+  // relative to the resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
+
   std::string ToString() const;
 };
 
@@ -51,6 +57,19 @@ class OfflineSpeechDenoiser {
    * Return the sample rate of the denoised audio
    */
   int32_t GetSampleRate() const;
+
+  /*
+   * Set a PCM voice sample for VoxLock.
+   *
+   * @param samples 1-D array of audio samples. Each sample is in the
+   *                range [-1, 1].
+   * @param n Number of samples
+   * @param sample_rate Sample rate of the input samples
+   * @return Return true on success. Return false if this is not a VoxLock
+   *         denoiser or if the clip is shorter than 3 seconds after
+   *         resampling.
+   */
+  bool SetVoiceSample(const float *samples, int32_t n, int32_t sample_rate);
 
  private:
   std::unique_ptr<OfflineSpeechDenoiserImpl> impl_;

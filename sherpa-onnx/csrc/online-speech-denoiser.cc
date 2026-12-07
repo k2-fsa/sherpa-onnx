@@ -27,6 +27,20 @@ void OnlineSpeechDenoiserConfig::Register(ParseOptions *po) {
 
 bool OnlineSpeechDenoiserConfig::Validate() const { return model.Validate(); }
 
+template <typename Manager>
+bool OnlineSpeechDenoiserConfig::Validate(Manager *mgr) const {
+  return model.Validate(mgr);
+}
+
+#if __ANDROID_API__ >= 9
+template bool OnlineSpeechDenoiserConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OnlineSpeechDenoiserConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
+
 std::string OnlineSpeechDenoiserConfig::ToString() const {
   std::ostringstream os;
   os << "OnlineSpeechDenoiserConfig(";
@@ -60,6 +74,14 @@ int32_t OnlineSpeechDenoiser::GetSampleRate() const {
 
 int32_t OnlineSpeechDenoiser::GetFrameShiftInSamples() const {
   return impl_->GetFrameShiftInSamples();
+}
+
+bool OnlineSpeechDenoiser::SetVoiceSample(const float *samples, int32_t n,
+                                          int32_t sample_rate) {
+  if (!impl_) {
+    return false;
+  }
+  return impl_->SetVoiceSample(samples, n, sample_rate);
 }
 
 #if __ANDROID_API__ >= 9

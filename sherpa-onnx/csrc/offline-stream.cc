@@ -5,7 +5,6 @@
 #include "sherpa-onnx/csrc/offline-stream.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <iomanip>
 #include <limits>
@@ -36,7 +35,10 @@ class OfflineStream::Impl {
       mfcc_opts_.frame_opts.frame_shift_ms = config_.frame_shift_ms;
       mfcc_opts_.frame_opts.frame_length_ms = config_.frame_length_ms;
       mfcc_opts_.frame_opts.remove_dc_offset = config_.remove_dc_offset;
+      mfcc_opts_.frame_opts.preemph_coeff = config_.preemph_coeff;
       mfcc_opts_.frame_opts.window_type = config_.window_type;
+      mfcc_opts_.frame_opts.round_to_power_of_two =
+          config_.round_to_power_of_two;
 
       mfcc_opts_.mel_opts.num_bins = config_.feature_dim;
 
@@ -56,7 +58,9 @@ class OfflineStream::Impl {
       opts_.frame_opts.frame_shift_ms = config.frame_shift_ms;
       opts_.frame_opts.frame_length_ms = config.frame_length_ms;
       opts_.frame_opts.remove_dc_offset = config.remove_dc_offset;
+      opts_.frame_opts.preemph_coeff = config.preemph_coeff;
       opts_.frame_opts.window_type = config.window_type;
+      opts_.frame_opts.round_to_power_of_two = config.round_to_power_of_two;
 
       opts_.mel_opts.num_bins = config.feature_dim;
 
@@ -125,15 +129,30 @@ class OfflineStream::Impl {
     fbank_ = std::make_unique<knf::OnlineFbank>(opts_);
   }
 
-  explicit Impl(MoonshineTag /*tag*/) : is_moonshine_(true) {
+  explicit Impl(MoonshineTag /*tag*/) : keep_samples_(true) {
     config_.sampling_rate = 16000;
   }
 
-  explicit Impl(OmnilingualAsrTag /*tag*/) : is_omnilingual_asr_(true) {
+  explicit Impl(OmnilingualAsrTag /*tag*/) : keep_samples_(true) {
     config_.sampling_rate = 16000;
+  }
+
+  explicit Impl(SpeakerDiarizationTag tag) : keep_samples_(true) {
+    config_.sampling_rate = tag.sample_rate;
+  }
+
+  explicit Impl(const FaFeatureConfig &config) {
+    // Forced-alignment stream. The extractor handles the kaldi int16
+    // scaling and resampling itself.
+    fa_ = std::make_unique<FaFeatureExtractor>(config);
+    config_.sampling_rate = config.sample_frequency;
   }
 
   void AcceptWaveform(int32_t sampling_rate, const float *waveform, int32_t n) {
+    if (fa_) {
+      fa_->AcceptWaveform(sampling_rate, waveform, n);
+      return;
+    }
     if (config_.normalize_samples) {
       AcceptWaveformImpl(sampling_rate, waveform, n);
     } else {
@@ -164,7 +183,7 @@ class OfflineStream::Impl {
       std::vector<float> samples;
       resampler->Resample(waveform, n, true, &samples);
 
-      if (is_moonshine_ || is_omnilingual_asr_) {
+      if (keep_samples_) {
         samples_.insert(samples_.end(), samples.begin(), samples.end());
       } else if (fbank_) {
         fbank_->AcceptWaveform(config_.sampling_rate, samples.data(),
@@ -181,7 +200,7 @@ class OfflineStream::Impl {
       return;
     }  // if (sampling_rate != config_.sampling_rate)
 
-    if (is_moonshine_ || is_omnilingual_asr_) {
+    if (keep_samples_) {
       samples_.insert(samples_.end(), waveform, waveform + n);
     } else if (fbank_) {
       fbank_->AcceptWaveform(sampling_rate, waveform, n);
@@ -219,7 +238,10 @@ class OfflineStream::Impl {
   }
 
   int32_t FeatureDim() const {
-    if (is_moonshine_ || is_omnilingual_asr_) {
+    if (fa_) {
+      return fa_->FeatureDim();
+    }
+    if (keep_samples_) {
       return samples_.size();
     }
 
@@ -227,14 +249,21 @@ class OfflineStream::Impl {
   }
 
   std::vector<float> GetFrames() const {
-    if (is_moonshine_ || is_omnilingual_asr_) {
+    if (fa_) {
+      return fa_->GetFrames();
+    }
+    if (keep_samples_) {
       return samples_;
     }
 
     int32_t n = fbank_  ? fbank_->NumFramesReady()
                 : mfcc_ ? mfcc_->NumFramesReady()
                         : whisper_fbank_->NumFramesReady();
-    assert(n > 0 && "Please first call AcceptWaveform()");
+    // Audio shorter than one frame (25 ms with snip_edges) has none; the
+    // recognizer decides what an empty stream gives.
+    if (n <= 0) {
+      return {};
+    }
 
     if (whisper_align_to_stft_center_) {
       // The half-shift lead-in padding yields extra trailing frames
@@ -359,18 +388,18 @@ class OfflineStream::Impl {
   std::unique_ptr<knf::OnlineFbank> fbank_;
   std::unique_ptr<knf::OnlineMfcc> mfcc_;
   std::unique_ptr<knf::OnlineWhisperFbank> whisper_fbank_;
+  std::unique_ptr<FaFeatureExtractor> fa_;
   knf::FbankOptions opts_;
   knf::MfccOptions mfcc_opts_;
   OfflineRecognitionResult r_;
   ContextGraphPtr context_graph_;
   bool is_ced_ = false;
-  bool is_moonshine_ = false;
-  bool is_omnilingual_asr_ = false;
+  bool keep_samples_ = false;
   bool whisper_align_to_stft_center_ = false;
   int32_t whisper_center_padding_ = 0;
   int64_t whisper_num_samples_ = 0;
 
-  // used only when (is_moonshine_ || is_omnilingual_asr_) == true
+  // used only when keep_samples_ == true
   std::vector<float> samples_;
 
   std::unordered_map<std::string, std::string> options_;
@@ -390,6 +419,12 @@ OfflineStream::OfflineStream(MoonshineTag tag)
 
 OfflineStream::OfflineStream(OmnilingualAsrTag tag)
     : impl_(std::make_unique<Impl>(tag)) {}
+
+OfflineStream::OfflineStream(SpeakerDiarizationTag tag)
+    : impl_(std::make_unique<Impl>(tag)) {}
+
+OfflineStream::OfflineStream(const FaFeatureConfig &config)
+    : impl_(std::make_unique<Impl>(config)) {}
 
 OfflineStream::~OfflineStream() = default;
 
@@ -446,6 +481,22 @@ std::string OfflineRecognitionResult::AsJsonString() const {
   os << "\"lang\""
      << ": ";
   os << QuoteJsonString(lang) << ", ";
+
+  os << "\"lang_probs\""
+     << ": ";
+  os << "[";
+  {
+    // lang probs already filtered by top_k_langs
+    std::string lp_sep = "";
+    for (const auto &lp : lang_probs) {
+      os << lp_sep << "{"
+         << "\"lang\": " << QuoteJsonString(lp.first) << ", "
+         << "\"prob\": " << std::fixed << std::setprecision(6) << lp.second
+         << "}";
+      lp_sep = ", ";
+    }
+  }
+  os << "], ";
 
   os << "\"emotion\""
      << ": ";

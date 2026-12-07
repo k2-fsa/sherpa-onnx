@@ -32,6 +32,7 @@
 #include "sherpa-onnx/csrc/offline-recognizer-ctc-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer-fire-red-asr-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer-funasr-nano-impl.h"
+#include "sherpa-onnx/csrc/offline-recognizer-kaldi-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer-moonshine-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer-moonshine-v2-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer-paraformer-impl.h"
@@ -218,7 +219,8 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
           OfflineRecognizerWhisperTplImpl<OfflineWhisperModelQnn>>(config);
     } else if (!config.model_config.moonshine.encoder.empty() ||
                !config.model_config.moonshine.decoder.empty() ||
-               !config.model_config.moonshine.qnn_config.context_binary.empty()) {
+               !config.model_config.moonshine.qnn_config.context_binary
+                    .empty()) {
       return std::make_unique<OfflineRecognizerMoonshineQnnImpl>(config);
     } else {
       SHERPA_ONNX_LOGE(
@@ -236,6 +238,10 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
     SHERPA_ONNX_EXIT(-1);
     return nullptr;
 #endif
+  }
+
+  if (!config.model_config.kaldi.model_dir.empty()) {
+    return std::make_unique<OfflineRecognizerKaldiImpl>(config);
   }
 
   if (!config.model_config.sense_voice.model.empty()) {
@@ -261,6 +267,7 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
       !config.model_config.omnilingual.model.empty() ||
       !config.model_config.medasr.model.empty() ||
       !config.model_config.fire_red_asr_ctc.model.empty() ||
+      !config.model_config.w2v_bert_ctc.model.empty() ||
       !config.model_config.dolphin.model.empty()) {
     return std::make_unique<OfflineRecognizerCtcImpl>(config);
   }
@@ -397,7 +404,7 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
   }
 
   if (model_type == "conformer" || model_type == "zipformer" ||
-      model_type == "zipformer2") {
+      model_type == "zipformer2" || model_type == "zapformer") {
     return std::make_unique<OfflineRecognizerTransducerImpl>(config);
   }
 
@@ -445,6 +452,15 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
 template <typename Manager>
 std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
     Manager *mgr, const OfflineRecognizerConfig &config) {
+  if (!config.model_config.kaldi.model_dir.empty()) {
+    SHERPA_ONNX_LOGE(
+        "Kaldi models are read from a directory on the file system and "
+        "cannot be loaded through an asset manager. Please copy the model "
+        "directory to the file system and pass its path without an asset "
+        "manager.");
+    return nullptr;
+  }
+
   if (config.model_config.provider == "rknn") {
 #if SHERPA_ONNX_ENABLE_RKNN
     if (!config.model_config.sense_voice.model.empty()) {
@@ -587,7 +603,8 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
       return std::make_unique<
           OfflineRecognizerWhisperTplImpl<OfflineWhisperModelQnn>>(mgr, config);
     } else if (!config.model_config.moonshine.encoder.empty() ||
-               !config.model_config.moonshine.qnn_config.context_binary.empty()) {
+               !config.model_config.moonshine.qnn_config.context_binary
+                    .empty()) {
       return std::make_unique<OfflineRecognizerMoonshineQnnImpl>(mgr, config);
     } else {
       SHERPA_ONNX_LOGE(
@@ -626,6 +643,7 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
       !config.model_config.omnilingual.model.empty() ||
       !config.model_config.medasr.model.empty() ||
       !config.model_config.fire_red_asr_ctc.model.empty() ||
+      !config.model_config.w2v_bert_ctc.model.empty() ||
       !config.model_config.dolphin.model.empty()) {
     return std::make_unique<OfflineRecognizerCtcImpl>(mgr, config);
   }
@@ -767,7 +785,7 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
   }
 
   if (model_type == "conformer" || model_type == "zipformer" ||
-      model_type == "zipformer2") {
+      model_type == "zipformer2" || model_type == "zapformer") {
     return std::make_unique<OfflineRecognizerTransducerImpl>(mgr, config);
   }
 

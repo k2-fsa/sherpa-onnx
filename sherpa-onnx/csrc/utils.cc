@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/Dense"
 #include "sherpa-onnx/csrc/bbpe.h"
 #include "sherpa-onnx/csrc/log.h"
 #include "sherpa-onnx/csrc/macros.h"
@@ -106,6 +107,17 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
                     const ssentencepiece::Ssentencepiece *bpe_encoder,
                     std::vector<std::vector<int32_t>> *hotwords,
                     std::vector<float> *boost_scores) {
+  if (bpe_encoder == nullptr &&
+      (modeling_unit == "bpe" || modeling_unit == "bbpe" ||
+       modeling_unit == "cjkchar+bpe")) {
+    SHERPA_ONNX_LOGE(
+        "modeling_unit is '%s' but bpe_encoder is nullptr. Please check "
+        "that decoding_method is modified_beam_search (the greedy-search "
+        "decoders never construct the BPE encoder) and that bpe_vocab is "
+        "set. Skipping hotwords.",
+        modeling_unit.c_str());
+    return false;
+  }
   std::vector<std::string> lines;
   std::string line;
   std::string word;
@@ -139,11 +151,23 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
     } else {
       phrase = phrase.substr(1);
     }
+    // A phrase given as tokens from tokens.txt (starting with a word-start
+    // piece, e.g. "▁Het zn er") is used as is.
+    bool pretokenized = phrase.rfind("\xe2\x96\x81", 0) == 0;
+    {
+      std::istringstream tiss(phrase);
+      std::string w;
+      while (pretokenized && tiss >> w) {
+        pretokenized = symbol_table.Contains(w);
+      }
+    }
     std::istringstream piss(phrase);
     oss.clear();
     oss.str("");
     while (piss >> word) {
-      if (modeling_unit == "cjkchar") {
+      if (pretokenized) {
+        oss << " " << word;
+      } else if (modeling_unit == "cjkchar") {
         for (const auto &w : SplitUtf8(word)) {
           oss << " " << w;
         }
@@ -156,14 +180,22 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
       } else if (modeling_unit == "bbpe") {
         std::vector<std::string> bpes;
 
+        // Match icefall's byte_encode(tokenize_by_CJK_char(text)), which is
+        // how bbpe models are trained: each CJK character is a word of its
+        // own, and other characters stay together, e.g. "你好HELLO" becomes
+        // "你 好 HELLO" before the bytes are mapped.
         const auto &id2token = GetByteBpeTableId2Token();
         std::string tokens;
-        for (size_t i = 0; i < word.length(); ++i) {
-          uint8_t byte = static_cast<uint8_t>(word[i]);
-          tokens += id2token.at(byte);
-          if ((i + 1) % 3 == 0 && (i + 1) < word.length()) {
+        bool prev_is_cjk = false;
+        for (char32_t cp : Utf8ToUtf32(word)) {
+          bool is_cjk = IsCJK(cp);
+          if (!tokens.empty() && (is_cjk || prev_is_cjk)) {
             tokens += ' ';
           }
+          for (char c : Utf32ToUtf8(cp)) {
+            tokens += id2token.at(static_cast<uint8_t>(c));
+          }
+          prev_is_cjk = is_cjk;
         }
 
         bpe_encoder->Encode(tokens, &bpes);
@@ -217,6 +249,23 @@ bool EncodeKeywords(std::istream &is, const SymbolTable &symbol_table,
   }
   return EncodeBase(lines, symbol_table, keywords_id, keywords, boost_scores,
                     threshold);
+}
+
+khg::FloatMatrix PadFeatures(const std::vector<float> &feats, int32_t T,
+                             int32_t feat_dim, int32_t pad_left,
+                             int32_t pad_right) {
+  Eigen::Map<const khg::FloatMatrix> in(feats.data(), T, feat_dim);
+
+  khg::FloatMatrix out(pad_left + T + pad_right, feat_dim);
+  out.topRows(pad_left) = in.row(0).replicate(pad_left, 1);
+  out.middleRows(pad_left, T) = in;
+  out.bottomRows(pad_right) = in.row(T - 1).replicate(pad_right, 1);
+  return out;
+}
+
+khg::FloatMatrix PadIvector(const khg::FloatVector &ivector,
+                            int32_t num_rows) {
+  return ivector.transpose().replicate(num_rows, 1);
 }
 
 }  // namespace sherpa_onnx

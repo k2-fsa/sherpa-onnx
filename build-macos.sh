@@ -34,6 +34,8 @@ libtool -static -o ./install/lib/libsherpa-onnx.a \
   ./install/lib/libsherpa-onnx-fst.a \
   ./install/lib/libsherpa-onnx-kaldifst-core.a \
   ./install/lib/libkaldi-decoder-core.a \
+  ./install/lib/libkaldi-hmm-gmm-core.a \
+  ./install/lib/libkaldi-native-io-core.a \
   ./install/lib/libssentencepiece_core.a \
   ./install/lib/libutf8proc.a
 
@@ -77,9 +79,9 @@ cat > $FRAMEWORK_DIR/Versions/A/Resources/Info.plist << 'EOF'
   <key>CFBundleExecutable</key>
   <string>SherpaOnnxC</string>
   <key>CFBundleVersion</key>
-  <string>20261026</string>
+  <string>20261122</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.0.1</string>
+  <string>2.0.3</string>
 </dict>
 </plist>
 EOF

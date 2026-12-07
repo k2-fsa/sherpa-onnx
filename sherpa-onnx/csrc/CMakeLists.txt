@@ -17,11 +17,19 @@ set(sources
   circular-buffer.cc
   context-graph.cc
   endpoint.cc
+  fa-feature-extractor.cc
+  fa-lexicon.cc
   features.cc
   file-utils.cc
+  forced-aligner-impl.cc
+  forced-aligner.cc
   fst-utils.cc
   homophone-replacer.cc
   hypothesis.cc
+  kaldi-decoder.cc
+  kaldi-ivector.cc
+  kaldi-model-config.cc
+  kaldi-model.cc
   keyword-spotter-impl.cc
   keyword-spotter.cc
   lfr.cc
@@ -84,10 +92,13 @@ set(sources
   offline-transducer-modified-beam-search-decoder.cc
   offline-transducer-modified-beam-search-nemo-decoder.cc
   offline-transducer-nemo-model.cc
+  offline-w2v-bert-ctc-model-config.cc
+  offline-w2v-bert-ctc-model.cc
   offline-wenet-ctc-model-config.cc
   offline-wenet-ctc-model.cc
   offline-whisper-dtw.cc
   offline-whisper-greedy-search-decoder.cc
+  offline-whisper-lang-probs.cc
   offline-whisper-model-config.cc
   offline-whisper-model.cc
   offline-whisper-timestamp-rules.cc
@@ -125,6 +136,7 @@ set(sources
   online-transducer-nemo-model.cc
   online-wenet-ctc-model-config.cc
   online-wenet-ctc-model.cc
+  online-zapformer-transducer-model.cc
   online-zipformer-transducer-model.cc
   online-zipformer2-ctc-model-config.cc
   online-zipformer2-ctc-model.cc
@@ -136,7 +148,6 @@ set(sources
   phrase-matcher.cc
   provider-config.cc
   provider.cc
-  resample.cc
   session.cc
   silero-vad-model-config.cc
   silero-vad-model.cc
@@ -393,6 +404,7 @@ target_link_libraries(sherpa-onnx-core
   kaldi-native-fbank-core
   utf8proc
   kaldi-decoder-core
+  kaldi-hmm-gmm-core
   ssentencepiece_core
 )
 if(DEFINED OHOS AND x${OHOS} STREQUAL xOHOS)
@@ -502,6 +514,7 @@ endif()
 if(SHERPA_ONNX_ENABLE_BINARY)
   add_executable(sherpa-onnx sherpa-onnx.cc)
   add_executable(sherpa-onnx-keyword-spotter sherpa-onnx-keyword-spotter.cc)
+  add_executable(sherpa-onnx-fa sherpa-onnx-fa.cc)
   add_executable(sherpa-onnx-offline sherpa-onnx-offline.cc)
   add_executable(sherpa-onnx-offline-audio-tagging sherpa-onnx-offline-audio-tagging.cc)
   add_executable(sherpa-onnx-offline-denoiser sherpa-onnx-offline-denoiser.cc)
@@ -529,6 +542,7 @@ if(SHERPA_ONNX_ENABLE_BINARY)
   set(main_exes
     sherpa-onnx
     sherpa-onnx-keyword-spotter
+    sherpa-onnx-fa
     sherpa-onnx-offline
     sherpa-onnx-offline-audio-tagging
     sherpa-onnx-offline-denoiser
@@ -825,20 +839,31 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     cat-test.cc
     circular-buffer-test.cc
     context-graph-test.cc
+    fa-lexicon-test.cc
+    forced-aligner-test.cc
+    kaldi-decoder-test.cc
+    kaldi-ivector-test.cc
+    kaldi-model-config-test.cc
     lfr-test.cc
     math-test.cc
+    offline-ctc-fst-decoder-config-test.cc
     offline-recognizer-canary-impl-test.cc
     offline-recognizer-cohere-transcribe-impl-test.cc
     offline-recognizer-ctc-impl-test.cc
     offline-recognizer-funasr-nano-impl-test.cc
+    offline-recognizer-kaldi-impl-test.cc
     offline-recognizer-moonshine-v2-impl-test.cc
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
+    offline-stream-test.cc
+    offline-whisper-lang-probs-test.cc
     offline-whisper-language-candidates-test.cc
     offline-whisper-timestamp-rules-test.cc
     packed-sequence-test.cc
     pad-sequence-test.cc
+    online-ctc-fst-decoder-config-test.cc
+    online-stream-test.cc
     online-recognizer-result-test.cc
     online-recognizer-transducer-impl-test.cc
     recognizer-result-json-test.cc
@@ -851,10 +876,12 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     transpose-test.cc
     unbind-test.cc
     utfcpp-test.cc
+    utils-test.cc
     wave-reader-test.cc
   )
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
+      offline-tts-frontend-test.cc
       sentence-piece-tokenizer-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )
