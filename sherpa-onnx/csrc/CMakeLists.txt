@@ -16,6 +16,7 @@ set(sources
   cat.cc
   circular-buffer.cc
   context-graph.cc
+  cpu-limit.cc
   endpoint.cc
   fa-feature-extractor.cc
   fa-lexicon.cc
@@ -839,6 +840,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     cat-test.cc
     circular-buffer-test.cc
     context-graph-test.cc
+    cpu-limit-test.cc
     fa-lexicon-test.cc
     forced-aligner-test.cc
     kaldi-decoder-test.cc
