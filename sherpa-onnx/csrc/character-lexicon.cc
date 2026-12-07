@@ -92,7 +92,7 @@ class CharacterLexicon::Impl {
     std::regex punct_re4("[!]");
     s = std::regex_replace(s, punct_re4, "！");
 
-    std::vector<std::string> words = SplitUtf8(text);
+    std::vector<std::string> words = SplitUtf8(s);
 
     if (debug_) {
 #if __OHOS__
@@ -189,7 +189,7 @@ class CharacterLexicon::Impl {
       }
     }  // for (const std::string &w : matcher)
 
-    if (!this_sentence.empty()) {
+    if (!this_sentence.empty() && (!use_g2pw_ || this_sentence.size() > 1)) {
       if (use_g2pw_) {
         this_sentence.push_back(eos_id_);
       }

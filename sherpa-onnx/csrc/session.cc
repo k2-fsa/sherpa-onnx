@@ -25,8 +25,16 @@
 #include "coreml_provider_factory.h"  // NOLINT
 #endif
 
-#if __ANDROID_API__ >= 27
+#if defined(__ANDROID__)
+#include <android/api-level.h>
+
+// The static onnxruntime packages for Android ship no nnapi_provider_factory.h
+#if defined(__has_include)
+#if __has_include("nnapi_provider_factory.h")
 #include "nnapi_provider_factory.h"  // NOLINT
+#define SHERPA_ONNX_HAS_NNAPI_FACTORY 1
+#endif
+#endif
 #endif
 
 #if defined(_WIN32) && SHERPA_ONNX_ENABLE_DIRECTML == 1
@@ -67,6 +75,11 @@ static void ParseConfigFile(
   //   gpu_mem_limit=2147483648
   //   arena_extend_strategy=kSameAsRequested
   //   do_copy_in_default_stream=1
+  // and for coreml (see
+  // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html):
+  //   ModelFormat=MLProgram
+  //   MLComputeUnits=ALL
+  //   ModelCacheDirectory=/path/to/coreml-cache
   // # is treated as comment. Empty lines are ignored. The legacy key:value
   // format is still supported for backward compatibility.
   // additionally, DEBUG=1 can be set to print all configs read from the file.
@@ -184,6 +197,59 @@ bool GetCudaDeviceId(
   *device_id = parsed_device_id;
   return true;
 }
+
+std::unordered_map<std::string, std::string> BuildCoreMLProviderOptions(
+    std::unordered_map<std::string, std::string> config) {
+  config.erase("DEBUG");
+  return config;
+}
+
+#if defined(__APPLE__) && (ORT_API_VERSION >= 15) && \
+    !defined(SHERPA_ONNX_DISABLE_COREML)
+// Appends the CoreML EP. On failure the session runs on cpu.
+static void AppendCoreMLProvider(
+    Ort::SessionOptions *sess_opts,
+    const std::unordered_map<std::string, std::string> &provider_options,
+    const std::string &available_providers) {
+#if ORT_API_VERSION >= 21
+  if (!provider_options.empty()) {
+    // Remaining keys from the config file are forwarded verbatim to the
+    // CoreML EP, e.g., ModelFormat, MLComputeUnits, ModelCacheDirectory. See
+    // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html
+    // An unknown key or value makes onnxruntime throw.
+    try {
+      sess_opts->AppendExecutionProvider("CoreML", provider_options);
+      return;
+    } catch (const Ort::Exception &e) {
+      SHERPA_ONNX_LOGE(
+          "Failed to enable CoreML: %s. Available providers: %s. Fallback to "
+          "cpu",
+          e.what(), available_providers.c_str());
+      return;
+    }
+  }
+#else
+  if (!provider_options.empty()) {
+    SHERPA_ONNX_LOGE(
+        "CoreML provider options require onnxruntime >= 1.21. Current API "
+        "version: %d. Use the default CoreML options",
+        static_cast<int32_t>(ORT_API_VERSION));
+  }
+#endif
+
+  uint32_t coreml_flags = 0;
+  OrtStatus *status =
+      OrtSessionOptionsAppendExecutionProvider_CoreML(*sess_opts, coreml_flags);
+  if (status) {
+    const auto &api = Ort::GetApi();
+    const char *msg = api.GetErrorMessage(status);
+    SHERPA_ONNX_LOGE(
+        "Failed to enable CoreML: %s. Available providers: %s. Fallback to cpu",
+        msg, available_providers.c_str());
+    api.ReleaseStatus(status);
+  }
+}
+#endif
 
 #if ORT_API_VERSION >= 12
 static bool AppendCudaProviderV2(
@@ -529,9 +595,8 @@ Ort::SessionOptions GetSessionOptionsImpl(
     case Provider::kCoreML: {
 #if defined(__APPLE__) && (ORT_API_VERSION >= 15) && \
     !defined(SHERPA_ONNX_DISABLE_COREML)
-      uint32_t coreml_flags = 0;
-      (void)OrtSessionOptionsAppendExecutionProvider_CoreML(sess_opts,
-                                                            coreml_flags);
+      AppendCoreMLProvider(&sess_opts, BuildCoreMLProviderOptions(config),
+                           os.str());
 #else
       SHERPA_ONNX_LOGE(
           "CoreML is for Apple only since onnxruntime>=1.15. Fallback to cpu!");
@@ -539,8 +604,26 @@ Ort::SessionOptions GetSessionOptionsImpl(
       break;
     }
     case Provider::kNNAPI: {
-#if __ANDROID_API__ >= 27
-      SHERPA_ONNX_LOGE("Current API level %d ", (int32_t)__ANDROID_API__);
+#if defined(__ANDROID__) && defined(SHERPA_ONNX_HAS_NNAPI_FACTORY)
+      const int32_t api_level = android_get_device_api_level();
+      if (api_level < 27) {
+        SHERPA_ONNX_LOGE(
+            "Android NNAPI requires API level >= 27. Current API level %d. "
+            "Fallback to cpu!",
+            api_level);
+        break;
+      }
+
+      if (std::find(available_providers.begin(), available_providers.end(),
+                    "NnapiExecutionProvider") == available_providers.end()) {
+        SHERPA_ONNX_LOGE(
+            "NNAPI is not available. Available providers: %s. Fallback to "
+            "cpu!",
+            os.str().c_str());
+        break;
+      }
+
+      SHERPA_ONNX_LOGE("Current API level %d ", api_level);
 
       // Please see
       // https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html#usage
@@ -562,11 +645,9 @@ Ort::SessionOptions GetSessionOptionsImpl(
       } else {
         SHERPA_ONNX_LOGE("Use nnapi");
       }
-#elif defined(__ANDROID_API__)
+#elif defined(__ANDROID__)
       SHERPA_ONNX_LOGE(
-          "Android NNAPI requires API level >= 27. Current API level %d "
-          "Fallback to cpu!",
-          (int32_t)__ANDROID_API__);
+          "This onnxruntime has no NNAPI support. Fallback to cpu!");
 #else
       SHERPA_ONNX_LOGE("NNAPI is for Android only. Fallback to cpu");
 #endif
