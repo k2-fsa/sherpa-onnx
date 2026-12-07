@@ -20,6 +20,27 @@ void _evalJs(String source) {
   eval.callAsFunction(null, source.toJS);
 }
 
+/// Evaluate a wrapper script and publish the classes and functions it declares
+/// on `globalThis`.
+///
+/// The wrappers declare their API with `class` and `function` statements. Code
+/// run through `eval` keeps those declarations in its own scope, so a `class`
+/// is not reachable as `globalThis.OnlineRecognizer`, which is how the Dart
+/// side looks the wrappers up. Appending an explicit assignment to the same
+/// script publishes them without changing any wrapper file.
+void _evalJsWithExports(String source) {
+  final names = <String>{};
+  for (final match in RegExp(
+          r'^\s*(?:class|function)\s+([A-Za-z_$][A-Za-z0-9_$]*)',
+          multiLine: true)
+      .allMatches(source)) {
+    names.add(match.group(1)!);
+  }
+  final tail =
+      names.map((name) => 'try{globalThis["$name"]=$name}catch(e){}').join(';');
+  _evalJs('$source\n;$tail;');
+}
+
 /// Load a JS asset and return its source code.
 Future<String> _loadAsset(String assetPath) async {
   final data = await rootBundle.load(assetPath);
@@ -82,7 +103,7 @@ class SherpaOnnxWeb {
 
     // 5. Evaluate JS wrappers (they use Module._FunctionName).
     for (final src in wrapperSources) {
-      _evalJs(src);
+      _evalJsWithExports(src);
     }
 
     // 6. Call the factory with wasmBinary.
