@@ -51,7 +51,10 @@ console.log(
     real_time_factor.toFixed(3));
 
 const filename = 'test-piper-vi-lexicon.wav';
-sherpa_onnx.writeWave(
+const ok = sherpa_onnx.writeWave(
     filename, {samples: audio.samples, sampleRate: audio.sampleRate});
+if (!ok) {
+  throw new Error(`Failed to write ${filename}`);
+}
 
 console.log(`Saved to ${filename}`);
