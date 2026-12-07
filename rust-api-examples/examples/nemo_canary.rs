@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Xiaomi Corporation
+// Copyright (c) 2026 Agoro Oluwatimilehin (agorotimilehin05@gmail.com)
 //
 // This file demonstrates how to use Nemo Canary with sherpa-onnx's Rust API
 // for offline speech recognition.
@@ -7,7 +7,7 @@
 
 use clap::Parser;
 use sherpa_onnx::{OfflineCanaryModelConfig, OfflineRecognizer, OfflineRecognizerConfig, Wave};
-use std::time::Instant;
+use std::{process, time::Instant};
 
 /// Nemo Canary offline example
 #[derive(Parser, Debug)]
@@ -38,7 +38,7 @@ struct Args {
     tgt_lang: String,
 
     /// Whether to output punctuations and cases
-    #[arg(long, default_value_t = true)]
+    #[arg(long, action = clap::ArgAction::Set, default_value_t = true)]
     use_pnc: bool,
 
     /// Number of threads
@@ -112,5 +112,6 @@ fn main() {
         );
     } else {
         eprintln!("Failed to get recognition result");
+        process::exit(1);
     }
 }
