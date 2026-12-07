@@ -39,6 +39,15 @@ bool GetCudaDeviceId(
     const std::unordered_map<std::string, std::string> &options,
     int32_t *device_id);
 
+// Build the key/value pairs forwarded to the CoreML execution provider via
+// Ort::SessionOptions::AppendExecutionProvider("CoreML", ...), e.g.,
+// ModelFormat=MLProgram, MLComputeUnits=ALL or
+// ModelCacheDirectory=/path/to/cache. "DEBUG" is consumed by the config-file
+// parser and dropped here. An empty result means the default CoreML options.
+// Exposed for testing.
+std::unordered_map<std::string, std::string> BuildCoreMLProviderOptions(
+    std::unordered_map<std::string, std::string> config);
+
 Ort::SessionOptions GetSessionOptionsImpl(
     int32_t num_threads, const std::string &provider_str,
     const ProviderConfig *provider_config = nullptr);
