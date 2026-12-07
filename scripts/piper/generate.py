@@ -885,6 +885,7 @@ def get_lb_models():
 def get_lt_models():
     lt_LT = [
         PiperModel(name="ingute", kind="medium", sr=22050, ns=1),
+        PiperModel(name="reginute1", kind="medium", sr=22050, ns=1),
     ]
 
     for m in lt_LT:
@@ -902,6 +903,11 @@ def get_lt_models():
             wget -qq https://huggingface.co/rhasspy/piper-voices/resolve/main/{code}/{m.lang}/{m.name}/{m.kind}/{m.model_name}
             wget -qq https://huggingface.co/rhasspy/piper-voices/resolve/main/{code}/{m.lang}/{m.name}/{m.kind}/{m.model_name}.json
             wget -qq https://huggingface.co/rhasspy/piper-voices/resolve/main/{code}/{m.lang}/{m.name}/{m.kind}/MODEL_CARD
+            """
+            if m.name == "ingute":
+                # The NewGenLTU Open RAIL-D License must travel with this voice.
+                # reginute1 is CC BY 4.0; its MODEL_CARD already says so.
+                m.cmd += """
             wget -qq https://huggingface.co/RobertasTa/lt_LT-ingute-medium/resolve/main/LICENSE-VOICE
             """
         if m.url == "":
