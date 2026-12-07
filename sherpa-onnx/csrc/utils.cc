@@ -233,6 +233,25 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
     }
     lines.push_back(oss.str());
   }
+
+  // A BPE encoder can represent out-of-vocabulary text with the literal
+  // <unk> token. Unlike a token missing from the symbol table, <unk> is a
+  // valid token ID, so EncodeBase would otherwise accept the hotword silently.
+  for (const auto &encoded_line : lines) {
+    std::istringstream encoded_iss(encoded_line);
+    while (encoded_iss >> word) {
+      if (word == "<unk>") {
+        SHERPA_ONNX_LOGE(
+            "Cannot encode hotword because the BPE encoder produced <unk>. "
+            "No hotwords will be used.");
+        hotwords->clear();
+        if (boost_scores != nullptr) {
+          boost_scores->clear();
+        }
+        return false;
+      }
+    }
+  }
   return EncodeBase(lines, symbol_table, hotwords, nullptr, boost_scores,
                     nullptr);
 }
