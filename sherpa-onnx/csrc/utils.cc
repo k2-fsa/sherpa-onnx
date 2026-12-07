@@ -19,6 +19,17 @@
 
 namespace sherpa_onnx {
 
+static bool ContainsUnknownToken(const std::string &line) {
+  std::istringstream iss(line);
+  std::string token;
+  while (iss >> token) {
+    if (token == "<unk>") {
+      return true;
+    }
+  }
+  return false;
+}
+
 static bool EncodeBase(const std::vector<std::string> &lines,
                        const SymbolTable &symbol_table,
                        std::vector<std::vector<int32_t>> *ids,
@@ -107,6 +118,10 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
                     const ssentencepiece::Ssentencepiece *bpe_encoder,
                     std::vector<std::vector<int32_t>> *hotwords,
                     std::vector<float> *boost_scores) {
+  hotwords->clear();
+  if (boost_scores != nullptr) {
+    boost_scores->clear();
+  }
   if (bpe_encoder == nullptr &&
       (modeling_unit == "bpe" || modeling_unit == "bbpe" ||
        modeling_unit == "cjkchar+bpe")) {
@@ -121,8 +136,10 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
   std::vector<std::string> lines;
   std::string line;
   std::string word;
+  int32_t line_number = 0;
 
   while (std::getline(is, line)) {
+    ++line_number;
     std::string score;
     std::string phrase;
 
@@ -225,6 +242,13 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
       }
     }
     std::string encoded_phrase = oss.str().substr(1);
+    if (ContainsUnknownToken(encoded_phrase)) {
+      SHERPA_ONNX_LOGE(
+          "Cannot encode hotword on line %d because it contains or encodes to "
+          "<unk>: %s. No hotwords will be used.",
+          static_cast<int>(line_number), line.c_str());
+      return false;
+    }
     oss.clear();
     oss.str("");
     oss << encoded_phrase;
@@ -232,25 +256,6 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
       oss << " " << score;
     }
     lines.push_back(oss.str());
-  }
-
-  // A BPE encoder can represent out-of-vocabulary text with the literal
-  // <unk> token. Unlike a token missing from the symbol table, <unk> is a
-  // valid token ID, so EncodeBase would otherwise accept the hotword silently.
-  for (const auto &encoded_line : lines) {
-    std::istringstream encoded_iss(encoded_line);
-    while (encoded_iss >> word) {
-      if (word == "<unk>") {
-        SHERPA_ONNX_LOGE(
-            "Cannot encode hotword because the BPE encoder produced <unk>. "
-            "No hotwords will be used.");
-        hotwords->clear();
-        if (boost_scores != nullptr) {
-          boost_scores->clear();
-        }
-        return false;
-      }
-    }
   }
   return EncodeBase(lines, symbol_table, hotwords, nullptr, boost_scores,
                     nullptr);
