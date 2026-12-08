@@ -1,4 +1,6 @@
-# Introduction
+# GigaAM
+
+## Russian speech models
 
 This folder contains scripts for converting models from
 https://github.com/salute-developers/GigaAM
@@ -15,31 +17,21 @@ Multilingual-v2 supports English, Russian, and 19 other languages. See the
 [model guide](multilingual-v2/README.md) for the 21 supported languages, downloads,
 and inference with the offline CLI or ONNX Runtime.
 
-From the root of sherpa-onnx, run the export in a Python 3.12 environment. The
-script installs pinned dependencies, verifies the source checkpoint and sample,
-and smoke-tests automatic language selection and the Russian preset. Use a
-working directory outside the checkout with enough space for the checkpoint
-and both exports.
+On macOS, run the export from this directory in a fresh Python environment:
 
 ```bash
-work=$(mktemp -d)
-python3.12 -m venv "$work/.venv"
-source "$work/.venv/bin/activate"
-scripts/nemo/GigaAM/run-rnnt-multilingual-v2.sh "$work"
-name=sherpa-onnx-nemo-transducer-punct-giga-am-multilingual-v2-2026-12-04
-scripts/nemo/GigaAM/package-rnnt-multilingual-v2.sh "$work/model" "$work/assets" "$name"
+python3 -m venv .venv
+source .venv/bin/activate
+./run-rnnt-multilingual-v2.sh
 ```
 
-The full run writes `model/fp32` and `model/int8`, each with one encoder for
-all supported languages. For a quicker local check, pass `--smoke` after the
-working directory to export FP32 only. The export requires a new `model`
-directory and can reuse checkpoint files in `source` after verifying them.
-Each release archive contains one precision and its file checksums.
+The script exports both precisions to `model/fp32` and `model/int8` and tests
+each on the same recording with Auto and a Russian language hint.
 
-The [GigaAM export workflow](../../../.github/workflows/export-nemo-giga-am-to-onnx.yaml)
-exports both precisions and tests automatic language selection and a Russian
-hint on pull requests affecting Multilingual-v2. For a manual build, select
-`model: multilingual-v2`. With `publish` disabled, the archives are available
-as a workflow artifact. Enable `publish` on upstream `master` to release
-the verified archives on GitHub and the unpacked FP32 and INT8 directories
-in the `csukuangfj` model repository on Hugging Face.
+For a release, run the [GigaAM workflow](../../../.github/workflows/export-nemo-giga-am-to-onnx.yaml)
+manually and choose `multilingual-v2`. CI packages each precision separately.
+With `publish` disabled, the Multilingual-v2 job saves both archives in Actions.
+Enable `publish` on upstream `master` to upload the archives to the GitHub
+`asr-models` release and the unpacked models to their respective Hugging Face repositories.
+The existing GigaAM job also runs on dispatch in the upstream repository and
+uses its original release settings.
