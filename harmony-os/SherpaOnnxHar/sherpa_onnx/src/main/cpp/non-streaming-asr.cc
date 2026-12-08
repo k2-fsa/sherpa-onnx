@@ -618,7 +618,8 @@ CreateOfflineRecognizerWrapper(const Napi::CallbackInfo &info) {
   FreeConfig(c);
 
   if (!recognizer) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create offline recognizer."))
         .ThrowAsJavaScriptException();
 
     return {};
@@ -635,15 +636,17 @@ class CreateRecognizerAsyncWorker : public Napi::AsyncWorker {
  public:
   CreateRecognizerAsyncWorker(const Napi::Env &env,
                               const SherpaOnnxOfflineRecognizerConfig &cfg,
-                              const Napi::Promise::Deferred &deferred)
-      : Napi::AsyncWorker(env), cfg_(cfg), deferred_(deferred) {}
+                              const Napi::Promise::Deferred &deferred,
+                                 const std::string &error_message)
+      : Napi::AsyncWorker(env), cfg_(cfg), deferred_(deferred),
+        error_message_(error_message) {}
 
   void Execute() override {
     recognizer_ = SherpaOnnxCreateOfflineRecognizer(&cfg_);
     FreeConfig(cfg_);
 
     if (!recognizer_) {
-      SetError("Failed to create offline recognizer");
+      SetError(error_message_);
     }
   }
 
@@ -663,6 +666,7 @@ class CreateRecognizerAsyncWorker : public Napi::AsyncWorker {
   SherpaOnnxOfflineRecognizerConfig cfg_;
   const SherpaOnnxOfflineRecognizer *recognizer_ = nullptr;
   Napi::Promise::Deferred deferred_;
+  std::string error_message_;
 };
 
 Napi::Value CreateOfflineRecognizerAsyncWrapper(
@@ -674,12 +678,15 @@ Napi::Value CreateOfflineRecognizerAsyncWrapper(
     return env.Null();
   }
 
+  const std::string error_message = ConfigErrorMessage(
+      info[0], "Failed to create offline recognizer.");
+
   SherpaOnnxOfflineRecognizerConfig cfg =
       ParseConfig(info[0].As<Napi::Object>());
 
   Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
 
-  auto *worker = new CreateRecognizerAsyncWorker(env, cfg, deferred);
+  auto *worker = new CreateRecognizerAsyncWorker(env, cfg, deferred, error_message);
   worker->Queue();
 
   return deferred.Promise();

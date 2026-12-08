@@ -105,7 +105,8 @@ static Napi::External<SherpaOnnxKeywordSpotter> CreateKeywordSpotterWrapper(
   SHERPA_ONNX_DELETE_C_STR(c.keywords_buf);
 
   if (!kws) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create keyword spotter."))
         .ThrowAsJavaScriptException();
 
     return {};
@@ -155,6 +156,12 @@ static Napi::External<SherpaOnnxOnlineStream> CreateKeywordStreamWrapper(
     Napi::String js_keywords = info[1].As<Napi::String>();
     std::string keywords = js_keywords.Utf8Value();
     stream = SherpaOnnxCreateKeywordStreamWithKeywords(kws, keywords.c_str());
+  }
+
+  if (!stream) {
+    Napi::Error::New(env, "Failed to create keyword stream.")
+        .ThrowAsJavaScriptException();
+    return {};
   }
 
   return Napi::External<SherpaOnnxOnlineStream>::New(
