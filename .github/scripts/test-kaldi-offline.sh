@@ -77,12 +77,16 @@ def read_transcript(readme):
     return text
 
 
-got = json.load(open(sys.argv[1], encoding="utf-8"))["text"]
 want = read_transcript(sys.argv[2])
-print(f"  got:  {got}")
 print(f"  want: {want}")
-if normalize(got) != normalize(want):
-    sys.exit("MISMATCH")
+results = open(sys.argv[1], encoding="utf-8").read().splitlines()
+if len(results) != 3:
+    sys.exit(f"Expected 3 decode results, got {len(results)}")
+for result in results:
+    got = json.loads(result)["text"]
+    print(f"  got:  {got}")
+    if normalize(got) != normalize(want):
+        sys.exit("MISMATCH")
 print("TEXT OK")
 PY
 }
@@ -100,6 +104,7 @@ run_case() {
     log "Decode $wav with $dir"
     sherpa-onnx-offline \
       --kaldi-model-dir="$dir" \
+      --num-run=3 \
       "$wav" > out.json 2> log.txt || { cat log.txt; exit 1; }
     cat log.txt
 

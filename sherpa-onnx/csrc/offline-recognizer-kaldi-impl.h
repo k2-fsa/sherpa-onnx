@@ -78,12 +78,6 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
   }
 
  private:
-  // number of left-pad rows of the AM window, rounded up to the row grid
-  static int32_t NumLeftPadRows(const KaldiModelMetaData &meta) {
-    int32_t factor = meta.frame_subsampling_factor;
-    return ((meta.left_context + factor - 1) / factor) * factor;
-  }
-
   // ONE whole-utterance i-vector, repeated over the T frames
   khg::FloatVector ComputeIvector(const std::vector<float> &feats, int32_t T,
                                   int32_t feat_dim) const {
@@ -97,7 +91,7 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
                    const khg::FloatVector &ivector, int32_t T,
                    int32_t feat_dim) const {
     const KaldiModelMetaData &meta = model_->Meta();
-    int32_t pad_left = NumLeftPadRows(meta);
+    int32_t pad_left = meta.NumLeftPadFrames();
     int32_t pad_right = meta.right_context;
     int32_t Tp = pad_left + T + pad_right;
     int32_t S = meta.ivector_dim;
@@ -134,7 +128,7 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
                              const OfflineStream *s) const {
     const KaldiModelMetaData &meta = model_->Meta();
     int32_t factor = meta.frame_subsampling_factor;
-    int32_t first_row = NumLeftPadRows(meta) / factor;
+    int32_t first_row = meta.NumLeftPadFrames() / factor;
     int32_t n_rows = (T + factor - 1) / factor;
 
     std::vector<int64_t> out_shape =
@@ -145,7 +139,7 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
           "Unexpected log_probs shape from the acoustic model: expected "
           "[1, >= %d, %d] for %d input frames",
           first_row + n_rows, meta.num_pdfs,
-          NumLeftPadRows(meta) + T + meta.right_context);
+          meta.NumLeftPadFrames() + T + meta.right_context);
       return "";
     }
 

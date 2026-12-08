@@ -31,6 +31,7 @@ set(sources
   kaldi-ivector.cc
   kaldi-model-config.cc
   kaldi-model.cc
+  kaldi-stream-state.cc
   keyword-spotter-impl.cc
   keyword-spotter.cc
   lfr.cc
@@ -846,6 +847,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     kaldi-decoder-test.cc
     kaldi-ivector-test.cc
     kaldi-model-config-test.cc
+    kaldi-stream-state-test.cc
     lfr-test.cc
     math-test.cc
     offline-ctc-fst-decoder-config-test.cc

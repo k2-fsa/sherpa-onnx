@@ -88,7 +88,7 @@ struct KaldiModelConfig {
   // manager (its files are read from a directory on the file system), so
   // this always rejects.
   template <typename Manager>
-  bool Validate(Manager *mgr) const {
+  bool Validate(Manager *) const {
     SHERPA_ONNX_LOGE(
         "Kaldi models are read from a directory on the file system and "
         "cannot be loaded through an asset manager. Please copy the model "

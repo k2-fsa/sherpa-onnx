@@ -46,12 +46,20 @@ struct KaldiModelMetaData {
   // by the offline recognizer (one AM call per utterance); kept for a
   // streaming recognizer, which needs it for per-chunk i-vectors.
   int32_t frames_per_chunk = 24;
-  // NOTE: --endpoint.* is parsed and IGNORED (no endpointing offline).
+  // --endpoint.silence-phones: silence phones of the streaming
+  // silence weighting (a colon/comma separated phone list).  The
+  // other --endpoint.* keys are IGNORED: endpointing is configured
+  // by OnlineRecognizerConfig's endpoint rules, like the other
+  // online recognizers.
+  std::string silence_phones;
 
   // ---- from conf/mfcc.conf -> the stream's feature extractor ----
   // (is_mfcc is set, so OfflineStream computes the features with
   // knf::OnlineMfcc -- the SAME extractor the reference uses)
   FeatureExtractorConfig feat;
+
+  // Left padding in input frames, rounded up to the subsampling grid.
+  int32_t NumLeftPadFrames() const;
 
   std::string ToString() const;
 };

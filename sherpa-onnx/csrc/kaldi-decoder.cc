@@ -44,47 +44,6 @@ std::unique_ptr<fst::Fst<fst::StdArc>> ReadFst(const std::string &path) {
 
 }  // namespace
 
-KaldiDecodeOptions ResolveKaldiDecodeOptions(const OfflineStream *stream,
-                                             const KaldiModelMetaData &meta) {
-  // Supported per-stream option keys (SetOption on the OfflineStream);
-  // each default is the model's conf/model.conf value:
-  //   "beam"           float  decoder beam
-  //   "max_active"     int    max active tokens
-  //   "min_active"     int    min active tokens
-  //   "lattice_beam"   float  lattice beam
-  //   "acoustic_scale" float  decodable scaling
-  //   "graph_scale"    float  graph cost weight of the final best path
-  // Unknown keys are ignored.
-  KaldiDecodeOptions opts;
-  opts.beam = meta.beam;
-  opts.max_active = meta.max_active;
-  opts.min_active = meta.min_active;
-  opts.lattice_beam = meta.lattice_beam;
-  opts.acoustic_scale = meta.acoustic_scale;
-
-  if (stream->HasOption("beam")) {
-    opts.beam = stream->GetOptionFloat("beam", opts.beam);
-  }
-  if (stream->HasOption("max_active")) {
-    opts.max_active = stream->GetOptionInt("max_active", opts.max_active);
-  }
-  if (stream->HasOption("min_active")) {
-    opts.min_active = stream->GetOptionInt("min_active", opts.min_active);
-  }
-  if (stream->HasOption("lattice_beam")) {
-    opts.lattice_beam =
-        stream->GetOptionFloat("lattice_beam", opts.lattice_beam);
-  }
-  if (stream->HasOption("acoustic_scale")) {
-    opts.acoustic_scale =
-        stream->GetOptionFloat("acoustic_scale", opts.acoustic_scale);
-  }
-  if (stream->HasOption("graph_scale")) {
-    opts.graph_scale = stream->GetOptionFloat("graph_scale", opts.graph_scale);
-  }
-  return opts;
-}
-
 KaldiDecoder::KaldiDecoder(const std::string &model_dir) {
   std::string graph_dir = model_dir + "/graph";
   LoadGraph(graph_dir);
@@ -165,7 +124,7 @@ void KaldiDecoder::LoadTransitionModel(const std::string &model_dir) {
 
 KaldiDecoder::KaldiDecoder(
     std::unique_ptr<fst::Fst<fst::StdArc>> graph,
-    std::unique_ptr<kaldi_decoder::TransitionInformation> trans_model,
+    std::unique_ptr<khg::TransitionModel> trans_model,
     std::unique_ptr<fst::SymbolTable> word_syms)
     : decode_fst_(std::move(graph)),
       trans_model_(std::move(trans_model)),
@@ -174,6 +133,24 @@ KaldiDecoder::KaldiDecoder(
 KaldiDecoder::~KaldiDecoder() = default;
 
 int32_t KaldiDecoder::NumPdfs() const { return trans_model_->NumPdfs(); }
+
+std::string KaldiDecoder::WordsToText(const std::vector<int32_t> &words) const {
+  std::string text;
+  for (int32_t w : words) {
+    if (w == 0) {
+      continue;
+    }
+    std::string word = word_syms_->Find(w);
+    if (word.empty()) {
+      word = "<" + std::to_string(w) + ">";
+    }
+    if (!text.empty()) {
+      text += ' ';
+    }
+    text += word;
+  }
+  return text;
+}
 
 std::string KaldiDecoder::Decode(const float *log_probs, int32_t num_rows,
                                  int32_t num_pdfs,
@@ -224,21 +201,7 @@ std::string KaldiDecoder::Decode(const float *log_probs, int32_t num_rows,
     return "";
   }
 
-  std::string text;
-  for (int32_t w : words) {
-    if (w == 0) {
-      continue;
-    }
-    std::string word = word_syms_->Find(w);
-    if (word.empty()) {
-      word = "<" + std::to_string(w) + ">";
-    }
-    if (!text.empty()) {
-      text += ' ';
-    }
-    text += word;
-  }
-  return text;
+  return WordsToText(words);
 }
 
 }  // namespace sherpa_onnx

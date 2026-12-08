@@ -102,6 +102,11 @@ class FeatureExtractor::Impl {
 
   void AcceptWaveformImpl(int32_t sampling_rate, const float *waveform,
                           int32_t n) {
+    // nothing to accept; never feed an empty waveform to the resampler
+    if (n <= 0) {
+      return;
+    }
+
     std::scoped_lock lock(mutex_);
 
     if (resampler_) {
