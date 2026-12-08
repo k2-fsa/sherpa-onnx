@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -157,6 +158,66 @@ TEST(OfflineTtsFrontend, NoChangeWithoutCedillaToken) {
   auto ids = PiperPhonemesToIdsMatcha(token2id, kIch, false);
   ASSERT_EQ(ids.size(), 1);
   EXPECT_EQ(ids[0], (std::vector<int64_t>{1, 2}));
+}
+
+TEST(SplitKokoroTokenIds, ShortAndExactLimitUnchanged) {
+  std::vector<int64_t> exact = {0, 6, 7, 8, 9, 10, 0};
+  auto chunks = SplitKokoroTokenIds(exact, /*max_inner_len=*/5, {3});
+  ASSERT_EQ(chunks.size(), 1u);
+  EXPECT_EQ(chunks[0], exact);
+
+  EXPECT_TRUE(SplitKokoroTokenIds({}, 5, {3}).empty());
+  EXPECT_TRUE(SplitKokoroTokenIds({0, 0}, 5, {3}).empty());
+  EXPECT_TRUE(SplitKokoroTokenIds(exact, 0, {3}).empty());
+}
+
+TEST(SplitKokoroTokenIds, BoundaryOverLimitSplitsAtBreakToken) {
+  // 510 inner tokens exceeds max_inner_len=509 (style_dim_[0] == 510).
+  const int64_t kSpace = 3;
+  std::vector<int64_t> ids;
+  ids.push_back(0);
+  for (int i = 0; i < 51; ++i) {
+    for (int j = 0; j < 9; ++j) {
+      ids.push_back(6 + (j % 4));
+    }
+    ids.push_back(kSpace);
+  }
+  ids.push_back(0);
+  ASSERT_EQ(ids.size(), 512u);
+
+  auto chunks = SplitKokoroTokenIds(ids, /*max_inner_len=*/509, {kSpace});
+  ASSERT_EQ(chunks.size(), 2u);
+
+  std::vector<int64_t> reassembled;
+  for (const auto &c : chunks) {
+    ASSERT_GE(c.size(), 3u);
+    EXPECT_EQ(c.front(), 0);
+    EXPECT_EQ(c.back(), 0);
+    EXPECT_LE(c.size() - 2, 509u);
+    reassembled.insert(reassembled.end(), c.begin() + 1, c.end() - 1);
+  }
+  EXPECT_EQ(chunks[0][chunks[0].size() - 2], kSpace);
+  EXPECT_EQ(chunks[0].size() - 2, 500u);
+  EXPECT_EQ(chunks[1].size() - 2, 10u);
+
+  std::vector<int64_t> expected(ids.begin() + 1, ids.end() - 1);
+  EXPECT_EQ(reassembled, expected);
+}
+
+TEST(SplitKokoroTokenIds, NoBreakTokenFallsBackToHardCut) {
+  std::vector<int64_t> ids(1002, 6);
+  ids.front() = 0;
+  ids.back() = 0;
+
+  auto chunks = SplitKokoroTokenIds(ids, /*max_inner_len=*/400, {3, 4});
+  ASSERT_EQ(chunks.size(), 3u);
+  EXPECT_EQ(chunks[0].size() - 2, 400u);
+  EXPECT_EQ(chunks[1].size() - 2, 400u);
+  EXPECT_EQ(chunks[2].size() - 2, 200u);
+  for (const auto &c : chunks) {
+    EXPECT_EQ(c.front(), 0);
+    EXPECT_EQ(c.back(), 0);
+  }
 }
 
 }  // namespace sherpa_onnx
