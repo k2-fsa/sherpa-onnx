@@ -286,6 +286,12 @@ class Kws {
 
     freeConfig(config, Module);
 
+    if (!handle) {
+      throw new Error(
+          'Failed to create KeywordSpotter. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
+
     this.handle = handle;
     this.Module = Module;
   }
