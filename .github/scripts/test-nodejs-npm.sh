@@ -13,6 +13,12 @@ ls -lh node_modules
 echo "---test version---"
 node ./test-version.js
 
+echo "---test Vosk ONNX ASR (offline and streaming)---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test-offline-vosk.js
+node ./test-online-vosk.js
+rm -rf vosk-model-small-en-us-0.15-onnx-int8
+
 echo "---test forced alignment (english-mfa-v3.1.0)---"
 
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2

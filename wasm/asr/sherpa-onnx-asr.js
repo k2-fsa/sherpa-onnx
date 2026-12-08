@@ -79,6 +79,10 @@ function freeConfig(config, Module) {
     freeConfig(config.w2vBertCtc, Module)
   }
 
+  if ('kaldi' in config) {
+    freeConfig(config.kaldi, Module)
+  }
+
   if ('funasrNano' in config) {
     freeConfig(config.funasrNano, Module)
   }
@@ -235,6 +239,18 @@ function initSherpaOnnxOnlineToneCtcModelConfig(config, Module) {
   };
 }
 
+function initSherpaOnnxKaldiModelConfig(config, Module) {
+  const n = Module.lengthBytesUTF8(config.modelDir || '') + 1;
+  const buffer = Module._malloc(n);
+  const len = 4;  // model_dir pointer
+  const ptr = Module._malloc(len);
+
+  Module.stringToUTF8(config.modelDir || '', buffer, n);
+  Module.setValue(ptr, buffer, 'i8*');
+
+  return {buffer: buffer, ptr: ptr, len: len};
+}
+
 function initSherpaOnnxOnlineModelConfig(config, Module) {
   if (!('transducer' in config)) {
     config.transducer = {
@@ -269,6 +285,10 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
     };
   }
 
+  if (!('kaldi' in config)) {
+    config.kaldi = {modelDir: ''};
+  }
+
   if (!('tokensBuf' in config)) {
     config.tokensBuf = '';
   }
@@ -292,8 +312,10 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
   const toneCtc =
       initSherpaOnnxOnlineToneCtcModelConfig(config.toneCtc, Module);
 
+  const kaldi = initSherpaOnnxKaldiModelConfig(config.kaldi, Module);
+
   const len = transducer.len + paraformer.len + zipformer2Ctc.len + 9 * 4 +
-      nemoCtc.len + toneCtc.len;
+      nemoCtc.len + toneCtc.len + kaldi.len;
 
   const ptr = Module._malloc(len);
 
@@ -382,6 +404,9 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
   Module._CopyHeap(toneCtc.ptr, toneCtc.len, ptr + offset);
   offset += toneCtc.len;
 
+  Module._CopyHeap(kaldi.ptr, kaldi.len, ptr + offset);
+  offset += kaldi.len;
+
   return {
     buffer: buffer,
     ptr: ptr,
@@ -391,6 +416,7 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
     zipformer2Ctc: zipformer2Ctc,
     nemoCtc: nemoCtc,
     toneCtc: toneCtc,
+    kaldi: kaldi,
   };
 }
 
@@ -1436,6 +1462,10 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
     };
   }
 
+  if (!('kaldi' in config)) {
+    config.kaldi = {modelDir: ''};
+  }
+
   if (!('funasrNano' in config)) {
     config.funasrNano = {
       encoderAdaptor: '',
@@ -1562,11 +1592,13 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const w2vBertCtc =
       initSherpaOnnxOfflineW2vBertCtcModelConfig(config.w2vBertCtc, Module);
 
+  const kaldi = initSherpaOnnxKaldiModelConfig(config.kaldi, Module);
+
   const len = transducer.len + paraformer.len + nemoCtc.len + whisper.len +
       tdnn.len + 8 * 4 + senseVoice.len + moonshine.len + fireRedAsr.len +
       dolphin.len + zipformerCtc.len + canary.len + wenetCtc.len +
       omnilingual.len + medasr.len + funasrNano.len + fireRedAsrCtc.len +
-      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len;
+      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len + kaldi.len;
 
   const ptr = Module._malloc(len);
 
@@ -1698,6 +1730,9 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   Module._CopyHeap(w2vBertCtc.ptr, w2vBertCtc.len, ptr + offset);
   offset += w2vBertCtc.len;
 
+  Module._CopyHeap(kaldi.ptr, kaldi.len, ptr + offset);
+  offset += kaldi.len;
+
   return {
     buffer: buffer,
     ptr: ptr,
@@ -1720,7 +1755,8 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
     fireRedAsrCtc: fireRedAsrCtc,
     qwen3Asr: qwen3Asr,
     cohereTranscribe: cohereTranscribe,
-    w2vBertCtc: w2vBertCtc
+    w2vBertCtc: w2vBertCtc,
+    kaldi: kaldi,
   };
 }
 

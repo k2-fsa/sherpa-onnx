@@ -7,6 +7,8 @@ on:
       - nodejs-api
     paths:
       - '.github/workflows/test-nodejs.yaml'
+      - '.github/scripts/test-nodejs-npm.sh'
+      - '.github/scripts/common.sh'
       - 'build-wasm-simd-nodejs.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
@@ -14,6 +16,8 @@ on:
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
       - 'wasm/nodejs/**'
+      - 'wasm/asr/**'
+      - 'wasm/kws/**'
       - 'scripts/nodejs/**'
       - 'nodejs-examples/**'
 
