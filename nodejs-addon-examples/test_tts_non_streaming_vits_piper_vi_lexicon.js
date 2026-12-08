@@ -1,4 +1,4 @@
-// Copyright (c)  2026  Xiaomi Corporation
+// Copyright (c)  2026  TranHoaiPhu
 const sherpa_onnx = require('sherpa-onnx-node');
 
 // Please download model, lexicon, and text normalization files from

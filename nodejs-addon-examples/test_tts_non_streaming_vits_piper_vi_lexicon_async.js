@@ -1,4 +1,4 @@
-// Copyright (c)  2026  Xiaomi Corporation
+// Copyright (c)  2026  TranHoaiPhu
 //
 // Asynchronous text-to-speech with a VITS Piper Vietnamese model using
 // lexicon-based phonemization and Vietnamese text normalization FST.
