@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - apk
+      - android-vosk
 
   workflow_dispatch:
 

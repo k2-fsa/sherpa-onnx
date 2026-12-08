@@ -617,6 +617,12 @@ fun getModelConfig(type: Int): OnlineModelConfig? {
             )
         }
 
+        34 -> {
+            return OnlineModelConfig(
+                kaldi = KaldiModelConfig(modelDir = "vosk-model-small-en-us-0.15-onnx-int8"),
+            )
+        }
+
         9025 -> {
             val modelDir =
                 "sherpa-onnx-qnn-streaming-zipformer-transducer-zh-en-2023-03-20-chunk-size-32-android-aarch64"

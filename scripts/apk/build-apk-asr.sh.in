@@ -41,8 +41,12 @@ type={{ model.idx }}
 lang={{ model.lang }}
 short_name={{ model.short_name }}
 
+{% if model.download_cmd %}
+{{ model.download_cmd }}
+{% else %}
 curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${model_name}.tar.bz2
 tar xvf ${model_name}.tar.bz2
+{% endif %}
 
 {{ model.cmd }}
 
@@ -53,6 +57,7 @@ popd
 # Now we are at the project root directory
 
 git checkout .
+{{ model.config_cmd }}
 pushd android/SherpaOnnx/app/src/main/java/com/k2fsa/sherpa/onnx
 sed -i.bak s/"type = 0/type = $type/" ./MainActivity.kt
 

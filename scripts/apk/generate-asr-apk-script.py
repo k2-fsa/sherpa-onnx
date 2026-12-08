@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import jinja2
 
+from vosk_models import VOSK_MODELS
+
 
 def get_args():
     parser = argparse.ArgumentParser()
@@ -40,6 +42,9 @@ class Model:
 
     # cmd is used to remove extra file from the model directory
     cmd: str = ""
+
+    download_cmd: str = ""
+    config_cmd: str = ""
 
     rule_fsts: str = ""
 
@@ -576,7 +581,26 @@ def get_models():
         ),
     ]
 
-    return models
+    vosk = [
+        Model(
+            model_name=name,
+            idx=34,
+            lang=lang,
+            short_name=name,
+            download_cmd="""
+            curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${model_name}.zip
+            unzip -o ${model_name}.zip
+            rm ${model_name}.zip
+            """,
+            config_cmd="""
+            sed -i.bak "s/vosk-model-small-en-us-0.15-onnx-int8/$model_name/g" sherpa-onnx/kotlin-api/OnlineRecognizer.kt
+            """,
+            cmd="rm -rf $model_name/test_wavs",
+        )
+        for name, lang, language, size in VOSK_MODELS
+        if size < 100_000_000
+    ]
+    return vosk + models
 
 
 def main():
