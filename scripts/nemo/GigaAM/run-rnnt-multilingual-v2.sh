@@ -29,7 +29,8 @@ fi
 python3 -m pip install --no-cache-dir \
   "gigaam @ git+https://github.com/salute-developers/GigaAM.git@$gigaam_revision" \
   numpy==2.5.1 onnx==1.19.1 onnxruntime==1.23.2 sentencepiece==0.2.2 \
-  omegaconf==2.3.1 safetensors==0.8.0 soundfile==0.14.0 kaldi-native-fbank==1.23.3
+  omegaconf==2.3.1 safetensors==0.8.0 soundfile==0.14.0 kaldi-native-fbank==1.23.3 \
+  librosa==0.11.0
 
 mkdir -p source
 base="https://huggingface.co/ai-sage/GigaAM-Multilingual-v2/resolve/$model_revision"
@@ -52,23 +53,18 @@ cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  source/LICENSE
 d8aaaa18a5098d7c6de0595ae7ac1e64cacd0d4022af3595213bdaf23be77e69  example.wav
 SUMS
 
-export_options=(--language ru)
+export_args=(--model-dir source --output-dir model)
 precisions=(fp32)
 if [[ ${2:-} != --smoke ]]; then
-  export_options=(--int8)
+  export_args+=(--int8)
   precisions+=(int8)
-  languages=$(python3 -c 'import json; print(*json.load(open("source/config.json"))["cfg"]["language_conditioning"]["languages"], sep="\n")')
-  while IFS= read -r language; do
-    export_options+=(--language "$language")
-  done <<< "$languages"
 fi
 
-python3 "$script_dir/export-onnx-rnnt-multilingual-v2.py" \
-  --model-dir source --output-dir model "${export_options[@]}"
+python3 "$script_dir/export-onnx-rnnt-multilingual-v2.py" "${export_args[@]}"
 
 for precision in "${precisions[@]}"; do
   d="model/$precision"
-  cp "$script_dir/README-multilingual-v2.md" "$d/README.md"
+  cp "$script_dir/multilingual-v2/README.md" "$d/README.md"
   cp "$script_dir/test-onnx-rnnt-multilingual-v2.py" "$d/"
 
   for language in auto ru; do
@@ -80,9 +76,13 @@ for precision in "${precisions[@]}"; do
 
   (
     cd "$d"
-    sha256sum ./*.onnx ./encoder.weights.data ./tokens.txt ./tokenizer.model ./mel.npz \
-      ./LICENSE ./LICENSE-APACHE-2.0 ./NOTICE ./README.md \
-      ./test-onnx-rnnt-multilingual-v2.py > SHA256SUMS
+    files=(./encoder.onnx ./decoder.onnx ./joiner.onnx ./tokens.txt ./tokenizer.model
+           ./mel.npz ./LICENSE ./LICENSE-APACHE-2.0 ./NOTICE ./README.md
+           ./test-onnx-rnnt-multilingual-v2.py)
+    if [[ "$precision" == fp32 ]]; then
+      files+=(./encoder.weights.data)
+    fi
+    sha256sum "${files[@]}" > SHA256SUMS
     sha256sum --check SHA256SUMS
   )
 done

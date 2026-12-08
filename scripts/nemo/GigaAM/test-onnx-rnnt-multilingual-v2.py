@@ -1,56 +1,41 @@
 #!/usr/bin/env python3
 """Run the exported GigaAM Multilingual-v2 E2E graphs directly with ONNX Runtime.
 
-Run on 16 kHz mono PCM16 WAVs with numpy, onnxruntime, sentencepiece,
-soundfile and kaldi-native-fbank:
-
   python test-onnx-rnnt-multilingual-v2.py --model-dir model/fp32 example.wav
   python test-onnx-rnnt-multilingual-v2.py --model-dir model/fp32 --language ba example.wav
 
-The frontend uses the original model's Hann window and HTK mel settings. This
-runs its greedy search with at most three tokens per encoder frame.
-Each WAV produces one JSON object with the text and token IDs. Stock Sherpa
-NeMo uses a different frontend and greedy limit, so its outputs can differ.
-
-A language hint selects the corresponding encoder exported with that default.
+Each file must be 20 ms to 30 s long and produces one JSON object with the text
+and token IDs. The same encoder accepts Auto and explicit language hints.
 """
 
 import argparse
 import json
-import re
 from pathlib import Path
 
 import kaldi_native_fbank as knf
+import librosa
 import numpy as np
 import onnxruntime as ort
 import sentencepiece as spm
 import soundfile as sf
 
+SAMPLE_RATE = 16000
+
 
 def read_audio(path):
     with sf.SoundFile(path) as wav:
-        if (
-            wav.format not in ("WAV", "WAVEX")
-            or wav.endian == "BIG"
-            or (wav.samplerate, wav.channels, wav.subtype) != (16000, 1, "PCM_16")
-        ):
-            raise ValueError(f"{path}: expected a 16 kHz mono PCM16 WAV")
-        # libsndfile can shorten the frame count to fit a truncated data chunk.
-        if re.search(r"^data : \d+ \(should be ", wav.extra_info, re.MULTILINE):
-            raise ValueError(f"{path}: truncated PCM data")
-        sample_count = wav.frames
-        if not 320 <= sample_count <= 30 * 16000:
+        sample_rate = wav.samplerate
+        if not 0.02 <= len(wav) / sample_rate <= 30:
             raise ValueError(f"{path}: expected a single clip from 20 ms to 30 s")
-        audio = wav.read(frames=sample_count, dtype="float32")
-    if len(audio) != sample_count:
-        raise ValueError(f"{path}: truncated PCM data")
+        audio = wav.read(dtype="float32", always_2d=True)[:, 0]
+    if sample_rate != SAMPLE_RATE:
+        audio = librosa.resample(audio, orig_sr=sample_rate, target_sr=SAMPLE_RATE)
     return audio
 
 
-def read_features(path):
-    audio = read_audio(path)
+def create_fbank():
     opts = knf.FbankOptions()
-    opts.frame_opts.samp_freq = 16000
+    opts.frame_opts.samp_freq = SAMPLE_RATE
     opts.frame_opts.frame_length_ms = 20
     opts.frame_opts.frame_shift_ms = 10
     opts.frame_opts.dither = 0
@@ -68,32 +53,46 @@ def read_features(path):
     opts.mel_opts.norm = ""
     opts.use_log_floor = True
     opts.eps = 1e-9
+    return knf.OnlineFbank(opts)
 
-    fbank = knf.OnlineFbank(opts)
-    fbank.accept_waveform(16000, audio)
+
+def compute_features(audio, fbank):
+    fbank.accept_waveform(SAMPLE_RATE, audio)
     fbank.input_finished()
     return np.stack([fbank.get_frame(i) for i in range(fbank.num_frames_ready)])
 
 
 class OnnxModel:
-    def __init__(self, encoder_path, model_dir, num_threads):
-        options = ort.SessionOptions()
-        options.inter_op_num_threads = 1
-        options.intra_op_num_threads = num_threads
+    def __init__(self, model_dir, num_threads):
+        session_opts = ort.SessionOptions()
+        session_opts.inter_op_num_threads = 1
+        session_opts.intra_op_num_threads = num_threads
         self.encoder = ort.InferenceSession(
-            str(encoder_path), options, providers=["CPUExecutionProvider"]
+            str(model_dir / "encoder.onnx"),
+            sess_options=session_opts,
+            providers=["CPUExecutionProvider"],
         )
         self.decoder = ort.InferenceSession(
-            str(model_dir / "decoder.onnx"), options, providers=["CPUExecutionProvider"]
+            str(model_dir / "decoder.onnx"),
+            sess_options=session_opts,
+            providers=["CPUExecutionProvider"],
         )
         self.joiner = ort.InferenceSession(
-            str(model_dir / "joiner.onnx"), options, providers=["CPUExecutionProvider"]
+            str(model_dir / "joiner.onnx"),
+            sess_options=session_opts,
+            providers=["CPUExecutionProvider"],
         )
         meta = self.encoder.get_modelmeta().custom_metadata_map
+        self.language_slots = json.loads(meta["language_slots"])
+        self.language_shape = next(
+            item.shape
+            for item in self.encoder.get_overridable_initializers()
+            if item.name == "language_vector"
+        )
         self.blank = int(meta["vocab_size"])
         self.state_shape = (int(meta["pred_rnn_layers"]), 1, int(meta["pred_hidden"]))
         self.tokenizer = spm.SentencePieceProcessor(
-            model_proto=(model_dir / "tokenizer.model").read_bytes()
+            model_file=str(model_dir / "tokenizer.model")
         )
         if self.tokenizer.get_piece_size() != self.blank:
             raise ValueError("The tokenizer vocabulary does not match the encoder")
@@ -112,12 +111,13 @@ class OnnxModel:
         )
         return pred, hidden, cell
 
-    def decode(self, features):
+    def decode(self, features, language_vector):
         encoded, lengths = self.encoder.run(
             None,
             {
                 "audio_signal": np.ascontiguousarray(features.T[None]),
                 "length": np.array([len(features)], dtype=np.int64),
+                "language_vector": language_vector,
             },
         )
         pred, hidden, cell = self.predict(
@@ -145,21 +145,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=Path("."))
     parser.add_argument(
-        "--language", default="auto", help="Exported hint (default: auto)"
+        "--language", default="auto", help="Language hint (default: auto)"
     )
     parser.add_argument("--num-threads", type=int, default=1)
     parser.add_argument("wav", type=Path, nargs="+")
     args = parser.parse_args()
-    name = (
-        "encoder.onnx" if args.language == "auto" else f"encoder.{args.language}.onnx"
-    )
-    encoder = args.model_dir / name
-    if not encoder.is_file():
-        parser.error(f"encoder for {args.language!r} is missing: {encoder}")
-    model = OnnxModel(encoder, args.model_dir, args.num_threads)
+    model = OnnxModel(args.model_dir, args.num_threads)
+    if args.language not in model.language_slots:
+        parser.error(f"unknown language: {args.language!r}")
+    language_vector = np.zeros(model.language_shape, dtype=np.float32)
+    language_vector[0, model.language_slots[args.language]] = 1
     for path in args.wav:
-        features = read_features(path)
-        print(json.dumps(model.decode(features), ensure_ascii=False))
+        audio = read_audio(path)
+        features = compute_features(audio, create_fbank())
+        print(json.dumps(model.decode(features, language_vector), ensure_ascii=False))
 
 
 if __name__ == "__main__":

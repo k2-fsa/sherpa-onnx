@@ -66,7 +66,7 @@ def load_model(source, config):
     return model.float().eval()
 
 
-def export_graphs(model, directory, language_slots):
+def export_graphs(model, directory, language_vector):
     decoder = model.heads["e2e"].decoder
     joiner = model.heads["e2e"].joint
     tokenizer = model.decodings["e2e"].tokenizer.model
@@ -94,7 +94,7 @@ def export_graphs(model, directory, language_slots):
             inputs=(
                 torch.randn(2, model.encoder.feat_in, 96),
                 torch.tensor([96, 71], dtype=torch.int64),
-                torch.zeros(1, language_slots),
+                language_vector,
             ),
             input_names=["audio_signal", "length", LANGUAGE_INPUT],
             output_names=["encoded", "encoded_len"],
@@ -138,52 +138,36 @@ def export_graphs(model, directory, language_slots):
         "model_author": "https://github.com/salute-developers/GigaAM",
         "license": "https://huggingface.co/ai-sage/GigaAM-Multilingual-v2/blob/c21483b5e185ff32f6fb2e2c801f92f4e7fbfee8/LICENSE",
         "language": "Multilingual",
+        "language_slots": json.dumps(model.language_embedding.slots, sort_keys=True),
         "comment": "GigaAM Multilingual-v2 E2E",
         "is_giga_am": "1",
         "feat_dim": str(model.encoder.feat_in),
     }
 
 
-def language_initializer(index, slots):
-    vector = [0.0] * slots
-    vector[index] = 1.0
-    return onnx.helper.make_tensor(LANGUAGE_INPUT, onnx.TensorProto.FLOAT, [1, slots], vector)
-
-
-def write_package(source, encoder, output, metadata, hints, slots):
+def write_package(source, encoder, output, metadata, language_vector, *, external_weights=False):
     output.mkdir()
     for name in ("decoder.onnx", "joiner.onnx", "tokens.txt", "mel.npz", "tokenizer.model"):
         shutil.copyfile(source / name, output / name)
 
     graph = onnx.load(encoder)
-    onnx.helper.set_model_props(graph, {**metadata, "language_hint": "auto"})
+    onnx.helper.set_model_props(graph, metadata)
     # ORT excludes overridable initializers from its regular input list. Stock
     # Sherpa supplies only audio_signal and length and uses this inline default.
-    graph.graph.initializer.append(language_initializer(0, slots))
-    auto = output / "encoder.onnx"
+    graph.graph.initializer.append(
+        onnx.numpy_helper.from_array(language_vector.numpy(), LANGUAGE_INPUT)
+    )
+    encoder_path = output / "encoder.onnx"
     onnx.save_model(
         graph,
-        auto,
-        save_as_external_data=True,
+        encoder_path,
+        save_as_external_data=external_weights,
         all_tensors_to_one_file=True,
         location=ENCODER_DATA,
         size_threshold=1024,
     )
     del graph
-    onnx.checker.check_model(str(auto))
-
-    # Reload only the graph so writing additional defaults keeps all encoder
-    # weights shared and referenced by a path relative to the encoder files.
-    graph = onnx.load(auto, load_external_data=False)
-    default = next(
-        tensor for tensor in graph.graph.initializer if tensor.name == LANGUAGE_INPUT
-    )
-    for language, index in hints.items():
-        default.CopyFrom(language_initializer(index, slots))
-        onnx.helper.set_model_props(graph, {**metadata, "language_hint": language})
-        path = output / f"encoder.{language}.onnx"
-        onnx.save_model(graph, path)
-        onnx.checker.check_model(str(path))
+    onnx.checker.check_model(str(encoder_path))
 
 
 def main():
@@ -192,13 +176,6 @@ def main():
     parser.add_argument(
         "--output-dir", required=True, type=Path, help="New directory for FP32 and INT8 packages"
     )
-    parser.add_argument(
-        "--language",
-        action="append",
-        default=[],
-        metavar="CODE",
-        help="Add an encoder variant with this default hint; repeat for more languages",
-    )
     parser.add_argument("--int8", action="store_true", help="Also export an INT8 encoder")
     args = parser.parse_args()
     source = args.model_dir.resolve()
@@ -206,15 +183,6 @@ def main():
     if output.exists():
         parser.error("--output-dir must be a new directory")
     config = json.loads((source / "config.json").read_text(encoding="utf-8"))["cfg"]
-    conditioning = config["language_conditioning"]
-    languages = {code: index for index, code in enumerate(conditioning["languages"], 1)}
-    hints = {}
-    for language in args.language:
-        if language == "auto":
-            continue
-        if language not in languages:
-            parser.error(f"unknown language {language!r}; choose from auto, {', '.join(languages)}")
-        hints[language] = languages[language]
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
@@ -222,11 +190,15 @@ def main():
         package = temp / "package"
         package.mkdir()
         model = load_model(source, config)
-        slots = conditioning["num_slots"]
+        language_vector = model.language_embedding.encode_tags("auto")
         shutil.copyfile(source / "e2e_tokenizer.model", temp / "tokenizer.model")
-        metadata = export_graphs(model, temp, slots)
+        metadata = export_graphs(model, temp, language_vector)
         del model
-        write_package(temp, temp / "encoder.onnx", package / "fp32", metadata, hints, slots)
+        # The FP32 encoder weights exceed the 2 GiB protobuf limit.
+        write_package(
+            temp, temp / "encoder.onnx", package / "fp32", metadata,
+            language_vector, external_weights=True,
+        )
 
         if args.int8:
             from onnxruntime.quantization import QuantType, quantize_dynamic
@@ -240,7 +212,7 @@ def main():
                 weight_type=QuantType.QInt8,
                 use_external_data_format=True,
             )
-            write_package(temp, quantized, package / "int8", metadata, hints, slots)
+            write_package(temp, quantized, package / "int8", metadata, language_vector)
 
         for directory in (package, *package.iterdir()):
             shutil.copyfile(source / "LICENSE", directory / "LICENSE")

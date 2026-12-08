@@ -4,15 +4,32 @@ on:
   push:
     branches:
       - export-giga-am-v3
+  pull_request:
+    paths:
+      - .github/workflows/export-nemo-giga-am-to-onnx.yaml
+      - scripts/nemo/GigaAM/*-multilingual-v2.*
+      - scripts/nemo/GigaAM/multilingual-v2/README.md
   workflow_dispatch:
+    inputs:
+      model:
+        description: GigaAM model to export
+        type: choice
+        options:
+          - legacy
+          - multilingual-v2
+        default: legacy
+      publish:
+        description: Publish Multilingual-v2 to the GitHub asr-models release and Hugging Face
+        type: boolean
+        default: false
 
 concurrency:
-  group: export-nemo-giga-am-to-onnx-${{ github.ref }}
+  group: export-nemo-giga-am-to-onnx-${{ github.ref }}${{ inputs.model == 'multilingual-v2' && '-multilingual-v2' || '' }}
   cancel-in-progress: true
 
 jobs:
   export-nemo-am-giga-to-onnx:
-    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    if: github.event_name != 'pull_request' && inputs.model != 'multilingual-v2' && (github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj')
     name: export nemo GigaAM models to ONNX
     runs-on: ${{ matrix.os }}
     strategy:
@@ -461,3 +478,70 @@ jobs:
               git push https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$d main
               cd ..
             done
+
+  export-giga-am-multilingual-v2:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.model == 'multilingual-v2')
+    name: export GigaAM Multilingual-v2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      MODEL_NAME: sherpa-onnx-nemo-transducer-punct-giga-am-multilingual-v2-2026-12-04
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.16"
+
+      - name: Export and test
+        shell: bash
+        working-directory: scripts/nemo/GigaAM
+        run: ./run-rnnt-multilingual-v2.sh "$RUNNER_TEMP/gigaam"
+
+      - name: Package release assets
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        working-directory: scripts/nemo/GigaAM
+        run: |
+          work="$RUNNER_TEMP/gigaam"
+          rm "$work/source/model.safetensors"
+          ./package-rnnt-multilingual-v2.sh "$work/model" "$RUNNER_TEMP/assets" "$MODEL_NAME"
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        with:
+          name: ${{ env.MODEL_NAME }}
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish to Hugging Face
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.repository == 'k2-fsa/sherpa-onnx' && github.ref == 'refs/heads/master'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        shell: bash
+        run: |
+          : "${HF_TOKEN:?HF_TOKEN is required to publish}"
+          python3 -m pip install --no-cache-dir huggingface_hub==0.36.0
+          model="$RUNNER_TEMP/gigaam/model"
+          cp "$model/int8/README.md" "$model/"
+          hf upload "csukuangfj/$MODEL_NAME" "$model" . --repo-type model \
+            --commit-message "Publish GigaAM Multilingual-v2 offline ONNX model"
+
+      - name: Upload to the GitHub asr-models release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.repository == 'k2-fsa/sherpa-onnx' && github.ref == 'refs/heads/master'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ${{ runner.temp }}/assets/*
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
