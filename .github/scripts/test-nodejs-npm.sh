@@ -152,6 +152,15 @@ rm -rf vits-piper-en_US-amy-low*
 
 echo "---"
 
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+download https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+node ./test-offline-tts-vits-vi-lexicon.js
+rm -rf vits-piper-vi_VN-vais1000-medium* vietnamese-tn*
+rm -f lexicon-vi.txt
+
+echo "---"
+
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-glados-low.tar.bz2
 node ./test-offline-tts-vits-de-phonemize.js
 rm -rf vits-piper-de_DE-glados-low*
