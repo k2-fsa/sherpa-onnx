@@ -97,12 +97,27 @@ class OnlineRecognizer(object):
     """
 
     @classmethod
-    def from_kaldi(cls, model_dir: str, num_threads: int = 1, debug: bool = False):
-        """Create a streaming recognizer for an exported Vosk ONNX model.
+    def from_kaldi(
+        cls,
+        model_dir: str,
+        num_threads: int = 1,
+        debug: bool = False,
+        provider: str = "cpu",
+        rule_fsts: str = "",
+        rule_fars: str = "",
+        hr_dict_dir: str = "",
+        hr_rule_fsts: str = "",
+        hr_lexicon: str = "",
+        enable_endpoint_detection: bool = False,
+        rule1_min_trailing_silence: float = 2.4,
+        rule2_min_trailing_silence: float = 1.2,
+        rule3_min_utterance_length: float = 20.0,
+    ):
+        """Create a streaming recognizer for an exported Kaldi nnet3 model.
 
-        ``model_dir`` contains am/, graph/, conf/, and ivector/. The model
-        supplies feature settings and vocabulary; tokens.txt is not needed.
-        Endpoint detection is disabled so file decoding retains the full text.
+        The model directory is self-contained: the acoustic model, the
+        features, the decoder options and the word symbols are all read
+        from it (``am/``, ``conf/``, ``ivector/``, ``graph/``).
 
         Args:
           model_dir:
@@ -111,22 +126,61 @@ class OnlineRecognizer(object):
             Number of threads for neural network computation.
           debug:
             True to show debug messages.
+          provider:
+            ONNX Runtime execution provider, e.g., cpu, cuda, or coreml.
+          rule_fsts:
+            If not empty, it specifies FSTs for inverse text normalization.
+            If there are multiple FSTs, they are separated by a comma.
+          rule_fars:
+            If not empty, it specifies FST archives for inverse text normalization.
+            If there are multiple archives, they are separated by a comma.
+          hr_dict_dir:
+            Path to the dict directory for the homophone replacer.
+          hr_rule_fsts:
+            Path to the rule FSTs for the homophone replacer.
+          hr_lexicon:
+            Path to the lexicon for the homophone replacer.
+          enable_endpoint_detection:
+            True to enable endpoint detection. Defaults to False.
+          rule1_min_trailing_silence:
+            Trailing silence in seconds to detect an endpoint even if no speech
+            has been decoded.
+          rule2_min_trailing_silence:
+            Trailing silence in seconds to detect an endpoint after speech
+            has been decoded.
+          rule3_min_utterance_length:
+            Utterance length in seconds to detect an endpoint regardless of
+            trailing silence.
         """
+        self = cls.__new__(cls)
         model_config = OnlineModelConfig(
             kaldi=KaldiModelConfig(model_dir=model_dir),
             tokens="",
             num_threads=num_threads,
             debug=debug,
+            provider_config=ProviderConfig(provider=provider),
         )
-        config = OnlineRecognizerConfig(
+        endpoint_config = EndpointConfig(
+            rule1_min_trailing_silence=rule1_min_trailing_silence,
+            rule2_min_trailing_silence=rule2_min_trailing_silence,
+            rule3_min_utterance_length=rule3_min_utterance_length,
+        )
+        recognizer_config = OnlineRecognizerConfig(
             feat_config=FeatureExtractorConfig(),
             model_config=model_config,
-            enable_endpoint=False,
+            endpoint_config=endpoint_config,
+            enable_endpoint=enable_endpoint_detection,
             decoding_method="greedy_search",
+            rule_fsts=rule_fsts,
+            rule_fars=rule_fars,
+            hr=HomophoneReplacerConfig(
+                dict_dir=hr_dict_dir,
+                lexicon=hr_lexicon,
+                rule_fsts=hr_rule_fsts,
+            ),
         )
-        self = cls.__new__(cls)
-        self.recognizer = _Recognizer(config)
-        self.config = config
+        self.recognizer = _Recognizer(recognizer_config)
+        self.config = recognizer_config
         return self
 
     @classmethod
