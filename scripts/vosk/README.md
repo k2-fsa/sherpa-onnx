@@ -729,28 +729,13 @@ SHERPA_ONNX_TEST_KALDI_MODEL_DIR=/path/to/model-onnx \
   ./build/bin/kaldi-stream-state-test
 ```
 
-With Python bindings enabled, run the Python tests as well:
-
-```bash
-PYTHONPATH=build/lib \
-SHERPA_ONNX_TEST_KALDI_MODEL_DIR=/path/to/model-onnx \
-SHERPA_ONNX_TEST_KALDI_WAV=/path/to/speech.wav \
-  python3 sherpa-onnx/python/tests/test_online_kaldi.py -v
-```
-
-These cover reset and feature offsets, finalization, chunk options,
-whole-file versus incremental input, concurrent streams, and Python
-constructor compatibility. The Python tests also use `onnx`, when
-installed, to construct model variants that require recurrent state
-and return an invalid output shape. Use a non-recurrent source model
-with silence phones configured, such as `vosk-model-small-en-us-0.15`.
-Model-dependent tests skip when the corresponding environment variables
-are absent; constructor and chunk arithmetic tests run without models.
+The C++ test covers chunk sizing, ready-row calculation, feature offsets,
+reset, finalization, and invalid chunk options. Model-dependent tests skip
+when `SHERPA_ONNX_TEST_KALDI_MODEL_DIR` is not set.
 
 For a real recurrent model, use `vosk-model-en-us-0.42-gigaspeech-onnx-int8`
-and its `test_wavs/en.wav` with the commands above. The lifecycle and
-input-schedule tests run against its LSTM state; the synthetic model
-variant test skips because it requires a non-recurrent source model.
+and its `test_wavs/en.wav` with the C++ test command above to exercise
+the LSTM state path.
 
 The shared CI script `.github/scripts/test-kaldi-online.sh` also checks
 this model's transcript. It downloads the int8 ZIP from

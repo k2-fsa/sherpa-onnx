@@ -77,6 +77,9 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
 
   OnlineRecognizerResult GetResult(OnlineStream *s) const override {
     OnlineRecognizerResult r;
+    r.segment = s->GetCurrentSegment();
+    r.start_time = s->GetNumFramesSinceStart() *
+                   model_->Meta().feat.frame_shift_ms / 1000.0f;
     r.text = GetText(s->GetKaldiStreamState().get());
     r.text = ApplyInverseTextNormalization(std::move(r.text));
     r.text = ApplyHomophoneReplacer(std::move(r.text));
@@ -97,6 +100,9 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
   }
 
   void Reset(OnlineStream *s) const override {
+    if (!GetText(s->GetKaldiStreamState().get()).empty()) {
+      s->GetCurrentSegment() += 1;
+    }
     *s->GetKaldiStreamState() = KaldiStreamState();
     s->Reset();
   }
@@ -175,13 +181,16 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
         DecodableRowsReady(n_ready, flushed, state->chunk_size,
                            state->right_context, state->factor);
 
-    while (state->num_rows_decoded < target_rows) {
+    // Process one chunk per call so callers can check endpointing between
+    // chunks even when the stream already has a large amount of audio queued.
+    if (state->num_rows_decoded < target_rows) {
       ComputeChunk(state, s, n_ready, target_rows, flushed);
     }
     s->GetNumProcessedFrames() =
         std::min(state->num_rows_decoded * state->factor, n_ready);
 
-    if (flushed && !state->finalized) {
+    if (flushed && state->num_rows_decoded >= target_rows &&
+        !state->finalized) {
       state->decodable->InputIsFinished();
       decoder_.WithGraphLock([&] { state->decoder->FinalizeDecoding(); });
       state->finalized = true;
