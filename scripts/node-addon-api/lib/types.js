@@ -306,6 +306,14 @@
  */
 
 /**
+ * Exported Kaldi nnet3 (Vosk ONNX) model config, shared by online/offline ASR.
+ * Features, decoder options, and vocabulary are loaded from this directory;
+ * no tokens file or feature dimensions are needed.
+ * @typedef {Object} KaldiModelConfig
+ * @property {string} [modelDir] Directory containing am/, conf/, ivector/, graph/.
+ */
+
+/**
  * Offline model config.
  * @typedef {Object} OfflineModelConfig
  * @property {OfflineTransducerModelConfig} [transducer]
@@ -324,6 +332,7 @@
  * @property {OfflineSenseVoiceModelConfig} [senseVoice]
  * @property {OfflineCohereTranscribeModelConfig} [cohereTranscribe]
  * @property {OfflineW2vBertCtcModelConfig} [w2vBertCtc]
+ * @property {KaldiModelConfig} [kaldi]
  * @property {string} [tokens]
  * @property {number} [numThreads]
  * @property {boolean|number} [debug]
@@ -371,6 +380,7 @@
  * @property {Zipformer2CtcModelConfig} [zipformer2Ctc]
  * @property {NemoCtcModelConfig} [nemoCtc]
  * @property {ToneCtcModelConfig} [toneCtc]
+ * @property {KaldiModelConfig} [kaldi]
  * @property {string} [tokens]
  * @property {number} [numThreads]
  * @property {boolean|number} [debug]

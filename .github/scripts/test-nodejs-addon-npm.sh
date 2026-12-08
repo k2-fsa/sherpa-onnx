@@ -14,6 +14,13 @@ node_version=$(node -p "process.versions.node.split('.')[0]")
 echo "----------Version----------"
 node ./test_version.js
 
+echo "----------Vosk ONNX ASR (offline and streaming)----------"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test_asr_non_streaming_vosk.js
+node ./test_asr_non_streaming_vosk_async.js
+node ./test_asr_streaming_vosk.js
+rm -rf vosk-model-small-en-us-0.15-onnx-int8
+
 echo "----------Forced alignment (english-mfa-v3.1.0)----------"
 
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2

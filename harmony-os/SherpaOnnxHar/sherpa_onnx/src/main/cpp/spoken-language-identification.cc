@@ -66,7 +66,8 @@ CreateSpokenLanguageIdentificationWrapper(const Napi::CallbackInfo &info) {
   SHERPA_ONNX_DELETE_C_STR(c.provider);
 
   if (!slid) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create spoken language identification."))
         .ThrowAsJavaScriptException();
 
     return {};
