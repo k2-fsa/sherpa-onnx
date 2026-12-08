@@ -465,7 +465,7 @@ function initSherpaOnnxOnlineCtcFstDecoderConfig(config, Module) {
 
   const graphLen = Module.lengthBytesUTF8(config.graph || '') + 1;
   const buffer = Module._malloc(graphLen);
-  Module.stringToUTF8(config.graph, buffer, graphLen);
+  Module.stringToUTF8(config.graph || '', buffer, graphLen);
 
   Module.setValue(ptr, buffer, 'i8*');
   Module.setValue(ptr + 4, config.maxActive || 3000, 'i32');
@@ -1632,7 +1632,7 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const buffer = Module._malloc(bufferLen);
 
   offset = 0;
-  Module.stringToUTF8(config.tokens, buffer, tokensLen);
+  Module.stringToUTF8(config.tokens || '', buffer, tokensLen);
   offset += tokensLen;
 
   Module.stringToUTF8(config.provider || 'cpu', buffer + offset, providerLen);

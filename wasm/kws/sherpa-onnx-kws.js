@@ -89,7 +89,7 @@ function initModelConfig(config, Module) {
   let offset = 0;
   Module._CopyHeap(transducer.ptr, transducer.len, ptr + offset);
 
-  const tokensLen = Module.lengthBytesUTF8(config.tokens) + 1;
+  const tokensLen = Module.lengthBytesUTF8(config.tokens || '') + 1;
   const providerLen = Module.lengthBytesUTF8(config.provider || 'cpu') + 1;
   const modelTypeLen = Module.lengthBytesUTF8(config.modelType || '') + 1;
   const modelingUnitLen = Module.lengthBytesUTF8(config.modelingUnit || '') + 1;
@@ -100,7 +100,7 @@ function initModelConfig(config, Module) {
   const buffer = Module._malloc(bufferLen);
 
   offset = 0;
-  Module.stringToUTF8(config.tokens, buffer, tokensLen);
+  Module.stringToUTF8(config.tokens || '', buffer, tokensLen);
   offset += tokensLen;
 
   Module.stringToUTF8(config.provider || 'cpu', buffer + offset, providerLen);
@@ -212,11 +212,11 @@ function initKwsConfig(config, Module) {
   Module.setValue(ptr + offset, config.keywordsThreshold || 0.25, 'float');
   offset += 4;
 
-  let keywordsLen = Module.lengthBytesUTF8(config.keywords) + 1;
+  let keywordsLen = Module.lengthBytesUTF8(config.keywords || '') + 1;
   let keywordsBufLen = Module.lengthBytesUTF8(config.keywordsBuf) + 1;
 
   let keywordsBuffer = Module._malloc(keywordsLen + keywordsBufLen);
-  Module.stringToUTF8(config.keywords, keywordsBuffer, keywordsLen);
+  Module.stringToUTF8(config.keywords || '', keywordsBuffer, keywordsLen);
   Module.stringToUTF8(
       config.keywordsBuf, keywordsBuffer + keywordsLen, keywordsBufLen);
 
