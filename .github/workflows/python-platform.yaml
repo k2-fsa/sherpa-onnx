@@ -1,41 +1,20 @@
-name: run-python-test
+name: run-python-test-platform
 
 on:
-  push:
-    branches:
-      - master
-      - python
-      - wheel-win-arm64
-    paths:
-      - '.github/workflows/run-python-test.yaml'
-      - '.github/scripts/test-python*.sh'
-      - '.github/scripts/test-speaker-recognition-python.sh'
-      - '.github/scripts/common.sh'
-      - 'cmake/**'
-      - 'setup.py'
-      - 'sherpa-onnx/csrc/*.h'
-      - 'sherpa-onnx/csrc/*.cc'
-      - 'sherpa-onnx/python/**'
-      - 'python-api-examples/**'
-  pull_request:
-    branches:
-      - master
-    paths:
-      - '.github/workflows/run-python-test.yaml'
-      - '.github/scripts/test-python*.sh'
-      - '.github/scripts/test-speaker-recognition-python.sh'
-      - '.github/scripts/common.sh'
-      - 'cmake/**'
-      - 'setup.py'
-      - 'sherpa-onnx/csrc/*.h'
-      - 'sherpa-onnx/csrc/*.cc'
-      - 'sherpa-onnx/python/**'
-      - 'python-api-examples/**'
-  workflow_dispatch:
-
-concurrency:
-  group: run-python-test-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
+    inputs:
+      os:
+        description: Runner label for both the build and test jobs
+        required: true
+        type: string
+      python-version:
+        description: Python version for both building and installing the wheel
+        required: true
+        type: string
+      arch:
+        description: Python and MSVC architecture
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -48,51 +27,10 @@ env:
   GIT_CONFIG_KEY_0: core.autocrlf
   GIT_CONFIG_VALUE_0: "false"
 
-# Each platform tests a single Python version, spread over the supported range
-# so both ends stay covered. The version is verified to exist on the matching
-# arch in actions/python-versions.
-#
-# The build matrix and the test matrix must agree on the version, since the
-# wheel produced by `build` is tagged for the interpreter it was built with.
-
 jobs:
   build:
-    name: build ${{ matrix.os }} ${{ matrix.python-version }} ${{ matrix.arch }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Linux x64
-          - os: ubuntu-latest
-            python-version: "3.12"
-            arch: x64
-
-          # Linux arm64
-          - os: ubuntu-24.04-arm
-            python-version: "3.9"
-            arch: arm64
-
-          # macOS x64
-          - os: macos-15-intel
-            python-version: "3.10"
-            arch: x64
-
-          # macOS arm64
-          - os: macos-latest
-            python-version: "3.11"
-            arch: arm64
-
-          # Windows x64
-          - os: windows-2022
-            python-version: "3.14"
-            arch: x64
-
-          # Windows arm64
-          - os: windows-11-arm
-            python-version: "3.15"
-            arch: arm64
-
+    name: build ${{ inputs.os }} ${{ inputs.python-version }} ${{ inputs.arch }}
+    runs-on: ${{ inputs.os }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -118,7 +56,7 @@ jobs:
         if: runner.os != 'Windows'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: ${{ matrix.os }}-python-${{ matrix.python-version }}
+          key: ${{ inputs.os }}-python-${{ inputs.python-version }}
 
       # ilammy/msvc-dev-cmd is used at its latest release (v1.13.0)
       # below; that release still targets Node.js 20, so the runner's
@@ -128,7 +66,7 @@ jobs:
         # sccache is disabled on windows-11-arm: sccache-action extracts its
         # archive with pwsh, which crashes intermittently on this runner
         # ("Internal CLR error. 0x80131506") and fails the job before the build.
-        if: runner.os == 'Windows' && matrix.os != 'windows-11-arm'
+        if: runner.os == 'Windows' && inputs.os != 'windows-11-arm'
         uses: mozilla-actions/sccache-action@v0.0.11
 
       - name: Set up MSVC
@@ -139,13 +77,13 @@ jobs:
           # windows-11-arm makes setuptools' get_platform() report win-amd64
           # (it prefers VSCMD_ARG_TGT_ARCH over the real host), so the wheel
           # gets tagged win_amd64 and pip rejects it on the arm64 runner.
-          arch: ${{ matrix.arch }}
+          arch: ${{ inputs.arch }}
 
       - name: Setup Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
-          architecture: ${{ matrix.arch }}
+          python-version: ${{ inputs.python-version }}
+          architecture: ${{ inputs.arch }}
 
       - name: Install build dependencies
         shell: bash
@@ -255,25 +193,25 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: wheel-${{ matrix.os }}
+          name: wheel-${{ inputs.os }}
           path: ./wheel
 
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
-          name: ${{ matrix.os }}-${{ matrix.python-version }}-whl
+          name: ${{ inputs.os }}-${{ inputs.python-version }}-whl
           path: ./dist
 
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
-          name: ${{ matrix.os }}-${{ matrix.python-version }}-whl-patched
+          name: ${{ inputs.os }}-${{ inputs.python-version }}-whl-patched
           path: ./dist2
 
   test:
-    name: test ${{ matrix.os }} ${{ matrix.python-version }} ${{ matrix.group }}
+    name: test ${{ inputs.os }} ${{ inputs.python-version }} ${{ matrix.group }}
     needs: build
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -283,33 +221,6 @@ jobs:
           - asr-streaming
           - tts
           - fa
-        os:
-          - ubuntu-latest
-          - ubuntu-24.04-arm
-          - macos-15-intel
-          - macos-latest
-          - windows-2022
-          - windows-11-arm
-        include:
-          # Keep these in sync with the build matrix above.
-          - os: ubuntu-latest
-            python-version: "3.12"
-            arch: x64
-          - os: ubuntu-24.04-arm
-            python-version: "3.9"
-            arch: arm64
-          - os: macos-15-intel
-            python-version: "3.10"
-            arch: x64
-          - os: macos-latest
-            python-version: "3.11"
-            arch: arm64
-          - os: windows-2022
-            python-version: "3.14"
-            arch: x64
-          - os: windows-11-arm
-            python-version: "3.15"
-            arch: arm64
 
     steps:
       - uses: actions/checkout@v7
@@ -317,8 +228,8 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
-          architecture: ${{ matrix.arch }}
+          python-version: ${{ inputs.python-version }}
+          architecture: ${{ inputs.arch }}
 
       - name: Install test dependencies
         shell: bash
@@ -345,7 +256,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: wheel-${{ matrix.os }}
+          name: wheel-${{ inputs.os }}
           path: ./wheel
 
       - name: Install sherpa-onnx
@@ -366,7 +277,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          export OS=${{ matrix.os }}
+          export OS=${{ inputs.os }}
 
           p=$(python3 -c 'import site; print(site.getsitepackages()[0])')
           echo "p: $p"
@@ -383,7 +294,7 @@ jobs:
         if: runner.os != 'Linux'
         shell: bash
         run: |
-          export OS=${{ matrix.os }}
+          export OS=${{ inputs.os }}
           .github/scripts/test-python-${{ matrix.group }}.sh
 
       - name: Show fa result english-mfa-v3.1.0
@@ -399,19 +310,19 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: matrix.group == 'fa'
         with:
-          name: fa-textgrids-${{ matrix.os }}-${{ matrix.python-version }}
+          name: fa-textgrids-${{ inputs.os }}-${{ inputs.python-version }}
           path: ./*.TextGrid
 
       - uses: actions/upload-artifact@v7
         if: matrix.group == 'fa'
         with:
-          name: fa-word-clips-english-mfa-v3.1.0-${{ matrix.os }}-${{ matrix.python-version }}
+          name: fa-word-clips-english-mfa-v3.1.0-${{ inputs.os }}-${{ inputs.python-version }}
           path: ./word-clips-en
 
       - uses: actions/upload-artifact@v7
         if: matrix.group == 'fa'
         with:
-          name: fa-word-clips-zh-aishell3-pinyin-${{ matrix.os }}-${{ matrix.python-version }}
+          name: fa-word-clips-zh-aishell3-pinyin-${{ inputs.os }}-${{ inputs.python-version }}
           path: ./word-clips-zh
 
       - name: Clean up fa files
@@ -425,13 +336,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: matrix.group == 'misc'
         with:
-          name: source-separation-${{ matrix.os }}-${{ matrix.python-version }}
+          name: source-separation-${{ inputs.os }}-${{ inputs.python-version }}
           path: ./source-separation
 
       - uses: actions/upload-artifact@v7
         if: matrix.group == 'tts'
         with:
-          name: tts-generated-test-files-${{ matrix.os }}-${{ matrix.python-version }}
+          name: tts-generated-test-files-${{ inputs.os }}-${{ inputs.python-version }}
           path: tts
 
       # The VoxLock examples run first in test-python-misc.sh; use if: always() so
@@ -439,23 +350,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && matrix.group == 'misc'
         with:
-          name: offline-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.python-version }}
+          name: offline-speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.python-version }}
           path: offline-speech-enhancement-voxlock
 
       - uses: actions/upload-artifact@v7
         if: always() && matrix.group == 'misc'
         with:
-          name: offline-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.python-version }}
+          name: offline-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
           path: offline-speech-enhancement-voxlock-with-voice-sample
 
       - uses: actions/upload-artifact@v7
         if: always() && matrix.group == 'misc'
         with:
-          name: online-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.python-version }}
+          name: online-speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.python-version }}
           path: online-speech-enhancement-voxlock
 
       - uses: actions/upload-artifact@v7
         if: always() && matrix.group == 'misc'
         with:
-          name: online-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.python-version }}
+          name: online-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
           path: online-speech-enhancement-voxlock-with-voice-sample

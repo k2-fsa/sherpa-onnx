@@ -3,7 +3,7 @@
 # Test group: speech enhancement, source separation, speaker
 # recognition/diarization, text post-processing, audio tagging.
 #
-# One of several groups run in parallel by .github/workflows/run-python-test.yaml.
+# One of several groups run in parallel by .github/workflows/python.yaml.
 # Run .github/scripts/test-python.sh to run every group sequentially.
 
 set -e

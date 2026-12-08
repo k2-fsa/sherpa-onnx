@@ -1,0 +1,88 @@
+name: run-python-test
+
+on:
+  push:
+    branches:
+      - master
+      - python
+      - wheel-win-arm64
+    paths:
+      - '.github/workflows/python.yaml'
+      - '.github/workflows/python-platform.yaml'
+      - '.github/scripts/test-python*.sh'
+      - '.github/scripts/test-speaker-recognition-python.sh'
+      - '.github/scripts/common.sh'
+      - 'cmake/**'
+      - 'setup.py'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/python/**'
+      - 'python-api-examples/**'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/python.yaml'
+      - '.github/workflows/python-platform.yaml'
+      - '.github/scripts/test-python*.sh'
+      - '.github/scripts/test-speaker-recognition-python.sh'
+      - '.github/scripts/common.sh'
+      - 'cmake/**'
+      - 'setup.py'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/python/**'
+      - 'python-api-examples/**'
+  workflow_dispatch:
+
+concurrency:
+  group: run-python-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Each platform builds once, then starts its own test groups immediately.
+# A slow or failed build on another platform does not block these tests.
+jobs:
+  platform:
+    name: ${{ matrix.os }} Python ${{ matrix.python-version }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux x64
+          - os: ubuntu-latest
+            python-version: "3.12"
+            arch: x64
+
+          # Linux arm64
+          - os: ubuntu-24.04-arm
+            python-version: "3.9"
+            arch: arm64
+
+          # macOS x64
+          - os: macos-15-intel
+            python-version: "3.10"
+            arch: x64
+
+          # macOS arm64
+          - os: macos-latest
+            python-version: "3.11"
+            arch: arm64
+
+          # Windows x64
+          - os: windows-2022
+            python-version: "3.14"
+            arch: x64
+
+          # Windows arm64
+          - os: windows-11-arm
+            python-version: "3.15"
+            arch: arm64
+
+    uses: ./.github/workflows/python-platform.yaml
+    with:
+      os: ${{ matrix.os }}
+      python-version: ${{ matrix.python-version }}
+      arch: ${{ matrix.arch }}
