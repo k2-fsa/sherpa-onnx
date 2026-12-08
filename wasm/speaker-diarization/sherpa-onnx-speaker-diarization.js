@@ -217,6 +217,12 @@ class OfflineSpeakerDiarization {
 
     freeConfig(config, Module);
 
+    if (!handle) {
+      throw new Error(
+          'Failed to create OfflineSpeakerDiarization. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
+
     this.handle = handle;
     this.sampleRate =
         Module._SherpaOnnxOfflineSpeakerDiarizationGetSampleRate(this.handle);

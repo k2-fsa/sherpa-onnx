@@ -127,6 +127,21 @@ static SherpaOnnxOnlineParaformerModelConfig GetOnlineParaformerModelConfig(
   return c;
 }
 
+// Also used in ./non-streaming-asr.cc
+SherpaOnnxKaldiModelConfig GetKaldiModelConfig(Napi::Object obj) {
+  SherpaOnnxKaldiModelConfig c;
+  memset(&c, 0, sizeof(c));
+
+  if (!obj.Has("kaldi") || !obj.Get("kaldi").IsObject()) {
+    return c;
+  }
+
+  Napi::Object o = obj.Get("kaldi").As<Napi::Object>();
+  SHERPA_ONNX_ASSIGN_ATTR_STR(model_dir, modelDir);
+
+  return c;
+}
+
 SherpaOnnxOnlineModelConfig GetOnlineModelConfig(Napi::Object obj) {
   SherpaOnnxOnlineModelConfig c;
   memset(&c, 0, sizeof(c));
@@ -140,8 +155,6 @@ SherpaOnnxOnlineModelConfig GetOnlineModelConfig(Napi::Object obj) {
   c.transducer = GetOnlineTransducerModelConfig(o);
   c.paraformer = GetOnlineParaformerModelConfig(o);
   c.zipformer2_ctc = GetOnlineZipformer2CtcModelConfig(o);
-  c.nemo_ctc = GetOnlineNemoCtcModelConfig(o);
-  c.t_one_ctc = GetOnlineToneCtcModelConfig(o);
 
   SHERPA_ONNX_ASSIGN_ATTR_STR(tokens, tokens);
   SHERPA_ONNX_ASSIGN_ATTR_INT32(num_threads, numThreads);
@@ -154,6 +167,10 @@ SherpaOnnxOnlineModelConfig GetOnlineModelConfig(Napi::Object obj) {
   SHERPA_ONNX_ASSIGN_ATTR_STR(bpe_vocab, bpeVocab);
   SHERPA_ONNX_ASSIGN_ATTR_STR(tokens_buf, tokensBuf);
   SHERPA_ONNX_ASSIGN_ATTR_INT32(tokens_buf_size, tokensBufSize);
+
+  c.nemo_ctc = GetOnlineNemoCtcModelConfig(o);
+  c.t_one_ctc = GetOnlineToneCtcModelConfig(o);
+  c.kaldi = GetKaldiModelConfig(o);
 
   return c;
 }
@@ -305,6 +322,7 @@ static Napi::External<SherpaOnnxOnlineRecognizer> CreateOnlineRecognizerWrapper(
   SHERPA_ONNX_DELETE_C_STR(c.model_config.modeling_unit);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.bpe_vocab);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.tokens_buf);
+  SHERPA_ONNX_DELETE_C_STR(c.model_config.kaldi.model_dir);
   SHERPA_ONNX_DELETE_C_STR(c.decoding_method);
   SHERPA_ONNX_DELETE_C_STR(c.hotwords_file);
   SHERPA_ONNX_DELETE_C_STR(c.rule_fsts);
@@ -316,7 +334,8 @@ static Napi::External<SherpaOnnxOnlineRecognizer> CreateOnlineRecognizerWrapper(
   SHERPA_ONNX_DELETE_C_STR(c.hr.rule_fsts);
 
   if (!recognizer) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create online recognizer."))
         .ThrowAsJavaScriptException();
 
     return {};
@@ -355,6 +374,12 @@ static Napi::External<SherpaOnnxOnlineStream> CreateOnlineStreamWrapper(
 
   const SherpaOnnxOnlineStream *stream =
       SherpaOnnxCreateOnlineStream(recognizer);
+
+  if (!stream) {
+    Napi::Error::New(env, "Failed to create online ASR stream.")
+        .ThrowAsJavaScriptException();
+    return {};
+  }
 
   return Napi::External<SherpaOnnxOnlineStream>::New(
       env, const_cast<SherpaOnnxOnlineStream *>(stream),

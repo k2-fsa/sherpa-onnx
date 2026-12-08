@@ -11,12 +11,24 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/Dense"
 #include "sherpa-onnx/csrc/bbpe.h"
 #include "sherpa-onnx/csrc/log.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
+
+static bool ContainsUnknownToken(const std::string &line) {
+  std::istringstream iss(line);
+  std::string token;
+  while (iss >> token) {
+    if (token == "<unk>") {
+      return true;
+    }
+  }
+  return false;
+}
 
 static bool EncodeBase(const std::vector<std::string> &lines,
                        const SymbolTable &symbol_table,
@@ -106,6 +118,10 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
                     const ssentencepiece::Ssentencepiece *bpe_encoder,
                     std::vector<std::vector<int32_t>> *hotwords,
                     std::vector<float> *boost_scores) {
+  hotwords->clear();
+  if (boost_scores != nullptr) {
+    boost_scores->clear();
+  }
   if (bpe_encoder == nullptr &&
       (modeling_unit == "bpe" || modeling_unit == "bbpe" ||
        modeling_unit == "cjkchar+bpe")) {
@@ -120,8 +136,10 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
   std::vector<std::string> lines;
   std::string line;
   std::string word;
+  int32_t line_number = 0;
 
   while (std::getline(is, line)) {
+    ++line_number;
     std::string score;
     std::string phrase;
 
@@ -224,6 +242,13 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
       }
     }
     std::string encoded_phrase = oss.str().substr(1);
+    if (ContainsUnknownToken(encoded_phrase)) {
+      SHERPA_ONNX_LOGE(
+          "Cannot encode hotword on line %d because it contains or encodes to "
+          "<unk>: %s. No hotwords will be used.",
+          static_cast<int>(line_number), line.c_str());
+      return false;
+    }
     oss.clear();
     oss.str("");
     oss << encoded_phrase;
@@ -248,6 +273,23 @@ bool EncodeKeywords(std::istream &is, const SymbolTable &symbol_table,
   }
   return EncodeBase(lines, symbol_table, keywords_id, keywords, boost_scores,
                     threshold);
+}
+
+khg::FloatMatrix PadFeatures(const std::vector<float> &feats, int32_t T,
+                             int32_t feat_dim, int32_t pad_left,
+                             int32_t pad_right) {
+  Eigen::Map<const khg::FloatMatrix> in(feats.data(), T, feat_dim);
+
+  khg::FloatMatrix out(pad_left + T + pad_right, feat_dim);
+  out.topRows(pad_left) = in.row(0).replicate(pad_left, 1);
+  out.middleRows(pad_left, T) = in;
+  out.bottomRows(pad_right) = in.row(T - 1).replicate(pad_right, 1);
+  return out;
+}
+
+khg::FloatMatrix PadIvector(const khg::FloatVector &ivector,
+                            int32_t num_rows) {
+  return ivector.transpose().replicate(num_rows, 1);
 }
 
 }  // namespace sherpa_onnx

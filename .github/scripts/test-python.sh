@@ -3,7 +3,7 @@
 # Runs every Python test group sequentially.
 #
 # CI runs these groups in parallel as separate jobs (see
-# .github/workflows/run-python-test.yaml). Use this script to run the full
+# .github/workflows/python.yaml). Use this script to run the full
 # suite in one go, e.g. to reproduce a CI failure locally.
 
 set -e

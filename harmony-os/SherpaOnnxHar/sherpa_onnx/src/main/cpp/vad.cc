@@ -401,6 +401,13 @@ CreateVoiceActivityDetectorWrapper(const Napi::CallbackInfo &info) {
   SHERPA_ONNX_DELETE_C_STR(c.ten_vad.model);
   SHERPA_ONNX_DELETE_C_STR(c.provider);
 
+  if (!vad) {
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create VAD."))
+        .ThrowAsJavaScriptException();
+    return {};
+  }
+
   return Napi::External<SherpaOnnxVoiceActivityDetector>::New(
       env, const_cast<SherpaOnnxVoiceActivityDetector *>(vad),
       [](Napi::Env env, SherpaOnnxVoiceActivityDetector *p) {

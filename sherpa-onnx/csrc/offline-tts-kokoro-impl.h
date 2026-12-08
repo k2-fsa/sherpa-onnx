@@ -9,6 +9,7 @@
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -56,6 +57,7 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
           token2id_[u32[0]] = id;
         }
       }
+      InitBreakTokenIds();
     }
 
     if (!config.model.kokoro.lexicon.empty()) {
@@ -104,6 +106,7 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
           token2id_[u32[0]] = id;
         }
       }
+      InitBreakTokenIds();
     }
 
     if (!config.model.kokoro.lexicon.empty()) {
@@ -171,6 +174,12 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
     }
 
     const auto &meta_data = model_->GetMetaData();
+    int32_t max_inner_len = meta_data.max_token_len - 1;
+    if (max_inner_len <= 0) {
+      SHERPA_ONNX_LOGE("Invalid Kokoro max_token_len: %d",
+                       meta_data.max_token_len);
+      return {};
+    }
     int32_t num_speakers = meta_data.num_speakers;
 
     if (num_speakers == 0 && sid != 0) {
@@ -328,10 +337,13 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
       }
     } else if (!gen_config.phoneme_codepoints.empty()) {
       // phoneme_codepoints path
+      int32_t phoneme_max_len =
+          max_inner_len >= 402 ? 400 : std::max<int32_t>(1, max_inner_len - 2);
       int32_t si = 0;
       for (const auto &sentence : gen_config.phoneme_codepoints) {
         std::vector<char32_t> phonemes(sentence.begin(), sentence.end());
-        auto ids_list = PiperPhonemesToIdsMatcha(token2id_, phonemes, false);
+        auto ids_list = PiperPhonemesToIdsMatcha(token2id_, phonemes, false,
+                                                 debug, phoneme_max_len);
         for (auto &ids : ids_list) {
           if (debug) {
             std::ostringstream os;
@@ -453,7 +465,15 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
     std::vector<std::vector<int64_t>> x;
     x.reserve(token_ids.size());
     for (auto &i : token_ids) {
-      x.push_back(std::move(i.tokens));
+      auto parts =
+          SplitKokoroTokenIds(i.tokens, max_inner_len, break_token_ids_);
+      for (auto &part : parts) {
+        x.push_back(std::move(part));
+      }
+    }
+
+    if (x.empty()) {
+      return {};
     }
 
     int32_t x_size = static_cast<int32_t>(x.size());
@@ -541,6 +561,17 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
   }
 
  private:
+  void InitBreakTokenIds() {
+    static constexpr char32_t kBreakChars[] = {
+        U' ', U',', U'.', U'!', U'?', U';', U':', 0x2014, 0x2026};
+    for (char32_t c : kBreakChars) {
+      auto it = token2id_.find(c);
+      if (it != token2id_.end()) {
+        break_token_ids_.insert(it->second);
+      }
+    }
+  }
+
   std::string NormalizeText(const std::string &text, bool debug) const {
     std::string result = text;
     if (debug) {
@@ -899,6 +930,7 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
   std::vector<std::unique_ptr<kaldifst::TextNormalizer>> tn_list_;
   std::unordered_map<char32_t, int32_t> token2id_;         // for IPA codepoints
   std::unordered_map<std::string, int32_t> token_str2id_;  // for string tokens
+  std::unordered_set<int64_t> break_token_ids_;
   std::unordered_map<std::string, std::vector<std::string>> lexicon_str_;
   int32_t max_lexicon_phrase_len_ = 1;
 };

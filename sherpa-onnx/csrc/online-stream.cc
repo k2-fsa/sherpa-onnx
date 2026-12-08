@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "sherpa-onnx/csrc/features.h"
+#include "sherpa-onnx/csrc/kaldi-stream-state.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 #include "sherpa-onnx/csrc/transducer-keyword-decoder.h"
 
@@ -217,6 +218,14 @@ class OnlineStream::Impl {
     return faster_decoder_processed_frames_;
   }
 
+  void SetKaldiStreamState(std::shared_ptr<KaldiStreamState> state) {
+    kaldi_state_ = std::move(state);
+  }
+
+  std::shared_ptr<KaldiStreamState> GetKaldiStreamState() const {
+    return kaldi_state_;
+  }
+
  private:
   FeatureExtractor feat_extractor_;
   mutable std::mutex mutex_;
@@ -247,6 +256,7 @@ class OnlineStream::Impl {
   std::unordered_map<std::string, std::string> options_;
   std::unique_ptr<kaldi_decoder::FasterDecoder> faster_decoder_;
   int32_t faster_decoder_processed_frames_ = 0;
+  std::shared_ptr<KaldiStreamState> kaldi_state_;
 };
 
 OnlineStream::OnlineStream(const FeatureExtractorConfig &config /*= {}*/,
@@ -391,6 +401,15 @@ kaldi_decoder::FasterDecoder *OnlineStream::GetFasterDecoder() const {
 
 int32_t &OnlineStream::GetFasterDecoderProcessedFrames() {
   return impl_->GetFasterDecoderProcessedFrames();
+}
+
+void OnlineStream::SetKaldiStreamState(
+    std::shared_ptr<KaldiStreamState> state) {
+  impl_->SetKaldiStreamState(std::move(state));
+}
+
+std::shared_ptr<KaldiStreamState> OnlineStream::GetKaldiStreamState() const {
+  return impl_->GetKaldiStreamState();
 }
 
 std::vector<float> &OnlineStream::GetParaformerFeatCache() {

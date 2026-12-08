@@ -4,6 +4,7 @@
 #include "sherpa-onnx/csrc/spoken-language-identification-impl.h"
 
 #include <memory>
+#include <string>
 
 #if __ANDROID_API__ >= 9
 #include "android/asset_manager.h"
@@ -30,7 +31,7 @@ enum class ModelType : std::uint8_t {
 
 static ModelType GetModelType(const std::string &model_path, bool debug) {
   Ort::Env env = ORT_LOGGING_LEVEL_ERROR;
-  Ort::SessionOptions sess_opts;
+  Ort::SessionOptions sess_opts = GetProbeSessionOptions();
 
   auto sess = std::make_unique<Ort::Session>(
       env, SHERPA_ONNX_TO_ORT_PATH(model_path), sess_opts);
@@ -68,7 +69,7 @@ static ModelType GetModelType(const std::string &model_path, bool debug) {
 static ModelType GetModelType(char *model_data, size_t model_data_length,
                               bool debug) {
   Ort::Env env = ORT_LOGGING_LEVEL_ERROR;
-  Ort::SessionOptions sess_opts;
+  Ort::SessionOptions sess_opts = GetProbeSessionOptions();
 
   auto sess = std::make_unique<Ort::Session>(env, model_data, model_data_length,
                                              sess_opts);

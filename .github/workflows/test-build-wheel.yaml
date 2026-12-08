@@ -8,7 +8,8 @@ on:
       - 'setup.py'
       - '.github/workflows/test-build-wheel.yaml'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/python/**'
 
   workflow_dispatch:

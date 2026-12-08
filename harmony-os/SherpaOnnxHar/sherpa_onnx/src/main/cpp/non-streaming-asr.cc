@@ -13,6 +13,7 @@
 
 // defined in ./streaming-asr.cc
 SherpaOnnxFeatureConfig GetFeatureConfig(Napi::Object obj);
+SherpaOnnxKaldiModelConfig GetKaldiModelConfig(Napi::Object obj);
 SherpaOnnxHomophoneReplacerConfig GetHomophoneReplacerConfig(Napi::Object obj);
 
 static SherpaOnnxOfflineTransducerModelConfig GetOfflineTransducerModelConfig(
@@ -204,6 +205,22 @@ GetOfflineCohereTranscribeModelConfig(Napi::Object obj) {
   return c;
 }
 
+static SherpaOnnxOfflineW2vBertCtcModelConfig GetOfflineW2vBertCtcModelConfig(
+    Napi::Object obj) {
+  SherpaOnnxOfflineW2vBertCtcModelConfig c;
+  memset(&c, 0, sizeof(c));
+
+  if (!obj.Has("w2vBertCtc") || !obj.Get("w2vBertCtc").IsObject()) {
+    return c;
+  }
+
+  Napi::Object o = obj.Get("w2vBertCtc").As<Napi::Object>();
+
+  SHERPA_ONNX_ASSIGN_ATTR_STR(model, model);
+
+  return c;
+}
+
 static SherpaOnnxOfflineDolphinModelConfig GetOfflineDolphinModelConfig(
     Napi::Object obj) {
   SherpaOnnxOfflineDolphinModelConfig c;
@@ -366,6 +383,18 @@ static SherpaOnnxOfflineModelConfig GetOfflineModelConfig(Napi::Object obj) {
   c.nemo_ctc = GetOfflineNeMoCtcModelConfig(o);
   c.whisper = GetOfflineWhisperModelConfig(o);
   c.tdnn = GetOfflineTdnnModelConfig(o);
+
+  SHERPA_ONNX_ASSIGN_ATTR_STR(tokens, tokens);
+  SHERPA_ONNX_ASSIGN_ATTR_INT32(num_threads, numThreads);
+
+  SHERPA_ONNX_ASSIGN_ATTR_BOOL(debug, debug);
+
+  SHERPA_ONNX_ASSIGN_ATTR_STR(provider, provider);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(model_type, modelType);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(modeling_unit, modelingUnit);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(bpe_vocab, bpeVocab);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(telespeech_ctc, teleSpeechCtc);
+
   c.sense_voice = GetOfflineSenseVoiceModelConfig(o);
   c.moonshine = GetOfflineMoonshineModelConfig(o);
   c.fire_red_asr = GetOfflineFireRedAsrModelConfig(o);
@@ -379,17 +408,8 @@ static SherpaOnnxOfflineModelConfig GetOfflineModelConfig(Napi::Object obj) {
   c.fire_red_asr_ctc = GetOfflineFireRedAsrCtcModelConfig(o);
   c.qwen3_asr = GetOfflineQwen3AsrModelConfig(o);
   c.cohere_transcribe = GetOfflineCohereTranscribeModelConfig(o);
-
-  SHERPA_ONNX_ASSIGN_ATTR_STR(tokens, tokens);
-  SHERPA_ONNX_ASSIGN_ATTR_INT32(num_threads, numThreads);
-
-  SHERPA_ONNX_ASSIGN_ATTR_BOOL(debug, debug);
-
-  SHERPA_ONNX_ASSIGN_ATTR_STR(provider, provider);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(model_type, modelType);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(modeling_unit, modelingUnit);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(bpe_vocab, bpeVocab);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(telespeech_ctc, teleSpeechCtc);
+  c.w2v_bert_ctc = GetOfflineW2vBertCtcModelConfig(o);
+  c.kaldi = GetKaldiModelConfig(o);
 
   return c;
 }
@@ -509,6 +529,9 @@ static void FreeConfig(const SherpaOnnxOfflineRecognizerConfig &c) {
 
   SHERPA_ONNX_DELETE_C_STR(c.model_config.fire_red_asr_ctc.model);
 
+  SHERPA_ONNX_DELETE_C_STR(c.model_config.w2v_bert_ctc.model);
+  SHERPA_ONNX_DELETE_C_STR(c.model_config.kaldi.model_dir);
+
   SHERPA_ONNX_DELETE_C_STR(c.model_config.tokens);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.provider);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.model_type);
@@ -595,7 +618,8 @@ CreateOfflineRecognizerWrapper(const Napi::CallbackInfo &info) {
   FreeConfig(c);
 
   if (!recognizer) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create offline recognizer."))
         .ThrowAsJavaScriptException();
 
     return {};
@@ -612,15 +636,17 @@ class CreateRecognizerAsyncWorker : public Napi::AsyncWorker {
  public:
   CreateRecognizerAsyncWorker(const Napi::Env &env,
                               const SherpaOnnxOfflineRecognizerConfig &cfg,
-                              const Napi::Promise::Deferred &deferred)
-      : Napi::AsyncWorker(env), cfg_(cfg), deferred_(deferred) {}
+                              const Napi::Promise::Deferred &deferred,
+                                 const std::string &error_message)
+      : Napi::AsyncWorker(env), cfg_(cfg), deferred_(deferred),
+        error_message_(error_message) {}
 
   void Execute() override {
     recognizer_ = SherpaOnnxCreateOfflineRecognizer(&cfg_);
     FreeConfig(cfg_);
 
     if (!recognizer_) {
-      SetError("Failed to create offline recognizer");
+      SetError(error_message_);
     }
   }
 
@@ -640,6 +666,7 @@ class CreateRecognizerAsyncWorker : public Napi::AsyncWorker {
   SherpaOnnxOfflineRecognizerConfig cfg_;
   const SherpaOnnxOfflineRecognizer *recognizer_ = nullptr;
   Napi::Promise::Deferred deferred_;
+  std::string error_message_;
 };
 
 Napi::Value CreateOfflineRecognizerAsyncWrapper(
@@ -651,12 +678,15 @@ Napi::Value CreateOfflineRecognizerAsyncWrapper(
     return env.Null();
   }
 
+  const std::string error_message = ConfigErrorMessage(
+      info[0], "Failed to create offline recognizer.");
+
   SherpaOnnxOfflineRecognizerConfig cfg =
       ParseConfig(info[0].As<Napi::Object>());
 
   Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
 
-  auto *worker = new CreateRecognizerAsyncWorker(env, cfg, deferred);
+  auto *worker = new CreateRecognizerAsyncWorker(env, cfg, deferred, error_message);
   worker->Queue();
 
   return deferred.Promise();

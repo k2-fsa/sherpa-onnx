@@ -138,6 +138,10 @@ export class OfflineFireRedAsrCtcModelConfig {
   public model: string = '';
 }
 
+export class OfflineW2vBertCtcModelConfig {
+  public model: string = '';
+}
+
 export class OfflineWhisperModelConfig {
   public encoder: string = '';
   public decoder: string = '';
@@ -174,6 +178,16 @@ export class OfflineMoonshineModelConfig {
   public mergedDecoder: string = '';
 }
 
+/**
+ * Exported Kaldi nnet3 (Vosk ONNX) model, shared by online/offline ASR.
+ * The directory supplies feature settings, decoder options, and vocabulary.
+ * Copy the exported model to the file system and create the recognizer without
+ * a resource manager; Kaldi models cannot be loaded directly from rawfiles.
+ */
+export class KaldiModelConfig {
+  public modelDir: string = '';
+}
+
 export class OfflineModelConfig {
   public transducer: OfflineTransducerModelConfig = new OfflineTransducerModelConfig();
   public paraformer: OfflineParaformerModelConfig = new OfflineParaformerModelConfig();
@@ -200,6 +214,8 @@ export class OfflineModelConfig {
   public funasrNano: OfflineFunASRNanoModelConfig = new OfflineFunASRNanoModelConfig();
   public qwen3Asr: OfflineQwen3AsrModelConfig = new OfflineQwen3AsrModelConfig();
   public fireRedAsrCtc: OfflineFireRedAsrCtcModelConfig = new OfflineFireRedAsrCtcModelConfig();
+  public w2vBertCtc: OfflineW2vBertCtcModelConfig = new OfflineW2vBertCtcModelConfig();
+  public kaldi: KaldiModelConfig = new KaldiModelConfig();
 }
 
 export class OfflineLMConfig {

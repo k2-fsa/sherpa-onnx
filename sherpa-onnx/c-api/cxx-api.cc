@@ -88,31 +88,45 @@ OnlineRecognizer OnlineRecognizer::Create(
 
   c.model_config.transducer.encoder =
       config.model_config.transducer.encoder.c_str();
+
   c.model_config.transducer.decoder =
       config.model_config.transducer.decoder.c_str();
+
   c.model_config.transducer.joiner =
       config.model_config.transducer.joiner.c_str();
 
   c.model_config.paraformer.encoder =
       config.model_config.paraformer.encoder.c_str();
+
   c.model_config.paraformer.decoder =
       config.model_config.paraformer.decoder.c_str();
 
   c.model_config.zipformer2_ctc.model =
       config.model_config.zipformer2_ctc.model.c_str();
 
+  c.model_config.tokens = config.model_config.tokens.c_str();
+
+  c.model_config.num_threads = config.model_config.num_threads;
+
+  c.model_config.provider = config.model_config.provider.c_str();
+
+  c.model_config.debug = config.model_config.debug;
+
+  c.model_config.model_type = config.model_config.model_type.c_str();
+
+  c.model_config.modeling_unit = config.model_config.modeling_unit.c_str();
+
+  c.model_config.bpe_vocab = config.model_config.bpe_vocab.c_str();
+
+  c.model_config.tokens_buf = config.model_config.tokens_buf.c_str();
+
+  c.model_config.tokens_buf_size = config.model_config.tokens_buf.size();
+
   c.model_config.nemo_ctc.model = config.model_config.nemo_ctc.model.c_str();
+
   c.model_config.t_one_ctc.model = config.model_config.t_one_ctc.model.c_str();
 
-  c.model_config.tokens = config.model_config.tokens.c_str();
-  c.model_config.num_threads = config.model_config.num_threads;
-  c.model_config.provider = config.model_config.provider.c_str();
-  c.model_config.debug = config.model_config.debug;
-  c.model_config.model_type = config.model_config.model_type.c_str();
-  c.model_config.modeling_unit = config.model_config.modeling_unit.c_str();
-  c.model_config.bpe_vocab = config.model_config.bpe_vocab.c_str();
-  c.model_config.tokens_buf = config.model_config.tokens_buf.c_str();
-  c.model_config.tokens_buf_size = config.model_config.tokens_buf.size();
+  c.model_config.kaldi.model_dir = config.model_config.kaldi.model_dir.c_str();
 
   c.decoding_method = config.decoding_method.c_str();
   c.max_active_paths = config.max_active_paths;
@@ -252,8 +266,10 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
   c.feat_config.feature_dim = config.feat_config.feature_dim;
   c.model_config.transducer.encoder =
       config.model_config.transducer.encoder.c_str();
+
   c.model_config.transducer.decoder =
       config.model_config.transducer.decoder.c_str();
+
   c.model_config.transducer.joiner =
       config.model_config.transducer.joiner.c_str();
 
@@ -263,47 +279,67 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
   c.model_config.nemo_ctc.model = config.model_config.nemo_ctc.model.c_str();
 
   c.model_config.whisper.encoder = config.model_config.whisper.encoder.c_str();
+
   c.model_config.whisper.decoder = config.model_config.whisper.decoder.c_str();
+
   c.model_config.whisper.language =
       config.model_config.whisper.language.c_str();
+
   c.model_config.whisper.task = config.model_config.whisper.task.c_str();
+
   c.model_config.whisper.tail_paddings =
       config.model_config.whisper.tail_paddings;
+
   c.model_config.whisper.enable_token_timestamps =
       config.model_config.whisper.enable_token_timestamps;
+
   c.model_config.whisper.enable_segment_timestamps =
       config.model_config.whisper.enable_segment_timestamps;
 
   c.model_config.tdnn.model = config.model_config.tdnn.model.c_str();
 
   c.model_config.tokens = config.model_config.tokens.c_str();
+
   c.model_config.num_threads = config.model_config.num_threads;
+
   c.model_config.debug = config.model_config.debug;
+
   c.model_config.provider = config.model_config.provider.c_str();
+
   c.model_config.model_type = config.model_config.model_type.c_str();
+
   c.model_config.modeling_unit = config.model_config.modeling_unit.c_str();
+
   c.model_config.bpe_vocab = config.model_config.bpe_vocab.c_str();
+
   c.model_config.telespeech_ctc = config.model_config.telespeech_ctc.c_str();
 
   c.model_config.sense_voice.model =
       config.model_config.sense_voice.model.c_str();
+
   c.model_config.sense_voice.language =
       config.model_config.sense_voice.language.c_str();
+
   c.model_config.sense_voice.use_itn = config.model_config.sense_voice.use_itn;
 
   c.model_config.moonshine.preprocessor =
       config.model_config.moonshine.preprocessor.c_str();
+
   c.model_config.moonshine.encoder =
       config.model_config.moonshine.encoder.c_str();
+
   c.model_config.moonshine.uncached_decoder =
       config.model_config.moonshine.uncached_decoder.c_str();
+
   c.model_config.moonshine.cached_decoder =
       config.model_config.moonshine.cached_decoder.c_str();
+
   c.model_config.moonshine.merged_decoder =
       config.model_config.moonshine.merged_decoder.c_str();
 
   c.model_config.fire_red_asr.encoder =
       config.model_config.fire_red_asr.encoder.c_str();
+
   c.model_config.fire_red_asr.decoder =
       config.model_config.fire_red_asr.decoder.c_str();
 
@@ -313,73 +349,107 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
       config.model_config.zipformer_ctc.model.c_str();
 
   c.model_config.canary.encoder = config.model_config.canary.encoder.c_str();
-  c.model_config.canary.decoder = config.model_config.canary.decoder.c_str();
-  c.model_config.canary.src_lang = config.model_config.canary.src_lang.c_str();
-  c.model_config.canary.tgt_lang = config.model_config.canary.tgt_lang.c_str();
-  c.model_config.canary.use_pnc = config.model_config.canary.use_pnc;
 
-  c.model_config.cohere_transcribe.encoder =
-      config.model_config.cohere_transcribe.encoder.c_str();
-  c.model_config.cohere_transcribe.decoder =
-      config.model_config.cohere_transcribe.decoder.c_str();
-  c.model_config.cohere_transcribe.language =
-      config.model_config.cohere_transcribe.language.c_str();
-  c.model_config.cohere_transcribe.use_punct =
-      config.model_config.cohere_transcribe.use_punct;
-  c.model_config.cohere_transcribe.use_itn =
-      config.model_config.cohere_transcribe.use_itn;
+  c.model_config.canary.decoder = config.model_config.canary.decoder.c_str();
+
+  c.model_config.canary.src_lang = config.model_config.canary.src_lang.c_str();
+
+  c.model_config.canary.tgt_lang = config.model_config.canary.tgt_lang.c_str();
+
+  c.model_config.canary.use_pnc = config.model_config.canary.use_pnc;
 
   c.model_config.wenet_ctc.model = config.model_config.wenet_ctc.model.c_str();
 
   c.model_config.omnilingual.model =
       config.model_config.omnilingual.model.c_str();
 
+  c.model_config.medasr.model = config.model_config.medasr.model.c_str();
+
   c.model_config.funasr_nano.encoder_adaptor =
       config.model_config.funasr_nano.encoder_adaptor.c_str();
+
   c.model_config.funasr_nano.llm = config.model_config.funasr_nano.llm.c_str();
+
   c.model_config.funasr_nano.embedding =
       config.model_config.funasr_nano.embedding.c_str();
+
   c.model_config.funasr_nano.tokenizer =
       config.model_config.funasr_nano.tokenizer.c_str();
+
   c.model_config.funasr_nano.system_prompt =
       config.model_config.funasr_nano.system_prompt.c_str();
+
   c.model_config.funasr_nano.user_prompt =
       config.model_config.funasr_nano.user_prompt.c_str();
+
   c.model_config.funasr_nano.max_new_tokens =
       config.model_config.funasr_nano.max_new_tokens;
+
   c.model_config.funasr_nano.temperature =
       config.model_config.funasr_nano.temperature;
+
   c.model_config.funasr_nano.top_p = config.model_config.funasr_nano.top_p;
+
   c.model_config.funasr_nano.seed = config.model_config.funasr_nano.seed;
+
   c.model_config.funasr_nano.language =
       config.model_config.funasr_nano.language.c_str();
+
   c.model_config.funasr_nano.itn = config.model_config.funasr_nano.itn ? 1 : 0;
+
   c.model_config.funasr_nano.hotwords =
       config.model_config.funasr_nano.hotwords.c_str();
 
-  c.model_config.qwen3_asr.conv_frontend =
-      config.model_config.qwen3_asr.conv_frontend.c_str();
-  c.model_config.qwen3_asr.encoder =
-      config.model_config.qwen3_asr.encoder.c_str();
-  c.model_config.qwen3_asr.decoder =
-      config.model_config.qwen3_asr.decoder.c_str();
-  c.model_config.qwen3_asr.tokenizer =
-      config.model_config.qwen3_asr.tokenizer.c_str();
-  c.model_config.qwen3_asr.hotwords =
-      config.model_config.qwen3_asr.hotwords.c_str();
-  c.model_config.qwen3_asr.max_total_len =
-      config.model_config.qwen3_asr.max_total_len;
-  c.model_config.qwen3_asr.max_new_tokens =
-      config.model_config.qwen3_asr.max_new_tokens;
-  c.model_config.qwen3_asr.temperature =
-      config.model_config.qwen3_asr.temperature;
-  c.model_config.qwen3_asr.top_p = config.model_config.qwen3_asr.top_p;
-  c.model_config.qwen3_asr.seed = config.model_config.qwen3_asr.seed;
-
-  c.model_config.medasr.model = config.model_config.medasr.model.c_str();
-
   c.model_config.fire_red_asr_ctc.model =
       config.model_config.fire_red_asr_ctc.model.c_str();
+
+  c.model_config.qwen3_asr.conv_frontend =
+      config.model_config.qwen3_asr.conv_frontend.c_str();
+
+  c.model_config.qwen3_asr.encoder =
+      config.model_config.qwen3_asr.encoder.c_str();
+
+  c.model_config.qwen3_asr.decoder =
+      config.model_config.qwen3_asr.decoder.c_str();
+
+  c.model_config.qwen3_asr.tokenizer =
+      config.model_config.qwen3_asr.tokenizer.c_str();
+
+  c.model_config.qwen3_asr.max_total_len =
+      config.model_config.qwen3_asr.max_total_len;
+
+  c.model_config.qwen3_asr.max_new_tokens =
+      config.model_config.qwen3_asr.max_new_tokens;
+
+  c.model_config.qwen3_asr.temperature =
+      config.model_config.qwen3_asr.temperature;
+
+  c.model_config.qwen3_asr.top_p = config.model_config.qwen3_asr.top_p;
+
+  c.model_config.qwen3_asr.seed = config.model_config.qwen3_asr.seed;
+
+  c.model_config.qwen3_asr.hotwords =
+      config.model_config.qwen3_asr.hotwords.c_str();
+
+  c.model_config.cohere_transcribe.encoder =
+      config.model_config.cohere_transcribe.encoder.c_str();
+
+  c.model_config.cohere_transcribe.decoder =
+      config.model_config.cohere_transcribe.decoder.c_str();
+
+  c.model_config.cohere_transcribe.language =
+      config.model_config.cohere_transcribe.language.c_str();
+
+  c.model_config.cohere_transcribe.use_punct =
+      config.model_config.cohere_transcribe.use_punct;
+
+  c.model_config.cohere_transcribe.use_itn =
+      config.model_config.cohere_transcribe.use_itn;
+
+  c.model_config.w2v_bert_ctc.model =
+      config.model_config.w2v_bert_ctc.model.c_str();
+
+  c.model_config.kaldi.model_dir = config.model_config.kaldi.model_dir.c_str();
 
   c.lm_config.model = config.lm_config.model.c_str();
   c.lm_config.scale = config.lm_config.scale;

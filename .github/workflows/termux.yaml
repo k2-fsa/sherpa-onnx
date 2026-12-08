@@ -7,6 +7,14 @@ on:
       - termux-python-2
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
+    paths:
+      - '.github/workflows/termux.yaml'
+      - 'cmake/**'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
+      - 'build-android*.sh'
 
   workflow_dispatch:
 

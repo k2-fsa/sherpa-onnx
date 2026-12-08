@@ -61,6 +61,10 @@ bash ./run-vits-en-phonemize.sh
 rm -rf vits-piper-en_US-amy-low
 rm -f lexicon-en-us.txt
 
+bash ./run-vits-vi-lexicon.sh
+rm -rf vits-piper-vi_VN-vais1000-medium vietnamese-tn
+rm -f lexicon-vi.txt
+
 bash ./run-vits-de-phonemize.sh
 rm -rf vits-piper-de_DE-glados-high
 
@@ -134,6 +138,9 @@ bash ./run-moonshine-v2.sh
 
 bash ./run-fire-red-asr-ctc.sh
 
+bash ./run-w2v-bert-ctc.sh
+rm -rf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20
+
 bash ./run-paraformer.sh
 rm -rf sherpa-onnx-paraformer-zh-small-2024-03-09
 
@@ -151,6 +158,8 @@ bash ./run-silero-vad-remove-silence.sh
 bash ./run-ten-vad-remove-silence.sh
 
 bash ./run-nemo-parakeet-en.sh
+bash ./run-nemo-canary.sh
+rm -rf sherpa-onnx-nemo-canary-*
 bash ./run-zipformer-vi.sh
 bash ./run-zipformer-zh-en.sh
 bash ./run-zipformer-en.sh

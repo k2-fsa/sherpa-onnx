@@ -293,6 +293,41 @@ function testTtsLexicon() {
   java -Djava.library.path=../build/lib -jar $out_filename
 }
 
+function testTtsPiperViLexicon() {
+  if [ ! -f ./vits-piper-vi_VN-vais1000-medium/tokens.txt ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+    tar xf vits-piper-vi_VN-vais1000-medium.tar.bz2
+    rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+  fi
+
+  if [ ! -f ./lexicon-vi.txt ]; then
+    (
+      tmp_lexicon=$(mktemp ./lexicon-vi.txt.XXXXXX)
+      trap 'rm -f "$tmp_lexicon"' EXIT
+      curl -fSL -o "$tmp_lexicon" https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+      mv "$tmp_lexicon" ./lexicon-vi.txt
+    )
+  fi
+
+  if [ ! -f ./vietnamese-tn/vietnamese_tn.fst ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+    tar xf vietnamese-tn.tar.bz2
+    rm vietnamese-tn.tar.bz2
+  fi
+
+  out_filename=test_tts_piper_vi_lexicon.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    test_tts_piper_vi_lexicon.kt \
+    Tts.kt \
+    faked-asset-manager.kt \
+    faked-log.kt
+
+  ls -lh $out_filename
+
+  java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+    -Djava.library.path=../build/lib -jar $out_filename
+}
+
 function testTtsPhonemize() {
   if [ ! -f ./vits-piper-en_US-amy-low/en_US-amy-low.onnx ]; then
     curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2
@@ -886,6 +921,28 @@ function testOfflineCohereTranscribe() {
   java -Djava.library.path=../build/lib -jar $out_filename
 }
 
+function testOfflineW2vBertCtc() {
+  if [ ! -f ./sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20/tokens.txt ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+    tar xvf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+    rm sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+  fi
+
+  out_filename=test_offline_w2v_bert_ctc.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    test_offline_w2v_bert_ctc.kt \
+    FeatureConfig.kt \
+    QnnConfig.kt \
+    HomophoneReplacerConfig.kt \
+    OfflineRecognizer.kt \
+    OfflineStream.kt \
+    WaveReader.kt \
+    faked-asset-manager.kt
+
+  ls -lh $out_filename
+  java -Djava.library.path=../build/lib -jar $out_filename
+}
+
 function testOfflineWenetCtc() {
   if [ ! -f sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10/model.int8.onnx ]; then
     curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10.tar.bz2
@@ -1105,9 +1162,11 @@ testPocketTts
 testZipVoiceTtsLexicon
 testSupertonicTts
 testTtsLexicon
+testTtsPiperViLexicon
 testTtsPhonemize
 testOfflineSpeakerDiarization
 testOfflineCohereTranscribe
+testOfflineW2vBertCtc
 testOfflineQwen3Asr
 testOfflineMoonshineAsrV2
 testOfflineFireRedAsrCtc

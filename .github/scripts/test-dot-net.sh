@@ -65,10 +65,13 @@ ls -lh *.wav
 ls -lh *.wav
 ./run-piper-lexicon.sh
 ls -lh *.wav
+./run-piper-vi-lexicon.sh
+ls -lh *.wav
 ./run-hf-fanchen-lexicon.sh
 ls -lh *.wav
 ls -lh
-rm -f lexicon-en-us.txt
+rm -rf vietnamese-tn
+rm -f lexicon-en-us.txt lexicon-vi.txt
 
 cd ../offline-tts-phonemize
 ./run-piper-phonemize.sh
@@ -144,6 +147,9 @@ cd ../offline-decode-files
 
 ./run-fire-red-asr-ctc.sh
 rm -rf sherpa-onnx-fire-*
+
+./run-w2v-bert-ctc.sh
+rm -rf sherpa-onnx-w2v-*
 
 ./run-medasr-ctc.sh
 rm -rf sherpa-onnx-*

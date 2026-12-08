@@ -13,6 +13,7 @@
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -765,7 +766,7 @@ std::string ByteLevelEncode(
   return ans;
 }
 
-bool IsSpecialToken(const std::string &token) {
+bool HasPipeSpecialDelimiters(const std::string &token) {
   if (token.size() < 5) {
     return false;
   }
@@ -846,7 +847,8 @@ bool ParseVocab(const std::string &content,
 
 void ParseAddedTokens(const std::string &content,
                       std::unordered_map<std::string, int32_t> *token2id,
-                      std::vector<std::string> *id2token) {
+                      std::vector<std::string> *id2token,
+                      std::unordered_set<std::string> *special_token_set) {
   if (!token2id || !id2token || content.empty()) {
     return;
   }
@@ -899,6 +901,14 @@ void ParseAddedTokens(const std::string &content,
       id2token->resize(static_cast<size_t>(id) + 1);
     }
     (*id2token)[static_cast<size_t>(id)] = token;
+
+    if (special_token_set) {
+      auto special_it = item.value().find("special");
+      if (special_it != item.value().end() && special_it->is_boolean() &&
+          special_it->get<bool>()) {
+        special_token_set->insert(token);
+      }
+    }
   }
 }
 
@@ -996,6 +1006,7 @@ std::vector<std::string> BpeEncode(
 
 void BuildSpecialTokens(
     const std::unordered_map<std::string, int32_t> &token2id,
+    const std::unordered_set<std::string> &special_token_set,
     std::vector<std::pair<std::string, int32_t>> *special_tokens) {
   if (!special_tokens) {
     return;
@@ -1005,7 +1016,8 @@ void BuildSpecialTokens(
   special_tokens->reserve(token2id.size());
 
   for (const auto &kv : token2id) {
-    if (IsSpecialToken(kv.first)) {
+    if (HasPipeSpecialDelimiters(kv.first) ||
+        special_token_set.count(kv.first) > 0) {
       special_tokens->emplace_back(kv);
     }
   }
@@ -1117,6 +1129,7 @@ void QwenAsrTokenizer::InitFromContents(const std::string &vocab_content,
 
   token2id_.clear();
   id2token_.clear();
+  special_token_set_.clear();
   special_tokens_.clear();
   merges_rank_.clear();
   byte_to_unicode_ = ByteToUnicode();
@@ -1133,8 +1146,8 @@ void QwenAsrTokenizer::InitFromContents(const std::string &vocab_content,
     SHERPA_ONNX_EXIT(-1);
   }
 
-  ParseAddedTokens(config_content, &token2id_, &id2token_);
-  BuildSpecialTokens(token2id_, &special_tokens_);
+  ParseAddedTokens(config_content, &token2id_, &id2token_, &special_token_set_);
+  BuildSpecialTokens(token2id_, special_token_set_, &special_tokens_);
 
   {
     std::scoped_lock lock(bpe_cache_mutex_);
@@ -1241,6 +1254,10 @@ std::vector<int64_t> QwenAsrTokenizer::Encode(const std::string &text) {
   }
 
   return ans;
+}
+
+bool QwenAsrTokenizer::IsSpecialToken(const std::string &token) const {
+  return HasPipeSpecialDelimiters(token) || special_token_set_.count(token) > 0;
 }
 
 int64_t QwenAsrTokenizer::GetTokenId(const std::string &token) const {

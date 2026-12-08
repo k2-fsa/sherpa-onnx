@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/parse-options.h"
 #include "sherpa-onnx/csrc/wave-reader.h"
 
@@ -95,7 +95,13 @@ See https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-ctc/yesno/ind
     ./sherpa-onnx-tdnn-yesno/test_wavs/0_0_0_1_0_0_0_1.wav \
     ./sherpa-onnx-tdnn-yesno/test_wavs/0_0_1_0_0_0_1_0.wav
 
-(7) FunASR-nano models
+(7) Kaldi nnet3 models (exported with scripts/vosk)
+
+  ./bin/sherpa-onnx-offline \
+    --kaldi-model-dir=/path/to/vosk-model-xxx-onnx \
+    /path/to/foo.wav [bar.wav foobar.wav ...]
+
+(8) FunASR-nano models
 
 See https://github.com/FunAudioLLM/Fun-ASR-Nano-2512
 
@@ -119,6 +125,10 @@ for a list of pre-trained models to download.
   sherpa_onnx::ParseOptions po(kUsageMessage);
   sherpa_onnx::OfflineRecognizerConfig config;
   config.Register(&po);
+  int32_t num_run = 1;
+  po.Register("num-run", &num_run,
+              "Number of decoding runs with fresh streams and one recognizer. "
+              "The average RTF excludes the first run. Must be positive.");
 
   std::string length_reward;
   po.Register("length-reward", &length_reward,
@@ -128,6 +138,10 @@ for a list of pre-trained models to download.
               "Empty (the default) leaves it unset.");
 
   po.Read(argc, argv);
+  if (num_run < 1) {
+    fprintf(stderr, "--num-run must be positive\n");
+    return -1;
+  }
   if (po.NumArgs() < 1) {
     fprintf(stderr, "Error: Please provide at least 1 wave file.\n\n");
     po.PrintUsage();
@@ -154,60 +168,74 @@ for a list of pre-trained models to download.
       1000.;
   fprintf(stderr, "recognizer created in %.3f s\n", elapsed_seconds_init);
 
-  fprintf(stderr, "Started\n");
-  const auto begin = std::chrono::steady_clock::now();
-
-  std::vector<std::unique_ptr<sherpa_onnx::OfflineStream>> ss;
-  std::vector<sherpa_onnx::OfflineStream *> ss_pointers;
-  float duration = 0;
-  for (int32_t i = 1; i <= po.NumArgs(); ++i) {
-    std::string wav_filename = po.GetArg(i);
-    int32_t sampling_rate = -1;
-    bool is_ok = false;
-    std::vector<float> samples =
-        sherpa_onnx::ReadWave(wav_filename, &sampling_rate, &is_ok);
-    if (!is_ok) {
-      fprintf(stderr, "Failed to read '%s'\n", wav_filename.c_str());
-      return -1;
+  double total_rtf = 0;
+  for (int32_t run = 0; run < num_run; ++run) {
+    if (num_run > 1) {
+      fprintf(stderr, "Run %d/%d\n", run + 1, num_run);
     }
-    duration += samples.size() / static_cast<float>(sampling_rate);
+    fprintf(stderr, "Started\n");
+    const auto begin = std::chrono::steady_clock::now();
 
-    auto s = recognizer.CreateStream();
-    if (!length_reward.empty()) {
-      s->SetOption("length_reward", length_reward);
+    std::vector<std::unique_ptr<sherpa_onnx::OfflineStream>> ss;
+    std::vector<sherpa_onnx::OfflineStream *> ss_pointers;
+    float duration = 0;
+    for (int32_t i = 1; i <= po.NumArgs(); ++i) {
+      std::string wav_filename = po.GetArg(i);
+      int32_t sampling_rate = -1;
+      bool is_ok = false;
+      std::vector<float> samples =
+          sherpa_onnx::ReadWave(wav_filename, &sampling_rate, &is_ok);
+      if (!is_ok) {
+        fprintf(stderr, "Failed to read '%s'\n", wav_filename.c_str());
+        return -1;
+      }
+      duration += samples.size() / static_cast<float>(sampling_rate);
+
+      auto s = recognizer.CreateStream();
+      if (!length_reward.empty()) {
+        s->SetOption("length_reward", length_reward);
+      }
+      s->AcceptWaveform(sampling_rate, samples.data(), samples.size());
+
+      ss.push_back(std::move(s));
+      ss_pointers.push_back(ss.back().get());
     }
-    s->AcceptWaveform(sampling_rate, samples.data(), samples.size());
 
-    ss.push_back(std::move(s));
-    ss_pointers.push_back(ss.back().get());
+    recognizer.DecodeStreams(ss_pointers.data(), ss_pointers.size());
+
+    const auto end = std::chrono::steady_clock::now();
+
+    fprintf(stderr, "Done!\n\n");
+    for (int32_t i = 1; i <= po.NumArgs(); ++i) {
+      fprintf(stderr, "%s\n", po.GetArg(i).c_str());
+      fprintf(stdout, "%s\n", ss[i - 1]->GetResult().AsJsonString().c_str());
+      fprintf(stderr, "----\n");
+    }
+
+    double elapsed_seconds = std::chrono::duration<double>(end - begin).count();
+
+    fprintf(stderr, "num threads: %d\n", config.model_config.num_threads);
+    fprintf(stderr, "decoding method: %s\n", config.decoding_method.c_str());
+    if (config.decoding_method == "modified_beam_search") {
+      fprintf(stderr, "max active paths: %d\n", config.max_active_paths);
+    }
+
+    fprintf(stderr, "Elapsed seconds: %.3f s\n", elapsed_seconds);
+    double rtf = elapsed_seconds / duration;
+    fprintf(stderr, "Real time factor (RTF): %.3f / %.3f = %.3f\n",
+            elapsed_seconds, duration, rtf);
+    if (run == 0) {
+      fprintf(stderr, "First run RTF: %.3f (%.3f s / %.3f s)\n", rtf,
+              elapsed_seconds, duration);
+    } else {
+      total_rtf += rtf;
+    }
   }
 
-  recognizer.DecodeStreams(ss_pointers.data(), ss_pointers.size());
-
-  const auto end = std::chrono::steady_clock::now();
-
-  fprintf(stderr, "Done!\n\n");
-  for (int32_t i = 1; i <= po.NumArgs(); ++i) {
-    fprintf(stderr, "%s\n", po.GetArg(i).c_str());
-    fprintf(stdout, "%s\n", ss[i - 1]->GetResult().AsJsonString().c_str());
-    fprintf(stderr, "----\n");
+  if (num_run > 1) {
+    fprintf(stderr, "Average RTF excluding first run (%d runs): %.3f\n",
+            num_run - 1, total_rtf / (num_run - 1));
   }
-
-  float elapsed_seconds =
-      std::chrono::duration_cast<std::chrono::milliseconds>(end - begin)
-          .count() /
-      1000.;
-
-  fprintf(stderr, "num threads: %d\n", config.model_config.num_threads);
-  fprintf(stderr, "decoding method: %s\n", config.decoding_method.c_str());
-  if (config.decoding_method == "modified_beam_search") {
-    fprintf(stderr, "max active paths: %d\n", config.max_active_paths);
-  }
-
-  fprintf(stderr, "Elapsed seconds: %.3f s\n", elapsed_seconds);
-  float rtf = elapsed_seconds / duration;
-  fprintf(stderr, "Real time factor (RTF): %.3f / %.3f = %.3f\n",
-          elapsed_seconds, duration, rtf);
 
   return 0;
 }

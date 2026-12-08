@@ -55,7 +55,10 @@ std::string FeatureExtractorConfig::ToString() const {
   os << "high_freq=" << high_freq << ", ";
   os << "dither=" << dither << ", ";
   os << "normalize_samples=" << (normalize_samples ? "True" : "False") << ", ";
-  os << "snip_edges=" << (snip_edges ? "True" : "False") << ")";
+  os << "snip_edges=" << (snip_edges ? "True" : "False") << ", ";
+  os << "is_mfcc=" << (is_mfcc ? "True" : "False") << ", ";
+  os << "num_ceps=" << num_ceps << ", ";
+  os << "use_energy=" << (use_energy ? "True" : "False") << ")";
 
   return os.str();
 }
@@ -101,6 +104,11 @@ class FeatureExtractor::Impl {
 
   void AcceptWaveformImpl(int32_t sampling_rate, const float *waveform,
                           int32_t n) {
+    // nothing to accept; never feed an empty waveform to the resampler
+    if (n <= 0) {
+      return;
+    }
+
     std::scoped_lock lock(mutex_);
 
     if (resampler_) {

@@ -10,8 +10,10 @@ on:
       - '.github/workflows/pascal.yaml'
       - 'cmake/**'
       - 'pascal-api-examples/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
       - 'sherpa-onnx/pascal-api/*'
 
   workflow_dispatch:
@@ -398,6 +400,10 @@ jobs:
 
           ./run-fire-red-asr-ctc.sh
           rm -rf sherpa-onnx-fire-red-asr*
+          echo "---"
+
+          ./run-w2v-bert-ctc.sh
+          rm -rf sherpa-onnx-w2v-bert-*
           echo "---"
 
           ./run-fire-red-asr.sh

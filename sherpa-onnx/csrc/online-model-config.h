@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "sherpa-onnx/csrc/kaldi-model-config.h"
 #include "sherpa-onnx/csrc/online-nemo-ctc-model-config.h"
 #include "sherpa-onnx/csrc/online-paraformer-model-config.h"
 #include "sherpa-onnx/csrc/online-t-one-ctc-model-config.h"
@@ -23,6 +24,7 @@ struct OnlineModelConfig {
   OnlineZipformer2CtcModelConfig zipformer2_ctc;
   OnlineNeMoCtcModelConfig nemo_ctc;
   OnlineToneCtcModelConfig t_one_ctc;
+  KaldiModelConfig kaldi;
   ProviderConfig provider_config;
   std::string tokens;
   int32_t num_threads = 1;
@@ -64,13 +66,15 @@ struct OnlineModelConfig {
                     const std::string &tokens, int32_t num_threads,
                     int32_t warm_up, bool debug, const std::string &model_type,
                     const std::string &modeling_unit,
-                    const std::string &bpe_vocab)
+                    const std::string &bpe_vocab,
+                    const KaldiModelConfig &kaldi = {})
       : transducer(transducer),
         paraformer(paraformer),
         wenet_ctc(wenet_ctc),
         zipformer2_ctc(zipformer2_ctc),
         nemo_ctc(nemo_ctc),
         t_one_ctc(t_one_ctc),
+        kaldi(kaldi),
         provider_config(provider_config),
         tokens(tokens),
         num_threads(num_threads),
@@ -82,6 +86,12 @@ struct OnlineModelConfig {
 
   void Register(ParseOptions *po);
   bool Validate() const;
+
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
 
   std::string ToString() const;
 };

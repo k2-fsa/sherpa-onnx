@@ -2,13 +2,19 @@
 #
 # Test group: offline (non-streaming) ASR model zoo.
 #
-# One of several groups run in parallel by .github/workflows/run-python-test.yaml.
+# One of several groups run in parallel by .github/workflows/python.yaml.
 # Run .github/scripts/test-python.sh to run every group sequentially.
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
+
+log "test kaldi nnet3 (vosk ONNX)"
+
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+python3 ./python-api-examples/offline-kaldi-decode-files.py
+rm -rf vosk-model-small-en-us-0.15-onnx-int8
 
 log "test Cohere Transcribe"
 

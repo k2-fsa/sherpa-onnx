@@ -24,6 +24,10 @@ struct Args {
     #[arg(long)]
     lexicon: String,
 
+    /// Optional comma-separated paths to text normalization rule FSTs
+    #[arg(long)]
+    rule_fsts: Option<String>,
+
     /// Input text to synthesize
     #[arg(long)]
     text: String,
@@ -67,6 +71,7 @@ fn main() {
             debug: args.debug,
             ..Default::default()
         },
+        rule_fsts: args.rule_fsts.clone().filter(|s| !s.is_empty()),
         ..Default::default()
     };
     let tts = OfflineTts::create(&config).expect("Failed to create OfflineTts");
@@ -93,6 +98,10 @@ fn main() {
         .expect("Generation failed");
 
     let elapsed_seconds = start.elapsed().as_secs_f32();
+    if audio.samples().is_empty() || audio.sample_rate() <= 0 {
+        eprintln!("Generated audio is empty");
+        std::process::exit(1);
+    }
     let duration = audio.samples().len() as f32 / audio.sample_rate() as f32;
     let rtf = elapsed_seconds / duration;
 
@@ -107,5 +116,6 @@ fn main() {
         println!("Saved to: {}", args.output);
     } else {
         eprintln!("Failed to save {}", args.output);
+        std::process::exit(1);
     }
 }

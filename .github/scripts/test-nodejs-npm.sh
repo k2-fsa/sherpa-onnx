@@ -13,6 +13,12 @@ ls -lh node_modules
 echo "---test version---"
 node ./test-version.js
 
+echo "---test Vosk ONNX ASR (offline and streaming)---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test-offline-vosk.js
+node ./test-online-vosk.js
+rm -rf vosk-model-small-en-us-0.15-onnx-int8
+
 echo "---test forced alignment (english-mfa-v3.1.0)---"
 
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
@@ -152,6 +158,15 @@ rm -rf vits-piper-en_US-amy-low*
 
 echo "---"
 
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+download https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+node ./test-offline-tts-vits-vi-lexicon.js
+rm -rf vits-piper-vi_VN-vais1000-medium* vietnamese-tn*
+rm -f lexicon-vi.txt
+
+echo "---"
+
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-glados-low.tar.bz2
 node ./test-offline-tts-vits-de-phonemize.js
 rm -rf vits-piper-de_DE-glados-low*
@@ -206,6 +221,13 @@ download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr
 node ./test-offline-fire-red-asr-ctc.js
 
 rm -rf sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25
+
+echo "---test w2v-BERT CTC---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+
+node ./test-offline-w2v-bert-ctc.js
+
+rm -rf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20
 
 # curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-funasr-nano-int8-2025-12-30.tar.bz2
 # tar xvf sherpa-onnx-funasr-nano-int8-2025-12-30.tar.bz2
