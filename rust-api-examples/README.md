@@ -106,6 +106,7 @@ in your own Cargo project, see
 | 63 | [telespeech_ctc](#example-63-asr-with-non-streaming-telespeech-ctc-chinese) | Non-streaming ASR with TeleSpeech CTC (Chinese) |
 | 64 | [omnilingual_asr_ctc](#example-64-asr-with-non-streaming-omnilingual-asr-ctc-1600-languages) | Non-streaming ASR with Omnilingual ASR CTC (1600 languages) |
 | 65 | [nemo_canary](#example-65-asr-with-non-streaming-nemo-canary) | Non-streaming ASR with Nemo Canary (multilingual) |
+| 66 | [vits_tts_lexicon (Vietnamese)](#example-66-tts-with-vits-vietnamese-piper-lexicon-and-text-normalization) | Text-to-speech with a standalone VITS Piper model (Vietnamese, lexicon + text normalization) |
 
 ## Run it
 
@@ -546,4 +547,10 @@ voices. The model is from https://github.com/arbazsiddiqui/voxlock
 
 ```bash
 ./run-nemo-canary.sh
+```
+
+### Example 66: TTS with VITS (Vietnamese Piper, lexicon and text normalization)
+
+```bash
+./run-vits-vi-lexicon.sh
 ```

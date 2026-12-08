@@ -61,6 +61,10 @@ bash ./run-vits-en-phonemize.sh
 rm -rf vits-piper-en_US-amy-low
 rm -f lexicon-en-us.txt
 
+bash ./run-vits-vi-lexicon.sh
+rm -rf vits-piper-vi_VN-vais1000-medium vietnamese-tn
+rm -f lexicon-vi.txt
+
 bash ./run-vits-de-phonemize.sh
 rm -rf vits-piper-de_DE-glados-high
 
