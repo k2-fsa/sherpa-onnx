@@ -580,7 +580,9 @@ JNIEXPORT jlong JNICALL Java_com_k2fsa_sherpa_onnx_OfflineTts_newFromFile(
           return 0;
         }
 
-        SHERPA_ONNX_LOGE("config:\n%s", config.ToString().c_str());
+        if (config.model.debug) {
+          SHERPA_ONNX_LOGE("config:\n%s", config.ToString().c_str());
+        }
 
         if (!config.Validate()) {
           SHERPA_ONNX_LOGE("Errors found in config!");
