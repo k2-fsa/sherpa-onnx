@@ -38,13 +38,20 @@ inline bool AdjustSupertonicDuration(float speed, float *dur) {
   return true;
 }
 
+// Returns true if a duration (in seconds) that has passed
+// AdjustSupertonicDuration() would give more than max_wav_len samples. The
+// multiplication is done in double so that a very large duration does not
+// overflow.
+inline bool IsSupertonicDurationOversized(float dur, int32_t sample_rate,
+                                          int64_t max_wav_len) {
+  return static_cast<double>(dur) * sample_rate >
+         static_cast<double>(max_wav_len);
+}
+
 // Converts a duration (in seconds) that has passed AdjustSupertonicDuration()
-// to a number of samples in the range [1, max_wav_len]. The computation is
-// done in double so that a very large duration does not overflow int64_t.
-inline int64_t SupertonicDurationToWavLength(float dur, int32_t sample_rate,
-                                             int64_t max_wav_len) {
+// and is not oversized to a number of samples (at least 1).
+inline int64_t SupertonicDurationToWavLength(float dur, int32_t sample_rate) {
   double wav_len = static_cast<double>(dur) * sample_rate;
-  wav_len = std::min(wav_len, static_cast<double>(max_wav_len));
   return std::max<int64_t>(static_cast<int64_t>(wav_len), 1);
 }
 

@@ -371,20 +371,19 @@ GeneratedAudio OfflineTtsSupertonicImpl::Process(
   auto text_emb_shape = text_emb_info.GetShape();
 
   int32_t chunk_size = cfg.ae.base_chunk_size * cfg.ttl.chunk_compress_factor;
-  // Cap the wave lengths together with the latent length so that the latent
-  // mask, the latent and the output buffer all agree on the capped size.
   const int64_t max_wav_len = static_cast<int64_t>(kMaxLatentLen) * chunk_size;
   std::vector<int64_t> wav_lengths;
   wav_lengths.reserve(bsz);
   for (float d : duration) {
-    if (static_cast<double>(d) * cfg.ae.sample_rate > max_wav_len) {
+    if (IsSupertonicDurationOversized(d, cfg.ae.sample_rate, max_wav_len)) {
       SHERPA_ONNX_LOGE(
-          "Duration (%f s) exceeds maximum latent length (%d), capping to "
-          "prevent OOM",
-          d, kMaxLatentLen);
+          "Duration (%f s) exceeds the maximum latent length (%d). Text: "
+          "\"%s\"",
+          d, kMaxLatentLen, text.c_str());
+      return {};
     }
     wav_lengths.push_back(
-        SupertonicDurationToWavLength(d, cfg.ae.sample_rate, max_wav_len));
+        SupertonicDurationToWavLength(d, cfg.ae.sample_rate));
   }
   int64_t wav_len_max =
       *std::max_element(wav_lengths.begin(), wav_lengths.end());

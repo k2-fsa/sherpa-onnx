@@ -61,24 +61,32 @@ TEST(SupertonicDuration, AppliesSpeedAndMinDuration) {
   EXPECT_FLOAT_EQ(dur, kSupertonicMinDuration);
 }
 
-TEST(SupertonicDuration, WavLengthIsCapped) {
-  // Any cap works here; the impl passes kMaxLatentLen * chunk size.
+TEST(SupertonicDuration, RejectsOversizedFiniteDuration) {
+  // Any limit works here; the impl passes kMaxLatentLen * chunk size.
   const int64_t max_wav_len = 30720000;
   const int32_t sample_rate = 44100;
 
+  // Large but finite durations used to overflow int64_t when converted.
+  // They are rejected so that Process returns an empty result.
+  EXPECT_TRUE(IsSupertonicDurationOversized(1e6f, sample_rate, max_wav_len));
+  EXPECT_TRUE(IsSupertonicDurationOversized(3e38f, sample_rate, max_wav_len));
+
+  // Boundary: 696.59863 s * 44100 Hz is just below max_wav_len,
+  // 696.5987 s * 44100 Hz is just above it.
+  EXPECT_FALSE(
+      IsSupertonicDurationOversized(696.59863f, sample_rate, max_wav_len));
+  EXPECT_TRUE(
+      IsSupertonicDurationOversized(696.5987f, sample_rate, max_wav_len));
+}
+
+TEST(SupertonicDuration, ConvertsDurationToWavLength) {
+  const int32_t sample_rate = 44100;
+
   // 1.5 s at 44100 Hz
-  EXPECT_EQ(SupertonicDurationToWavLength(1.5f, sample_rate, max_wav_len),
-            66150);
+  EXPECT_EQ(SupertonicDurationToWavLength(1.5f, sample_rate), 66150);
 
   // Tiny durations still give at least one sample
-  EXPECT_EQ(SupertonicDurationToWavLength(1e-9f, sample_rate, max_wav_len), 1);
-
-  // Large but finite durations used to overflow int64_t when converted. They
-  // must be capped so that the output buffer can be reserved.
-  EXPECT_EQ(SupertonicDurationToWavLength(1e6f, sample_rate, max_wav_len),
-            max_wav_len);
-  EXPECT_EQ(SupertonicDurationToWavLength(3e38f, sample_rate, max_wav_len),
-            max_wav_len);
+  EXPECT_EQ(SupertonicDurationToWavLength(1e-9f, sample_rate), 1);
 }
 
 }  // namespace sherpa_onnx
