@@ -7,6 +7,7 @@ from sherpa_onnx.lib._sherpa_onnx import (
     EndpointConfig,
     FeatureExtractorConfig,
     HomophoneReplacerConfig,
+    KaldiModelConfig,
     OnlineCtcFstDecoderConfig,
     OnlineLMConfig,
     OnlineModelConfig,
@@ -40,6 +41,7 @@ class OnlineRecognizer(object):
     - :meth:`from_paraformer` -- Streaming Paraformer
     - :meth:`from_zipformer2_ctc` -- Zipformer2 CTC
     - :meth:`from_wenet_ctc` -- WeNet CTC
+    - :meth:`from_kaldi` -- Kaldi nnet3 (exported Vosk ONNX models)
 
     Example using streaming Zipformer transducer::
 
@@ -93,6 +95,39 @@ class OnlineRecognizer(object):
     - `<https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/online-decode-files.py>`_
     - `<https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/streaming-zipformer-rtf.py>`_
     """
+
+    @classmethod
+    def from_kaldi(cls, model_dir: str, num_threads: int = 1, debug: bool = False):
+        """Create a streaming recognizer for an exported Vosk ONNX model.
+
+        ``model_dir`` contains am/, graph/, conf/, and ivector/. The model
+        supplies feature settings and vocabulary; tokens.txt is not needed.
+        Endpoint detection is disabled so file decoding retains the full text.
+
+        Args:
+          model_dir:
+            Path to the exported Kaldi nnet3 model directory.
+          num_threads:
+            Number of threads for neural network computation.
+          debug:
+            True to show debug messages.
+        """
+        model_config = OnlineModelConfig(
+            kaldi=KaldiModelConfig(model_dir=model_dir),
+            tokens="",
+            num_threads=num_threads,
+            debug=debug,
+        )
+        config = OnlineRecognizerConfig(
+            feat_config=FeatureExtractorConfig(),
+            model_config=model_config,
+            enable_endpoint=False,
+            decoding_method="greedy_search",
+        )
+        self = cls.__new__(cls)
+        self.recognizer = _Recognizer(config)
+        self.config = config
+        return self
 
     @classmethod
     def from_transducer(
