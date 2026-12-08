@@ -102,6 +102,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "kokoro-tts-phonemize", "kokoro-tts-phonemize\kokoro-tts-phonemize.csproj", "{E5B2E5FB-4043-4BF3-9B05-CB67DB149BE8}"
 EndProject
 
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "non-streaming-vosk-decode-files", "non-streaming-vosk-decode-files\non-streaming-vosk-decode-files.csproj", "{FB0CDA4D-DCB0-446A-8046-C96500BB3B55}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "streaming-vosk-decode-files", "streaming-vosk-decode-files\streaming-vosk-decode-files.csproj", "{071F6A07-6947-4814-9DDA-BD01FA3A291B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -300,6 +304,14 @@ Global
 		{C68F9AF6-B6AA-4C56-BB67-5AD212A2C24B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C68F9AF6-B6AA-4C56-BB67-5AD212A2C24B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C68F9AF6-B6AA-4C56-BB67-5AD212A2C24B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FB0CDA4D-DCB0-446A-8046-C96500BB3B55}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FB0CDA4D-DCB0-446A-8046-C96500BB3B55}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FB0CDA4D-DCB0-446A-8046-C96500BB3B55}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FB0CDA4D-DCB0-446A-8046-C96500BB3B55}.Release|Any CPU.Build.0 = Release|Any CPU
+		{071F6A07-6947-4814-9DDA-BD01FA3A291B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{071F6A07-6947-4814-9DDA-BD01FA3A291B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{071F6A07-6947-4814-9DDA-BD01FA3A291B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{071F6A07-6947-4814-9DDA-BD01FA3A291B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
