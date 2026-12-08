@@ -234,8 +234,9 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
     }
     UpdateSilenceWeights(state);
 
-    // one i-vector per chunk, taken as of the chunk's window completion
-    // (kaldi: "the i-vector ... in the first chunk that needs it")
+    // Sample an estimate at this chunk's window completion. The history below
+    // preserves estimates assigned to earlier rounded times, as in Kaldi's
+    // looped computation, rather than replacing the entire overlapping window.
     khg::FloatVector ivector = khg::FloatVector::Zero(state->ivector->Dim());
     int32_t num_ivector_frames_ready = state->ivector->NumFramesReady();
     if (num_ivector_frames_ready > 0) {
@@ -243,7 +244,8 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
     }
     khg::FloatMatrix feats = PadFeatures(core, last - first, state->feat_dim,
                                          first - start, end - last);
-    khg::FloatMatrix ivectors = PadIvector(ivector, feats.rows());
+    khg::FloatMatrix ivectors = state->ivector_history.GetWindow(
+        ivector, state->chunk_size, state->right_context, start, feats.rows());
 
     Ort::Value log_probs = RunAm(state, feats, ivectors);
 

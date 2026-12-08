@@ -5,6 +5,7 @@
 #define SHERPA_ONNX_CSRC_KALDI_STREAM_STATE_H_
 
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <unordered_set>
 
@@ -28,6 +29,19 @@ int32_t DecodableRowsReady(int32_t num_frames_ready, bool flushed,
                            int32_t chunk_size, int32_t right_context,
                            int32_t factor);
 
+// Reconstruct the per-frame i-vector input of Kaldi's looped computation.
+// A rounded i-vector time keeps the estimate from the first chunk needing it.
+class KaldiIvectorHistory {
+ public:
+  khg::FloatMatrix GetWindow(const khg::FloatVector &ivector,
+                            int32_t chunk_size, int32_t right_context,
+                            int32_t start, int32_t num_frames);
+
+ private:
+  std::deque<khg::FloatVector> history_;
+  int32_t first_chunk_ = 0;
+};
+
 // Per-stream state of one streaming kaldi nnet3 utterance: the engines
 // and cursors driven by OnlineRecognizerKaldiImpl.  One stream is
 // driven by one thread at a time; different streams may decode
@@ -39,6 +53,7 @@ struct KaldiStreamState {
   std::unique_ptr<kaldi_decoder::LatticeFasterOnlineDecoder> decoder;
   std::unique_ptr<kaldi_decoder::DecodableMatrixMappedOffset> decodable;
   Ort::Value am_state = Ort::Value(nullptr);  // recurrent nets
+  KaldiIvectorHistory ivector_history;
 
   // resolved once per utterance
   KaldiDecodeOptions opts;

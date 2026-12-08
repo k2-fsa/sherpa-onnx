@@ -4,6 +4,7 @@
 #include "sherpa-onnx/csrc/kaldi-stream-state.h"
 
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -12,6 +13,39 @@
 #include "sherpa-onnx/csrc/online-recognizer-kaldi-impl.h"
 
 namespace sherpa_onnx {
+
+TEST(KaldiStreamState, IvectorHistoryMatchesLoopedRequests) {
+  // Build the reference by enumerating Kaldi's new input ranges and assigning
+  // each rounded time only on its first request. Exercise right contexts both
+  // smaller and larger than a chunk, as well as overlapping negative times.
+  for (int32_t chunk : {3, 24, 36}) {
+    for (int32_t right : {0, 14, 57}) {
+      for (int32_t left : {0, 27, 84}) {
+        KaldiIvectorHistory history;
+        std::map<int32_t, float> assigned;
+        for (int32_t c = 0; c != 30; ++c) {
+          int32_t begin = c == 0 ? -left : c * chunk + right;
+          int32_t end = (c + 1) * chunk + right;
+          for (int32_t t = begin; t < end; ++t) {
+            int32_t rounded = t - ((t % chunk + chunk) % chunk);
+            assigned.emplace(rounded, static_cast<float>(c + 1));
+          }
+          khg::FloatVector ivector(2);
+          ivector << c + 1, -(c + 1);
+          int32_t start = c * chunk - left;
+          auto window = history.GetWindow(ivector, chunk, right, start,
+                                          left + chunk + right);
+          for (int32_t i = 0; i != window.rows(); ++i) {
+            int32_t t = start + i;
+            int32_t rounded = t - ((t % chunk + chunk) % chunk);
+            ASSERT_EQ(window(i, 0), assigned.at(rounded));
+            ASSERT_EQ(window(i, 1), -assigned.at(rounded));
+          }
+        }
+      }
+    }
+  }
+}
 
 TEST(KaldiStreamState, GetChunkSize) {
   // already on the grid: unchanged

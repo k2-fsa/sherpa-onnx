@@ -8,6 +8,34 @@
 
 namespace sherpa_onnx {
 
+khg::FloatMatrix KaldiIvectorHistory::GetWindow(
+    const khg::FloatVector &ivector, int32_t chunk_size,
+    int32_t right_context, int32_t start, int32_t num_frames) {
+  history_.push_back(ivector);
+  // Negative times all belong to the first chunk. For nonnegative times,
+  // Round(t, chunk_size) is first requested by the chunk whose new input
+  // range contains that time (nnet-compile-looped.cc).
+  auto owner = [=](int32_t t) {
+    if (t < 0) {
+      return 0;
+    }
+    int32_t rounded = t / chunk_size * chunk_size;
+    return rounded < chunk_size + right_context
+               ? 0
+               : (rounded - right_context) / chunk_size;
+  };
+  int32_t first_needed = owner(start);
+  while (first_chunk_ < first_needed) {
+    history_.pop_front();
+    ++first_chunk_;
+  }
+  khg::FloatMatrix ans(num_frames, ivector.size());
+  for (int32_t i = 0; i != num_frames; ++i) {
+    ans.row(i) = history_.at(owner(start + i) - first_chunk_).transpose();
+  }
+  return ans;
+}
+
 int32_t GetChunkSize(int32_t frames_per_chunk, int32_t network_modulus,
                      int32_t factor) {
   if (frames_per_chunk < 1 || network_modulus < 1 || factor < 1) {
