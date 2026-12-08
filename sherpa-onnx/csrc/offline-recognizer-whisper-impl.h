@@ -168,7 +168,8 @@ class OfflineRecognizerWhisperImpl : public OfflineRecognizerImpl {
 
       OfflineWhisperDecodeParams params{
           std::move(effective_language), std::move(language_candidate_ids),
-          s->GetOptionInt("max_tokens_per_second", 6)};
+          s->GetOptionInt("max_tokens_per_second", 6),
+          s->GetOptionInt("max_context_tokens", 0)};
       auto results = decoder_->Decode(
           std::move(cross_kv.first), std::move(cross_kv.second), num_frames,
           params);
