@@ -244,6 +244,8 @@ use `enableExternalBuffer: false` when processing audio.
 |[./test_tts_non_streaming_supertonic_en_play_async.js](./test_tts_non_streaming_supertonic_en_play_async.js)| Text-to-speech with a Supertonic English Model (async API + live playback)|
 |[./test_tts_non_streaming_vits_piper_en_lexicon.js](./test_tts_non_streaming_vits_piper_en_lexicon.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) English model (sync API)|
 |[./test_tts_non_streaming_vits_piper_en_lexicon_async.js](./test_tts_non_streaming_vits_piper_en_lexicon_async.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) English model (async API)|
+|[./test_tts_non_streaming_vits_piper_vi_lexicon.js](./test_tts_non_streaming_vits_piper_vi_lexicon.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) Vietnamese model using lexicon + TN FST (sync API)|
+|[./test_tts_non_streaming_vits_piper_vi_lexicon_async.js](./test_tts_non_streaming_vits_piper_vi_lexicon_async.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) Vietnamese model using lexicon + TN FST (async API)|
 |[./test_tts_non_streaming_vits_coqui_de.js](./test_tts_non_streaming_vits_coqui_de.js)| Text-to-speech with a [coqui](https://github.com/coqui-ai/TTS) German model (sync API)|
 |[./test_tts_non_streaming_vits_coqui_de_async.js](./test_tts_non_streaming_vits_coqui_de_async.js)| Text-to-speech with a [coqui](https://github.com/coqui-ai/TTS) German model (async API)|
 |[./test_tts_non_streaming_vits_zh_ll_lexicon.js](./test_tts_non_streaming_vits_zh_ll_lexicon.js)| Text-to-speech with a Chinese model using [cppjieba](https://github.com/yanyiwu/cppjieba) (sync API)|
@@ -926,6 +928,38 @@ tar xvf vits-piper-en_GB-cori-medium.tar.bz2
 rm vits-piper-en_GB-cori-medium.tar.bz2
 
 node ./test_tts_non_streaming_vits_piper_en_lexicon_async.js
+```
+
+### Text-to-speech with piper VITS models (Vietnamese lexicon + TN, sync API)
+
+```bash
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+tar xvf vits-piper-vi_VN-vais1000-medium.tar.bz2
+rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+tar xvf vietnamese-tn.tar.bz2
+rm vietnamese-tn.tar.bz2
+
+node ./test_tts_non_streaming_vits_piper_vi_lexicon.js
+```
+
+### Text-to-speech with piper VITS models (Vietnamese lexicon + TN, async API)
+
+```bash
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+tar xvf vits-piper-vi_VN-vais1000-medium.tar.bz2
+rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+tar xvf vietnamese-tn.tar.bz2
+rm vietnamese-tn.tar.bz2
+
+node ./test_tts_non_streaming_vits_piper_vi_lexicon_async.js
 ```
 
 ### Text-to-speech with Coqui-ai/TTS VITS models (German, sync API)

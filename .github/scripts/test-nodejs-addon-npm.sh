@@ -203,6 +203,16 @@ rm -rf vits-piper-de_DE-glados-low
 rm -f lexicon-en-us.txt
 rm -rf vits-piper-en_GB-cori-medium
 
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+download https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+
+node ./test_tts_non_streaming_vits_piper_vi_lexicon.js
+node ./test_tts_non_streaming_vits_piper_vi_lexicon_async.js
+
+rm -rf vits-piper-vi_VN-vais1000-medium vietnamese-tn
+rm -f lexicon-vi.txt
+
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-coqui-de-css10.tar.bz2
 
 node ./test_tts_non_streaming_vits_coqui_de.js
