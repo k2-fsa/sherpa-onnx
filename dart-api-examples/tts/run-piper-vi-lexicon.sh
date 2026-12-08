@@ -9,9 +9,15 @@ dart pub get
 # to download more models
 
 if [[ ! -f ./vits-piper-vi_VN-vais1000-medium/tokens.txt ]]; then
-  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
-  tar xf vits-piper-vi_VN-vais1000-medium.tar.bz2
-  rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+  (
+    tmp_dir=$(mktemp -d ./vits-piper-vi.tmp.XXXXXX)
+    trap 'rm -rf "$tmp_dir"' EXIT
+    curl -fSL -o "$tmp_dir/vits-piper-vi_VN-vais1000-medium.tar.bz2" \
+      https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+    tar xf "$tmp_dir/vits-piper-vi_VN-vais1000-medium.tar.bz2" -C "$tmp_dir"
+    rm -rf ./vits-piper-vi_VN-vais1000-medium
+    mv "$tmp_dir/vits-piper-vi_VN-vais1000-medium" ./vits-piper-vi_VN-vais1000-medium
+  )
 fi
 
 if [ ! -f ./lexicon-vi.txt ]; then
@@ -24,9 +30,15 @@ if [ ! -f ./lexicon-vi.txt ]; then
 fi
 
 if [[ ! -f ./vietnamese-tn/vietnamese_tn.fst ]]; then
-  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
-  tar xf vietnamese-tn.tar.bz2
-  rm vietnamese-tn.tar.bz2
+  (
+    tmp_dir=$(mktemp -d ./vietnamese-tn.tmp.XXXXXX)
+    trap 'rm -rf "$tmp_dir"' EXIT
+    curl -fSL -o "$tmp_dir/vietnamese-tn.tar.bz2" \
+      https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+    tar xf "$tmp_dir/vietnamese-tn.tar.bz2" -C "$tmp_dir"
+    rm -rf ./vietnamese-tn
+    mv "$tmp_dir/vietnamese-tn" ./vietnamese-tn
+  )
 fi
 
 dart run \
