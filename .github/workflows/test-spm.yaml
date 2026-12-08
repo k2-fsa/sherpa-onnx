@@ -5,6 +5,13 @@ on:
     branches:
       - master
       - test-spm
+    paths:
+      - '.github/workflows/test-spm.yaml'
+      - 'spm-examples/**'
+      - 'Package.swift'
+      - 'Sources/**'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
   workflow_dispatch:
 
 jobs:

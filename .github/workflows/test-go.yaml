@@ -5,6 +5,12 @@ on:
     branches:
       - master
       - go-win-arm64
+    paths:
+      - '.github/workflows/test-go.yaml'
+      - 'go-api-examples/**'
+      - 'scripts/go/**'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 
