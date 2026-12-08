@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "fst/fst.h"
@@ -94,12 +95,12 @@ class KaldiDecoder {
   // Run `fn` with the lazy HCLr o Gr traversal lock held (no lock for
   // HCLG).  Every operation that traverses Graph() runs inside it.
   template <typename Fn>
-  auto WithGraphLock(Fn &&fn) const -> decltype(fn()) {
+  auto WithGraphLock(Fn &&fn) const -> decltype(std::forward<Fn>(fn)()) {
     std::unique_lock<std::mutex> lock(decode_mutex_, std::defer_lock);
     if (is_lazy_) {
       lock.lock();
     }
-    return fn();
+    return std::forward<Fn>(fn)();
   }
 
   /** Decode one utterance's rows.

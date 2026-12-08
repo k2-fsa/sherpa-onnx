@@ -145,7 +145,7 @@ std::string KaldiDecoder::WordsToText(const std::vector<int32_t> &words) const {
       word = "<" + std::to_string(w) + ">";
     }
     if (!text.empty()) {
-      text += " ";
+      text += ' ';
     }
     text += word;
   }
