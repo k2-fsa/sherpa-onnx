@@ -322,6 +322,55 @@ TEST(Provider, CoreMLBadOptionFallsBackToCpu) {
 }
 #endif
 
+TEST(NnapiFlags, NoKeysMeansNoFlags) {
+  uint32_t flags = 123;
+  EXPECT_TRUE(BuildNnapiFlags({}, &flags));
+  EXPECT_EQ(flags, 0u);
+  EXPECT_TRUE(BuildNnapiFlags({{"DEBUG", "1"}}, &flags));
+  EXPECT_EQ(flags, 0u);
+}
+
+TEST(NnapiFlags, SetsFlagsForOneAndTrue) {
+  uint32_t flags = 0;
+  EXPECT_TRUE(BuildNnapiFlags({{"NNAPI_FLAG_USE_FP16", "1"},
+                               {"NNAPI_FLAG_USE_NCHW", "true"},
+                               {"NNAPI_FLAG_CPU_DISABLED", "0"},
+                               {"NNAPI_FLAG_CPU_ONLY", "false"}},
+                              &flags));
+  EXPECT_EQ(flags, 0x001u | 0x002u);
+
+  EXPECT_TRUE(BuildNnapiFlags({{"NNAPI_FLAG_CPU_DISABLED", "1"}}, &flags));
+  EXPECT_EQ(flags, 0x004u);
+
+  EXPECT_TRUE(BuildNnapiFlags({{"NNAPI_FLAG_CPU_ONLY", "1"}}, &flags));
+  EXPECT_EQ(flags, 0x008u);
+}
+
+TEST(NnapiFlags, RejectsCpuDisabledWithCpuOnly) {
+  uint32_t flags = 77;
+  EXPECT_FALSE(BuildNnapiFlags({{"NNAPI_FLAG_CPU_DISABLED", "1"},
+                                {"NNAPI_FLAG_CPU_ONLY", "1"}},
+                               &flags));
+  EXPECT_EQ(flags, 77u);
+}
+
+TEST(NnapiFlags, RejectsInvalidValue) {
+  uint32_t flags = 77;
+  for (const char *value : {"TRUE", "yes", "2", ""}) {
+    EXPECT_FALSE(BuildNnapiFlags({{"NNAPI_FLAG_USE_FP16", value}}, &flags))
+        << value;
+  }
+  EXPECT_EQ(flags, 77u);
+}
+
+TEST(NnapiFlags, RejectsUnknownKey) {
+  uint32_t flags = 77;
+  EXPECT_FALSE(BuildNnapiFlags({{"NNAPI_FLAG_USE_FP16", "1"},
+                                {"NNAPI_FLAG_NO_SUCH_FLAG", "1"}},
+                               &flags));
+  EXPECT_EQ(flags, 77u);
+}
+
 TEST(Provider, ConvertsOpenVINOCaseInsensitively) {
   EXPECT_EQ(StringToProvider("openvino"), Provider::kOpenVINO);
   EXPECT_EQ(StringToProvider("OpenVINO"), Provider::kOpenVINO);

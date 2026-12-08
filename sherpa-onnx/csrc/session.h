@@ -60,6 +60,15 @@ Ort::SessionOptions GetProbeSessionOptions();
 std::unordered_map<std::string, std::string> BuildCoreMLProviderOptions(
     std::unordered_map<std::string, std::string> config);
 
+// Convert the NNAPI_FLAG_USE_FP16, NNAPI_FLAG_USE_NCHW, NNAPI_FLAG_CPU_DISABLED
+// and NNAPI_FLAG_CPU_ONLY keys (0, 1, true or false) to the flags argument of
+// OrtSessionOptionsAppendExecutionProvider_Nnapi. "DEBUG" is ignored. Return
+// false and leave *flags unchanged for any other key or value, or if both
+// NNAPI_FLAG_CPU_DISABLED and NNAPI_FLAG_CPU_ONLY are set.
+// Exposed for testing.
+bool BuildNnapiFlags(const std::unordered_map<std::string, std::string> &config,
+                     uint32_t *flags);
+
 Ort::SessionOptions GetSessionOptionsImpl(
     int32_t num_threads, const std::string &provider_str,
     const ProviderConfig *provider_config = nullptr);
