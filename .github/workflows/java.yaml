@@ -157,6 +157,13 @@ jobs:
           cd ./java-api-examples
           ./run-version-test.sh
 
+      - name: Run java test (Vosk offline and streaming)
+        shell: bash
+        run: |
+          cd ./java-api-examples
+          ./run-non-streaming-decode-file-vosk.sh
+          ./run-streaming-decode-file-vosk.sh
+
       - name:  Run java test (forced alignment)
         shell: bash
         run: |
