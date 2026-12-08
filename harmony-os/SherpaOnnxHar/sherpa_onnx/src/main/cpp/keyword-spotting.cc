@@ -96,6 +96,7 @@ static Napi::External<SherpaOnnxKeywordSpotter> CreateKeywordSpotterWrapper(
   SHERPA_ONNX_DELETE_C_STR(c.model_config.paraformer.decoder);
 
   SHERPA_ONNX_DELETE_C_STR(c.model_config.zipformer2_ctc.model);
+  SHERPA_ONNX_DELETE_C_STR(c.model_config.kaldi.model_dir);
 
   SHERPA_ONNX_DELETE_C_STR(c.model_config.tokens);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.provider);

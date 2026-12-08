@@ -13,6 +13,7 @@
 
 // defined in ./streaming-asr.cc
 SherpaOnnxFeatureConfig GetFeatureConfig(Napi::Object obj);
+SherpaOnnxKaldiModelConfig GetKaldiModelConfig(Napi::Object obj);
 SherpaOnnxHomophoneReplacerConfig GetHomophoneReplacerConfig(Napi::Object obj);
 
 static SherpaOnnxOfflineTransducerModelConfig GetOfflineTransducerModelConfig(
@@ -382,6 +383,18 @@ static SherpaOnnxOfflineModelConfig GetOfflineModelConfig(Napi::Object obj) {
   c.nemo_ctc = GetOfflineNeMoCtcModelConfig(o);
   c.whisper = GetOfflineWhisperModelConfig(o);
   c.tdnn = GetOfflineTdnnModelConfig(o);
+
+  SHERPA_ONNX_ASSIGN_ATTR_STR(tokens, tokens);
+  SHERPA_ONNX_ASSIGN_ATTR_INT32(num_threads, numThreads);
+
+  SHERPA_ONNX_ASSIGN_ATTR_BOOL(debug, debug);
+
+  SHERPA_ONNX_ASSIGN_ATTR_STR(provider, provider);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(model_type, modelType);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(modeling_unit, modelingUnit);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(bpe_vocab, bpeVocab);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(telespeech_ctc, teleSpeechCtc);
+
   c.sense_voice = GetOfflineSenseVoiceModelConfig(o);
   c.moonshine = GetOfflineMoonshineModelConfig(o);
   c.fire_red_asr = GetOfflineFireRedAsrModelConfig(o);
@@ -396,17 +409,7 @@ static SherpaOnnxOfflineModelConfig GetOfflineModelConfig(Napi::Object obj) {
   c.qwen3_asr = GetOfflineQwen3AsrModelConfig(o);
   c.cohere_transcribe = GetOfflineCohereTranscribeModelConfig(o);
   c.w2v_bert_ctc = GetOfflineW2vBertCtcModelConfig(o);
-
-  SHERPA_ONNX_ASSIGN_ATTR_STR(tokens, tokens);
-  SHERPA_ONNX_ASSIGN_ATTR_INT32(num_threads, numThreads);
-
-  SHERPA_ONNX_ASSIGN_ATTR_BOOL(debug, debug);
-
-  SHERPA_ONNX_ASSIGN_ATTR_STR(provider, provider);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(model_type, modelType);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(modeling_unit, modelingUnit);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(bpe_vocab, bpeVocab);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(telespeech_ctc, teleSpeechCtc);
+  c.kaldi = GetKaldiModelConfig(o);
 
   return c;
 }
@@ -527,6 +530,7 @@ static void FreeConfig(const SherpaOnnxOfflineRecognizerConfig &c) {
   SHERPA_ONNX_DELETE_C_STR(c.model_config.fire_red_asr_ctc.model);
 
   SHERPA_ONNX_DELETE_C_STR(c.model_config.w2v_bert_ctc.model);
+  SHERPA_ONNX_DELETE_C_STR(c.model_config.kaldi.model_dir);
 
   SHERPA_ONNX_DELETE_C_STR(c.model_config.tokens);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.provider);

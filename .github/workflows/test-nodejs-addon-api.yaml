@@ -14,6 +14,7 @@ on:
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
       - 'scripts/node-addon-api/**'
+      - 'harmony-os/SherpaOnnxHar/sherpa_onnx/src/main/cpp/**'
       - 'nodejs-addon-examples/**'
 
   workflow_dispatch:
