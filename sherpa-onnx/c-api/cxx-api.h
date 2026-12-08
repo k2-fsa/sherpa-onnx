@@ -94,6 +94,19 @@ struct OnlineToneCtcModelConfig {
 };
 
 /**
+ * @brief Exported Kaldi nnet3 (Vosk ONNX) model, shared by online/offline ASR.
+ *
+ * Feature settings, decoder options, and word symbols come from the exported
+ * directory. No tokens file or decoding_method setting is needed.
+ * @see online_asr_kaldi, offline_asr_kaldi
+ */
+struct KaldiModelConfig {
+  /** Directory exported with scripts/vosk, containing am/, conf/, ivector/,
+   * and graph/. A native Vosk model must first be exported to ONNX. */
+  std::string model_dir;
+};
+
+/**
  * @brief Acoustic model configuration for streaming ASR.
  *
  * Configure exactly one model family. If multiple model families are set, one
@@ -146,6 +159,8 @@ struct OnlineModelConfig {
   /** Optional in-memory token content. If non-empty, it is used instead of a
    * file. */
   std::string tokens_buf;
+  /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
+  KaldiModelConfig kaldi;
 };
 
 /** @brief Feature extraction settings shared by ASR and KWS wrappers. */
@@ -687,6 +702,8 @@ struct OfflineModelConfig {
   OfflineCohereTranscribeModelConfig cohere_transcribe;
   /** w2v-BERT 2.0 CTC configuration. */
   OfflineW2vBertCtcModelConfig w2v_bert_ctc;
+  /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
+  KaldiModelConfig kaldi;
 };
 
 /** @brief Optional language-model rescoring configuration for offline ASR. */
