@@ -515,7 +515,7 @@ jobs:
           ./package-rnnt-multilingual-v2.sh "$work/model" "$RUNNER_TEMP/assets" "$MODEL_NAME"
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        if: github.event_name == 'workflow_dispatch' && !(inputs.publish && github.repository == 'k2-fsa/sherpa-onnx' && github.ref == 'refs/heads/master')
         with:
           name: ${{ env.MODEL_NAME }}
           path: ${{ runner.temp }}/assets/
