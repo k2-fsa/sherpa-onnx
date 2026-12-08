@@ -464,4 +464,34 @@ config.model_config.tokens =
 Model package: `sherpa-onnx-telespeech-ctc-int8-zh-2024-06-04`
 
 Example source: [telespeech-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/telespeech-c-api.c)
+
+@section offline_asr_kaldi Kaldi nnet3 (Vosk ONNX)
+
+Use a Vosk model exported to ONNX with `scripts/vosk`. Set
+@ref SherpaOnnxKaldiModelConfig "kaldi.model_dir" to the exported directory,
+which contains `am/`, `conf/`, `ivector/`, and `graph/`. The original Vosk
+model directory containing only a native acoustic model is not sufficient.
+Feature settings, decoder options, and word symbols are loaded from the
+exported directory. No separate `tokens` file or feature dimensions are needed.
+The Kaldi FST decoder does not use the recognizer's `decoding_method` option.
+
+@code
+SherpaOnnxOfflineRecognizerConfig config;
+memset(&config, 0, sizeof(config));
+config.model_config.kaldi.model_dir =
+    "./vosk-model-small-en-us-0.15-onnx-int8";
+config.model_config.provider = "cpu";
+config.model_config.num_threads = 1;
+
+const SherpaOnnxOfflineRecognizer *recognizer =
+    SherpaOnnxCreateOfflineRecognizer(&config);
+@endcode
+
+Model package: [vosk-model-small-en-us-0.15-onnx-int8.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip)
+
+Feed the waveform with SherpaOnnxAcceptWaveformOffline(), then call
+SherpaOnnxDecodeOfflineStream() and retrieve the result with
+SherpaOnnxGetOfflineStreamResult().
+
+Example source: [vosk-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vosk-c-api.c)
 */

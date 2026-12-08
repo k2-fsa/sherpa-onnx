@@ -132,6 +132,9 @@ static sherpa_onnx::OnlineRecognizerConfig GetOnlineRecognizerConfig(
   recognizer_config.model_config.nemo_ctc.model =
       SHERPA_ONNX_OR(config->model_config.nemo_ctc.model, "");
 
+  recognizer_config.model_config.kaldi.model_dir =
+      SHERPA_ONNX_OR(config->model_config.kaldi.model_dir, "");
+
   recognizer_config.model_config.t_one_ctc.model =
       SHERPA_ONNX_OR(config->model_config.t_one_ctc.model, "");
 
@@ -522,6 +525,9 @@ static sherpa_onnx::OfflineRecognizerConfig GetOfflineRecognizerConfig(
 
   recognizer_config.model_config.bpe_vocab =
       SHERPA_ONNX_OR(config->model_config.bpe_vocab, "");
+
+  recognizer_config.model_config.kaldi.model_dir =
+      SHERPA_ONNX_OR(config->model_config.kaldi.model_dir, "");
 
   recognizer_config.model_config.telespeech_ctc =
       SHERPA_ONNX_OR(config->model_config.telespeech_ctc, "");
