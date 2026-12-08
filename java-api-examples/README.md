@@ -89,6 +89,7 @@ downstream ASR and `dpdfnet2_48khz_hr.onnx` for 48 kHz enhancement output.
 ./run-non-streaming-tts-matcha-zh-lexicon.sh
 ./run-non-streaming-tts-piper-en-with-callback-lexicon.sh
 ./run-non-streaming-tts-piper-en-lexicon.sh
+./run-non-streaming-tts-piper-vi-lexicon.sh
 ./run-non-streaming-tts-vits-zh-lexicon.sh
 ./run-pocket-tts.sh
 ./run-zipvoice-tts-lexicon.sh

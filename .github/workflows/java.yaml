@@ -281,8 +281,9 @@ jobs:
 
           ./run-non-streaming-tts-piper-en-lexicon.sh
           ./run-non-streaming-tts-piper-en-with-callback-lexicon.sh
-          rm -rf vits-piper-*
-          rm -f lexicon-en-us.txt
+          ./run-non-streaming-tts-piper-vi-lexicon.sh
+          rm -rf vits-piper-* vietnamese-tn
+          rm -f lexicon-en-us.txt lexicon-vi.txt
 
           ./run-non-streaming-tts-coqui-de.sh
           rm -rf vits-coqui-*
