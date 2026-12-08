@@ -165,6 +165,7 @@ data class OfflineModelConfig(
     var cohereTranscribe: OfflineCohereTranscribeModelConfig =
         OfflineCohereTranscribeModelConfig(),
     var w2vBertCtc: OfflineW2vBertCtcModelConfig = OfflineW2vBertCtcModelConfig(),
+    var kaldi: KaldiModelConfig = KaldiModelConfig(),
     var teleSpeech: String = "",
     var numThreads: Int = 1,
     var debug: Boolean = false,

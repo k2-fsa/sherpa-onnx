@@ -31,8 +31,8 @@ per-language examples. Follow nearby code and keep changes within the task.
   Keep property names consistent and document filesystem/resource-manager limits.
 - WASM JavaScript manually packs C structs: update allocation sizes, offsets,
   cleanup, and size assertions when changing shared C configurations.
-- New Kotlin classes need matching symlinks under
-  `android/SherpaOnnxAar/sherpa_onnx/src/main/java/com/k2fsa/sherpa/onnx/`.
+- New shared Kotlin files need symlinks in every affected Android app/AAR
+  and example source set; update explicit Kotlin compilation lists too.
 
 ## API documentation
 

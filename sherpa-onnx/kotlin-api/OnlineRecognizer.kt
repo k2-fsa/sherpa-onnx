@@ -44,6 +44,7 @@ data class OnlineModelConfig(
     var zipformer2Ctc: OnlineZipformer2CtcModelConfig = OnlineZipformer2CtcModelConfig(),
     var neMoCtc: OnlineNeMoCtcModelConfig = OnlineNeMoCtcModelConfig(),
     var toneCtc: OnlineToneCtcModelConfig = OnlineToneCtcModelConfig(),
+    var kaldi: KaldiModelConfig = KaldiModelConfig(),
     var tokens: String = "",
     var numThreads: Int = 1,
     var debug: Boolean = false,
