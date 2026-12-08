@@ -84,6 +84,9 @@ static void ParseConfigFile(
   // https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html):
   //   NNAPI_FLAG_USE_FP16=1
   //   NNAPI_FLAG_CPU_DISABLED=1
+  // and for xnnpack (see
+  // https://onnxruntime.ai/docs/execution-providers/Xnnpack-ExecutionProvider.html):
+  //   intra_op_num_threads=2
   // # is treated as comment. Empty lines are ignored. The legacy key:value
   // format is still supported for backward compatibility.
   // additionally, DEBUG=1 can be set to print all configs read from the file.
@@ -261,6 +264,38 @@ bool BuildNnapiFlags(const std::unordered_map<std::string, std::string> &config,
   }
 
   *flags = result;
+  return true;
+}
+
+bool BuildXnnpackProviderOptions(
+    const std::unordered_map<std::string, std::string> &config,
+    std::unordered_map<std::string, std::string> *options) {
+  std::unordered_map<std::string, std::string> result;
+  for (const auto &kv : config) {
+    if (kv.first == "DEBUG") {
+      continue;
+    }
+
+    if (kv.first != "intra_op_num_threads") {
+      SHERPA_ONNX_LOGE("Unknown XNNPACK option: %s", kv.first.c_str());
+      return false;
+    }
+
+    // onnxruntime reads the value with std::stoi, which also accepts "2abc"
+    // and negative numbers. At most 9 digits, so that it fits in an int.
+    const std::string &value = kv.second;
+    if (value.empty() || value.size() > 9 ||
+        value.find_first_not_of("0123456789") != std::string::npos) {
+      SHERPA_ONNX_LOGE(
+          "Invalid value '%s' for XNNPACK option %s. Use a number >= 0",
+          value.c_str(), kv.first.c_str());
+      return false;
+    }
+
+    result[kv.first] = value;
+  }
+
+  *options = std::move(result);
   return true;
 }
 
@@ -499,7 +534,22 @@ Ort::SessionOptions GetSessionOptionsImpl(
 #if ORT_API_VERSION >= 12
       if (std::find(available_providers.begin(), available_providers.end(),
                     "XnnpackExecutionProvider") != available_providers.end()) {
-        sess_opts.AppendExecutionProvider("XNNPACK");
+        // See
+        // https://onnxruntime.ai/docs/execution-providers/Xnnpack-ExecutionProvider.html
+        std::unordered_map<std::string, std::string> xnnpack_options;
+        if (!BuildXnnpackProviderOptions(config, &xnnpack_options)) {
+          SHERPA_ONNX_LOGE("Invalid XNNPACK options. Fallback to cpu!");
+          break;
+        }
+
+        try {
+          sess_opts.AppendExecutionProvider("XNNPACK", xnnpack_options);
+        } catch (const Ort::Exception &e) {
+          SHERPA_ONNX_LOGE(
+              "Failed to enable XNNPACK: %s. Available providers: %s. "
+              "Fallback to cpu",
+              e.what(), os.str().c_str());
+        }
       } else {
         SHERPA_ONNX_LOGE("Available providers: %s. Fallback to cpu!",
                          os.str().c_str());
