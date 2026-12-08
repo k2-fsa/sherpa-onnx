@@ -1,4 +1,4 @@
-// Copyright 2026 Xiaomi Corporation
+// Copyright 2026 TranHoaiPhu
 
 // This file shows how to use a piper VITS Vietnamese TTS model
 // with lexicon-based phonemization and Vietnamese text normalization FST.
