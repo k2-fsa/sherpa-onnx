@@ -39,7 +39,7 @@ jobs:
           COUNT=$(python3 ./generate-vad-asr-apk-script.py --count)
           echo "Model count: $COUNT"
 
-          MODELS_PER_JOB=5
+          MODELS_PER_JOB=2
           TOTAL=$(( (COUNT + MODELS_PER_JOB - 1) / MODELS_PER_JOB ))
           echo "Total jobs: $TOTAL"
 
