@@ -41,6 +41,21 @@ make -j$(nproc)
 - `cmake/` holds per-dependency fetch scripts (onnxruntime, kaldi-native-fbank, etc.); dependencies are downloaded at configure time.
 - `scripts/` contains per-model export/conversion scripts (not part of the build); `.github/workflows/` has the large CI matrix (per-platform builds, per-language tests, model export).
 
+## C and C++ API documentation
+
+When adding or changing public C/C++ API configuration, model support, or
+examples, update the Doxygen documentation in the same change:
+
+- Document public structs, fields, and functions in `sherpa-onnx/c-api/c-api.h`
+  or `cxx-api.h`, including defaults and model-specific behavior.
+- Update the relevant model or feature guide in `sherpa-onnx/c-api/docs/`
+  (for example, `online-asr.dox` and `offline-asr.dox`). Include a configuration
+  snippet and a link to the corresponding example when adding a model family.
+- Add new example links to `sherpa-onnx/c-api/mainpage.md` and the corresponding
+  examples directory's `README.md`.
+- If Doxygen is available, run `doxygen Doxyfile` from `sherpa-onnx/c-api/`
+  and check for new warnings or broken references. Do not stage generated HTML.
+
 ## Python style
 
 Python scripts are formatted with **black** (default 88-column line

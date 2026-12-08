@@ -94,6 +94,22 @@ jobs:
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
 
+      - name: Test vosk-c-api
+        shell: bash
+        run: |
+          name=vosk-c-api
+          gcc -o $name ./c-api-examples/$name.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+          unzip -q vosk-model-small-en-us-0.15-onnx-int8.zip
+          ./$name
+          rm -rf vosk-model-small-en-us-0.15-onnx-int8
+          rm vosk-model-small-en-us-0.15-onnx-int8.zip
+
       - name: Test version
         shell: bash
         run: |
@@ -780,6 +796,22 @@ jobs:
         run: |
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test streaming-vosk-c-api
+        shell: bash
+        run: |
+          name=streaming-vosk-c-api
+          gcc -o $name ./c-api-examples/$name.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+          unzip -q vosk-model-small-en-us-0.15-onnx-int8.zip
+          ./$name
+          rm -rf vosk-model-small-en-us-0.15-onnx-int8
+          rm vosk-model-small-en-us-0.15-onnx-int8.zip
 
       - name: Test streaming zipformer
         shell: bash

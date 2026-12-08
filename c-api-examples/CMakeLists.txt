@@ -221,3 +221,9 @@ if(SHERPA_ONNX_HAS_ALSA)
 elseif((UNIX AND NOT APPLE) OR LINUX)
   message(WARNING "Not include ./asr-microphone-example since alsa is not available")
 endif()
+
+add_executable(vosk-c-api vosk-c-api.c)
+target_link_libraries(vosk-c-api sherpa-onnx-c-api)
+
+add_executable(streaming-vosk-c-api streaming-vosk-c-api.c)
+target_link_libraries(streaming-vosk-c-api sherpa-onnx-c-api)

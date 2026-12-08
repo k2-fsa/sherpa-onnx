@@ -55,6 +55,7 @@
  * The examples in `c-api-examples/` show complete end-to-end usage. Useful
  * starting points include:
  *
+ * - `vosk-c-api.c` and `streaming-vosk-c-api.c` for exported Vosk ONNX models
  * - `decode-file-c-api.c` for ASR
  * - `kws-c-api.c` for keyword spotting
  * - `vad-whisper-c-api.c` for VAD
@@ -229,6 +230,23 @@ typedef struct SherpaOnnxOnlineToneCtcModelConfig {
 } SherpaOnnxOnlineToneCtcModelConfig;
 
 /**
+ * @brief Configuration shared by streaming and non-streaming Kaldi nnet3 ASR.
+ *
+ * Use a Vosk model exported to ONNX with scripts/vosk. The model directory
+ * supplies feature settings, decoder options, and word symbols. The Kaldi
+ * FST decoder does not use the recognizer's decoding_method option.
+ *
+ * @see online_asr_kaldi, offline_asr_kaldi
+ */
+typedef struct SherpaOnnxKaldiModelConfig {
+  /** Directory containing am/, conf/, ivector/, and graph/.
+   * Feature settings and word symbols are loaded from this directory;
+   * a separate tokens file is not needed.
+   */
+  const char *model_dir;
+} SherpaOnnxKaldiModelConfig;
+
+/**
  * @brief Model configuration shared by streaming ASR recognizers.
  *
  * Zero-initialize this struct before use, then fill in the sub-config for the
@@ -237,7 +255,7 @@ typedef struct SherpaOnnxOnlineToneCtcModelConfig {
  *
  * Exactly one model family should be configured for each recognizer. For
  * example, set only one of @c transducer, @c paraformer, @c zipformer2_ctc,
- * @c nemo_ctc, or @c t_one_ctc.
+ * @c nemo_ctc, @c t_one_ctc, or @c kaldi.
  *
  * If multiple model families are configured at the same time, the
  * implementation will choose one of them, and which one is used is
@@ -280,6 +298,8 @@ typedef struct SherpaOnnxOnlineModelConfig {
   SherpaOnnxOnlineNemoCtcModelConfig nemo_ctc;
   /** Streaming T-One CTC model files. */
   SherpaOnnxOnlineToneCtcModelConfig t_one_ctc;
+  /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
+  SherpaOnnxKaldiModelConfig kaldi;
 } SherpaOnnxOnlineModelConfig;
 
 /**
@@ -1137,6 +1157,8 @@ typedef struct SherpaOnnxOfflineModelConfig {
   SherpaOnnxOfflineCohereTranscribeModelConfig cohere_transcribe;
   /** w2v-BERT 2.0 CTC configuration. */
   SherpaOnnxOfflineW2vBertCtcModelConfig w2v_bert_ctc;
+  /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
+  SherpaOnnxKaldiModelConfig kaldi;
 } SherpaOnnxOfflineModelConfig;
 
 /**
