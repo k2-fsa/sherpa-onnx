@@ -90,10 +90,15 @@ run_case() {
     found=1
     log "Decode $wav with $dir (streaming)"
     # the streaming CLI prints the result JSON to stderr
+    # vosk models decode raw audio: the CLI's default left/right
+    # silence padding (for zipformer-style models) inserts words at
+    # the utterance edges
     sherpa-onnx \
       --kaldi-model-dir="$dir" \
       --num-threads=1 \
       --num-run=3 \
+      --left-padding=0 \
+      --right-padding=0 \
       "$wav" > log.txt 2>&1 || { cat log.txt; exit 1; }
     cat log.txt
 
