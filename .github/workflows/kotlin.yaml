@@ -11,7 +11,8 @@ on:
       - 'cmake/**'
       - 'kotlin-api-examples/**'
       - 'sherpa-onnx/kotlin-api/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/jni/*'
 
   workflow_dispatch:

@@ -17,7 +17,8 @@ on:
       - '.github/scripts/test-online-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
 
   workflow_dispatch:
 

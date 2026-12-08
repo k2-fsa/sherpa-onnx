@@ -10,7 +10,8 @@ on:
       - '.github/workflows/java.yaml'
       - 'cmake/**'
       - 'java-api-examples/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/jni/*'
       - 'sherpa-onnx/java-api/**'
 

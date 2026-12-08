@@ -5,6 +5,10 @@ on:
     branches:
       - master
       - rust-ios
+    paths:
+      - '.github/workflows/test-tauri-hello-world.yaml'
+      - 'tauri-examples/hello_world/**'
+      - 'rust-api/**'
 
   workflow_dispatch:
 
