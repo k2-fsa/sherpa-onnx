@@ -114,9 +114,11 @@ jobs:
               ls -lh /shared/build
 
               pushd scripts/node-addon-api/
-              npm i
-
-              ./node_modules/.bin/cmake-js compile --log-level verbose
+              # Keep the build runtime on Node 16 for glibc 2.17.
+              # Use the exported Node-API initializer for repeated worker loads.
+              npm i --ignore-scripts
+              ./node_modules/.bin/cmake-js compile --runtime-version 18.20.8 --log-level verbose
+              npm run typecheck
               popd
 
               owner=${{ github.repository_owner }}

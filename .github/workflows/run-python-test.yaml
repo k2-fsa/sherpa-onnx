@@ -13,7 +13,8 @@ on:
       - '.github/scripts/common.sh'
       - 'cmake/**'
       - 'setup.py'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/python/**'
       - 'python-api-examples/**'
   pull_request:
@@ -26,7 +27,8 @@ on:
       - '.github/scripts/common.sh'
       - 'cmake/**'
       - 'setup.py'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/python/**'
       - 'python-api-examples/**'
   workflow_dispatch:

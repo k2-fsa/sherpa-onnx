@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - master
+    paths:
+      - '.github/workflows/test-flutter.yaml'
+      - 'flutter/**'
+      - 'flutter-examples/**'
 
   workflow_dispatch:
 

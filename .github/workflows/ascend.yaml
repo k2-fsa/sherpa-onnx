@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - master
+    paths:
+      - '.github/workflows/ascend.yaml'
+      - 'cmake/**'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 

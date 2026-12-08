@@ -39,6 +39,36 @@ bool GetCudaDeviceId(
     const std::unordered_map<std::string, std::string> &options,
     int32_t *device_id);
 
+// Caps num_threads at the number of CPUs this process may use
+// (see GetCpuLimit() and CapThreadsToCpuLimit()). num_threads <= 0 becomes
+// that limit only when the process is constrained, i.e., the limit is below
+// the number of CPUs online on the host; otherwise it is left unchanged so
+// that ONNX Runtime keeps its default. Logs when it lowers a positive value
+// and the (num_threads, limit) pair differs from the last one logged.
+int32_t CapNumThreads(int32_t num_threads);
+
+// Session options for a throwaway session that only reads model metadata,
+// e.g., to detect the model type. Uses 1 intra-op and 1 inter-op thread so
+// the probe does not start a thread pool sized from the host's cores.
+Ort::SessionOptions GetProbeSessionOptions();
+// Build the key/value pairs forwarded to the CoreML execution provider via
+// Ort::SessionOptions::AppendExecutionProvider("CoreML", ...), e.g.,
+// ModelFormat=MLProgram, MLComputeUnits=ALL or
+// ModelCacheDirectory=/path/to/cache. "DEBUG" is consumed by the config-file
+// parser and dropped here. An empty result means the default CoreML options.
+// Exposed for testing.
+std::unordered_map<std::string, std::string> BuildCoreMLProviderOptions(
+    std::unordered_map<std::string, std::string> config);
+
+// Convert the NNAPI_FLAG_USE_FP16, NNAPI_FLAG_USE_NCHW, NNAPI_FLAG_CPU_DISABLED
+// and NNAPI_FLAG_CPU_ONLY keys (0, 1, true or false) to the flags argument of
+// OrtSessionOptionsAppendExecutionProvider_Nnapi. "DEBUG" is ignored. Return
+// false and leave *flags unchanged for any other key or value, or if both
+// NNAPI_FLAG_CPU_DISABLED and NNAPI_FLAG_CPU_ONLY are set.
+// Exposed for testing.
+bool BuildNnapiFlags(const std::unordered_map<std::string, std::string> &config,
+                     uint32_t *flags);
+
 Ort::SessionOptions GetSessionOptionsImpl(
     int32_t num_threads, const std::string &provider_str,
     const ProviderConfig *provider_config = nullptr);

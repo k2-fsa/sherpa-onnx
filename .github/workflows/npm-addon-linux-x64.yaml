@@ -115,9 +115,11 @@ jobs:
               ls -lh /shared/build
 
               pushd scripts/node-addon-api/
-              npm i
-
-              ./node_modules/.bin/cmake-js compile --log-level verbose
+              # Keep the build runtime on Node 16 for glibc 2.17.
+              # Use the exported Node-API initializer for repeated worker loads.
+              npm i --ignore-scripts
+              ./node_modules/.bin/cmake-js compile --runtime-version 18.20.8 --log-level verbose
+              npm run typecheck
               popd
 
               owner=${{ github.repository_owner }}
@@ -163,6 +165,11 @@ jobs:
 
           echo "Max GLIBCXX version in libonnxruntime.so:"
           strings build/install/lib/libonnxruntime.so | grep -oE 'GLIBCXX_[0-9.]+' | sort -V -u | tail -1 || true
+
+      - name: Test worker reload with the packaged addon
+        timeout-minutes: 1
+        shell: bash
+        run: node scripts/node-addon-api/test/test_worker_reload.js ./sherpa-onnx-node/sherpa-onnx.node
 
       - name: Display files to be published
         shell: bash

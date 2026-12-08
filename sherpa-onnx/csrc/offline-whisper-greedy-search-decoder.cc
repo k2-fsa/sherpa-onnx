@@ -214,10 +214,23 @@ OfflineWhisperGreedySearchDecoder::Decode(
     }
   }
 
+  const int32_t max_allowed_context_tokens = std::max<int32_t>(
+      0, n_text_ctx - static_cast<int32_t>(initial_tokens.size()) - 1);
+  int32_t max_context_tokens = params.max_context_tokens;
+  if (max_context_tokens == 0) {
+    max_context_tokens = n_text_ctx / 2;
+  } else if (max_context_tokens < 0) {
+    max_context_tokens = max_allowed_context_tokens;
+  } else {
+    max_context_tokens =
+        std::min<int32_t>(max_context_tokens, max_allowed_context_tokens);
+  }
+
   // assume at most max_tokens_per_second tokens per second
   int32_t num_possible_tokens =
       num_feature_frames / 100.0 * params.max_tokens_per_second;
-  num_possible_tokens = std::min<int32_t>(num_possible_tokens, n_text_ctx / 2);
+  num_possible_tokens =
+      std::min<int32_t>(num_possible_tokens, max_context_tokens);
 
   for (int32_t i = 0; i < num_possible_tokens; ++i) {
     if (max_token_id == eot) {
@@ -293,11 +306,12 @@ OfflineWhisperGreedySearchDecoder::Decode(
       static_cast<int32_t>(predicted_tokens.size()) == num_possible_tokens) {
     SHERPA_ONNX_LOGE(
         "Warning: the decode stopped at the token limit (%d tokens for %.2f s "
-        "of audio, max_tokens_per_second=%d) rather than at an end-of-text "
-        "token. The text may be truncated. Set the per-stream option "
-        "'max_tokens_per_second' to a larger value to allow more tokens.",
+        "of audio, max_tokens_per_second=%d, max_context_tokens=%d) rather "
+        "than at an end-of-text token. The text may be truncated. Set the "
+        "per-stream options 'max_tokens_per_second' and/or "
+        "'max_context_tokens' to allow more tokens.",
         num_possible_tokens, num_feature_frames / 100.0,
-        params.max_tokens_per_second);
+        params.max_tokens_per_second, max_context_tokens);
   }
 
   std::vector<OfflineWhisperDecoderResult> ans(1);

@@ -264,6 +264,29 @@ tar xvf vits-piper-en_US-amy-low.tar.bz2
 node ./test-offline-tts-vits-en-lexicon.js
 ```
 
+## ./test-offline-tts-vits-vi-lexicon.js
+
+[./test-offline-tts-vits-vi-lexicon.js](./test-offline-tts-vits-vi-lexicon.js) shows how to use
+[vits-piper-vi_VN-vais1000-medium.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2)
+with Vietnamese lexicon-based phonemization (`lexicon-vi.txt`) and Vietnamese text
+normalization (`vietnamese-tn/vietnamese_tn.fst`) for text-to-speech.
+
+You can use the following command to run it:
+
+```bash
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+tar xvf vits-piper-vi_VN-vais1000-medium.tar.bz2
+rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+tar xvf vietnamese-tn.tar.bz2
+rm vietnamese-tn.tar.bz2
+
+node ./test-offline-tts-vits-vi-lexicon.js
+```
+
 ## ./test-offline-tts-vits-zh-lexicon.js
 
 [./test-offline-tts-vits-zh-lexicon.js](./test-offline-tts-vits-zh-lexicon.js) shows how to use

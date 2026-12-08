@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - master
+    paths:
+      - '.github/workflows/test-flutter-punct.yaml'
+      - 'flutter-examples/**'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 

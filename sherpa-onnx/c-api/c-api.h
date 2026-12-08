@@ -2833,6 +2833,9 @@ typedef struct SherpaOnnxGenerationConfig {
    *
    * Each sentence is one sub-array. All codepoints of all sentences are stored
    * flattened in this array; see @c phoneme_codepoints_lens for the boundaries.
+   * Kokoro splits long sentences around 400 tokens, preferring word or
+   * punctuation boundaries. It skips unknown codepoints and logs them only
+   * when debug is enabled.
    */
   const int32_t *phoneme_codepoints;
 

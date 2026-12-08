@@ -733,6 +733,11 @@ The C++ test covers chunk sizing, ready-row calculation, feature offsets,
 reset, finalization, and invalid chunk options. Model-dependent tests skip
 when `SHERPA_ONNX_TEST_KALDI_MODEL_DIR` is not set.
 
+When decoding with the streaming CLI (`sherpa-onnx`), pass
+`--left-padding=0 --right-padding=0`: its default 0.5 s/0.8 s silence
+padding (for zipformer-style models) makes vosk models insert words at
+the utterance edges.
+
 For a real recurrent model, use `vosk-model-en-us-0.42-gigaspeech-onnx-int8`
 and its `test_wavs/en.wav` with the C++ test command above to exercise
 the LSTM state path.

@@ -95,6 +95,12 @@ def compute_features(samples: np.ndarray, sample_rate: int) -> np.ndarray:
     return features
 
 
+def normalize_features(features: np.ndarray, feature_normalize_type: str) -> np.ndarray:
+    if feature_normalize_type == "global-mean":
+        return features - features.mean(axis=0, keepdims=True)
+    return features
+
+
 class OnnxModel:
     def __init__(
         self,
@@ -115,6 +121,7 @@ class OnnxModel:
         self.normalize_samples = int(meta["normalize_samples"])
         self.sample_rate = int(meta["sample_rate"])
         self.output_dim = int(meta["output_dim"])
+        self.feature_normalize_type = meta.get("feature_normalize_type", "")
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         """
@@ -155,6 +162,9 @@ def main():
 
     features1 = compute_features(wave1, model.sample_rate)
     features2 = compute_features(wave2, model.sample_rate)
+
+    features1 = normalize_features(features1, model.feature_normalize_type)
+    features2 = normalize_features(features2, model.feature_normalize_type)
 
     output1 = model(features1)
     output2 = model(features2)
