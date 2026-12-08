@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - python
+      - python-api-vosk
       - wheel-win-arm64
     paths:
       - '.github/workflows/python.yaml'
