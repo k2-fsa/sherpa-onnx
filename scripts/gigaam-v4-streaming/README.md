@@ -6,6 +6,8 @@ It keeps acoustic and predictor state in each stream. Keep the matching
 end in `_stream_step.onnx`, `_stream_step.int8.onnx`,
 `_stream_step.int4.onnx`, or `_stream_step.fp16.onnx`. The exported tensor
 interface must be the same for each precision.
+Load the model from filesystem paths. On Android and HarmonyOS, copy packaged
+assets to the filesystem first. The greedy decoder ignores per-stream hotwords.
 
 Use a Sherpa source build with the `gigaam_v4` model type. The examples were
 exercised with Sherpa 2.0.3 and ONNX Runtime 1.28.2. Install the full Python

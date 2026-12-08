@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/online-recognizer-impl.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/session.h"
@@ -228,6 +229,16 @@ class Recognizer : public OnlineRecognizerImpl {
 
   std::unique_ptr<OnlineStream> CreateStream() const override {
     return std::make_unique<Stream>(GigaAmFeatures());
+  }
+
+  std::unique_ptr<OnlineStream> CreateStream(
+      const std::string &hotwords) const override {
+    if (!hotwords.empty()) {
+      SHERPA_ONNX_LOGE(
+          "GigaAM-v4 does not support hotwords with greedy_search. "
+          "Ignoring hotwords.");
+    }
+    return CreateStream();
   }
 
   bool IsReady(OnlineStream *s) const override {
