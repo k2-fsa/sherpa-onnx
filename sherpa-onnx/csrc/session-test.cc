@@ -371,6 +371,60 @@ TEST(NnapiFlags, RejectsUnknownKey) {
   EXPECT_EQ(flags, 77u);
 }
 
+TEST(XnnpackProviderOptions, NoKeysMeansNoOptions) {
+  std::unordered_map<std::string, std::string> options = {{"x", "y"}};
+  EXPECT_TRUE(BuildXnnpackProviderOptions({}, &options));
+  EXPECT_TRUE(options.empty());
+
+  options = {{"x", "y"}};
+  EXPECT_TRUE(BuildXnnpackProviderOptions({{"DEBUG", "1"}}, &options));
+  EXPECT_TRUE(options.empty());
+}
+
+TEST(XnnpackProviderOptions, PassesNumThreads) {
+  std::unordered_map<std::string, std::string> options;
+  EXPECT_TRUE(BuildXnnpackProviderOptions(
+      {{"intra_op_num_threads", "2"}, {"DEBUG", "1"}}, &options));
+  EXPECT_EQ(options.size(), 1u);
+  EXPECT_EQ(options.at("intra_op_num_threads"), "2");
+
+  EXPECT_TRUE(
+      BuildXnnpackProviderOptions({{"intra_op_num_threads", "0"}}, &options));
+  EXPECT_EQ(options.at("intra_op_num_threads"), "0");
+}
+
+TEST(XnnpackProviderOptions, RejectsInvalidValue) {
+  for (const char *value :
+       {"", "-1", "2abc", "two", "1.5", " 2", "1234567890"}) {
+    std::unordered_map<std::string, std::string> options = {{"x", "y"}};
+    EXPECT_FALSE(BuildXnnpackProviderOptions({{"intra_op_num_threads", value}},
+                                             &options))
+        << value;
+    EXPECT_EQ(options.size(), 1u);
+    EXPECT_EQ(options.count("x"), 1u);
+  }
+}
+
+TEST(XnnpackProviderOptions, RejectsUnknownKey) {
+  std::unordered_map<std::string, std::string> options = {{"x", "y"}};
+  EXPECT_FALSE(BuildXnnpackProviderOptions(
+      {{"intra_op_num_threads", "2"}, {"intra_op_threads", "2"}}, &options));
+  EXPECT_EQ(options.size(), 1u);
+  EXPECT_EQ(options.count("x"), 1u);
+}
+
+TEST(Provider, XnnpackConfigFileDoesNotThrow) {
+  // With an onnxruntime that has no XNNPACK the options are not used and the
+  // session options stay usable on cpu.
+  TempConfigFile config("intra_op_num_threads=2\n");
+  ASSERT_TRUE(config.Ok());
+  EXPECT_NO_THROW({
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "xnnpack-session-test");
+    auto sess_opts = GetSessionOptionsImpl(1, "xnnpack:" + config.Path());
+    (void)sess_opts;
+  });
+}
+
 TEST(Provider, ConvertsOpenVINOCaseInsensitively) {
   EXPECT_EQ(StringToProvider("openvino"), Provider::kOpenVINO);
   EXPECT_EQ(StringToProvider("OpenVINO"), Provider::kOpenVINO);
