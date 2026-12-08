@@ -21,6 +21,7 @@
 namespace sherpa_onnx {
 
 struct TransducerKeywordResult;
+struct KaldiStreamState;
 class OnlineStream {
  public:
   explicit OnlineStream(const FeatureExtractorConfig &config = {},
@@ -126,6 +127,10 @@ class OnlineStream {
   void SetFasterDecoder(std::unique_ptr<kaldi_decoder::FasterDecoder> decoder);
   kaldi_decoder::FasterDecoder *GetFasterDecoder() const;
   int32_t &GetFasterDecoderProcessedFrames();
+
+  // for streaming kaldi nnet3 (vosk ONNX) models
+  void SetKaldiStreamState(std::shared_ptr<KaldiStreamState> state);
+  std::shared_ptr<KaldiStreamState> GetKaldiStreamState() const;
 
   // for streaming paraformer
   std::vector<float> &GetParaformerFeatCache();

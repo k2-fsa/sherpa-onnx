@@ -13,14 +13,13 @@
 #include "fst/fst.h"
 #include "fst/symbol-table.h"
 #include "kaldi-decoder/csrc/transition-information.h"
+#include "kaldi-hmm-gmm/csrc/transition-model.h"
 #include "sherpa-onnx/csrc/kaldi-model-meta-data.h"
-#include "sherpa-onnx/csrc/offline-stream.h"
 
 namespace sherpa_onnx {
 
-// Per-stream decode options.  The supported OfflineStream::SetOption()
-// keys and their defaults are documented at ResolveKaldiDecodeOptions()
-// in kaldi-decoder.cc.
+// Per-stream decode options. Supported SetOption() keys and defaults
+// are documented below in ResolveKaldiDecodeOptions().
 struct KaldiDecodeOptions {
   float beam = 13.0f;
   int32_t max_active = 3000;
@@ -30,10 +29,28 @@ struct KaldiDecodeOptions {
   float graph_scale = 0.9f;
 };
 
-// Resolve the per-stream options against the model defaults (the keys
-// documented on KaldiDecodeOptions).
-KaldiDecodeOptions ResolveKaldiDecodeOptions(const OfflineStream *stream,
-                                             const KaldiModelMetaData &meta);
+// Resolve the per-stream options against the model defaults:
+//   "beam"           float  decoder beam
+//   "max_active"     int    max active tokens
+//   "min_active"     int    min active tokens
+//   "lattice_beam"   float  lattice beam
+//   "acoustic_scale" float  decodable scaling
+//   "graph_scale"    float  graph cost weight of the final best path
+// Unknown keys are ignored.  Works for any stream with the
+// SetOption/HasOption/GetOption interface.
+template <typename Stream>
+KaldiDecodeOptions ResolveKaldiDecodeOptions(const Stream *stream,
+                                             const KaldiModelMetaData &meta) {
+  KaldiDecodeOptions opts;
+  opts.beam = stream->GetOptionFloat("beam", meta.beam);
+  opts.max_active = stream->GetOptionInt("max_active", meta.max_active);
+  opts.min_active = stream->GetOptionInt("min_active", meta.min_active);
+  opts.lattice_beam = stream->GetOptionFloat("lattice_beam", meta.lattice_beam);
+  opts.acoustic_scale =
+      stream->GetOptionFloat("acoustic_scale", meta.acoustic_scale);
+  opts.graph_scale = stream->GetOptionFloat("graph_scale", opts.graph_scale);
+  return opts;
+}
 
 // The decoding resources of a model dir: the graph (HCLG, or the raw
 // HCLr + Gr + disambig list for a lazy composition), the
@@ -53,7 +70,7 @@ class KaldiDecoder {
   // a read-only FST (no lazy composition): Decode() takes no lock.
   KaldiDecoder(
       std::unique_ptr<fst::Fst<fst::StdArc>> graph,
-      std::unique_ptr<kaldi_decoder::TransitionInformation> trans_model,
+      std::unique_ptr<khg::TransitionModel> trans_model,
       std::unique_ptr<fst::SymbolTable> word_syms);
 
   ~KaldiDecoder();
@@ -61,6 +78,29 @@ class KaldiDecoder {
   // Number of pdfs of the TransitionModel; must equal the acoustic
   // model's num_pdfs.
   int32_t NumPdfs() const;
+
+  // The shared parts, for a streaming decoder that drives its own
+  // lattice decoder over the graph.
+  const fst::Fst<fst::StdArc> &Graph() const { return *decode_fst_; }
+  const kaldi_decoder::TransitionInformation &TransModel() const {
+    return *trans_model_;
+  }
+
+  const khg::TransitionModel &KhgTransModel() const { return *trans_model_; }
+  // Words joined by single spaces; word id 0 is skipped, an unknown id
+  // becomes "<id>".
+  std::string WordsToText(const std::vector<int32_t> &words) const;
+
+  // Run `fn` with the lazy HCLr o Gr traversal lock held (no lock for
+  // HCLG).  Every operation that traverses Graph() runs inside it.
+  template <typename Fn>
+  auto WithGraphLock(Fn &&fn) const -> decltype(fn()) {
+    std::unique_lock<std::mutex> lock(decode_mutex_, std::defer_lock);
+    if (is_lazy_) {
+      lock.lock();
+    }
+    return fn();
+  }
 
   /** Decode one utterance's rows.
    *
@@ -105,12 +145,12 @@ class KaldiDecoder {
 
   // True if decode_fst_ is the lazy HCLr o Gr composition: its
   // traversal caches expanded states (a mutable cache behind the
-  // const Fst interface), so Decode() must hold decode_mutex_ for its
-  // whole duration.  HCLG is read-only: no lock, fully concurrent.
+  // const Fst interface), so graph traversal must hold decode_mutex_.
+  // HCLG is read-only: no lock, fully concurrent.
   bool is_lazy_ = false;
   mutable std::mutex decode_mutex_;
 
-  std::unique_ptr<kaldi_decoder::TransitionInformation> trans_model_;
+  std::unique_ptr<khg::TransitionModel> trans_model_;
   std::unique_ptr<fst::SymbolTable> word_syms_;  // graph; else words.txt
 };
 

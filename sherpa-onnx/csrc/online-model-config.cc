@@ -18,6 +18,7 @@ void OnlineModelConfig::Register(ParseOptions *po) {
   zipformer2_ctc.Register(po);
   nemo_ctc.Register(po);
   t_one_ctc.Register(po);
+  kaldi.Register(po);
   provider_config.Register(po);
 
   po->Register("tokens", &tokens, "Path to tokens.txt");
@@ -165,7 +166,10 @@ static bool ValidateOnlineModelConfig(const OnlineModelConfig &config,
     return false;
   }
 
-  if (config.tokens_buf.empty() && !exists(config.tokens)) {
+  // Kaldi models embed their vocabulary in the decoding graph (FST
+  // output symbols), so tokens.txt is not required for them.
+  if (config.tokens_buf.empty() && config.kaldi.model_dir.empty() &&
+      !exists(config.tokens)) {
     SHERPA_ONNX_LOGE(
         "tokens: '%s' does not exist, you should provide "
         "either a tokens buffer or a tokens file",
@@ -185,6 +189,10 @@ static bool ValidateOnlineModelConfig(const OnlineModelConfig &config,
 
   if (!config.provider_config.Validate()) {
     return false;
+  }
+
+  if (!config.kaldi.model_dir.empty()) {
+    return validate_model(config.kaldi);
   }
 
   if (!config.paraformer.encoder.empty()) {
@@ -241,6 +249,7 @@ std::string OnlineModelConfig::ToString() const {
   os << "zipformer2_ctc=" << zipformer2_ctc.ToString() << ", ";
   os << "nemo_ctc=" << nemo_ctc.ToString() << ", ";
   os << "t_one_ctc=" << t_one_ctc.ToString() << ", ";
+  os << "kaldi=" << kaldi.ToString() << ", ";
   os << "provider_config=" << provider_config.ToString() << ", ";
   os << "tokens=\"" << tokens << "\", ";
   os << "num_threads=" << num_threads << ", ";

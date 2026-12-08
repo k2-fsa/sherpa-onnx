@@ -24,6 +24,7 @@
 #include "sherpa-onnx/csrc/fst-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/online-recognizer-ctc-impl.h"
+#include "sherpa-onnx/csrc/online-recognizer-kaldi-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-paraformer-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-transducer-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-transducer-nemo-impl.h"
@@ -129,6 +130,10 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
     }
   }
 
+  if (!config.model_config.kaldi.model_dir.empty()) {
+    return std::make_unique<OnlineRecognizerKaldiImpl>(config);
+  }
+
   if (!config.model_config.paraformer.encoder.empty()) {
     return std::make_unique<OnlineRecognizerParaformerImpl>(config);
   }
@@ -217,6 +222,15 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
     } else {
       return std::make_unique<OnlineRecognizerTransducerNeMoImpl>(mgr, config);
     }
+  }
+
+  if (!config.model_config.kaldi.model_dir.empty()) {
+    SHERPA_ONNX_LOGE(
+        "Kaldi models are read from a directory on the file system and "
+        "cannot be loaded through an asset manager. Please copy the model "
+        "directory to the file system and pass its path without an asset "
+        "manager.");
+    return nullptr;
   }
 
   if (!config.model_config.paraformer.encoder.empty()) {

@@ -18,6 +18,7 @@ struct OnlineIvectorExtractorConfig;
 }  // namespace khg
 
 namespace sherpa_onnx {
+struct OnlineModelConfig;
 
 // The acoustic model of an exported kaldi nnet3 model dir
 // (scripts/vosk output).  Owns, for the lifetime of the recognizer:
@@ -34,6 +35,7 @@ namespace sherpa_onnx {
 class KaldiModel {
  public:
   explicit KaldiModel(const OfflineModelConfig &config);
+  explicit KaldiModel(const OnlineModelConfig &config);
   ~KaldiModel();
 
   const KaldiModelMetaData &Meta() const;
@@ -66,6 +68,10 @@ class KaldiModel {
 
   // The shared, read-only i-vector data (borrowed by the per-stream
   // KaldiIvectorExtractorEngine; must outlive them).
+  // The ORT allocator for tensors created around this model (e.g.
+  // the recurrent state of a streaming decode).
+  Ort::AllocatorWithDefaultOptions &Allocator();
+
   const khg::OnlineIvectorExtractorConfig &IvectorConfig() const;
   const khg::IvectorExtractor &Extractor() const;
   const khg::DiagGmm &Ubm() const;

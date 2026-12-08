@@ -7,6 +7,7 @@
 #include <fstream>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -21,6 +22,7 @@
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/offline-model-config.h"
+#include "sherpa-onnx/csrc/online-model-config.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/session.h"
 #include "sherpa-onnx/csrc/text-utils.h"
@@ -182,6 +184,12 @@ FeatureExtractorConfig ParseMfccConf(const std::string &path) {
 
 }  // namespace
 
+int32_t KaldiModelMetaData::NumLeftPadFrames() const {
+  return ((left_context + frame_subsampling_factor - 1) /
+          frame_subsampling_factor) *
+         frame_subsampling_factor;
+}
+
 std::string KaldiModelMetaData::ToString() const {
   std::ostringstream os;
   os << "KaldiModelMetaData(sample_rate=" << sample_rate
@@ -204,7 +212,8 @@ std::string KaldiModelMetaData::ToString() const {
 
 class KaldiModel::Impl {
  public:
-  explicit Impl(const OfflineModelConfig &config) {
+  template <typename ModelConfig>
+  explicit Impl(const ModelConfig &config) {
     const std::string &dir = config.kaldi.model_dir;
 
     LoadSession(config);
@@ -222,6 +231,8 @@ class KaldiModel::Impl {
   }
 
   const KaldiModelMetaData &Meta() const { return meta_; }
+
+  Ort::AllocatorWithDefaultOptions &Allocator() { return allocator_; }
 
   // the graph itself decides: the exported recurrent nets take the
   // extra "state" input.  CheckConsistency() cross-checks this against
@@ -272,7 +283,8 @@ class KaldiModel::Impl {
 
  private:
   // am/final.int8.onnx when present, else am/final.onnx
-  void LoadSession(const OfflineModelConfig &config) {
+  template <typename ModelConfig>
+  void LoadSession(const ModelConfig &config) {
     const std::string &dir = config.kaldi.model_dir;
     std::string am_path = dir + "/am/final.int8.onnx";
     if (!FileExists(am_path)) {
@@ -293,7 +305,8 @@ class KaldiModel::Impl {
   // the ONNX metadata_props of the acoustic model
   void LoadModelMetadata() {
     Ort::ModelMetadata meta_data = sess_->GetModelMetadata();
-    Ort::AllocatorWithDefaultOptions allocator;
+    // SHERPA_ONNX_READ_META_DATA reads a local named `allocator`
+    Ort::AllocatorWithDefaultOptions &allocator = allocator_;
     SHERPA_ONNX_READ_META_DATA(meta_.sample_rate, "sample_rate");
     SHERPA_ONNX_READ_META_DATA(meta_.input_dim, "input_dim");
     SHERPA_ONNX_READ_META_DATA(meta_.ivector_dim, "ivector_dim");
@@ -322,9 +335,13 @@ class KaldiModel::Impl {
   }
 
   // conf/model.conf: the decode options (kaldi defaults when unset;
-  // --endpoint.* is ignored: no endpointing offline)
+  // --endpoint.silence-phones feeds the streaming silence weighting;
+  // the other --endpoint.* keys are ignored -- endpointing uses the
+  // OnlineRecognizerConfig rules like the other online recognizers)
   void LoadModelConf(const std::string &dir) {
     auto conf = ReadModelConf(dir + "/conf/model.conf");
+    meta_.silence_phones =
+        ConfString(conf, "endpoint.silence-phones", meta_.silence_phones);
     meta_.beam = ConfFloat(conf, "beam", meta_.beam);
     meta_.max_active = ConfInt(conf, "max-active", meta_.max_active);
     meta_.min_active = ConfInt(conf, "min-active", meta_.min_active);
@@ -433,11 +450,18 @@ class KaldiModel::Impl {
                        meta_.frame_subsampling_factor);
       SHERPA_ONNX_EXIT(-1);
     }
+    if (meta_.modulus <= 0 || meta_.frames_per_chunk <= 0 ||
+        meta_.left_context < 0 || meta_.right_context < 0 ||
+        (meta_.recurrent && (meta_.state_rows <= 0 || meta_.state_dim <= 0))) {
+      throw std::invalid_argument(
+          "Invalid Kaldi chunk, context or state metadata");
+    }
   }
 
   KaldiModelMetaData meta_;
   Ort::Env env_;
   std::unique_ptr<Ort::Session> sess_;
+  Ort::AllocatorWithDefaultOptions allocator_;
   std::vector<std::string> input_names_;
   std::vector<const char *> input_names_ptr_;
   std::vector<std::string> output_names_;
@@ -448,6 +472,9 @@ class KaldiModel::Impl {
 };
 
 KaldiModel::KaldiModel(const OfflineModelConfig &config)
+    : impl_(std::make_unique<Impl>(config)) {}
+
+KaldiModel::KaldiModel(const OnlineModelConfig &config)
     : impl_(std::make_unique<Impl>(config)) {}
 
 KaldiModel::~KaldiModel() = default;
@@ -464,6 +491,10 @@ std::pair<Ort::Value, Ort::Value> KaldiModel::Run(Ort::Value feats,
                                                   Ort::Value ivector,
                                                   Ort::Value state) {
   return impl_->Run(std::move(feats), std::move(ivector), std::move(state));
+}
+
+Ort::AllocatorWithDefaultOptions &KaldiModel::Allocator() {
+  return impl_->Allocator();
 }
 
 const khg::OnlineIvectorExtractorConfig &KaldiModel::IvectorConfig() const {
