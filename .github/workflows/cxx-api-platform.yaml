@@ -88,6 +88,20 @@ jobs:
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
 
+      - name: Test version
+        shell: bash
+        run: |
+          name=version-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh $name
+          ./$name
+
       - name: Test vosk-cxx-api
         shell: bash
         run: |
@@ -104,20 +118,6 @@ jobs:
           ./$name
           rm -rf vosk-model-small-en-us-0.15-onnx-int8
           rm vosk-model-small-en-us-0.15-onnx-int8.zip
-
-      - name: Test version
-        shell: bash
-        run: |
-          name=version-cxx-api
-          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
-            -I ./build/install/include \
-            -L ./build/install/lib/ \
-            -l sherpa-onnx-cxx-api \
-            -l sherpa-onnx-c-api \
-            -l onnxruntime
-
-          ls -lh $name
-          ./$name
 
       - name: Test forced alignment (english-mfa-v3.1.0)
         shell: bash
