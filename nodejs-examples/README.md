@@ -23,6 +23,23 @@ npm i
 In the following, we describe how to use [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
 for text-to-speech and speech-to-text.
 
+# Vosk ONNX speech recognition
+
+The WASM examples support streaming and non-streaming recognition with an
+exported Vosk ONNX model. Set `modelConfig.kaldi.modelDir` to the model directory;
+feature settings and vocabulary are loaded from it, so no tokens file is needed.
+
+```bash
+curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+unzip vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test-offline-vosk.js
+node ./test-online-vosk.js
+```
+
+Both examples use fixed paths to the downloaded model and its bundled WAV.
+The streaming example feeds 0.2-second chunks and calls `inputFinished()` to
+flush the last chunk without adding silence padding.
+
 # Punctuation
 
 In the following, we demonstrate how to add punctuations to text with the

@@ -78,9 +78,10 @@ function initModelConfig(config, Module) {
   const zipfomer2_ctc_len = 1 * 4
   const nemo_ctc_len = 1 * 4
   const t_one_ctc_len = 1 * 4
+  const kaldi_len = 1 * 4
 
   const len = transducer.len + paraformer_len + zipfomer2_ctc_len + 9 * 4 +
-      nemo_ctc_len + t_one_ctc_len;
+      nemo_ctc_len + t_one_ctc_len + kaldi_len;
 
   const ptr = Module._malloc(len);
   Module.HEAPU8.fill(0, ptr, ptr + len);
@@ -88,7 +89,7 @@ function initModelConfig(config, Module) {
   let offset = 0;
   Module._CopyHeap(transducer.ptr, transducer.len, ptr + offset);
 
-  const tokensLen = Module.lengthBytesUTF8(config.tokens) + 1;
+  const tokensLen = Module.lengthBytesUTF8(config.tokens || '') + 1;
   const providerLen = Module.lengthBytesUTF8(config.provider || 'cpu') + 1;
   const modelTypeLen = Module.lengthBytesUTF8(config.modelType || '') + 1;
   const modelingUnitLen = Module.lengthBytesUTF8(config.modelingUnit || '') + 1;
@@ -99,7 +100,7 @@ function initModelConfig(config, Module) {
   const buffer = Module._malloc(bufferLen);
 
   offset = 0;
-  Module.stringToUTF8(config.tokens, buffer, tokensLen);
+  Module.stringToUTF8(config.tokens || '', buffer, tokensLen);
   offset += tokensLen;
 
   Module.stringToUTF8(config.provider || 'cpu', buffer + offset, providerLen);
@@ -155,7 +156,7 @@ function initModelConfig(config, Module) {
 
   Module.setValue(ptr + offset, config.tokensBufSize || 0, 'i32');
   offset += 4;
-  // skip nemo_ctc and t_one_ctc
+  // skip nemo_ctc, t_one_ctc, and kaldi (already zero-initialized)
 
   return {buffer: buffer, ptr: ptr, len: len, transducer: transducer};
 }
@@ -211,11 +212,11 @@ function initKwsConfig(config, Module) {
   Module.setValue(ptr + offset, config.keywordsThreshold || 0.25, 'float');
   offset += 4;
 
-  let keywordsLen = Module.lengthBytesUTF8(config.keywords) + 1;
+  let keywordsLen = Module.lengthBytesUTF8(config.keywords || '') + 1;
   let keywordsBufLen = Module.lengthBytesUTF8(config.keywordsBuf) + 1;
 
   let keywordsBuffer = Module._malloc(keywordsLen + keywordsBufLen);
-  Module.stringToUTF8(config.keywords, keywordsBuffer, keywordsLen);
+  Module.stringToUTF8(config.keywords || '', keywordsBuffer, keywordsLen);
   Module.stringToUTF8(
       config.keywordsBuf, keywordsBuffer + keywordsLen, keywordsBufLen);
 
@@ -284,6 +285,12 @@ class Kws {
     let handle = Module._SherpaOnnxCreateKeywordSpotter(config.ptr);
 
     freeConfig(config, Module);
+
+    if (!handle) {
+      throw new Error(
+          'Failed to create KeywordSpotter. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
 
     this.handle = handle;
     this.Module = Module;

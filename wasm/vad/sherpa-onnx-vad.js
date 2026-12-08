@@ -258,6 +258,12 @@ class Vad {
         config.ptr, configObj.bufferSizeInSeconds || 30);
     freeConfig(config, Module);
 
+    if (!handle) {
+      throw new Error(
+          'Failed to create VoiceActivityDetector. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
+
     this.handle = handle;
     this.Module = Module;
   }
