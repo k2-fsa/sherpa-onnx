@@ -83,7 +83,12 @@ async function main() {
           {samples: wave.samples, sampleRate: wave.sampleRate}),
       /pending decodeAsync/);
   // A synchronous decode overlapping a pending decodeAsync must throw.
-  assert.throws(() => recognizer.decode(secondStream), /already in flight/);
+  assert.throws(
+      () => recognizer.decode(secondStream), /already in flight|pending/);
+  // A synchronous batch decode touching the busy stream must throw too.
+  assert.throws(
+      () => recognizer.decodeStreams([secondStream]),
+      /already in flight|pending/);
   // The same stream driven through a second recognizer must be rejected too
   // (the per-stream guard does not rely on the per-recognizer gate).
   const otherRecognizer = new sherpa_onnx.OnlineRecognizer(config);

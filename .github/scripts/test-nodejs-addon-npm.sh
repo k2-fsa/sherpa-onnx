@@ -536,7 +536,7 @@ node test_asr_streaming_transducer_async.js
 # addon built locally by test-nodejs-addon-api.yaml; the npm-only workflow that
 # also runs this script has no local build and skips this line).
 if [ -f ../scripts/node-addon-api/build/Release/sherpa-onnx.node ]; then
-  node ../scripts/node-addon-api/test/test_asr_streaming_transducer_async.js
+  node --expose-gc ../scripts/node-addon-api/test/test_asr_streaming_transducer_async.js
 fi
 
 rm -rf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
