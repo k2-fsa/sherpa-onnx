@@ -116,6 +116,8 @@
 //!
 //! ## ASR
 //!
+//! - [`offline_vosk.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/offline_vosk.rs)
+//! - [`streaming_vosk.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/streaming_vosk.rs)
 //! - [`cohere_transcribe.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/cohere_transcribe.rs)
 //! - [`fire_red_asr_ctc.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/fire_red_asr_ctc.rs)
 //! - [`funasr_nano.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/funasr_nano.rs)
@@ -281,6 +283,7 @@
 mod audio_tagging;
 mod display;
 mod forced_alignment;
+mod kaldi;
 mod kws;
 mod offline_asr;
 mod offline_punctuation;
@@ -300,6 +303,7 @@ mod wave;
 pub use audio_tagging::*;
 pub use display::*;
 pub use forced_alignment::*;
+pub use kaldi::*;
 pub use kws::*;
 pub use offline_asr::*;
 pub use offline_punctuation::*;
@@ -349,6 +353,7 @@ mod serde_tests {
             ForcedAlignmentOptions,
             GenerationConfig,
             HomophoneReplacerConfig,
+            KaldiModelConfig,
             KeywordSpotterConfig,
             OfflineCanaryModelConfig,
             OfflineCohereTranscribeModelConfig,

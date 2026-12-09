@@ -9,6 +9,10 @@ trap 'bash ../.github/scripts/show-rust-binary-info.sh --all || true' EXIT
 
 bash ./run-version.sh
 
+bash ./run-offline-vosk.sh
+bash ./run-streaming-vosk.sh
+cleanup_model_files
+
 bash ./run-forced-alignment-english.sh
 grep -q 'name = "phones"' en.TextGrid
 grep -q 'name = "words"' en.TextGrid
