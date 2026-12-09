@@ -9,7 +9,6 @@ fun main() {
             kaldi = KaldiModelConfig(modelDir = modelDir),
             numThreads = 1,
         ),
-        enableEndpoint = false,
     )
     val recognizer = OnlineRecognizer(config = config)
     val waveFilename = "$modelDir/test_wavs/en.wav"

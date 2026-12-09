@@ -12,7 +12,6 @@ function createOnlineRecognizer() {
       kaldi: {modelDir: './vosk-model-small-en-us-0.15-onnx-int8'},
       numThreads: 1,
     },
-    enableEndpoint: 0,
   };
   return sherpa_onnx.createOnlineRecognizer(config);
 }

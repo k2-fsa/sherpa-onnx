@@ -237,7 +237,7 @@ jobs:
           - os: macos-latest
             arch: arm64
             index: 0
-            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: macos-latest
             arch: arm64
             index: 1
@@ -278,7 +278,7 @@ jobs:
           - os: macos-15-intel
             arch: amd64
             index: 0
-            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: macos-15-intel
             arch: amd64
             index: 1
@@ -319,7 +319,7 @@ jobs:
           - os: ubuntu-latest
             arch: amd64
             index: 0
-            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: ubuntu-latest
             arch: amd64
             index: 1
@@ -360,7 +360,7 @@ jobs:
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 0
-            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: ubuntu-22.04-arm
             arch: arm64
             index: 1
@@ -401,7 +401,7 @@ jobs:
           - os: windows-2022
             arch: x64
             index: 0
-            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: windows-2022
             arch: x64
             index: 1
@@ -442,7 +442,7 @@ jobs:
           - os: windows-2022
             arch: x86
             index: 0
-            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification"
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification"
           - os: windows-2022
             arch: x86
             index: 1
@@ -483,7 +483,7 @@ jobs:
           - os: windows-11-arm
             arch: arm64
             index: 0
-            tests: "hello-world speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - os: windows-11-arm
             arch: arm64
             index: 1
