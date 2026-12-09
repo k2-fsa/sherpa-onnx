@@ -29,6 +29,12 @@ jobs:
         os: [ubuntu-24.04-arm]
 
     steps:
+      # Some ARM64 runner CPUs cannot execute ARMv7 binaries natively.
+      - name: Set up ARMv7 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -53,7 +59,7 @@ jobs:
               --platform linux/arm/v7 \
               --volume ${{ github.workspace }}/:/home/runner/work/sherpa-onnx/sherpa-onnx \
               quay.io/pypa/manylinux_2_35_armv7l \
-            bash -c '
+            bash -e -o pipefail -c '
               uname -a
               gcc --version
               cmake --version
@@ -190,6 +196,12 @@ jobs:
         os: [ubuntu-24.04-arm]
 
     steps:
+      # Some ARM64 runner CPUs cannot execute ARMv7 binaries natively.
+      - name: Set up ARMv7 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -212,7 +224,7 @@ jobs:
 
       # The wheels are tagged manylinux_2_35_armv7l, so install and run them
       # inside an armv7 container; the arm64 host python refuses that platform
-      # tag even though the CPUs here can execute armv7 binaries.
+      # tag. QEMU supports hosts without native ARMv7 execution.
       #
       # The venv is kept on the host at /tmp/venv so the steps below can reuse
       # it. All steps of a job run on the same VM and the image tag resolves to
@@ -226,7 +238,7 @@ jobs:
               --volume /tmp/wheels:/wheels \
               --volume /tmp/venv:/venv \
               quay.io/pypa/manylinux_2_35_armv7l \
-            bash -c '
+            bash -e -o pipefail -c '
               PY_PATH=$(echo /opt/_internal/cpython-3.10*/bin)
               export PATH=$PY_PATH:$PATH
               which python3
@@ -244,7 +256,7 @@ jobs:
               --platform linux/arm/v7 \
               --volume /tmp/venv:/venv \
               quay.io/pypa/manylinux_2_35_armv7l \
-            bash -c '
+            bash -e -o pipefail -c '
               export PATH=/venv/bin:$(echo /opt/_internal/cpython-3.10*/bin):$PATH
 
               sherpa-onnx-version
@@ -257,7 +269,7 @@ jobs:
               --platform linux/arm/v7 \
               --volume /tmp/venv:/venv \
               quay.io/pypa/manylinux_2_35_armv7l \
-            bash -c '
+            bash -e -o pipefail -c '
               export PATH=/venv/bin:$(echo /opt/_internal/cpython-3.10*/bin):$PATH
 
               sherpa-onnx --help
@@ -333,13 +345,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # see https://github.com/pypa/cibuildwheel/issues/2257
-        # we don't use qemu from now on
         os: [ubuntu-24.04-arm]
         python-version: ["cp38", "cp39", "cp310", "cp311", "cp312", "cp313", "cp314", "cp315"]
         manylinux: [manylinux_2_35] #, manylinux_2_28]
 
     steps:
+      # Some ARM64 runner CPUs cannot execute ARMv7 binaries natively.
+      - name: Set up ARMv7 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - uses: actions/checkout@v4
 
       - name: Update version

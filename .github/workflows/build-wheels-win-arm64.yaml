@@ -167,7 +167,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: wheels-core-win-arm64
-          path: /tmp/wheels
+          path: ${{ runner.temp }}/wheels
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -177,12 +177,12 @@ jobs:
       - name: Show
         shell: bash
         run: |
-          ls -lh /c/tmp/wheels
+          ls -lh "$(cygpath -u "$RUNNER_TEMP")/wheels"
 
       - name: Install
         shell: bash
         run: |
-          python3 -m pip install /c/tmp/wheels/*.whl
+          python3 -m pip install "$(cygpath -u "$RUNNER_TEMP")/wheels"/*.whl
 
       - name: Show version
         shell: bash
@@ -235,7 +235,7 @@ jobs:
 
             mkdir -p $d
 
-            cp -v /c/tmp/wheels/*.whl $d/
+            cp -v "$(cygpath -u "$RUNNER_TEMP")/wheels"/*.whl $d/
 
             git status
             git add .
@@ -251,7 +251,7 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install wheel twine==5.0.0 setuptools
 
-          twine upload --skip-existing --verbose /c/tmp/wheels/*.whl
+          twine upload --skip-existing --verbose "$(cygpath -u "$RUNNER_TEMP")/wheels"/*.whl
 
   build_wheels_win_arm64:
     needs: [core, test]

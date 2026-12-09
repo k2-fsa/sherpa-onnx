@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-set -ex
+# Use bash -x new-release.sh when command tracing is needed.
+set -e
 
 cd "$(dirname "$0")"
 
@@ -11,21 +12,6 @@ old_version="2\.0\.3"
 new_version="2\.0\.4"
 
 replace_str="s/$old_version/$new_version/g"
-
-# Restrict recursive updates to tracked files, excluding local build trees.
-find() {
-  local directory="${1#./}"
-  local file
-  shift
-  if [ "$directory" = "." ]; then
-    directory=""
-  else
-    directory="${directory}/"
-  fi
-  while IFS= read -r -d '' file; do
-    command find "$file" "$@"
-  done < <(git ls-files -z -- "${directory}*")
-}
 
 sed -i.bak "$replace_str" ./CMakeLists.txt
 # Update binary URLs only; checksums are refreshed after publishing the assets.
@@ -116,3 +102,4 @@ while IFS= read -r -d '' file; do
   rm -f "$file.bak"
 done < <(git ls-files -z)
 
+printf 'Updated release metadata: version %s, version code %s, commit %s\n' "${new_version//\\/}" "$new_version_code" "$sha1"
