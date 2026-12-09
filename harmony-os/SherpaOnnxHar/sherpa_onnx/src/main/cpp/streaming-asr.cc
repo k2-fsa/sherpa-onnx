@@ -871,6 +871,16 @@ static Napi::Value DecodeOnlineStreamAsyncWrapper(
 
   {
     std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+    // Check the stream marker first: a stream driven through a second
+    // recognizer would bypass the per-recognizer gate below.
+    if (g_online_stream_busy.count(stream.Data()) != 0) {
+      deferred.Reject(Napi::Error::New(
+          env,
+          "The stream already has a pending decodeAsync call. Await it "
+          "before calling decodeAsync again.")
+          .Value());
+      return deferred.Promise();
+    }
     // The C API does not support concurrent decodes on one recognizer (even
     // on different streams), so reject conflicting calls instead of racing.
     if (!g_online_decode_busy.insert(recognizer.Data()).second) {

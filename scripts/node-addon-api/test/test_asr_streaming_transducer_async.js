@@ -74,8 +74,9 @@ async function main() {
   const first = recognizer.decodeAsync(secondStream);
   // Attach the rejection handler immediately; otherwise the rejected
   // promise fires unhandledRejection before assert.rejects() runs.
-  const secondCheck =
-      assert.rejects(recognizer.decodeAsync(secondStream), /already in flight/);
+  const secondCheck = assert.rejects(
+      recognizer.decodeAsync(secondStream),
+      /already in flight|pending decodeAsync/);
   // Mutating the stream while its decode is pending must throw.
   assert.throws(
       () => secondStream.acceptWaveform(
@@ -83,11 +84,18 @@ async function main() {
       /pending decodeAsync/);
   // A synchronous decode overlapping a pending decodeAsync must throw.
   assert.throws(() => recognizer.decode(secondStream), /already in flight/);
+  // The same stream driven through a second recognizer must be rejected too
+  // (the per-stream guard does not rely on the per-recognizer gate).
+  const otherRecognizer = new sherpa_onnx.OnlineRecognizer(config);
+  const crossCheck = assert.rejects(
+      otherRecognizer.decodeAsync(secondStream), /pending decodeAsync/);
   await first;
   await secondCheck;
+  await crossCheck;
   console.log('overlapping decodeAsync: second call rejected as expected');
   console.log('stream mutation and sync decode during pending decodeAsync: ' +
       'rejected as expected');
+  console.log('decodeAsync through a second recognizer: rejected as expected');
 
   // After the pending decode settles, the same calls work again.
   secondStream.acceptWaveform(
@@ -102,18 +110,20 @@ async function main() {
   // stream while a decode is pending must not free the native objects (the
   // addon pins them until the decode finishes). Run with --expose-gc to also
   // force a collection while the decode is in flight.
+  let pending;
   {
     const r = await sherpa_onnx.OnlineRecognizer.createAsync(config);
     const s = r.createStream();
     s.acceptWaveform({samples: wave.samples, sampleRate: wave.sampleRate});
     s.inputFinished();
-    const pending = r.decodeAsync(s);
-    if (global.gc) {
-      global.gc();
-    }
-    const result = await pending;
-    assert.ok(typeof result.text === 'string');
+    pending = r.decodeAsync(s);
+    // r and s leave scope here, before the collection below.
   }
+  if (global.gc) {
+    global.gc();
+  }
+  const result = await pending;
+  assert.ok(typeof result.text === 'string');
   console.log('object lifetime: pending decode survived dropped references');
 
   // Sync path still works after the async additions.
