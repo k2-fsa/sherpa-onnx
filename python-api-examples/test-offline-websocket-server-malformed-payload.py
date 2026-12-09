@@ -12,7 +12,7 @@ valid requests must still be decoded.
 
 Start the server first, install websockets, then run
 
-  ./python-api-examples/test-offline-websocket-server-malformed-payload.py
+  python3 python-api-examples/test-offline-websocket-server-malformed-payload.py
 """
 
 import argparse
