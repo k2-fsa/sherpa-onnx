@@ -400,6 +400,27 @@ static bool ValidateOnlineDecodingMethod(
   }
 
   auto non_empty = [](const char *s) { return s && s[0] != '\0'; };
+  bool has_ctc_graph = non_empty(c.ctc_fst_decoder_config.graph);
+  std::string provider = c.model_config.provider
+                             ? std::string(c.model_config.provider)
+                             : std::string();
+
+  if (provider == "rknn") {
+    if (non_empty(c.model_config.transducer.encoder)) {
+      return true;
+    }
+    if (non_empty(c.model_config.zipformer2_ctc.model)) {
+      if (!has_ctc_graph && method != "greedy_search") {
+        *error = "Unsupported decodingMethod '" + method +
+                 "' for streaming CTC models without "
+                 "ctcFstDecoderConfig.graph. Only 'greedy_search' is "
+                 "supported.";
+        return false;
+      }
+      return true;
+    }
+  }
+
   if (non_empty(c.model_config.transducer.encoder) ||
       non_empty(c.model_config.kaldi.model_dir)) {
     return true;
@@ -418,7 +439,6 @@ static bool ValidateOnlineDecodingMethod(
   bool has_ctc = non_empty(c.model_config.zipformer2_ctc.model) ||
                  non_empty(c.model_config.nemo_ctc.model) ||
                  non_empty(c.model_config.t_one_ctc.model);
-  bool has_ctc_graph = non_empty(c.ctc_fst_decoder_config.graph);
   if (has_ctc && !has_ctc_graph && method != "greedy_search") {
     *error = "Unsupported decodingMethod '" + method +
              "' for streaming CTC models without ctcFstDecoderConfig.graph. "

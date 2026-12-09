@@ -111,6 +111,21 @@ async function testCreateAsyncRejections() {
       }),
       /Failed to create online recognizer/);
 
+  // RKNN dispatch selects zipformer2Ctc before kaldi, so graph-less
+  // modified_beam_search rejects even with a leftover kaldi.modelDir.
+  await assert.rejects(
+      () => sherpa_onnx.OnlineRecognizer.createAsync({
+        modelConfig: {
+          provider: 'rknn',
+          zipformer2Ctc: {model: 'ctc.rknn'},
+          kaldi: {modelDir},
+          tokens: 'tokens.txt',
+        },
+        decodingMethod: 'modified_beam_search',
+        maxActivePaths: 4,
+      }),
+      /Unsupported decodingMethod/);
+
   // createAsync() must not invoke toJSON() before parsing the config.
   let toJsonCalled = false;
   const configWithToJson = makeConfig(modelDir);
