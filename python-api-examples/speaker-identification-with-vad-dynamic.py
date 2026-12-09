@@ -163,10 +163,9 @@ def main():
     vad_config.silero_vad.model = args.silero_vad_model
     vad_config.silero_vad.min_silence_duration = 0.25
     vad_config.silero_vad.min_speech_duration = 1.0
-    vad_config.sample_rate = g_sample_rate
 
-    window_size = vad_config.silero_vad.window_size
     vad = sherpa_onnx.VoiceActivityDetector(vad_config, buffer_size_in_seconds=100)
+    vad_stream = vad.create_stream()
 
     samples_per_read = int(0.1 * g_sample_rate)  # 0.1 second = 100 ms
 
@@ -174,44 +173,51 @@ def main():
 
     line_num = 0
     speaker_id = 0
-    buffer = []
+
+    stopped = False
     with sd.InputStream(channels=1, dtype="float32", samplerate=g_sample_rate) as s:
-        while True:
-            samples, _ = s.read(samples_per_read)  # a blocking read
-            samples = samples.reshape(-1)
-            buffer = np.concatenate([buffer, samples])
-            while len(buffer) > window_size:
-                vad.accept_waveform(buffer[:window_size])
-                buffer = buffer[window_size:]
+        while not stopped:
+            try:
+                samples, _ = s.read(samples_per_read)
+                samples = samples.reshape(-1)
+                vad_stream.accept_waveform(g_sample_rate, samples)
+            except KeyboardInterrupt:
+                stopped = True
+                vad.flush(vad_stream)
 
-            while not vad.empty():
-                if len(vad.front.samples) < 0.5 * g_sample_rate:
-                    # this segment is too short, skip it
-                    vad.pop()
-                    continue
-                stream = extractor.create_stream()
-                stream.accept_waveform(
-                    sample_rate=g_sample_rate, waveform=vad.front.samples
-                )
-                vad.pop()
-                stream.input_finished()
+            # Process ready audio, or drain the segments finalized by flush().
+            while vad.is_ready(vad_stream) or not vad.empty(vad_stream):
+                if vad.is_ready(vad_stream):
+                    vad.process(vad_stream)
 
-                embedding = extractor.compute(stream)
-                embedding = np.array(embedding)
-                name = manager.search(embedding, threshold=args.threshold)
-                if not name:
-                    # register it
-                    new_name = f"speaker_{speaker_id}"
-                    status = manager.add(new_name, embedding)
-                    if not status:
-                        raise RuntimeError(f"Failed to register speaker {new_name}")
-                    print(
-                        f"{line_num}: Detected new speaker. Register it as {new_name}"
+                while not vad.empty(vad_stream):
+                    segment = vad.front_of(vad_stream)
+                    vad.pop(vad_stream)
+                    if len(segment.samples) < 0.5 * vad_config.sample_rate:
+                        # this segment is too short, skip it
+                        continue
+                    stream = extractor.create_stream()
+                    stream.accept_waveform(
+                        sample_rate=vad_config.sample_rate, waveform=segment.samples
                     )
-                    speaker_id += 1
-                else:
-                    print(f"{line_num}: Detected existing speaker: {name}")
-                line_num += 1
+                    stream.input_finished()
+
+                    embedding = extractor.compute(stream)
+                    embedding = np.array(embedding)
+                    name = manager.search(embedding, threshold=args.threshold)
+                    if not name:
+                        # register it
+                        new_name = f"speaker_{speaker_id}"
+                        status = manager.add(new_name, embedding)
+                        if not status:
+                            raise RuntimeError(f"Failed to register speaker {new_name}")
+                        print(
+                            f"{line_num}: Detected new speaker. Register it as {new_name}"
+                        )
+                        speaker_id += 1
+                    else:
+                        print(f"{line_num}: Detected existing speaker: {name}")
+                    line_num += 1
 
 
 if __name__ == "__main__":

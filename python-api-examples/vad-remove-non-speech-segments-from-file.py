@@ -80,12 +80,7 @@ def main():
     assert_file_exists(args.silero_vad_model)
     assert_file_exists(args.input)
 
-    samples, sample_rate = load_audio(args.input)
-    if sample_rate != 16000:
-        import librosa
-
-        samples = librosa.resample(samples, orig_sr=sample_rate, target_sr=16000)
-        sample_rate = 16000
+    samples, input_sample_rate = load_audio(args.input)
 
     config = sherpa_onnx.VadModelConfig()
     config.silero_vad.model = args.silero_vad_model
@@ -98,30 +93,26 @@ def main():
     # it resets the threshold to its original value.
     config.silero_vad.max_speech_duration = 5  # seconds
 
-    config.sample_rate = sample_rate
-
-    window_size = config.silero_vad.window_size
-
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=30)
+    stream = vad.create_stream()
+
+    # Input can have any chunk size or sample rate. The stream buffers it and
+    # resamples to config.sample_rate (16000 by default) if needed.
+    stream.accept_waveform(input_sample_rate, samples)
+
+    # Flush finishes input, processes all ready windows, and finalizes speech.
+    vad.flush(stream)
 
     speech_samples = []
-    while len(samples) > window_size:
-        vad.accept_waveform(samples[:window_size])
-        samples = samples[window_size:]
-
-        while not vad.empty():
-            speech_samples.extend(vad.front.samples)
-            vad.pop()
-
-    vad.flush()
-
-    while not vad.empty():
-        speech_samples.extend(vad.front.samples)
-        vad.pop()
+    while not vad.empty(stream):
+        segment = vad.front_of(stream)
+        vad.pop(stream)
+        speech_samples.extend(segment.samples)
 
     speech_samples = np.array(speech_samples, dtype=np.float32)
 
-    sf.write(args.output, speech_samples, samplerate=sample_rate)
+    # Detected speech samples use the model's sample rate, not the input rate.
+    sf.write(args.output, speech_samples, samplerate=config.sample_rate)
 
     print(f"Saved to {args.output}")
 

@@ -780,8 +780,6 @@ def main():
 
     frames_per_read = int(args.sample_rate * 100)  # 100 second
 
-    stream = recognizer.create_stream()
-
     config = sherpa_onnx.VadModelConfig()
     if args.silero_vad_model:
         config.silero_vad.model = args.silero_vad_model
@@ -793,9 +791,7 @@ def main():
         # the threshold to 0.9 internally. After detecting this segment,
         # it resets the threshold to its original value.
         config.silero_vad.max_speech_duration = 5  # seconds
-        config.sample_rate = args.sample_rate
 
-        window_size = config.silero_vad.window_size
         print("use silero-vad")
     else:
         config.ten_vad.model = args.ten_vad_model
@@ -807,13 +803,11 @@ def main():
         # the threshold to 0.9 internally. After detecting this segment,
         # it resets the threshold to its original value.
         config.ten_vad.max_speech_duration = 5  # seconds
-        config.sample_rate = args.sample_rate
 
-        window_size = config.ten_vad.window_size
         print("use ten-vad")
 
-    buffer = []
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=100)
+    vad_stream = vad.create_stream()
 
     segment_list = []
 
@@ -827,7 +821,7 @@ def main():
         # *2 because int16_t has two bytes
         data = process.stdout.read(frames_per_read * 2)
         if not data:
-            vad.flush()
+            vad.flush(vad_stream)
             is_eof = True
         else:
             samples = np.frombuffer(data, dtype=np.int16)
@@ -835,45 +829,27 @@ def main():
 
             num_processed_samples += samples.shape[0]
 
-            buffer = np.concatenate([buffer, samples])
-            while len(buffer) > window_size:
-                vad.accept_waveform(buffer[:window_size])
-                buffer = buffer[window_size:]
+            vad_stream.accept_waveform(args.sample_rate, samples)
 
-                if False:
-                    # If you want to process the speech segment as soon as
-                    # speech is detected, you can use
-                    current_segment = vad.current_segment
-                    if len(current_segment.samples) > 0:
-                        print(
-                            f"speech starts at {current_segment.start/16000} seconds: ",
-                            f"duration {len(current_segment.samples)/16000} seconds",
-                        )
+        while vad.is_ready(vad_stream) or not vad.empty(vad_stream):
+            if vad.is_ready(vad_stream):
+                vad.process(vad_stream)
 
-        streams = []
-        segments = []
-        while not vad.empty():
-            segment = Segment(
-                start=vad.front.start / args.sample_rate,
-                duration=len(vad.front.samples) / args.sample_rate,
-            )
-            segments.append(segment)
-
-            stream = recognizer.create_stream()
-            stream.accept_waveform(args.sample_rate, vad.front.samples)
-
-            streams.append(stream)
-
-            vad.pop()
-
-        for s in streams:
-            recognizer.decode_stream(s)
-
-        for seg, stream in zip(segments, streams):
-            seg.text = stream.result.text
-            if seg.text in (".", "The."):
-                continue
-            segment_list.append(seg)
+            while not vad.empty(vad_stream):
+                speech = vad.front_of(vad_stream)
+                vad.pop(vad_stream)
+                stream = recognizer.create_stream()
+                stream.accept_waveform(vad.config.sample_rate, speech.samples)
+                recognizer.decode_stream(stream)
+                text = stream.result.text
+                if text in (".", "The."):
+                    continue
+                segment = Segment(
+                    start=speech.start / vad.config.sample_rate,
+                    duration=len(speech.samples) / vad.config.sample_rate,
+                )
+                segment.text = text
+                segment_list.append(segment)
 
     end_t = dt.datetime.now()
     elapsed_seconds = (end_t - start_t).total_seconds()
