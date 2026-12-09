@@ -32,6 +32,8 @@ libtool -static -o ./install/lib/libsherpa-onnx.a \
   ./install/lib/libkissfft-float.a \
   ./install/lib/libsherpa-onnx-fstfar.a \
   ./install/lib/libsherpa-onnx-fst.a \
+  ./install/lib/libsherpa-onnx-fstlookahead.a \
+  ./install/lib/libsherpa-onnx-fstngram.a \
   ./install/lib/libsherpa-onnx-kaldifst-core.a \
   ./install/lib/libkaldi-decoder-core.a \
   ./install/lib/libkaldi-hmm-gmm-core.a \

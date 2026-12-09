@@ -51,5 +51,10 @@ is allowed and Doxygen is available, run `doxygen Doxyfile` from
   register new tests in `sherpa_onnx_test_srcs` and run focused `ctest -R` checks.
 - Python: `pip install .`; pass CMake options through `SHERPA_ONNX_CMAKE_ARGS`.
   Tests live in `sherpa-onnx/python/tests/`; format Python with Black (88 columns).
+- When adding/changing static libraries, update CMake install/link rules, Apple
+  archive lists (`build-ios*.sh`, `build-macos*.sh`), static pkg-config templates,
+  C example Makefiles, Pascal/Rust link lists, and MFC dependency props. Keep
+  dependencies after their users; check registration objects survive static linking.
+  Search the whole repo for other link/package lists, including CI.
 - Follow existing C/C++ formatting, header guards, and copyright headers.
   `./scripts/check_style_cpplint.sh 1` checks uncommitted changes.
