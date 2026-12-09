@@ -296,7 +296,12 @@ void OnlineRecognizer::DecodeStreams(OnlineStream **ss, int32_t n) const {
 OnlineRecognizerResult OnlineRecognizer::GetResult(OnlineStream *s) const {
   auto r = impl_->GetResult(s);
   r.text = RemoveLeadingSpaces(r.text);
-  RemoveLeadingPunct(&r);
+  // Per-stream option "keep_leading_punct": use 1 or 0. Non-zero keeps
+  // leading punctuation, e.g., for apps that join segments after Reset().
+  // See OnlineStream::SetOption("keep_leading_punct", ...).
+  if (!s->GetOptionInt("keep_leading_punct", 0)) {
+    RemoveLeadingPunct(&r);
+  }
   return r;
 }
 

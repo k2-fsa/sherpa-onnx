@@ -762,7 +762,8 @@ SHERPA_ONNX_API void SherpaOnnxOnlineStreamInputFinished(
  * @brief Set a per-stream runtime option.
  *
  * This is a generic extension point for model-specific or runtime-specific
- * options such as "is_final" for streaming Paraformer.
+ * options such as "is_final" for streaming Paraformer, or
+ * "keep_leading_punct" ("1" keeps leading punctuation in results).
  *
  * @param stream A pointer returned by SherpaOnnxCreateOnlineStream().
  * @param key Option name.
