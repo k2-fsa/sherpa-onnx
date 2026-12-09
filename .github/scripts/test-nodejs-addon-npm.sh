@@ -532,6 +532,10 @@ fi
 
 node test_asr_streaming_transducer_async.js
 
+# The same assertions as a check (requires the model downloaded above; the
+# addon is resolved from scripts/node-addon-api/build/Release).
+node ../scripts/node-addon-api/test/test_asr_streaming_transducer_async.js
+
 rm -rf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
 rm -rf dict lexicon.txt replace.fst test-hr.wav
 

@@ -18,10 +18,32 @@ namespace {
 // The sherpa-onnx C API is not safe for concurrent decode calls on the same
 // recognizer (even on different streams), so at most one
 // DecodeOnlineStreamAsyncWorker may be in flight per recognizer. Conflicting
-// decodeAsync calls are rejected with a promise rejection.
+// decodeAsync calls are rejected with a promise rejection; synchronous
+// decode()/decodeStreams() calls that would overlap a pending decodeAsync
+// throw instead.
 std::mutex g_online_decode_mutex;
 std::unordered_set<const SherpaOnnxOnlineRecognizer *> g_online_decode_busy;
+
+// While a decodeAsync is in flight for a stream, mutating that stream
+// (acceptWaveform, inputFinished, reset, setOption) or reading its result
+// races with the decode thread, so those calls throw.
+std::unordered_set<const SherpaOnnxOnlineStream *> g_online_stream_busy;
 }  // namespace
+
+// Throws a JavaScript exception if the given stream has a decodeAsync call
+// in flight. Returns false in that case and the caller must return at once.
+static bool CheckStreamNotBusy(Napi::Env env,
+                                const SherpaOnnxOnlineStream *stream) {
+  std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+  if (g_online_stream_busy.count(stream) != 0) {
+    Napi::Error::New(env,
+                     "The stream has a pending decodeAsync call. Await it "
+                     "before calling other stream methods.")
+        .ThrowAsJavaScriptException();
+    return false;
+  }
+  return true;
+}
 /*
 {
   'featConfig': {
@@ -543,6 +565,10 @@ static void AcceptWaveformWrapper(const Napi::CallbackInfo &info) {
   Napi::Float32Array samples = obj.Get("samples").As<Napi::Float32Array>();
   int32_t sample_rate = obj.Get("sampleRate").As<Napi::Number>().Int32Value();
 
+  if (!CheckStreamNotBusy(env, stream)) {
+    return;
+  }
+
   SherpaOnnxOnlineStreamAcceptWaveform(stream, sample_rate, samples.Data(),
                                        GetFloat32ArrayElementLength(samples));
 }
@@ -578,6 +604,11 @@ static void OnlineStreamSetOptionWrapper(const Napi::CallbackInfo &info) {
 
   std::string key = info[1].As<Napi::String>().Utf8Value();
   std::string value = info[2].As<Napi::String>().Utf8Value();
+
+  if (!CheckStreamNotBusy(env, stream)) {
+    return;
+  }
+
   SherpaOnnxOnlineStreamSetOption(stream, key.c_str(), value.c_str());
 }
 
@@ -727,7 +758,24 @@ static void DecodeOnlineStreamWrapper(const Napi::CallbackInfo &info) {
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
 
+  {
+    // Reject a synchronous decode that would overlap a pending decodeAsync.
+    std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+    if (!g_online_decode_busy.insert(recognizer).second) {
+      Napi::Error::New(env,
+                       "Another decode is already in flight for this "
+                       "recognizer. Await it before calling decode again.")
+          .ThrowAsJavaScriptException();
+      return;
+    }
+  }
+
   SherpaOnnxDecodeOnlineStream(recognizer, stream);
+
+  {
+    std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+    g_online_decode_busy.erase(recognizer);
+  }
 }
 
 class DecodeOnlineStreamAsyncWorker : public Napi::AsyncWorker {
@@ -763,6 +811,7 @@ class DecodeOnlineStreamAsyncWorker : public Napi::AsyncWorker {
     {
       std::lock_guard<std::mutex> lock(g_online_decode_mutex);
       g_online_decode_busy.erase(recognizer_);
+      g_online_stream_busy.erase(stream_);
     }
 
     recognizer_ref_.Reset();
@@ -777,6 +826,7 @@ class DecodeOnlineStreamAsyncWorker : public Napi::AsyncWorker {
     {
       std::lock_guard<std::mutex> lock(g_online_decode_mutex);
       g_online_decode_busy.erase(recognizer_);
+      g_online_stream_busy.erase(stream_);
     }
 
     recognizer_ref_.Reset();
@@ -831,6 +881,7 @@ static Napi::Value DecodeOnlineStreamAsyncWrapper(
           .Value());
       return deferred.Promise();
     }
+    g_online_stream_busy.insert(stream.Data());
   }
 
   // no need to free worker by ourselves
@@ -896,8 +947,26 @@ static void DecodeMultipleOnlineStreamsWrapper(
     return;
   }
 
+  {
+    // Reject a synchronous decode that would overlap a pending decodeAsync.
+    std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+    if (!g_online_decode_busy.insert(recognizer).second) {
+      Napi::Error::New(env,
+                       "Another decode is already in flight for this "
+                       "recognizer. Await it before calling decodeStreams "
+                       "again.")
+          .ThrowAsJavaScriptException();
+      return;
+    }
+  }
+
   SherpaOnnxDecodeMultipleOnlineStreams(recognizer, streams.data(),
                                         static_cast<int32_t>(streams.size()));
+
+  {
+    std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+    g_online_decode_busy.erase(recognizer);
+  }
 }
 
 static Napi::String GetOnlineStreamResultAsJsonWrapper(
@@ -933,6 +1002,10 @@ static Napi::String GetOnlineStreamResultAsJsonWrapper(
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
 
+  if (!CheckStreamNotBusy(env, stream)) {
+    return {};
+  }
+
   const char *json = SherpaOnnxGetOnlineStreamResultAsJson(recognizer, stream);
   Napi::String s = Napi::String::New(env, json);
 
@@ -962,6 +1035,10 @@ static void InputFinishedWrapper(const Napi::CallbackInfo &info) {
 
   const SherpaOnnxOnlineStream *stream =
       info[0].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
+
+  if (!CheckStreamNotBusy(env, stream)) {
+    return;
+  }
 
   SherpaOnnxOnlineStreamInputFinished(stream);
 }
@@ -997,6 +1074,10 @@ static void ResetOnlineStreamWrapper(const Napi::CallbackInfo &info) {
 
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
+
+  if (!CheckStreamNotBusy(env, stream)) {
+    return;
+  }
 
   SherpaOnnxOnlineStreamReset(recognizer, stream);
 }

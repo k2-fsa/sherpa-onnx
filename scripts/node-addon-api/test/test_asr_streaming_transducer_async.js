@@ -76,9 +76,45 @@ async function main() {
   // promise fires unhandledRejection before assert.rejects() runs.
   const secondCheck =
       assert.rejects(recognizer.decodeAsync(secondStream), /already in flight/);
+  // Mutating the stream while its decode is pending must throw.
+  assert.throws(
+      () => secondStream.acceptWaveform(
+          {samples: wave.samples, sampleRate: wave.sampleRate}),
+      /pending decodeAsync/);
+  // A synchronous decode overlapping a pending decodeAsync must throw.
+  assert.throws(() => recognizer.decode(secondStream), /already in flight/);
   await first;
   await secondCheck;
   console.log('overlapping decodeAsync: second call rejected as expected');
+  console.log('stream mutation and sync decode during pending decodeAsync: ' +
+      'rejected as expected');
+
+  // After the pending decode settles, the same calls work again.
+  secondStream.acceptWaveform(
+      {samples: wave.samples, sampleRate: wave.sampleRate});
+  while (recognizer.isReady(secondStream)) {
+    recognizer.decode(secondStream);
+  }
+  recognizer.getResult(secondStream);
+  console.log('stream usable again after the pending decode settled');
+
+  // Object lifetime: dropping the JS references to the recognizer and the
+  // stream while a decode is pending must not free the native objects (the
+  // addon pins them until the decode finishes). Run with --expose-gc to also
+  // force a collection while the decode is in flight.
+  {
+    const r = await sherpa_onnx.OnlineRecognizer.createAsync(config);
+    const s = r.createStream();
+    s.acceptWaveform({samples: wave.samples, sampleRate: wave.sampleRate});
+    s.inputFinished();
+    const pending = r.decodeAsync(s);
+    if (global.gc) {
+      global.gc();
+    }
+    const result = await pending;
+    assert.ok(typeof result.text === 'string');
+  }
+  console.log('object lifetime: pending decode survived dropped references');
 
   // Sync path still works after the async additions.
   const syncRecognizer = new sherpa_onnx.OnlineRecognizer(config);
