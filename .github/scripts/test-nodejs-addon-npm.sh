@@ -530,6 +530,8 @@ if [[ $arch != "ia32" && $platform != "win32" ]]; then
   node test_asr_streaming_transducer_with_hr.js
 fi
 
+node test_asr_streaming_transducer_async.js
+
 rm -rf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
 rm -rf dict lexicon.txt replace.fst test-hr.wav
 

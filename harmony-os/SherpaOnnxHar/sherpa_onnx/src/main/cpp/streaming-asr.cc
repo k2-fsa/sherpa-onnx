@@ -3,14 +3,25 @@
 // Copyright (c)  2024  Xiaomi Corporation
 #include <algorithm>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "macros.h"  // NOLINT
 #include "napi.h"    // NOLINT
 #include "sherpa-onnx/c-api/c-api.h"
 #include "typed-array.h"  // NOLINT
+
+namespace {
+// The sherpa-onnx C API is not safe for concurrent decode calls on the same
+// recognizer (even on different streams), so at most one
+// DecodeOnlineStreamAsyncWorker may be in flight per recognizer. Conflicting
+// decodeAsync calls are rejected with a promise rejection.
+std::mutex g_online_decode_mutex;
+std::unordered_set<const SherpaOnnxOnlineRecognizer *> g_online_decode_busy;
+}  // namespace
 /*
 {
   'featConfig': {
@@ -210,6 +221,78 @@ SherpaOnnxHomophoneReplacerConfig GetHomophoneReplacerConfig(Napi::Object obj) {
   return c;
 }
 
+// Also used by the async recognizer factory below.
+static SherpaOnnxOnlineRecognizerConfig ParseOnlineRecognizerConfig(
+    Napi::Object o) {
+  SherpaOnnxOnlineRecognizerConfig c;
+  memset(&c, 0, sizeof(c));
+  c.feat_config = GetFeatureConfig(o);
+  c.model_config = GetOnlineModelConfig(o);
+  c.hr = GetHomophoneReplacerConfig(o);
+
+  SHERPA_ONNX_ASSIGN_ATTR_STR(decoding_method, decodingMethod);
+  SHERPA_ONNX_ASSIGN_ATTR_INT32(max_active_paths, maxActivePaths);
+
+  // enableEndpoint can be either a boolean or an integer
+  if (o.Has("enableEndpoint") && (o.Get("enableEndpoint").IsNumber() ||
+                                  o.Get("enableEndpoint").IsBoolean())) {
+    if (o.Get("enableEndpoint").IsNumber()) {
+      c.enable_endpoint =
+          o.Get("enableEndpoint").As<Napi::Number>().Int32Value();
+    } else {
+      c.enable_endpoint = o.Get("enableEndpoint").As<Napi::Boolean>().Value();
+    }
+  }
+
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(rule1_min_trailing_silence,
+                                rule1MinTrailingSilence);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(rule2_min_trailing_silence,
+                                rule2MinTrailingSilence);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(rule3_min_utterance_length,
+                                rule3MinUtteranceLength);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(hotwords_file, hotwordsFile);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(hotwords_score, hotwordsScore);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(rule_fsts, ruleFsts);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(rule_fars, ruleFars);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(blank_penalty, blankPenalty);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(hotwords_buf, hotwordsBuf);
+  SHERPA_ONNX_ASSIGN_ATTR_INT32(hotwords_buf_size, hotwordsBufSize);
+
+  c.ctc_fst_decoder_config = GetCtcFstDecoderConfig(o);
+
+  return c;
+}
+
+// Frees the strings strdup'ed by SHERPA_ONNX_ASSIGN_ATTR_STR during parsing.
+static void FreeOnlineRecognizerConfig(SherpaOnnxOnlineRecognizerConfig *c) {
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.transducer.encoder);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.transducer.decoder);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.transducer.joiner);
+
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.paraformer.encoder);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.paraformer.decoder);
+
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.t_one_ctc.model);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.nemo_ctc.model);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.zipformer2_ctc.model);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.tokens);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.provider);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.model_type);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.modeling_unit);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.bpe_vocab);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.tokens_buf);
+  SHERPA_ONNX_DELETE_C_STR(c->model_config.kaldi.model_dir);
+  SHERPA_ONNX_DELETE_C_STR(c->decoding_method);
+  SHERPA_ONNX_DELETE_C_STR(c->hotwords_file);
+  SHERPA_ONNX_DELETE_C_STR(c->rule_fsts);
+  SHERPA_ONNX_DELETE_C_STR(c->rule_fars);
+  SHERPA_ONNX_DELETE_C_STR(c->hotwords_buf);
+  SHERPA_ONNX_DELETE_C_STR(c->ctc_fst_decoder_config.graph);
+
+  SHERPA_ONNX_DELETE_C_STR(c->hr.lexicon);
+  SHERPA_ONNX_DELETE_C_STR(c->hr.rule_fsts);
+}
+
 static Napi::External<SherpaOnnxOnlineRecognizer> CreateOnlineRecognizerWrapper(
     const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
@@ -253,41 +336,7 @@ static Napi::External<SherpaOnnxOnlineRecognizer> CreateOnlineRecognizerWrapper(
 #endif
 
   Napi::Object o = info[0].As<Napi::Object>();
-  SherpaOnnxOnlineRecognizerConfig c;
-  memset(&c, 0, sizeof(c));
-  c.feat_config = GetFeatureConfig(o);
-  c.model_config = GetOnlineModelConfig(o);
-  c.hr = GetHomophoneReplacerConfig(o);
-
-  SHERPA_ONNX_ASSIGN_ATTR_STR(decoding_method, decodingMethod);
-  SHERPA_ONNX_ASSIGN_ATTR_INT32(max_active_paths, maxActivePaths);
-
-  // enableEndpoint can be either a boolean or an integer
-  if (o.Has("enableEndpoint") && (o.Get("enableEndpoint").IsNumber() ||
-                                  o.Get("enableEndpoint").IsBoolean())) {
-    if (o.Get("enableEndpoint").IsNumber()) {
-      c.enable_endpoint =
-          o.Get("enableEndpoint").As<Napi::Number>().Int32Value();
-    } else {
-      c.enable_endpoint = o.Get("enableEndpoint").As<Napi::Boolean>().Value();
-    }
-  }
-
-  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(rule1_min_trailing_silence,
-                                rule1MinTrailingSilence);
-  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(rule2_min_trailing_silence,
-                                rule2MinTrailingSilence);
-  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(rule3_min_utterance_length,
-                                rule3MinUtteranceLength);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(hotwords_file, hotwordsFile);
-  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(hotwords_score, hotwordsScore);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(rule_fsts, ruleFsts);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(rule_fars, ruleFars);
-  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(blank_penalty, blankPenalty);
-  SHERPA_ONNX_ASSIGN_ATTR_STR(hotwords_buf, hotwordsBuf);
-  SHERPA_ONNX_ASSIGN_ATTR_INT32(hotwords_buf_size, hotwordsBufSize);
-
-  c.ctc_fst_decoder_config = GetCtcFstDecoderConfig(o);
+  SherpaOnnxOnlineRecognizerConfig c = ParseOnlineRecognizerConfig(o);
 
 #if __OHOS__
   const SherpaOnnxOnlineRecognizer *recognizer = nullptr;
@@ -306,32 +355,7 @@ static Napi::External<SherpaOnnxOnlineRecognizer> CreateOnlineRecognizerWrapper(
   const SherpaOnnxOnlineRecognizer *recognizer =
       SherpaOnnxCreateOnlineRecognizer(&c);
 #endif
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.transducer.encoder);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.transducer.decoder);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.transducer.joiner);
-
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.paraformer.encoder);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.paraformer.decoder);
-
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.t_one_ctc.model);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.nemo_ctc.model);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.zipformer2_ctc.model);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.tokens);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.provider);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.model_type);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.modeling_unit);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.bpe_vocab);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.tokens_buf);
-  SHERPA_ONNX_DELETE_C_STR(c.model_config.kaldi.model_dir);
-  SHERPA_ONNX_DELETE_C_STR(c.decoding_method);
-  SHERPA_ONNX_DELETE_C_STR(c.hotwords_file);
-  SHERPA_ONNX_DELETE_C_STR(c.rule_fsts);
-  SHERPA_ONNX_DELETE_C_STR(c.rule_fars);
-  SHERPA_ONNX_DELETE_C_STR(c.hotwords_buf);
-  SHERPA_ONNX_DELETE_C_STR(c.ctc_fst_decoder_config.graph);
-
-  SHERPA_ONNX_DELETE_C_STR(c.hr.lexicon);
-  SHERPA_ONNX_DELETE_C_STR(c.hr.rule_fsts);
+  FreeOnlineRecognizerConfig(&c);
 
   if (!recognizer) {
     Napi::TypeError::New(
@@ -346,6 +370,74 @@ static Napi::External<SherpaOnnxOnlineRecognizer> CreateOnlineRecognizerWrapper(
       [](Napi::Env env, SherpaOnnxOnlineRecognizer *recognizer) {
         SherpaOnnxDestroyOnlineRecognizer(recognizer);
       });
+}
+
+class CreateOnlineRecognizerAsyncWorker : public Napi::AsyncWorker {
+ public:
+  CreateOnlineRecognizerAsyncWorker(
+      const Napi::Env &env, const SherpaOnnxOnlineRecognizerConfig &cfg,
+      const Napi::Promise::Deferred &deferred,
+      const std::string &error_message)
+      : Napi::AsyncWorker(env), cfg_(cfg), deferred_(deferred),
+        error_message_(error_message) {}
+
+  void Execute() override {
+    recognizer_ = SherpaOnnxCreateOnlineRecognizer(&cfg_);
+    FreeOnlineRecognizerConfig(&cfg_);
+
+    if (!recognizer_) {
+      SetError(error_message_);
+    }
+  }
+
+  void OnOK() override {
+    Napi::Env env = Env();
+
+    deferred_.Resolve(Napi::External<SherpaOnnxOnlineRecognizer>::New(
+        env, const_cast<SherpaOnnxOnlineRecognizer *>(recognizer_),
+        [](Napi::Env /*env*/, SherpaOnnxOnlineRecognizer *r) {
+          SherpaOnnxDestroyOnlineRecognizer(r);
+        }));
+  }
+
+  void OnError(const Napi::Error &e) override { deferred_.Reject(e.Value()); }
+
+ private:
+  SherpaOnnxOnlineRecognizerConfig cfg_;
+  const SherpaOnnxOnlineRecognizer *recognizer_ = nullptr;
+  Napi::Promise::Deferred deferred_;
+  std::string error_message_;
+};
+
+static Napi::Value CreateOnlineRecognizerAsyncWrapper(
+    const Napi::CallbackInfo &info) {
+  Napi::Env env = info.Env();
+  if (info.Length() != 1) {
+    std::ostringstream os;
+    os << "Expect only 1 argument. Given: " << info.Length();
+    Napi::TypeError::New(env, os.str()).ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  if (!info[0].IsObject()) {
+    Napi::TypeError::New(env, "Expect an object as the argument")
+        .ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  const std::string error_message = ConfigErrorMessage(
+      info[0], "Failed to create online recognizer.");
+
+  SherpaOnnxOnlineRecognizerConfig cfg =
+      ParseOnlineRecognizerConfig(info[0].As<Napi::Object>());
+
+  Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
+
+  auto *worker =
+      new CreateOnlineRecognizerAsyncWorker(env, cfg, deferred, error_message);
+  worker->Queue();
+
+  return deferred.Promise();
 }
 
 static Napi::External<SherpaOnnxOnlineStream> CreateOnlineStreamWrapper(
@@ -638,6 +730,118 @@ static void DecodeOnlineStreamWrapper(const Napi::CallbackInfo &info) {
   SherpaOnnxDecodeOnlineStream(recognizer, stream);
 }
 
+class DecodeOnlineStreamAsyncWorker : public Napi::AsyncWorker {
+ public:
+  DecodeOnlineStreamAsyncWorker(
+      Napi::Env env, Napi::External<SherpaOnnxOnlineRecognizer> recognizer,
+      Napi::External<SherpaOnnxOnlineStream> stream,
+      Napi::Promise::Deferred deferred)
+      : Napi::AsyncWorker(env),
+        recognizer_(recognizer.Data()),
+        stream_(stream.Data()),
+        // Keep the two External handles alive for the whole worker: their
+        // finalizers free the native objects, so without these references
+        // a garbage collection during Execute() would free them under us.
+        // The references are released on the JavaScript thread in OnOK()/
+        // OnError().
+        recognizer_ref_(Napi::Persistent(recognizer)),
+        stream_ref_(Napi::Persistent(stream)),
+        deferred_(deferred) {}
+
+  void Execute() override {
+    try {
+      SherpaOnnxDecodeOnlineStream(recognizer_, stream_);
+    } catch (const std::exception &e) {
+      SetError(e.what());
+    }
+  }
+
+  void OnOK() override {
+    const char *json =
+        SherpaOnnxGetOnlineStreamResultAsJson(recognizer_, stream_);
+
+    {
+      std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+      g_online_decode_busy.erase(recognizer_);
+    }
+
+    recognizer_ref_.Reset();
+    stream_ref_.Reset();
+
+    Napi::String s = Napi::String::New(Env(), json);
+    SherpaOnnxDestroyOnlineStreamResultJson(json);
+    deferred_.Resolve(s);
+  }
+
+  void OnError(const Napi::Error &e) override {
+    {
+      std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+      g_online_decode_busy.erase(recognizer_);
+    }
+
+    recognizer_ref_.Reset();
+    stream_ref_.Reset();
+
+    deferred_.Reject(e.Value());
+  }
+
+ private:
+  const SherpaOnnxOnlineRecognizer *recognizer_;
+  const SherpaOnnxOnlineStream *stream_;
+  Napi::Reference<Napi::External<SherpaOnnxOnlineRecognizer>> recognizer_ref_;
+  Napi::Reference<Napi::External<SherpaOnnxOnlineStream>> stream_ref_;
+  Napi::Promise::Deferred deferred_;
+};
+
+static Napi::Value DecodeOnlineStreamAsyncWrapper(
+    const Napi::CallbackInfo &info) {
+  Napi::Env env = info.Env();
+
+  if (info.Length() != 2) {
+    std::ostringstream os;
+    os << "Expect 2 arguments. Given: " << info.Length();
+    Napi::TypeError::New(env, os.str()).ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  if (!info[0].IsExternal() || !info[1].IsExternal()) {
+    Napi::TypeError::New(env,
+                         "Expected recognizer and stream as external pointers")
+        .ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  Napi::External<SherpaOnnxOnlineRecognizer> recognizer =
+      info[0].As<Napi::External<SherpaOnnxOnlineRecognizer>>();
+
+  Napi::External<SherpaOnnxOnlineStream> stream =
+      info[1].As<Napi::External<SherpaOnnxOnlineStream>>();
+
+  Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
+
+  {
+    std::lock_guard<std::mutex> lock(g_online_decode_mutex);
+    // The C API does not support concurrent decodes on one recognizer (even
+    // on different streams), so reject conflicting calls instead of racing.
+    if (!g_online_decode_busy.insert(recognizer.Data()).second) {
+      deferred.Reject(Napi::Error::New(
+          env,
+          "Another decode is already in flight for this recognizer. "
+          "Await it before calling decodeAsync again.")
+          .Value());
+      return deferred.Promise();
+    }
+  }
+
+  // no need to free worker by ourselves
+  auto worker =
+      new DecodeOnlineStreamAsyncWorker(env, recognizer, stream, deferred);
+
+  worker->Queue();
+
+  return deferred.Promise();
+}
+
 static void DecodeMultipleOnlineStreamsWrapper(
     const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
@@ -910,6 +1114,9 @@ void InitStreamingAsr(Napi::Env env, Napi::Object exports) {
   exports.Set(Napi::String::New(env, "createOnlineRecognizer"),
               Napi::Function::New(env, CreateOnlineRecognizerWrapper));
 
+  exports.Set(Napi::String::New(env, "createOnlineRecognizerAsync"),
+              Napi::Function::New(env, CreateOnlineRecognizerAsyncWrapper));
+
   exports.Set(Napi::String::New(env, "createOnlineStream"),
               Napi::Function::New(env, CreateOnlineStreamWrapper));
 
@@ -930,6 +1137,9 @@ void InitStreamingAsr(Napi::Env env, Napi::Object exports) {
 
   exports.Set(Napi::String::New(env, "decodeOnlineStream"),
               Napi::Function::New(env, DecodeOnlineStreamWrapper));
+
+  exports.Set(Napi::String::New(env, "decodeOnlineStreamAsync"),
+              Napi::Function::New(env, DecodeOnlineStreamAsyncWrapper));
 
   exports.Set(Napi::String::New(env, "decodeMultipleOnlineStreams"),
               Napi::Function::New(env, DecodeMultipleOnlineStreamsWrapper));
