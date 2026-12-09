@@ -2,12 +2,13 @@
 //
 // Copyright (c)  2024  Xiaomi Corporation
 #include <algorithm>
+#include <deque>
 #include <exception>
 #include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
-#include <unordered_set>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -219,58 +220,149 @@ static const napi_type_tag kOnlineRecognizerTypeTag = {0x6b2f5a91c4e84d3b,
                                                        0x9a17e3c50d2b8f41};
 #endif
 
-struct OnlineRecognizerHandle {
-  explicit OnlineRecognizerHandle(const SherpaOnnxOnlineRecognizer *r)
-      : recognizer(r) {}
+struct OnlineRecognizerHandle;
+struct PendingOnlineDecode;
 
-  ~OnlineRecognizerHandle() {
-    if (recognizer) {
-      SherpaOnnxDestroyOnlineRecognizer(recognizer);
-    }
-  }
-
-  const SherpaOnnxOnlineRecognizer *recognizer = nullptr;
-  // Serializes native decode calls on the same recognizer across worker and
-  // main threads because not all backends (for example RKNN or stateful
-  // execution providers) are safe for concurrent DecodeStreams calls.
-  std::mutex decode_mutex;
-};
-
-// Tracks OnlineStream pointers that currently have an in-flight async decode.
+// Tracks OnlineStream ownership and in-flight async decode state.
 // Keeping raw SherpaOnnxOnlineStream* in Napi::External preserves binary
 // compatibility with KeywordSpotter and SpeakerEmbeddingExtractor, which also
 // pass OnlineStream externals to acceptWaveformOnline / inputFinished.
-class ActiveOnlineStreams {
+class OnlineStreamRegistry {
  public:
-  static ActiveOnlineStreams &Instance() {
-    static ActiveOnlineStreams instance;
+  enum class AcquireResult { kOk, kWrongOwner, kAlreadyBusy };
+
+  static OnlineStreamRegistry &Instance() {
+    static OnlineStreamRegistry instance;
     return instance;
   }
 
-  bool TryAcquire(const SherpaOnnxOnlineStream *stream) {
+  void Register(const SherpaOnnxOnlineStream *stream,
+                const OnlineRecognizerHandle *owner) {
     std::lock_guard<std::mutex> lock(mutex_);
-    return active_.insert(stream).second;
+    streams_[stream] = StreamEntry{owner, false};
+  }
+
+  void Unregister(const SherpaOnnxOnlineStream *stream) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    streams_.erase(stream);
+  }
+
+  void InvalidateOwner(const OnlineRecognizerHandle *owner) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto &kv : streams_) {
+      if (kv.second.owner == owner) {
+        kv.second.owner = nullptr;
+      }
+    }
+  }
+
+  bool Owns(const SherpaOnnxOnlineStream *stream,
+            const OnlineRecognizerHandle *owner) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = streams_.find(stream);
+    return it != streams_.end() && it->second.owner == owner;
+  }
+
+  AcquireResult TryAcquire(const SherpaOnnxOnlineStream *stream,
+                           const OnlineRecognizerHandle *owner) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = streams_.find(stream);
+    if (it == streams_.end() || it->second.owner != owner) {
+      return AcquireResult::kWrongOwner;
+    }
+    if (it->second.busy) {
+      return AcquireResult::kAlreadyBusy;
+    }
+    it->second.busy = true;
+    return AcquireResult::kOk;
   }
 
   void Release(const SherpaOnnxOnlineStream *stream) {
     std::lock_guard<std::mutex> lock(mutex_);
-    active_.erase(stream);
+    auto it = streams_.find(stream);
+    if (it != streams_.end()) {
+      it->second.busy = false;
+    }
   }
 
   bool IsBusy(const SherpaOnnxOnlineStream *stream) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return active_.count(stream) != 0;
+    auto it = streams_.find(stream);
+    return it != streams_.end() && it->second.busy;
   }
 
  private:
+  struct StreamEntry {
+    const OnlineRecognizerHandle *owner = nullptr;
+    bool busy = false;
+  };
+
   mutable std::mutex mutex_;
-  std::unordered_set<const SherpaOnnxOnlineStream *> active_;
+  std::unordered_map<const SherpaOnnxOnlineStream *, StreamEntry> streams_;
 };
+
+struct OnlineRecognizerHandle {
+  explicit OnlineRecognizerHandle(const SherpaOnnxOnlineRecognizer *r)
+      : recognizer(r) {}
+
+  ~OnlineRecognizerHandle();
+
+  const SherpaOnnxOnlineRecognizer *recognizer = nullptr;
+  // Serializes native decode calls between the single active async worker
+  // (if any) and synchronous decode/decodeStreams calls on the JS thread.
+  std::mutex decode_mutex;
+  // Accessed only on the JavaScript thread: keeps at most one libuv worker
+  // thread occupied per recognizer so multiple streams on one recognizer do
+  // not starve other recognizers in the shared worker pool.
+  std::deque<std::unique_ptr<PendingOnlineDecode>> pending_decodes;
+  bool async_decode_in_flight = false;
+};
+
+struct PendingOnlineDecode {
+  PendingOnlineDecode(Napi::External<OnlineRecognizerHandle> recognizer,
+                      Napi::External<SherpaOnnxOnlineStream> stream_ext,
+                      const SherpaOnnxOnlineStream *stream_ptr,
+                      Napi::Promise::Deferred deferred_in)
+      : recognizer_ref(Napi::Persistent(recognizer)),
+        stream_ref(Napi::Persistent(stream_ext)),
+        stream(stream_ptr),
+        deferred(deferred_in) {}
+
+  ~PendingOnlineDecode() { ReleaseStream(); }
+
+  void ReleaseStream() {
+    if (stream_acquired) {
+      OnlineStreamRegistry::Instance().Release(stream);
+      stream_acquired = false;
+    }
+  }
+
+  void ResetRefs() {
+    recognizer_ref.Reset();
+    stream_ref.Reset();
+  }
+
+  // Keep both External handles pinned while queued or running so GC cannot
+  // destroy the native objects before OnOK()/OnError() runs on the JS thread.
+  Napi::Reference<Napi::External<OnlineRecognizerHandle>> recognizer_ref;
+  Napi::Reference<Napi::External<SherpaOnnxOnlineStream>> stream_ref;
+  const SherpaOnnxOnlineStream *stream = nullptr;
+  Napi::Promise::Deferred deferred;
+  bool stream_acquired = true;
+};
+
+OnlineRecognizerHandle::~OnlineRecognizerHandle() {
+  pending_decodes.clear();
+  OnlineStreamRegistry::Instance().InvalidateOwner(this);
+  if (recognizer) {
+    SherpaOnnxDestroyOnlineRecognizer(recognizer);
+  }
+}
 
 static bool RejectIfStreamBusy(Napi::Env env,
                                const SherpaOnnxOnlineStream *stream,
                                const char *op) {
-  if (ActiveOnlineStreams::Instance().IsBusy(stream)) {
+  if (OnlineStreamRegistry::Instance().IsBusy(stream)) {
     std::ostringstream os;
     os << "Cannot call " << op
        << " while an async decode operation is in flight for this "
@@ -279,6 +371,62 @@ static bool RejectIfStreamBusy(Napi::Env env,
     return true;
   }
   return false;
+}
+
+static bool ValidateStreamOwner(Napi::Env env,
+                                const OnlineRecognizerHandle *handle,
+                                const SherpaOnnxOnlineStream *stream) {
+  if (!stream || !OnlineStreamRegistry::Instance().Owns(stream, handle)) {
+    Napi::TypeError::New(
+        env, "OnlineStream does not belong to this OnlineRecognizer.")
+        .ThrowAsJavaScriptException();
+    return false;
+  }
+  return true;
+}
+
+static bool ValidateOnlineDecodingMethod(
+    const SherpaOnnxOnlineRecognizerConfig &c, std::string *error) {
+  std::string method =
+      c.decoding_method ? std::string(c.decoding_method) : std::string();
+  if (method.empty()) {
+    method = "greedy_search";
+  }
+
+  if (method != "greedy_search" && method != "modified_beam_search") {
+    *error = "Unsupported decodingMethod '" + method +
+             "'. Expected 'greedy_search' or 'modified_beam_search'.";
+    return false;
+  }
+
+  bool has_paraformer =
+      (c.model_config.paraformer.encoder &&
+       c.model_config.paraformer.encoder[0] != '\0') ||
+      (c.model_config.paraformer.decoder &&
+       c.model_config.paraformer.decoder[0] != '\0');
+  if (has_paraformer && method != "greedy_search") {
+    *error = "Unsupported decodingMethod '" + method +
+             "' for streaming Paraformer models. Only 'greedy_search' is "
+             "supported.";
+    return false;
+  }
+
+  bool has_ctc = (c.model_config.zipformer2_ctc.model &&
+                  c.model_config.zipformer2_ctc.model[0] != '\0') ||
+                 (c.model_config.nemo_ctc.model &&
+                  c.model_config.nemo_ctc.model[0] != '\0') ||
+                 (c.model_config.t_one_ctc.model &&
+                  c.model_config.t_one_ctc.model[0] != '\0');
+  bool has_ctc_graph = (c.ctc_fst_decoder_config.graph &&
+                        c.ctc_fst_decoder_config.graph[0] != '\0');
+  if (has_ctc && !has_ctc_graph && method != "greedy_search") {
+    *error = "Unsupported decodingMethod '" + method +
+             "' for streaming CTC models without ctcFstDecoderConfig.graph. "
+             "Only 'greedy_search' is supported.";
+    return false;
+  }
+
+  return true;
 }
 
 static Napi::External<OnlineRecognizerHandle> CreateOnlineRecognizerExternal(
@@ -452,6 +600,12 @@ static Napi::External<OnlineRecognizerHandle> CreateOnlineRecognizerWrapper(
     return {};
   }
 
+  std::string validation_error;
+  if (!ValidateOnlineDecodingMethod(*c, &validation_error)) {
+    Napi::TypeError::New(env, validation_error).ThrowAsJavaScriptException();
+    return {};
+  }
+
 #if __OHOS__
   const SherpaOnnxOnlineRecognizer *recognizer = nullptr;
 
@@ -486,12 +640,8 @@ class CreateOnlineRecognizerAsyncWorker : public Napi::AsyncWorker {
  public:
   CreateOnlineRecognizerAsyncWorker(const Napi::Env &env,
                                     OnlineRecognizerConfigPtr cfg,
-                                    const Napi::Promise::Deferred &deferred,
-                                    const std::string &error_message)
-      : Napi::AsyncWorker(env),
-        cfg_(std::move(cfg)),
-        deferred_(deferred),
-        error_message_(error_message) {}
+                                    const Napi::Promise::Deferred &deferred)
+      : Napi::AsyncWorker(env), cfg_(std::move(cfg)), deferred_(deferred) {}
 
   ~CreateOnlineRecognizerAsyncWorker() override {
     cfg_.reset();
@@ -510,14 +660,14 @@ class CreateOnlineRecognizerAsyncWorker : public Napi::AsyncWorker {
       return;
     } catch (...) {
       cfg_.reset();
-      SetError(error_message_);
+      SetError("Failed to create online recognizer. Please check your config.");
       return;
     }
 
     cfg_.reset();
 
     if (!recognizer_) {
-      SetError(error_message_);
+      SetError("Failed to create online recognizer. Please check your config.");
     }
   }
 
@@ -533,7 +683,6 @@ class CreateOnlineRecognizerAsyncWorker : public Napi::AsyncWorker {
   OnlineRecognizerConfigPtr cfg_;
   const SherpaOnnxOnlineRecognizer *recognizer_ = nullptr;
   Napi::Promise::Deferred deferred_;
-  std::string error_message_;
 };
 
 static Napi::Value CreateOnlineRecognizerAsyncWrapper(
@@ -547,17 +696,20 @@ static Napi::Value CreateOnlineRecognizerAsyncWrapper(
 
   Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
 
-  const std::string error_message =
-      ConfigErrorMessage(info[0], "Failed to create online recognizer.");
-
   OnlineRecognizerConfigPtr cfg =
       ParseOnlineRecognizerConfig(info[0].As<Napi::Object>());
   if (env.IsExceptionPending()) {
     return env.Null();
   }
 
-  auto *worker = new CreateOnlineRecognizerAsyncWorker(
-      env, std::move(cfg), deferred, error_message);
+  std::string validation_error;
+  if (!ValidateOnlineDecodingMethod(*cfg, &validation_error)) {
+    deferred.Reject(Napi::TypeError::New(env, validation_error).Value());
+    return deferred.Promise();
+  }
+
+  auto *worker =
+      new CreateOnlineRecognizerAsyncWorker(env, std::move(cfg), deferred);
   try {
     worker->Queue();
   } catch (...) {
@@ -594,11 +746,20 @@ static Napi::External<SherpaOnnxOnlineStream> CreateOnlineStreamWrapper(
     return {};
   }
 
-  return Napi::External<SherpaOnnxOnlineStream>::New(
-      env, const_cast<SherpaOnnxOnlineStream *>(stream),
-      [](Napi::Env env, SherpaOnnxOnlineStream *stream) {
-        SherpaOnnxDestroyOnlineStream(stream);
-      });
+  std::unique_ptr<const SherpaOnnxOnlineStream,
+                  decltype(&SherpaOnnxDestroyOnlineStream)>
+      stream_guard(stream, &SherpaOnnxDestroyOnlineStream);
+
+  Napi::External<SherpaOnnxOnlineStream> ext =
+      Napi::External<SherpaOnnxOnlineStream>::New(
+          env, const_cast<SherpaOnnxOnlineStream *>(stream),
+          [](Napi::Env /*env*/, SherpaOnnxOnlineStream *s) {
+            OnlineStreamRegistry::Instance().Unregister(s);
+            SherpaOnnxDestroyOnlineStream(s);
+          });
+  stream_guard.release();
+  OnlineStreamRegistry::Instance().Register(stream, handle);
+  return ext;
 }
 
 static void AcceptWaveformWrapper(const Napi::CallbackInfo &info) {
@@ -667,7 +828,7 @@ static void AcceptWaveformWrapper(const Napi::CallbackInfo &info) {
   int32_t sample_rate = sample_rate_val.As<Napi::Number>().Int32Value();
   int32_t num_samples = GetFloat32ArrayElementLength(samples);
 
-  // Check busy state after all JS property reads so a getter cannot start an
+  // Guard busy state after all JS property reads so a getter cannot start an
   // async decode mid-call and bypass the guard.
   if (RejectIfStreamBusy(env, stream, "acceptWaveform")) {
     return;
@@ -826,6 +987,10 @@ static Napi::Boolean IsOnlineStreamReadyWrapper(
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
 
+  if (!ValidateStreamOwner(env, handle, stream)) {
+    return {};
+  }
+
   if (RejectIfStreamBusy(env, stream, "isReady")) {
     return {};
   }
@@ -835,28 +1000,24 @@ static Napi::Boolean IsOnlineStreamReadyWrapper(
   return Napi::Boolean::New(env, is_ready);
 }
 
+static void StartNextOnlineDecode(Napi::Env env,
+                                  OnlineRecognizerHandle *handle);
+
 class DecodeOnlineStreamAsyncWorker : public Napi::AsyncWorker {
  public:
-  DecodeOnlineStreamAsyncWorker(
-      Napi::Env env, Napi::External<OnlineRecognizerHandle> recognizer,
-      Napi::External<SherpaOnnxOnlineStream> stream,
-      Napi::Promise::Deferred deferred)
+  DecodeOnlineStreamAsyncWorker(Napi::Env env, OnlineRecognizerHandle *handle,
+                                std::unique_ptr<PendingOnlineDecode> task)
       : Napi::AsyncWorker(env),
-        recognizer_handle_(recognizer.Data()),
-        stream_(stream.Data()),
-        // Keep both External handles alive until OnOK()/OnError() runs on the
-        // JavaScript thread so GC cannot destroy the native objects while
-        // Execute() is queued or running.
-        recognizer_ref_(Napi::Persistent(recognizer)),
-        stream_ref_(Napi::Persistent(stream)),
-        deferred_(deferred) {}
+        recognizer_handle_(handle),
+        task_(std::move(task)) {}
 
-  ~DecodeOnlineStreamAsyncWorker() override { ReleaseStream(); }
+  std::unique_ptr<PendingOnlineDecode> TakeTask() { return std::move(task_); }
 
   void Execute() override {
     try {
       std::lock_guard<std::mutex> lock(recognizer_handle_->decode_mutex);
-      SherpaOnnxDecodeOnlineStream(recognizer_handle_->recognizer, stream_);
+      SherpaOnnxDecodeOnlineStream(recognizer_handle_->recognizer,
+                                   task_->stream);
     } catch (const std::exception &e) {
       SetError(e.what());
     } catch (...) {
@@ -865,34 +1026,93 @@ class DecodeOnlineStreamAsyncWorker : public Napi::AsyncWorker {
   }
 
   void OnOK() override {
-    ReleaseStream();
-    recognizer_ref_.Reset();
-    stream_ref_.Reset();
-    deferred_.Resolve(Env().Undefined());
+    Napi::Env env = Env();
+    OnlineRecognizerHandle *handle = recognizer_handle_;
+    std::unique_ptr<PendingOnlineDecode> task = std::move(task_);
+
+    // Dispatch the next queued decode while `task->recognizer_ref` still keeps
+    // `handle` alive on the JS thread.
+    handle->async_decode_in_flight = false;
+    StartNextOnlineDecode(env, handle);
+
+    task->ReleaseStream();
+    task->ResetRefs();
+    task->deferred.Resolve(env.Undefined());
   }
 
   void OnError(const Napi::Error &e) override {
-    ReleaseStream();
-    recognizer_ref_.Reset();
-    stream_ref_.Reset();
-    deferred_.Reject(e.Value());
+    Napi::Env env = Env();
+    OnlineRecognizerHandle *handle = recognizer_handle_;
+    std::unique_ptr<PendingOnlineDecode> task = std::move(task_);
+
+    handle->async_decode_in_flight = false;
+    StartNextOnlineDecode(env, handle);
+
+    task->ReleaseStream();
+    task->ResetRefs();
+    task->deferred.Reject(e.Value());
   }
 
  private:
-  void ReleaseStream() {
-    if (stream_acquired_) {
-      ActiveOnlineStreams::Instance().Release(stream_);
-      stream_acquired_ = false;
+  OnlineRecognizerHandle *recognizer_handle_;
+  std::unique_ptr<PendingOnlineDecode> task_;
+};
+
+static void StartNextOnlineDecode(Napi::Env env,
+                                  OnlineRecognizerHandle *handle) {
+  while (!handle->async_decode_in_flight && !handle->pending_decodes.empty()) {
+    std::unique_ptr<PendingOnlineDecode> task =
+        std::move(handle->pending_decodes.front());
+    handle->pending_decodes.pop_front();
+
+    DecodeOnlineStreamAsyncWorker *worker = nullptr;
+    try {
+      worker = new DecodeOnlineStreamAsyncWorker(env, handle, std::move(task));
+    } catch (const std::exception &e) {
+      if (task) {
+        task->ReleaseStream();
+        task->ResetRefs();
+        task->deferred.Reject(Napi::Error::New(env, e.what()).Value());
+      }
+      continue;
+    } catch (...) {
+      if (task) {
+        task->ReleaseStream();
+        task->ResetRefs();
+        task->deferred.Reject(
+            Napi::Error::New(env, "Failed to allocate async decode worker.")
+                .Value());
+      }
+      continue;
+    }
+
+    handle->async_decode_in_flight = true;
+    try {
+      worker->Queue();
+      return;
+    } catch (const std::exception &e) {
+      handle->async_decode_in_flight = false;
+      std::unique_ptr<PendingOnlineDecode> failed = worker->TakeTask();
+      delete worker;
+      if (failed) {
+        failed->ReleaseStream();
+        failed->ResetRefs();
+        failed->deferred.Reject(Napi::Error::New(env, e.what()).Value());
+      }
+    } catch (...) {
+      handle->async_decode_in_flight = false;
+      std::unique_ptr<PendingOnlineDecode> failed = worker->TakeTask();
+      delete worker;
+      if (failed) {
+        failed->ReleaseStream();
+        failed->ResetRefs();
+        failed->deferred.Reject(
+            Napi::Error::New(env, "Failed to queue async decode worker.")
+                .Value());
+      }
     }
   }
-
-  OnlineRecognizerHandle *recognizer_handle_;
-  const SherpaOnnxOnlineStream *stream_;
-  Napi::Reference<Napi::External<OnlineRecognizerHandle>> recognizer_ref_;
-  Napi::Reference<Napi::External<SherpaOnnxOnlineStream>> stream_ref_;
-  Napi::Promise::Deferred deferred_;
-  bool stream_acquired_ = true;
-};
+}
 
 static Napi::Value DecodeOnlineStreamAsyncWrapper(
     const Napi::CallbackInfo &info) {
@@ -931,7 +1151,15 @@ static Napi::Value DecodeOnlineStreamAsyncWrapper(
   }
 
   Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
-  if (!ActiveOnlineStreams::Instance().TryAcquire(stream)) {
+  auto acquire = OnlineStreamRegistry::Instance().TryAcquire(stream, handle);
+  if (acquire == OnlineStreamRegistry::AcquireResult::kWrongOwner) {
+    deferred.Reject(
+        Napi::TypeError::New(
+            env, "OnlineStream does not belong to this OnlineRecognizer.")
+            .Value());
+    return deferred.Promise();
+  }
+  if (acquire == OnlineStreamRegistry::AcquireResult::kAlreadyBusy) {
     deferred.Reject(
         Napi::Error::New(
             env,
@@ -941,22 +1169,19 @@ static Napi::Value DecodeOnlineStreamAsyncWrapper(
     return deferred.Promise();
   }
 
-  DecodeOnlineStreamAsyncWorker *worker = nullptr;
+  std::unique_ptr<PendingOnlineDecode> task;
   try {
-    worker = new DecodeOnlineStreamAsyncWorker(env, recognizer, stream_ext,
-                                               deferred);
+    task = std::make_unique<PendingOnlineDecode>(recognizer, stream_ext, stream,
+                                                 deferred);
+    handle->pending_decodes.push_back(std::move(task));
   } catch (...) {
-    ActiveOnlineStreams::Instance().Release(stream);
+    if (!task) {
+      OnlineStreamRegistry::Instance().Release(stream);
+    }
     throw;
   }
 
-  try {
-    worker->Queue();
-  } catch (...) {
-    delete worker;
-    throw;
-  }
-
+  StartNextOnlineDecode(env, handle);
   return deferred.Promise();
 }
 
@@ -985,6 +1210,10 @@ static void DecodeOnlineStreamWrapper(const Napi::CallbackInfo &info) {
 
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
+
+  if (!ValidateStreamOwner(env, handle, stream)) {
+    return;
+  }
 
   if (RejectIfStreamBusy(env, stream, "decode")) {
     return;
@@ -1042,9 +1271,12 @@ static void DecodeMultipleOnlineStreamsWrapper(
     return;
   }
 
-  // Check every stream after reading all array elements so a JS element getter
+  // Guard every stream after reading all array elements so a JS element getter
   // cannot start an async decode mid-loop and bypass the guard.
   for (const SherpaOnnxOnlineStream *stream : streams) {
+    if (!ValidateStreamOwner(env, handle, stream)) {
+      return;
+    }
     if (RejectIfStreamBusy(env, stream, "decodeStreams")) {
       return;
     }
@@ -1081,6 +1313,10 @@ static Napi::String GetOnlineStreamResultAsJsonWrapper(
 
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
+
+  if (!ValidateStreamOwner(env, handle, stream)) {
+    return {};
+  }
 
   if (RejectIfStreamBusy(env, stream, "getResult")) {
     return {};
@@ -1150,6 +1386,10 @@ static void ResetOnlineStreamWrapper(const Napi::CallbackInfo &info) {
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
 
+  if (!ValidateStreamOwner(env, handle, stream)) {
+    return;
+  }
+
   if (RejectIfStreamBusy(env, stream, "reset")) {
     return;
   }
@@ -1182,6 +1422,10 @@ static Napi::Boolean IsEndpointWrapper(const Napi::CallbackInfo &info) {
 
   const SherpaOnnxOnlineStream *stream =
       info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
+
+  if (!ValidateStreamOwner(env, handle, stream)) {
+    return {};
+  }
 
   if (RejectIfStreamBusy(env, stream, "isEndpoint")) {
     return {};

@@ -46,8 +46,8 @@ async function decodeStreamIncrementally(recognizer, wave) {
     view.set(wave.samples.subarray(offset, end));
 
     stream.acceptWaveform({sampleRate: wave.sampleRate, samples: view});
-    // Mutate the caller's audio buffer immediately after acceptWaveform() to
-    // verify the native side copied audio synchronously before async decode.
+    // Mutate the caller's audio buffer immediately after acceptWaveform(); the
+    // native side must copy audio synchronously before async decode runs.
     view.fill(Number.NaN);
 
     while (recognizer.isReady(stream)) {
@@ -77,6 +77,31 @@ async function testCreateAsyncRejections() {
   await assert.rejects(
       () => sherpa_onnx.OnlineRecognizer.createAsync(null),
       TypeError);
+
+  // Unsupported decodingMethod for Paraformer must reject cleanly instead of
+  // calling _Exit(-1) inside the native constructor.
+  await assert.rejects(
+      () => sherpa_onnx.OnlineRecognizer.createAsync({
+        modelConfig: {
+          paraformer: {encoder: 'encoder.onnx', decoder: 'decoder.onnx'},
+          tokens: 'tokens.txt',
+        },
+        decodingMethod: 'modified_beam_search',
+        maxActivePaths: 4,
+      }),
+      /Unsupported decodingMethod/);
+
+  // createAsync() must not invoke toJSON() before parsing the config.
+  let toJsonCalled = false;
+  const configWithToJson = makeConfig(modelDir);
+  configWithToJson.toJSON = () => {
+    toJsonCalled = true;
+    configWithToJson.modelConfig.kaldi.modelDir = 'mutated-by-toJSON';
+    return {};
+  };
+  const rec = await sherpa_onnx.OnlineRecognizer.createAsync(configWithToJson);
+  assert.equal(toJsonCalled, false);
+  assert.ok(rec instanceof sherpa_onnx.OnlineRecognizer);
 }
 
 async function testInvalidDecodeAsyncArgument(recognizer) {
@@ -157,8 +182,8 @@ async function testSameStreamConcurrencyPolicy(recognizer, wave, expectedText) {
   await assert.rejects(overlapping, /already in flight/);
   await inFlight;
 
-  // Verify a reentrant getter starting decodeAsync() during acceptWaveform()
-  // still hits the post-read busy guard.
+  // A reentrant getter starting decodeAsync() during acceptWaveform() must
+  // still hit the post-read busy guard.
   let reentrantDecode = null;
   assert.throws(() => {
     stream.acceptWaveform({
@@ -247,6 +272,61 @@ async function testObjectLifetimeUnderGc(wave) {
   assert.equal(result, undefined);
 }
 
+async function testStreamOwnershipValidation(recognizer, wave) {
+  const otherRecognizer =
+      await sherpa_onnx.OnlineRecognizer.createAsync(makeConfig(modelDir));
+  const foreignStream = otherRecognizer.createStream();
+  foreignStream.acceptWaveform(
+      {sampleRate: wave.sampleRate, samples: wave.samples});
+  foreignStream.inputFinished();
+
+  await assert.rejects(
+      () => recognizer.decodeAsync(foreignStream),
+      /does not belong/);
+  assert.throws(() => recognizer.decode(foreignStream), /does not belong/);
+  assert.throws(
+      () => recognizer.decodeStreams([foreignStream]), /does not belong/);
+  assert.throws(() => recognizer.isReady(foreignStream), /does not belong/);
+  assert.throws(() => recognizer.isEndpoint(foreignStream), /does not belong/);
+  assert.throws(() => recognizer.getResult(foreignStream), /does not belong/);
+  assert.throws(() => recognizer.reset(foreignStream), /does not belong/);
+}
+
+async function testPerRecognizerQueueDoesNotStarveOtherRecognizer(
+    recognizer, wave, expectedText) {
+  const otherRecognizer =
+      await sherpa_onnx.OnlineRecognizer.createAsync(makeConfig(modelDir));
+
+  // Queue 5 streams on the first recognizer (exceeding the default 4-thread
+  // libuv pool) while decoding on a second recognizer concurrently.
+  const queuedStreams = [];
+  for (let i = 0; i < 5; ++i) {
+    const s = recognizer.createStream();
+    s.acceptWaveform({sampleRate: wave.sampleRate, samples: wave.samples});
+    s.inputFinished();
+    queuedStreams.push(s);
+  }
+  const otherStream = otherRecognizer.createStream();
+  otherStream.acceptWaveform(
+      {sampleRate: wave.sampleRate, samples: wave.samples});
+  otherStream.inputFinished();
+
+  async function drain(rec, s) {
+    while (rec.isReady(s)) {
+      await rec.decodeAsync(s);
+    }
+    return rec.getResult(s).text;
+  }
+
+  const results = await Promise.all([
+    ...queuedStreams.map((s) => drain(recognizer, s)),
+    drain(otherRecognizer, otherStream),
+  ]);
+  for (const text of results) {
+    assert.equal(text, expectedText);
+  }
+}
+
 async function main() {
   const wavPath = path.join(modelDir, 'test_wavs', 'en.wav');
   const wave = sherpa_onnx.readWave(wavPath);
@@ -255,8 +335,11 @@ async function main() {
   const {recognizer, expectedText} =
       await testIncrementalParityAndEventLoop(wave);
   await testInvalidDecodeAsyncArgument(recognizer);
+  await testStreamOwnershipValidation(recognizer, wave);
   await testSameStreamConcurrencyPolicy(recognizer, wave, expectedText);
   await testConcurrentStreamsOnSameRecognizer(recognizer, wave, expectedText);
+  await testPerRecognizerQueueDoesNotStarveOtherRecognizer(
+      recognizer, wave, expectedText);
   await testObjectLifetimeUnderGc(wave);
 
   console.log('All async streaming ASR tests passed.');
