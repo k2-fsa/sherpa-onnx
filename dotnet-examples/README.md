@@ -6,6 +6,12 @@ Please refer to the documentation
 https://k2-fsa.github.io/sherpa/onnx/csharp-api/index.html
 for details.
 
+- [./non-streaming-vosk-decode-files](./non-streaming-vosk-decode-files) Offline
+  Vosk ONNX recognition with audio duration, elapsed seconds, and RTF.
+- [./streaming-vosk-decode-files](./streaming-vosk-decode-files) Streaming
+  Vosk ONNX recognition in 0.2-second chunks with timing information.
+  Run `./run.sh` from either example directory to download the model and run it.
+
 - [./speech-enhancement-gtcrn](./speech-enhancement-gtcrn) It shows how to use
   the offline speech denoiser API with GTCRN models.
 - [./speech-enhancement-dpdfnet](./speech-enhancement-dpdfnet) It shows how to
