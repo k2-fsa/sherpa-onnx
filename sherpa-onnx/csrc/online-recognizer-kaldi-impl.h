@@ -81,6 +81,11 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
     r.start_time = s->GetNumFramesSinceStart() *
                    model_->Meta().feat.frame_shift_ms / 1000.0f;
     r.text = GetText(s->GetKaldiStreamState().get());
+    // Per-stream option "remove_cjk_space": use 1 or 0. 0 disables
+    // removing spaces between CJK characters; default is enabled.
+    if (s->GetOptionInt("remove_cjk_space", 1) != 0) {
+      r.text = RemoveSpaceBetweenCjk(r.text);
+    }
     r.text = ApplyInverseTextNormalization(std::move(r.text));
     r.text = ApplyHomophoneReplacer(std::move(r.text));
     return r;
