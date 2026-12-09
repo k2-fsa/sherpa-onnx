@@ -10,6 +10,10 @@ ls -lh
 
 ./run-test-version.sh
 
+./run-vosk-offline.sh
+./run-vosk-online.sh
+rm -rf vosk-model-small-en-us-0.15-onnx-int8
+
 ./run-forced-alignment-english.sh
 grep -q 'name = "phones"' en.TextGrid
 grep -q 'name = "words"' en.TextGrid
