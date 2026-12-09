@@ -34,11 +34,13 @@
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/normal-data-generator.h"
-#include "sherpa-onnx/csrc/offline-tts-supertonic-duration.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
 namespace {
+
+// Minimum duration (in seconds) to prevent zero-length audio
+constexpr float kMinDuration = 0.1f;
 
 // Maximum latent length to prevent excessive memory allocation and OOM.
 constexpr int32_t kMaxLatentLen = 10000;
@@ -341,12 +343,27 @@ GeneratedAudio OfflineTtsSupertonicImpl::Process(
   std::vector<float> duration(dur_data, dur_data + 1);
   for (auto &dur : duration) {
     float raw_dur = dur;
-    if (!AdjustSupertonicDuration(speed, &dur)) {
+    // Reject NaN, inf or non-positive durations from the duration predictor.
+    if (!std::isfinite(dur) || dur <= 0.0f) {
       SHERPA_ONNX_LOGE(
           "Invalid duration from the duration predictor: %f (speed: %f). "
           "Text: \"%s\"",
           raw_dur, speed, text.c_str());
       return {};
+    }
+    if (speed != 1.0f) {
+      dur /= speed;
+      // e.g., 1 / inf is 0, which must not be clamped to kMinDuration.
+      if (!std::isfinite(dur) || dur <= 0.0f) {
+        SHERPA_ONNX_LOGE(
+            "Invalid duration from the duration predictor: %f (speed: %f). "
+            "Text: \"%s\"",
+            raw_dur, speed, text.c_str());
+        return {};
+      }
+      if (dur < kMinDuration) {
+        dur = kMinDuration;
+      }
     }
   }
 
@@ -375,15 +392,16 @@ GeneratedAudio OfflineTtsSupertonicImpl::Process(
   std::vector<int64_t> wav_lengths;
   wav_lengths.reserve(bsz);
   for (float d : duration) {
-    if (IsSupertonicDurationOversized(d, cfg.ae.sample_rate, max_wav_len)) {
+    // Computed in double so that a very large duration does not overflow.
+    double wav_len = static_cast<double>(d) * cfg.ae.sample_rate;
+    if (wav_len > static_cast<double>(max_wav_len)) {
       SHERPA_ONNX_LOGE(
           "Duration (%f s) exceeds the maximum latent length (%d). Text: "
           "\"%s\"",
           d, kMaxLatentLen, text.c_str());
       return {};
     }
-    wav_lengths.push_back(
-        SupertonicDurationToWavLength(d, cfg.ae.sample_rate));
+    wav_lengths.push_back(std::max<int64_t>(static_cast<int64_t>(wav_len), 1));
   }
   int64_t wav_len_max =
       *std::max_element(wav_lengths.begin(), wav_lengths.end());
