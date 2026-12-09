@@ -9,6 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "fst/extensions/ngram/ngram-fst.h"
+#include "fst/matcher-fst.h"
+#include "fst/register.h"
 #include "kaldi-decoder/csrc/decodable-matrix.h"
 #include "kaldi-decoder/csrc/decoder-wrappers.h"
 #include "kaldi-decoder/csrc/lattice-faster-online-decoder.h"
@@ -28,6 +31,11 @@ namespace {
 // the composition needs the lookahead types, exactly as the vosk
 // runtime reads them ("StdFst.read -- keep native type!").
 std::unique_ptr<fst::Fst<fst::StdArc>> ReadFst(const std::string &path) {
+  // Static archive consumers do not inherit CMake's whole-archive link flags.
+  // Register these types here so reading Vosk graphs needs no dynamic plugins.
+  static fst::FstRegisterer<fst::StdOLabelLookAheadFst> lookahead_registerer;
+  static fst::FstRegisterer<fst::NGramFst<fst::StdArc>> ngram_registerer;
+
   auto is = OpenInputFile(path, std::ios::binary);
   if (!is.is_open()) {
     SHERPA_ONNX_LOGE("Failed to open %s", path.c_str());

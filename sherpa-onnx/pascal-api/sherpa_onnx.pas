@@ -952,6 +952,8 @@ const
      {$linklib kaldi-decoder-core}
      {$linklib sherpa-onnx-kaldifst-core}
      {$linklib sherpa-onnx-fstfar}
+     {$linklib sherpa-onnx-fstlookahead}
+     {$linklib sherpa-onnx-fstngram}
      {$linklib sherpa-onnx-fst}
      {$linklib kissfft-float}
      {$linklib kaldi-native-fbank-core}

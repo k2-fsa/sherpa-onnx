@@ -16,9 +16,8 @@ func run() {
   let modelDir = "./vosk-model-small-en-us-0.15-onnx-int8"
   let kaldi = sherpaOnnxKaldiModelConfig(modelDir: modelDir)
   let modelConfig = sherpaOnnxOfflineModelConfig(tokens: "", kaldi: kaldi)
-  let featConfig = sherpaOnnxFeatureConfig(sampleRate: 16000, featureDim: 80)
   var config = sherpaOnnxOfflineRecognizerConfig(
-    featConfig: featConfig,
+    featConfig: sherpaOnnxFeatureConfig(),
     modelConfig: modelConfig
   )
   let recognizer = SherpaOnnxOfflineRecognizer(config: &config)
@@ -26,7 +25,6 @@ func run() {
   let filePath = "\(modelDir)/test_wavs/en.wav"
   let audioFile = try! AVAudioFile(forReading: URL(fileURLWithPath: filePath))
   let audioFormat = audioFile.processingFormat
-  assert(audioFormat.sampleRate == 16000)
   assert(audioFormat.channelCount == 1)
   assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
 

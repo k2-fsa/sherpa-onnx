@@ -21,6 +21,8 @@ const SHERPA_ONNX_STATIC_LIBS: &[&str] = &[
     "kaldi-decoder-core",
     "sherpa-onnx-kaldifst-core",
     "sherpa-onnx-fstfar",
+    "sherpa-onnx-fstlookahead",
+    "sherpa-onnx-fstngram",
     "sherpa-onnx-fst",
     "kaldi-native-fbank-core",
     "kissfft-float",

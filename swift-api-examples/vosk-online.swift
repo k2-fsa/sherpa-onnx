@@ -16,18 +16,15 @@ func run() {
   let modelDir = "./vosk-model-small-en-us-0.15-onnx-int8"
   let kaldi = sherpaOnnxKaldiModelConfig(modelDir: modelDir)
   let modelConfig = sherpaOnnxOnlineModelConfig(tokens: "", kaldi: kaldi)
-  let featConfig = sherpaOnnxFeatureConfig(sampleRate: 16000, featureDim: 80)
   var config = sherpaOnnxOnlineRecognizerConfig(
-    featConfig: featConfig,
-    modelConfig: modelConfig,
-    enableEndpoint: true
+    featConfig: sherpaOnnxFeatureConfig(),
+    modelConfig: modelConfig
   )
   let recognizer = SherpaOnnxRecognizer(config: &config)
 
   let filePath = "\(modelDir)/test_wavs/en.wav"
   let audioFile = try! AVAudioFile(forReading: URL(fileURLWithPath: filePath))
   let audioFormat = audioFile.processingFormat
-  assert(audioFormat.sampleRate == 16000)
   assert(audioFormat.channelCount == 1)
   assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
 
@@ -39,11 +36,12 @@ func run() {
   try! audioFile.read(into: audioBuffer!)
   let samples = audioBuffer!.array()
 
-  let samplesPerChunk = 3200
+  let sampleRate = Int(audioFormat.sampleRate)
+  let samplesPerChunk = sampleRate / 5
   var start = 0
   while start < samples.count {
     let end = min(start + samplesPerChunk, samples.count)
-    recognizer.acceptWaveform(samples: Array(samples[start..<end]), sampleRate: 16000)
+    recognizer.acceptWaveform(samples: Array(samples[start..<end]), sampleRate: sampleRate)
     while recognizer.isReady() {
       recognizer.decode()
     }
