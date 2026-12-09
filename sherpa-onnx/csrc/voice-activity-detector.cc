@@ -59,7 +59,7 @@ class VoiceActivityDetector::Impl {
     // The model is shared by every stream of this detector, so the
     // windows of one stream must not interleave with those of
     // another stream.
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     GetState(stream).Process(model_.get());
   }
 
@@ -86,19 +86,19 @@ class VoiceActivityDetector::Impl {
   void Reset(const OnlineStream *stream) const { GetState(stream).Reset(); }
 
   void Flush(const OnlineStream *stream) const {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     auto &state = GetState(stream);
     state.InputFinished();
     state.Flush(model_.get());
   }
 
   float Compute(const float *samples, int32_t n) {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     return default_state_.Compute(model_.get(), samples, n);
   }
 
   void AcceptWaveform(const float *samples, int32_t n) {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     // The samples API feeds the default stream, which the detector
     // drains here, so its callers never drive IsReady()/Process()
     // themselves.
@@ -119,7 +119,7 @@ class VoiceActivityDetector::Impl {
   void Reset() { default_state_.Reset(); }
 
   void Flush() {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     default_state_.Flush(model_.get());
   }
 
