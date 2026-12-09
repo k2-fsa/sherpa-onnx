@@ -362,6 +362,13 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [Modelship](https://github.com/modelship-ai/modelship)
+
+> Self-hosted OpenAI-compatible inference server (Apache-2.0) that serves LLMs, embeddings, speech and
+> images behind one `/v1` API. It runs sherpa-onnx in-process on CPU for text-to-speech with Kokoro,
+> offline speech-to-text with Parakeet and streaming speech-to-text with Nemotron, and wires them into its
+> realtime voice endpoint (VAD → STT → LLM → TTS).
+
 ### [multi-speaker-agent-demo](https://github.com/nia-teams/multi-speaker-agent-demo)
 
 > A browser audio workbench using `sherpa-onnx-node` with ERes2Net speaker
