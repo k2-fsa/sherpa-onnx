@@ -91,20 +91,20 @@ class VadStreamState {
   void Reset();
 
   bool Empty() const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     return segments_.empty();
   }
 
   // Do nothing if the queue is empty.
   void Pop() {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     if (!segments_.empty()) {
       segments_.pop();
     }
   }
 
   void Clear() {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     std::queue<SpeechSegment>().swap(segments_);
   }
 
@@ -115,13 +115,13 @@ class VadStreamState {
   const SpeechSegment &Front() const;
 
   bool IsSpeechDetected() const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     return start_ != -1;
   }
 
   // It is empty if IsSpeechDetected() returns false
   SpeechSegment CurrentSpeechSegment() const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     return cur_segment_;
   }
 

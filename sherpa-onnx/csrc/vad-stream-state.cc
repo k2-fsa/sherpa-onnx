@@ -38,7 +38,7 @@ VadStreamState::~VadStreamState() = default;
 
 void VadStreamState::AcceptWaveform(int32_t sampling_rate,
                                     const float *waveform, int32_t n) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
 
   if (input_finished_) {
     SHERPA_ONNX_LOGE(
@@ -90,7 +90,7 @@ void VadStreamState::FlushResamplerLocked() {
 }
 
 void VadStreamState::InputFinished() {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
   if (!input_finished_) {
     FlushResamplerLocked();
     input_finished_ = true;
@@ -98,7 +98,7 @@ void VadStreamState::InputFinished() {
 }
 
 bool VadStreamState::IsReady(const VadModel *model) const {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
   return IsReadyLocked(model);
 }
 
@@ -108,7 +108,7 @@ bool VadStreamState::IsReadyLocked(const VadModel *model) const {
 }
 
 void VadStreamState::Process(VadModel *model) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
   ProcessLocked(model);
 }
 
@@ -211,12 +211,12 @@ void VadStreamState::ProcessLocked(VadModel *model) {
 
 float VadStreamState::Compute(VadModel *model, const float *samples,
                               int32_t n) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
   return model->Compute(samples, n, &model_state_);
 }
 
 void VadStreamState::Flush(VadModel *model) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
 
   if (!input_finished_) {
     FlushResamplerLocked();
@@ -260,7 +260,7 @@ void VadStreamState::Flush(VadModel *model) {
 }
 
 void VadStreamState::Reset() {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
 
   model_state_ = VadModelState{};
 
@@ -281,7 +281,7 @@ void VadStreamState::Reset() {
 const SpeechSegment &VadStreamState::Front() const {
   static const SpeechSegment tmp;
 
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
 
   if (segments_.empty()) {
     SHERPA_ONNX_LOGE(
