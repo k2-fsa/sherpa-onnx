@@ -163,18 +163,20 @@ unzip vosk-model-small-en-us-0.15-onnx-int8.zip
 node ./test_asr_non_streaming_vosk.js
 node ./test_asr_non_streaming_vosk_async.js
 node ./test_asr_streaming_vosk.js
+node ./test_asr_streaming_vosk_async.js
 ```
 
 These examples use fixed paths to the model and its bundled WAV. The async
-example uses `OfflineRecognizer.createAsync()` and `decodeAsync()`. The streaming
-example feeds 0.2-second chunks, prints partial results, and calls
-`inputFinished()` without adding silence padding.
+examples use `OfflineRecognizer.createAsync()` / `OnlineRecognizer.createAsync()`
+and `decodeAsync()`. The streaming examples feed 0.2-second chunks, print partial
+results, and call `inputFinished()` without adding silence padding.
 
 ## Streaming speech-to-text from files
 
 |File| Description|
 |---|---|
 |[./test_asr_streaming_vosk.js](./test_asr_streaming_vosk.js)| Streaming recognition using an exported Vosk ONNX model|
+|[./test_asr_streaming_vosk_async.js](./test_asr_streaming_vosk_async.js)| Async streaming creation and decoding using an exported Vosk ONNX model|
 |[./test_asr_streaming_t_one_ctc.js](./test_asr_streaming_t_one_ctc.js)| Streaming speech recognition from a file using a T-one CTC model|
 |[./test_asr_streaming_transducer.js](./test_asr_streaming_transducer.js)| Streaming speech recognition from a file using a Zipformer transducer model|
 |[./test_asr_streaming_transducer_itn.js](./test_asr_streaming_transducer_itn.js)| Streaming speech recognition from a file using a Zipformer transducer model with ITN|

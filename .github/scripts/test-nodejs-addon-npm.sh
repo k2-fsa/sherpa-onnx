@@ -19,6 +19,12 @@ download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr
 node ./test_asr_non_streaming_vosk.js
 node ./test_asr_non_streaming_vosk_async.js
 node ./test_asr_streaming_vosk.js
+node ./test_asr_streaming_vosk_async.js
+if [ -f ./sherpa-onnx.js ]; then
+  node --expose-gc ../scripts/node-addon-api/test/test_asr_streaming_async.js ./sherpa-onnx.js ./vosk-model-small-en-us-0.15-onnx-int8
+else
+  node --expose-gc ../scripts/node-addon-api/test/test_asr_streaming_async.js sherpa-onnx-node ./vosk-model-small-en-us-0.15-onnx-int8
+fi
 rm -rf vosk-model-small-en-us-0.15-onnx-int8
 
 echo "----------Forced alignment (english-mfa-v3.1.0)----------"

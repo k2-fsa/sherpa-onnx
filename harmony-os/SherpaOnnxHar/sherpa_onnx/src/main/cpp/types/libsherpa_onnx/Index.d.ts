@@ -33,6 +33,7 @@ export const decodeOfflineStream: (handle: object, streamHandle: object) => void
 export const getOfflineStreamResultAsJson: (streamHandle: object) => string;
 
 export const createOnlineRecognizer: (config: object, mgr?: object) => object;
+export const createOnlineRecognizerAsync: (config: object) => Promise<object>;
 export const createOnlineStream: (handle: object) => object;
 export const acceptWaveformOnline: (handle: object, audio: object) => void;
 export const onlineStreamSetOption: (handle: object, key: string, value: string) => void;
@@ -41,6 +42,7 @@ export const onlineStreamHasOption: (handle: object, key: string) => boolean;
 export const inputFinished: (streamHandle: object) => void;
 export const isOnlineStreamReady: (handle: object, streamHandle: object) => boolean;
 export const decodeOnlineStream: (handle: object, streamHandle: object) => void;
+export const decodeOnlineStreamAsync: (handle: object, streamHandle: object) => Promise<void>;
 export const isEndpoint: (handle: object, streamHandle: object) => boolean;
 export const reset: (handle: object, streamHandle: object) => void;
 export const getOnlineStreamResultAsJson: (handle: object, streamHandle: object) => string;
