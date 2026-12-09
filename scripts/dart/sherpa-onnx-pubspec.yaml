@@ -45,6 +45,9 @@ dependencies:
   sherpa_onnx_linux:
     path: ../sherpa_onnx_linux
 
+  sherpa_onnx_web:
+    path: ../sherpa_onnx_web
+
   sherpa_onnx_windows:
     path: ../sherpa_onnx_windows
 

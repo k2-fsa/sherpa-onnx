@@ -84,6 +84,8 @@ class OnlineRecognizer {
     // toneCtc
     c.ref.model.toneCtc.model = config.model.toneCtc.model.toNativeUtf8();
 
+    c.ref.model.kaldi.modelDir = config.model.kaldi.modelDir.toNativeUtf8();
+
     c.ref.model.tokens = config.model.tokens.toNativeUtf8();
     c.ref.model.numThreads = config.model.numThreads;
     c.ref.model.provider = config.model.provider.toNativeUtf8();
@@ -126,6 +128,7 @@ class OnlineRecognizer {
     calloc.free(c.ref.model.modelType);
     calloc.free(c.ref.model.provider);
     calloc.free(c.ref.model.tokens);
+    calloc.free(c.ref.model.kaldi.modelDir);
     calloc.free(c.ref.model.toneCtc.model);
     calloc.free(c.ref.model.nemoCtc.model);
     calloc.free(c.ref.model.zipformer2Ctc.model);
