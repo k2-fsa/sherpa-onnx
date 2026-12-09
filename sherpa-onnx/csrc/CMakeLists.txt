@@ -888,6 +888,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
       character-lexicon-test.cc
+      lexicon-test.cc
       melo-tts-lexicon-test.cc
       offline-tts-frontend-test.cc
       offline-tts-kitten-impl-test.cc
