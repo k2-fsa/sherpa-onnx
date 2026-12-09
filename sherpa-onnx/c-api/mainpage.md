@@ -33,6 +33,7 @@ Each model family has its own documentation page with config examples:
 - @ref online_asr — Streaming ASR: Transducer (Zipformer), Nemotron, Paraformer, Zipformer2 CTC, T-One CTC
 - @ref tts — Text-to-Speech: Kokoro, VITS (Piper), Matcha, Kitten, ZipVoice, Pocket, Supertonic
 - @ref vad — Voice Activity Detection: Silero VAD, Ten VAD
+  (see @ref vad_cpp_streams for C++/Python stream lifecycle and examples)
 - @ref audio_tagging — Audio Tagging: Zipformer, CED
 - @ref punctuation — Punctuation: Offline (CT-Transformer), Online (CNN-BiLSTM)
 - @ref speech_enhancement — Speech Enhancement: GTCRN, DPDFNet, VoxLock (offline and online)

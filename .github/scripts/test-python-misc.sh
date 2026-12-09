@@ -16,6 +16,9 @@ export GIT_CLONE_PROTECTION_ACTIVE=false
 log "test version"
 python3 ./python-api-examples/version-test.py
 
+log "test VAD stream file examples"
+bash "$SCRIPT_DIR/test-python-vad.sh"
+
 log "test offline speech enhancement (VoxLock)"
 
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/sherpa-onnx-voxlock-int8.tar.bz2

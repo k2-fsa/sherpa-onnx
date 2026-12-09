@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <queue>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -45,8 +46,8 @@ class VoiceActivityDetector::Impl {
 
   std::unique_ptr<OnlineStream> CreateStream() const {
     auto stream = std::make_unique<OnlineStream>();
-    stream->SetVadStreamState(
-        std::make_unique<VadStreamState>(config_, buffer_size_in_seconds_));
+    stream->SetVadStreamState(std::make_unique<VadStreamState>(
+        config_, buffer_size_in_seconds_, owner_));
     return stream;
   }
 
@@ -58,7 +59,7 @@ class VoiceActivityDetector::Impl {
     // The model is shared by every stream of this detector, so the
     // windows of one stream must not interleave with those of
     // another stream.
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     GetState(stream).Process(model_.get());
   }
 
@@ -82,22 +83,22 @@ class VoiceActivityDetector::Impl {
     return GetState(stream).Front();
   }
 
-  void Reset(const OnlineStream *stream) const {
-    GetState(stream).Reset();
-  }
+  void Reset(const OnlineStream *stream) const { GetState(stream).Reset(); }
 
   void Flush(const OnlineStream *stream) const {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
-    GetState(stream).Flush(model_.get());
+    std::scoped_lock model_lock(model_mutex_);
+    auto &state = GetState(stream);
+    state.InputFinished();
+    state.Flush(model_.get());
   }
 
   float Compute(const float *samples, int32_t n) {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     return default_state_.Compute(model_.get(), samples, n);
   }
 
   void AcceptWaveform(const float *samples, int32_t n) {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     // The samples API feeds the default stream, which the detector
     // drains here, so its callers never drive IsReady()/Process()
     // themselves.
@@ -118,13 +119,11 @@ class VoiceActivityDetector::Impl {
   void Reset() { default_state_.Reset(); }
 
   void Flush() {
-    std::lock_guard<std::mutex> model_lock(model_mutex_);
+    std::scoped_lock model_lock(model_mutex_);
     default_state_.Flush(model_.get());
   }
 
-  bool IsSpeechDetected() const {
-    return default_state_.IsSpeechDetected();
-  }
+  bool IsSpeechDetected() const { return default_state_.IsSpeechDetected(); }
 
   SpeechSegment CurrentSpeechSegment() const {
     return default_state_.CurrentSpeechSegment();
@@ -133,7 +132,11 @@ class VoiceActivityDetector::Impl {
   const VadModelConfig &GetConfig() const { return config_; }
 
  private:
-  static VadStreamState &GetState(const OnlineStream *stream);
+  VadStreamState &GetState(const OnlineStream *stream) const;
+
+  // A stream may outlive its detector, so use a separate identity token rather
+  // than the detector's address, which could be reused by a new detector.
+  std::shared_ptr<const void> owner_ = std::make_shared<int>(0);
 
   std::unique_ptr<VadModel> model_;
 
@@ -150,12 +153,14 @@ class VoiceActivityDetector::Impl {
 };
 
 VadStreamState &VoiceActivityDetector::Impl::GetState(
-    const OnlineStream *stream) {
+    const OnlineStream *stream) const {
+  if (stream == nullptr) {
+    throw std::invalid_argument("VAD stream must not be null");
+  }
   auto *state = stream->GetVadStreamState();
-  if (state == nullptr) {
-    SHERPA_ONNX_LOGE(
-        "The stream is not created by VoiceActivityDetector::CreateStream()");
-    SHERPA_ONNX_EXIT(-1);
+  if (state == nullptr || !state->IsOwnedBy(owner_)) {
+    throw std::invalid_argument(
+        "The stream must be created by this VoiceActivityDetector");
   }
   return *state;
 }
@@ -235,8 +240,7 @@ const SpeechSegment &VoiceActivityDetector::Front(
   return impl_->Front(stream);
 }
 
-bool VoiceActivityDetector::IsSpeechDetected(
-    const OnlineStream *stream) const {
+bool VoiceActivityDetector::IsSpeechDetected(const OnlineStream *stream) const {
   return impl_->IsSpeechDetected(stream);
 }
 

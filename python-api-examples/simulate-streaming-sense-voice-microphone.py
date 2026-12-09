@@ -42,7 +42,7 @@ killed = False
 recording_thread = None
 sample_rate = 16000  # Please don't change it
 
-# buffer saves audio samples to be played
+# Queue of microphone chunks waiting for VAD processing
 samples_queue = queue.Queue()
 
 
@@ -163,79 +163,68 @@ def main():
     # the threshold to 0.9 internally. After detecting this segment,
     # it resets the threshold to its original value.
     config.silero_vad.max_speech_duration = 8  # seconds
-    config.sample_rate = sample_rate
-
-    window_size = config.silero_vad.window_size
 
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=100)
+    vad_stream = vad.create_stream()
 
     print("Started! Please speak")
 
-    buffer = []
+    display = sherpa_onnx.Display()
+    last_update = time.monotonic()
 
-    global recording_thread
+    global recording_thread, killed
     recording_thread = threading.Thread(target=start_recording)
     recording_thread.start()
+    try:
+        stopped = False
+        while not stopped:
+            try:
+                samples = samples_queue.get()
+                vad_stream.accept_waveform(sample_rate, samples)
+            except KeyboardInterrupt:
+                stopped = True
+                killed = True
+                recording_thread.join()
+                # Finish audio captured before recording stopped.
+                while not samples_queue.empty():
+                    vad_stream.accept_waveform(sample_rate, samples_queue.get_nowait())
+                vad.flush(vad_stream)
 
-    display = sherpa_onnx.Display()
+            while vad.is_ready(vad_stream) or not vad.empty(vad_stream):
+                if vad.is_ready(vad_stream):
+                    vad.process(vad_stream)
 
-    started = False
-    started_time = None
+                while not vad.empty(vad_stream):
+                    segment = vad.front_of(vad_stream)
+                    vad.pop(vad_stream)
+                    asr_stream = recognizer.create_stream()
+                    asr_stream.accept_waveform(config.sample_rate, segment.samples)
+                    recognizer.decode_stream(asr_stream)
+                    display.update_text(asr_stream.result.text.strip())
+                    display.finalize_current_sentence()
+                    display.display()
+                    last_update = time.monotonic()
 
-    offset = 0
-    while not killed:
-        samples = samples_queue.get()  # a blocking read
-
-        buffer = np.concatenate([buffer, samples])
-        while offset + window_size < len(buffer):
-            vad.accept_waveform(buffer[offset : offset + window_size])
-            if not started and vad.is_speech_detected():
-                started = True
-                started_time = time.time()
-            offset += window_size
-
-        if not started:
-            if len(buffer) > 10 * window_size:
-                offset -= len(buffer) - 10 * window_size
-                buffer = buffer[-10 * window_size :]
-
-        if started and time.time() - started_time > 0.2:
-            stream = recognizer.create_stream()
-            stream.accept_waveform(sample_rate, buffer)
-            recognizer.decode_stream(stream)
-            text = stream.result.text.strip()
-            if text:
-                display.update_text(text)
-                display.display()
-
-            started_time = time.time()
-
-        while not vad.empty():
-            # In general, this while loop is executed only once
-            stream = recognizer.create_stream()
-            stream.accept_waveform(sample_rate, vad.front.samples)
-
-            vad.pop()
-            recognizer.decode_stream(stream)
-
-            text = stream.result.text.strip()
-
-            display.update_text(text)
-
-            buffer = []
-            offset = 0
-            started = False
-            started_time = None
-
-            display.finalize_current_sentence()
-            display.display()
+                # Use the ongoing speech segment for partial recognition.
+                if vad.is_speech_detected(vad_stream):
+                    now = time.monotonic()
+                    if now - last_update >= 0.2:
+                        segment = vad.current_segment_of(vad_stream)
+                        if segment.samples:
+                            asr_stream = recognizer.create_stream()
+                            asr_stream.accept_waveform(
+                                config.sample_rate, segment.samples
+                            )
+                            recognizer.decode_stream(asr_stream)
+                            text = asr_stream.result.text.strip()
+                            if text:
+                                display.update_text(text)
+                                display.display()
+                        last_update = now
+    finally:
+        killed = True
+        recording_thread.join()
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        killed = True
-        if recording_thread:
-            recording_thread.join()
-        print("\nCaught Ctrl + C. Exiting")
+    main()

@@ -35,16 +35,16 @@ class VoiceActivityDetector {
   // APIs never share a stream's state. Feed a stream with
   // stream->AcceptWaveform(), drive it with IsReady()/Process(), and read
   // its speech segments with the stream variants of Empty()/Front()/Pop()
-  // below. Note that a detector processes either the samples of
-  // AcceptWaveform() above or the streams it has created; do not mix the
-  // two for one detector.
+  // below. Call Flush(stream) at the end of input to finish the stream,
+  // process remaining windows, and finalize speech.
+  // Only pass a stream to the detector that created it. Stream methods
+  // throw std::invalid_argument for null, non-VAD, or foreign streams.
   //
   // Threading: different streams of one detector may be driven from
-  // different threads. Process(), Flush(), and Reset() hold a
-  // detector-level lock while they run, so the shared model handles one
-  // window at a time and these calls are serialized across the streams
-  // of a detector. Feeding a stream with AcceptWaveform() and the other
-  // per-stream accessors take a per-stream lock, so one thread can feed
+  // different threads. Process() and Flush() hold a detector-level lock
+  // while they run, so calls using the shared model are serialized.
+  // Reset() only locks the stream being reset. AcceptWaveform() and the
+  // other per-stream accessors take a per-stream lock, so one thread can feed
   // a stream while another thread processes it. No extra locking is
   // required for feeding and processing. The one thing the locks do not
   // cover is the caller's use of the reference returned by
@@ -64,10 +64,11 @@ class VoiceActivityDetector {
   void Process(const OnlineStream *stream) const;
 
   bool Empty() const;
+  // Do nothing if the queue is empty.
   void Pop();
   void Clear();
 
-  // It is an error to call Front() if Empty() returns true.
+  // Return an empty segment (start == -1) if Empty() returns true.
   //
   // The returned reference is valid until the next call to any
   // methods of VoiceActivityDetector.
@@ -90,10 +91,11 @@ class VoiceActivityDetector {
   // and mirror the corresponding methods above.
 
   bool Empty(const OnlineStream *stream) const;
+  // Do nothing if the stream queue is empty.
   void Pop(const OnlineStream *stream);
   void Clear(const OnlineStream *stream) const;
 
-  // It is an error to call Front() if Empty(stream) returns true.
+  // Return an empty segment (start == -1) if Empty(stream) returns true.
   //
   // The returned reference is valid until the next call to
   // Pop(stream), Clear(stream), or Reset(stream) for that stream. If
@@ -108,8 +110,9 @@ class VoiceActivityDetector {
 
   void Reset(const OnlineStream *stream) const;
 
-  // At the end of the utterance, you can invoke this method so that the
-  // last speech segment of the stream can be detected.
+  // Finish input, process remaining windows, and finalize the last segment.
+  // Calls InputFinished() internally. Further audio is ignored with a warning
+  // until Reset(stream) is called. Retrieve queued segments with Front()/Pop().
   void Flush(const OnlineStream *stream) const;
 
  private:

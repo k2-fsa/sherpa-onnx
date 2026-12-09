@@ -434,57 +434,60 @@ def main():
     vad_config.silero_vad.model = args.silero_vad_model
     vad_config.silero_vad.min_silence_duration = 0.25
     vad_config.silero_vad.min_speech_duration = 0.25
-    vad_config.sample_rate = g_sample_rate
     if not vad_config.validate():
         raise ValueError("Errors in vad config")
 
-    window_size = vad_config.silero_vad.window_size
-
     vad = sherpa_onnx.VoiceActivityDetector(vad_config, buffer_size_in_seconds=100)
+    vad_stream = vad.create_stream()
 
     samples_per_read = int(0.1 * g_sample_rate)  # 0.1 second = 100 ms
 
     print("Started! Please speak")
 
     idx = 0
-    buffer = []
-    while True:
-        samples = alsa.read(samples_per_read)  # a blocking read
-        samples = np.array(samples)
-        buffer = np.concatenate([buffer, samples])
-        while len(buffer) > window_size:
-            vad.accept_waveform(buffer[:window_size])
-            buffer = buffer[window_size:]
 
-        while not vad.empty():
-            if len(vad.front.samples) < 0.5 * g_sample_rate:
-                # this segment is too short, skip it
-                vad.pop()
-                continue
-            stream = extractor.create_stream()
-            stream.accept_waveform(
-                sample_rate=g_sample_rate, waveform=vad.front.samples
-            )
-            stream.input_finished()
+    stopped = False
+    while not stopped:
+        try:
+            samples = np.asarray(alsa.read(samples_per_read), dtype=np.float32)
+            vad_stream.accept_waveform(g_sample_rate, samples)
+        except KeyboardInterrupt:
+            stopped = True
+            vad.flush(vad_stream)
 
-            embedding = extractor.compute(stream)
-            embedding = np.array(embedding)
-            name = manager.search(embedding, threshold=args.threshold)
-            if not name:
-                name = "unknown"
+        # Process ready audio, or drain the segments finalized by flush().
+        while vad.is_ready(vad_stream) or not vad.empty(vad_stream):
+            if vad.is_ready(vad_stream):
+                vad.process(vad_stream)
 
-            # Now for non-streaming ASR
-            asr_stream = recognizer.create_stream()
-            asr_stream.accept_waveform(
-                sample_rate=g_sample_rate, waveform=vad.front.samples
-            )
-            recognizer.decode_stream(asr_stream)
-            text = asr_stream.result.text
+            while not vad.empty(vad_stream):
+                segment = vad.front_of(vad_stream)
+                vad.pop(vad_stream)
+                if len(segment.samples) < 0.5 * vad_config.sample_rate:
+                    # this segment is too short, skip it
+                    continue
+                stream = extractor.create_stream()
+                stream.accept_waveform(
+                    sample_rate=vad_config.sample_rate, waveform=segment.samples
+                )
+                stream.input_finished()
 
-            vad.pop()
+                embedding = extractor.compute(stream)
+                embedding = np.array(embedding)
+                name = manager.search(embedding, threshold=args.threshold)
+                if not name:
+                    name = "unknown"
 
-            print(f"\r{idx}-{name}: {text}")
-            idx += 1
+                # Now for non-streaming ASR
+                asr_stream = recognizer.create_stream()
+                asr_stream.accept_waveform(
+                    sample_rate=vad_config.sample_rate, waveform=segment.samples
+                )
+                recognizer.decode_stream(asr_stream)
+                text = asr_stream.result.text
+
+                print(f"\r{idx}-{name}: {text}")
+                idx += 1
 
 
 if __name__ == "__main__":

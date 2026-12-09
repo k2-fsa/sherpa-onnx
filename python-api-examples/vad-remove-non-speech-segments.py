@@ -80,49 +80,57 @@ def main():
     args = get_args()
     assert_file_exists(args.silero_vad_model)
 
-    sample_rate = 16000
-    samples_per_read = int(0.1 * sample_rate)  # 0.1 second = 100 ms
+    input_sample_rate = 16000
+    samples_per_read = int(0.1 * input_sample_rate)  # 0.1 second = 100 ms
 
     config = sherpa_onnx.VadModelConfig()
     config.silero_vad.model = args.silero_vad_model
-    config.sample_rate = sample_rate
 
-    window_size = config.silero_vad.window_size
-
-    buffer = []
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=30)
+    stream = vad.create_stream()
 
     all_samples = []
+    speech_samples = []
 
     print("Started! Please speak. Press Ctrl C to exit")
 
     try:
-        with sd.InputStream(channels=1, dtype="float32", samplerate=sample_rate) as s:
+        with sd.InputStream(
+            channels=1, dtype="float32", samplerate=input_sample_rate
+        ) as s:
             while True:
                 samples, _ = s.read(samples_per_read)  # a blocking read
                 samples = samples.reshape(-1)
-                buffer = np.concatenate([buffer, samples])
+                all_samples.extend(samples)
 
-                all_samples = np.concatenate([all_samples, samples])
-
-                while len(buffer) > window_size:
-                    vad.accept_waveform(buffer[:window_size])
-                    buffer = buffer[window_size:]
+                # Feed each microphone read directly; the VAD stream handles
+                # buffering and resampling to config.sample_rate (default 16000).
+                stream.accept_waveform(input_sample_rate, samples)
+                while vad.is_ready(stream):
+                    vad.process(stream)
+                    # Consume completed segments after each processing step.
+                    while not vad.empty(stream):
+                        segment = vad.front_of(stream)
+                        vad.pop(stream)
+                        speech_samples.extend(segment.samples)
     except KeyboardInterrupt:
         print("\nCaught Ctrl + C. Saving & Exiting")
 
-        speech_samples = []
-        while not vad.empty():
-            speech_samples.extend(vad.front.samples)
-            vad.pop()
+        # Flush finishes input, processes remaining windows, and finalizes speech.
+        vad.flush(stream)
+        while not vad.empty(stream):
+            segment = vad.front_of(stream)
+            vad.pop(stream)
+            speech_samples.extend(segment.samples)
 
         speech_samples = np.array(speech_samples, dtype=np.float32)
 
         filename_for_speech = time.strftime("%Y%m%d-%H%M%S-speech.wav")
-        sf.write(filename_for_speech, speech_samples, samplerate=sample_rate)
+        # Speech segments use the model rate; the full recording uses the input rate.
+        sf.write(filename_for_speech, speech_samples, samplerate=config.sample_rate)
 
         filename_for_all = time.strftime("%Y%m%d-%H%M%S-all.wav")
-        sf.write(filename_for_all, all_samples, samplerate=sample_rate)
+        sf.write(filename_for_all, all_samples, samplerate=input_sample_rate)
 
         print(f"Saved to {filename_for_speech} and {filename_for_all}")
 

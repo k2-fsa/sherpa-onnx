@@ -42,6 +42,10 @@ class OnlineStream::Impl {
 
   void InputFinished() const {
     std::scoped_lock lock(mutex_);
+    if (vad_stream_state_) {
+      vad_stream_state_->InputFinished();
+      return;
+    }
     feat_extractor_.InputFinished();
   }
 
