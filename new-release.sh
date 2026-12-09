@@ -55,7 +55,7 @@ done
 sed -i.bak "$replace_str" ./pom.xml
 sed -i.bak "$replace_str" ./sherpa-onnx/java-api/pom.xml
 sed -i.bak "$replace_str" ./sherpa-onnx/java-api/README.md
-sed -i.bak "$replace_str" ./jitpack.yml
+sed -i.bak "$replace_str" ./jitpack-install.sh
 sed -i.bak "$replace_str" ./android/SherpaOnnxAar/README.md
 
 find java-api-examples -name "README.md" -type f -exec sed -i.bak "$replace_str" {} \;

@@ -2,14 +2,11 @@
 
 set -euo pipefail
 
-# JitPack checks out the requested tag. Use that tag so future releases don't
-# keep downloading the artifacts from the version that configured this file.
-tag="$(git describe --tags --exact-match HEAD)"
-version="${tag#v}"
-if [[ "$version" == "$tag" ]]; then
-  echo "Expected a release tag beginning with 'v', got: $tag" >&2
-  exit 1
-fi
+# Keep this in sync with the current release. new-release.sh updates the pin
+# when preparing the next release. This also supports JitPack branch builds,
+# whose checkouts may not contain any Git tags.
+version="2.0.4"
+tag="v${version}"
 
 release_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/${tag}"
 artifacts=(
