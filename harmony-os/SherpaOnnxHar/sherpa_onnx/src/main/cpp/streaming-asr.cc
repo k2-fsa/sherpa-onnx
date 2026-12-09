@@ -399,26 +399,26 @@ static bool ValidateOnlineDecodingMethod(
     return false;
   }
 
-  bool has_paraformer =
-      (c.model_config.paraformer.encoder &&
-       c.model_config.paraformer.encoder[0] != '\0') ||
-      (c.model_config.paraformer.decoder &&
-       c.model_config.paraformer.decoder[0] != '\0');
-  if (has_paraformer && method != "greedy_search") {
-    *error = "Unsupported decodingMethod '" + method +
-             "' for streaming Paraformer models. Only 'greedy_search' is "
-             "supported.";
-    return false;
+  auto non_empty = [](const char *s) { return s && s[0] != '\0'; };
+  if (non_empty(c.model_config.transducer.encoder) ||
+      non_empty(c.model_config.kaldi.model_dir)) {
+    return true;
   }
 
-  bool has_ctc = (c.model_config.zipformer2_ctc.model &&
-                  c.model_config.zipformer2_ctc.model[0] != '\0') ||
-                 (c.model_config.nemo_ctc.model &&
-                  c.model_config.nemo_ctc.model[0] != '\0') ||
-                 (c.model_config.t_one_ctc.model &&
-                  c.model_config.t_one_ctc.model[0] != '\0');
-  bool has_ctc_graph = (c.ctc_fst_decoder_config.graph &&
-                        c.ctc_fst_decoder_config.graph[0] != '\0');
+  if (non_empty(c.model_config.paraformer.encoder)) {
+    if (method != "greedy_search") {
+      *error = "Unsupported decodingMethod '" + method +
+               "' for streaming Paraformer models. Only 'greedy_search' is "
+               "supported.";
+      return false;
+    }
+    return true;
+  }
+
+  bool has_ctc = non_empty(c.model_config.zipformer2_ctc.model) ||
+                 non_empty(c.model_config.nemo_ctc.model) ||
+                 non_empty(c.model_config.t_one_ctc.model);
+  bool has_ctc_graph = non_empty(c.ctc_fst_decoder_config.graph);
   if (has_ctc && !has_ctc_graph && method != "greedy_search") {
     *error = "Unsupported decodingMethod '" + method +
              "' for streaming CTC models without ctcFstDecoderConfig.graph. "

@@ -91,6 +91,26 @@ async function testCreateAsyncRejections() {
       }),
       /Unsupported decodingMethod/);
 
+  // Transducer configs take precedence over leftover Paraformer/CTC fields in
+  // native dispatch, so modified_beam_search must pass decoding validation and
+  // fail only on missing model files.
+  await assert.rejects(
+      () => sherpa_onnx.OnlineRecognizer.createAsync({
+        modelConfig: {
+          transducer: {
+            encoder: path.join(modelDir, 'missing-encoder.onnx'),
+            decoder: path.join(modelDir, 'missing-decoder.onnx'),
+            joiner: path.join(modelDir, 'missing-joiner.onnx'),
+          },
+          paraformer: {decoder: 'leftover-decoder.onnx'},
+          nemoCtc: {model: 'leftover-ctc.onnx'},
+          tokens: path.join(modelDir, 'missing-tokens.txt'),
+        },
+        decodingMethod: 'modified_beam_search',
+        maxActivePaths: 4,
+      }),
+      /Failed to create online recognizer/);
+
   // createAsync() must not invoke toJSON() before parsing the config.
   let toJsonCalled = false;
   const configWithToJson = makeConfig(modelDir);
