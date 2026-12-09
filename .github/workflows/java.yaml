@@ -772,9 +772,9 @@ jobs:
 
               <dependencies>
                   <dependency>
-                      <groupId>com.github.csukuangfj.sherpa-onnx</groupId>
+                      <groupId>com.github.k2-fsa</groupId>
                       <artifactId>sherpa-onnx</artifactId>
-                      <version>fix-wheel-c7e1395675-1</version>
+                      <version>v2.0.4</version>
                   </dependency>
               </dependencies>
 
@@ -1046,7 +1046,7 @@ jobs:
           }
 
           dependencies {
-              implementation 'com.github.csukuangfj.sherpa-onnx:sherpa-onnx:fix-wheel-c7e1395675-1'
+              implementation 'com.github.k2-fsa:sherpa-onnx:v2.0.4'
           }
 
           java {
