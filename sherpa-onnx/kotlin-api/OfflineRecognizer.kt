@@ -1029,6 +1029,12 @@ fun getOfflineModelConfig(type: Int): OfflineModelConfig? {
             )
         }
 
+        63 -> {
+            return OfflineModelConfig(
+                kaldi = KaldiModelConfig(modelDir = "vosk-model-small-en-us-0.15-onnx-int8"),
+            )
+        }
+
         9000 -> {
             val modelDir =
                 "sherpa-onnx-qnn-5-seconds-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8-android-aarch64"
