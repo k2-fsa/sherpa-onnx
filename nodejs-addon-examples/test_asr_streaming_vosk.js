@@ -11,7 +11,6 @@ const config = {
     provider: 'cpu',
     debug: 1,
   },
-  enableEndpoint: false,
 };
 
 const waveFilename = './vosk-model-small-en-us-0.15-onnx-int8/test_wavs/en.wav';

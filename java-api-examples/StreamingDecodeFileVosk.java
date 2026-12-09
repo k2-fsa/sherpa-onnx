@@ -16,7 +16,6 @@ public class StreamingDecodeFileVosk {
     OnlineRecognizerConfig config =
         OnlineRecognizerConfig.builder()
             .setOnlineModelConfig(modelConfig)
-            .setEnableEndpoint(false)
             .build();
 
     OnlineRecognizer recognizer = new OnlineRecognizer(config);
