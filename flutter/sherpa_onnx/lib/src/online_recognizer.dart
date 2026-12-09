@@ -1,9 +1,11 @@
 // Copyright (c)  2024  Xiaomi Corporation
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
+import './init_native.dart' show initNativeBindings, nativeLibraryPath;
 import './online_recognizer_config.dart';
 import './online_stream.dart';
 import './sherpa_onnx_bindings.dart';
@@ -146,6 +148,34 @@ class OnlineRecognizer {
     }
 
     return OnlineRecognizer._(ptr: ptr, config: config);
+  }
+
+  /// Create a recognizer from [config] without blocking the calling isolate.
+  ///
+  /// Loading a model can take seconds. This runs the native create call in a
+  /// short-lived isolate (see [Isolate.run]) and returns a recognizer that is
+  /// used from the calling isolate as usual, including [free].
+  ///
+  /// Throws the same exception as [OnlineRecognizer.new] if bindings are not
+  /// initialized or if [config] is invalid.
+  static Future<OnlineRecognizer> createAsync(
+    OnlineRecognizerConfig config,
+  ) async {
+    if (SherpaOnnxBindings.createOnlineRecognizer == null) {
+      throw Exception("Please initialize sherpa-onnx first");
+    }
+
+    final libPath = nativeLibraryPath;
+    final address = await Isolate.run(() {
+      // Bindings are per isolate.
+      initNativeBindings(libPath);
+      return OnlineRecognizer(config).ptr.address;
+    });
+
+    return OnlineRecognizer._(
+      ptr: Pointer.fromAddress(address),
+      config: config,
+    );
   }
 
   /// Release the native recognizer.

@@ -10,14 +10,15 @@ pushd version
 ./run.sh
 popd
 
-echo '----------Vosk non-streaming ASR----------'
-pushd non-streaming-asr
+echo '----------Vosk streaming ASR----------'
+pushd streaming-asr
+./run-vosk-async.sh
 ./run-vosk.sh
 cleanup_model_files
 popd
 
-echo '----------Vosk streaming ASR----------'
-pushd streaming-asr
+echo '----------Vosk non-streaming ASR----------'
+pushd non-streaming-asr
 ./run-vosk.sh
 cleanup_model_files
 popd
