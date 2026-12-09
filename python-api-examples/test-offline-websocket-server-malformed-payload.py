@@ -115,6 +115,14 @@ async def run(server_addr, server_port):
          "zero announced byte size"),
         ([header(0, VALID_BYTE_SIZE) + audio(VALID_BYTE_SIZE)], CLOSE_NORMAL,
          "zero sample rate"),
+        # byte size not a multiple of sizeof(float): it would decode
+        # with its trailing bytes silently dropped
+        ([header(SAMPLE_RATE, 17) + audio(17)], CLOSE_NORMAL,
+         "byte size not a multiple of 4"),
+        # sample rate above the accepted audio bound: the int32_t limit
+        # computation used to overflow for such rates
+        ([header(2000000, VALID_BYTE_SIZE) + audio(VALID_BYTE_SIZE)],
+         CLOSE_NORMAL, "sample rate above 384000"),
         # The second message tries to land before the close handshake
         # completes (timing dependent); only the close and the server's
         # health are checked.

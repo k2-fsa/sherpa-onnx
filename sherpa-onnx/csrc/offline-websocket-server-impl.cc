@@ -215,21 +215,33 @@ void OfflineWebsocketServer::OnMessage(connection_hdl hdl,
             *reinterpret_cast<const int32_t *>(p + 4);
 
         if (connection_data->sample_rate <= 0 ||
-            connection_data->expected_byte_size <= 0) {
+            connection_data->sample_rate > 384000 ||
+            connection_data->expected_byte_size <= 0 ||
+            connection_data->expected_byte_size %
+                static_cast<int32_t>(sizeof(float)) != 0) {
           // A zero or negative byte size would leave data empty or make
           // data.resize() throw, and the std::copy below would then write
-          // outside the buffer. Clearing the state also makes a message
-          // that arrives before the close completes start a new header
-          // instead of appending to an empty buffer.
+          // outside the buffer. A byte size that is not a multiple of
+          // sizeof(float) would decode with its trailing bytes silently
+          // dropped. 384000 is above any sample rate used for speech,
+          // and an inflated sample rate would inflate the limit below.
+          // Clearing the state also makes a message that arrives before
+          // the close completes start a new header instead of appending
+          // to an empty buffer.
           connection_data->Clear();
           Close(hdl, websocketpp::close::status::normal,
                 "Invalid sample rate or expected byte size");
           break;
         }
 
-        int32_t max_byte_size_ = decoder_.GetConfig().max_utterance_length *
-                                 connection_data->sample_rate * sizeof(float);
-        if (connection_data->expected_byte_size > max_byte_size_) {
+        // Compute the limit in double: the product exceeds INT32_MAX
+        // for a large sample rate, and converting it to int32_t is UB
+        // (it saturates on ARM64, which would allow a huge resize below).
+        double max_byte_size = decoder_.GetConfig().max_utterance_length *
+                               static_cast<double>(connection_data->sample_rate) *
+                               sizeof(float);
+        if (static_cast<double>(connection_data->expected_byte_size) >
+            max_byte_size) {
           float num_samples =
               connection_data->expected_byte_size / sizeof(float);
 
