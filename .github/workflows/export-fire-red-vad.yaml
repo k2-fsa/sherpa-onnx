@@ -1,0 +1,88 @@
+name: export-fire-red-vad
+
+on:
+  push:
+    branches:
+      - export-fire-red-vad
+  workflow_dispatch:
+
+concurrency:
+  group: export-fire-red-vad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-fire-red-vad:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Export and test FireRedVAD
+        run: scripts/fire-red-vad/run.sh
+
+      - name: Install sherpa-onnx Python package
+        run: python3 -m pip install sherpa-onnx
+
+      - name: Download SenseVoice model and test audio
+        run: |
+          mkdir -p "$RUNNER_TEMP/fire-red-vad-asr"
+          curl -fSL --retry 3 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 \
+            -o "$RUNNER_TEMP/fire-red-vad-asr/sense-voice.tar.bz2"
+          tar -xjf "$RUNNER_TEMP/fire-red-vad-asr/sense-voice.tar.bz2" \
+            -C "$RUNNER_TEMP/fire-red-vad-asr"
+          curl -fSL --retry 3 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav \
+            -o "$RUNNER_TEMP/fire-red-vad-asr/lei-jun-test.wav"
+
+      - name: Run FireRed smoothing VAD and ASR
+        run: |
+          asr_dir="$RUNNER_TEMP/fire-red-vad-asr/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+          python3 scripts/fire-red-vad/test_vad_asr_1.py \
+            --wav "$RUNNER_TEMP/fire-red-vad-asr/lei-jun-test.wav" \
+            --vad-model scripts/fire-red-vad/fire_red_vad.onnx \
+            --asr-model "$asr_dir/model.int8.onnx" \
+            --tokens "$asr_dir/tokens.txt" \
+            --output scripts/fire-red-vad/1.txt
+
+      - name: Show FireRed smoothing VAD and ASR result
+        run: cat scripts/fire-red-vad/1.txt
+
+      - name: Run Silero-style smoothing VAD and ASR
+        run: |
+          asr_dir="$RUNNER_TEMP/fire-red-vad-asr/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+          python3 scripts/fire-red-vad/test_vad_asr_2.py \
+            --wav "$RUNNER_TEMP/fire-red-vad-asr/lei-jun-test.wav" \
+            --vad-model scripts/fire-red-vad/fire_red_vad.onnx \
+            --asr-model "$asr_dir/model.int8.onnx" \
+            --tokens "$asr_dir/tokens.txt" \
+            --output scripts/fire-red-vad/2.txt
+
+      - name: Show Silero-style smoothing VAD and ASR result
+        run: cat scripts/fire-red-vad/2.txt
+
+      - name: Remove downloaded SenseVoice test files
+        run: rm -rf "$RUNNER_TEMP/fire-red-vad-asr"
+
+      - name: Upload VAD and ASR results
+        uses: actions/upload-artifact@v4
+        with:
+          name: fire-red-vad-asr-results
+          path: |
+            scripts/fire-red-vad/1.txt
+            scripts/fire-red-vad/2.txt
+          if-no-files-found: error
+
+      - name: Upload model to asr-models
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: scripts/fire-red-vad/*.onnx
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
