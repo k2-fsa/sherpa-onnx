@@ -162,6 +162,7 @@ def main():
         "comment": "mms",
         "url": "https://huggingface.co/facebook/mms-tts/tree/main",
         "add_blank": int(hps.data.add_blank),
+        "use_eos_bos": 0,
         "language": args.language,
         "frontend": "characters",
         "n_speakers": int(hps.data.n_speakers),

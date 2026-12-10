@@ -34,7 +34,7 @@ jobs:
       - name: Install dependencies
         shell: bash
         run: |
-          python3 -m pip install -qq torch==2.5.1+cpu -f https://download.pytorch.org/whl/torch_stable.html
+          python3 -m pip install -qq torch==2.5.1+cpu --index-url https://download.pytorch.org/whl/cpu
           python3 -m pip install -qq onnx onnxruntime soundfile scipy cython setuptools sherpa-onnx
 
       - name: Export ${{ matrix.language }}

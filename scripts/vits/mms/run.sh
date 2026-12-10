@@ -16,13 +16,15 @@ if [ -z "$language" ]; then
   exit 1
 fi
 
-if [ ! -d MMS ]; then
+if [ ! -f MMS/.done ]; then
+  rm -rf MMS
   GIT_LFS_SKIP_SMUDGE=1 git clone https://huggingface.co/spaces/mms-meta/MMS
   pushd MMS/vits/monotonic_align
   python3 setup.py build
   cp build/lib*/vits/monotonic_align/core*.so .
   sed -i.bak s/.monotonic_align.core/.core/g ./__init__.py
   popd
+  touch MMS/.done
 fi
 
 export PYTHONPATH=$PWD/MMS:$PWD/MMS/vits:$PYTHONPATH
@@ -33,7 +35,8 @@ pushd $d
 
 for f in G_100000.pth config.json vocab.txt; do
   if [ ! -f $f ]; then
-    curl -SL -O https://huggingface.co/facebook/mms-tts/resolve/main/models/$language/$f
+    curl -SL --fail -o $f.tmp https://huggingface.co/facebook/mms-tts/resolve/main/models/$language/$f
+    mv $f.tmp $f
   fi
 done
 
