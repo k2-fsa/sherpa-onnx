@@ -37,6 +37,8 @@ n   *              model keeps no state of its own.
   // 256 or 160
   int32_t WindowSize() const override;
 
+  int32_t SampleRate() const override;
+
   // 256 or 128
   int32_t WindowShift() const override;
 

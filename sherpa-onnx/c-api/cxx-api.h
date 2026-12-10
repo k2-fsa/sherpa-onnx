@@ -165,7 +165,7 @@ struct OnlineModelConfig {
 
 /** @brief Feature extraction settings shared by ASR and KWS wrappers. */
 struct FeatureConfig {
-  /** Input sample rate in Hz. */
+  /** Sample rate used for feature extraction. */
   int32_t sample_rate = 16000;
   /** Number of features per frame. */
   int32_t feature_dim = 80;
@@ -1715,7 +1715,11 @@ struct VadModelConfig {
   /** Ten VAD configuration. */
   TenVadModelConfig ten_vad;
 
-  /** Input sample rate in Hz. */
+  /**
+   * @deprecated The loaded VAD model determines its sample rate from metadata;
+   * this field is retained for source compatibility and ignored.
+   */
+  [[deprecated("VAD sample rate is read from model metadata")]]
   int32_t sample_rate = 16000;
   /** Number of inference threads. */
   int32_t num_threads = 1;
@@ -1771,8 +1775,29 @@ class SHERPA_ONNX_API CircularBuffer
 /**
  * @brief RAII wrapper for voice activity detection.
  *
- * The wrapper collects detected speech segments internally. Use `IsEmpty()`,
- * `Front()`, and `Pop()` to consume them.
+ * Create an `OnlineStream` for each audio stream. Feed it with
+ * `OnlineStream::AcceptWaveform()`, process ready windows, and drain completed
+ * segments with the overloads that take the stream:
+ *
+ * @code
+ * auto stream = vad.CreateStream();
+ * stream.AcceptWaveform(sample_rate, samples, n);
+ * while (vad.IsReady(&stream)) {
+ *   vad.Process(&stream);
+ *   while (!vad.IsEmpty(&stream)) {
+ *     auto segment = vad.Front(&stream);
+ *     vad.Pop(&stream);
+ *   }
+ * }
+ * vad.Flush(&stream);
+ * while (!vad.IsEmpty(&stream)) {
+ *   auto segment = vad.Front(&stream);
+ *   vad.Pop(&stream);
+ * }
+ * @endcode
+ *
+ * `Flush()` on the stream finalizes any remaining speech and queued segments
+ * can then be drained the same way.
  */
 class SHERPA_ONNX_API VoiceActivityDetector
     : public MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector> {
@@ -1781,35 +1806,100 @@ class SHERPA_ONNX_API VoiceActivityDetector
   static VoiceActivityDetector Create(const VadModelConfig &config,
                                       float buffer_size_in_seconds);
 
+  /** @brief Get the loaded VAD model's sample rate in Hz. */
+  int32_t SampleRate() const;
+
+  /** @brief Create an independent stream for VAD processing. */
+  OnlineStream CreateStream() const;
+
+  /** @brief Check whether the stream has a VAD model window ready. */
+  bool IsReady(const OnlineStream *stream) const;
+
+  /** @brief Process one ready model window. */
+  void Process(const OnlineStream *stream) const;
+
+  /** @brief Check whether the stream has no completed segments queued. */
+  bool IsEmpty(const OnlineStream *stream) const;
+
+  /** @brief Check whether speech is currently active in the stream. */
+  bool IsDetected(const OnlineStream *stream) const;
+
+  /** @brief Remove the first completed segment from the stream queue. */
+  void Pop(const OnlineStream *stream) const;
+
+  /** @brief Remove all completed segments from the stream queue. */
+  void Clear(const OnlineStream *stream) const;
+
+  /** @brief Copy the first completed segment, or return an empty segment. */
+  SpeechSegment Front(const OnlineStream *stream) const;
+
+  /** @brief Copy the ongoing segment, or return an empty segment. */
+  SpeechSegment CurrentSegment(const OnlineStream *stream) const;
+
+  /** @brief Reset detection state for the stream. */
+  void Reset(const OnlineStream *stream) const;
+
+  /** @brief Finish input and finalize the last segment in the stream. */
+  void Flush(const OnlineStream *stream) const;
+
   /** @brief Destroy the wrapped C handle. */
   void Destroy(const SherpaOnnxVoiceActivityDetector *p) const;
 
-  /** @brief Feed more audio samples to the detector. */
+  /**
+   * @brief Feed audio to the legacy detector-owned stream.
+   * @deprecated Use `OnlineStream::AcceptWaveform()` with `CreateStream()`.
+   */
+  [[deprecated("Use OnlineStream::AcceptWaveform() with CreateStream()")]]
   void AcceptWaveform(const float *samples, int32_t n) const;
 
-  /** @brief Check whether no speech segments are currently queued. */
-  bool IsEmpty() const;
+  /**
+   * @brief Check the legacy detector-owned segment queue.
+   * @deprecated Use `IsEmpty(stream)`.
+   */
+  [[deprecated("Use IsEmpty(stream)")]] bool IsEmpty() const;
 
-  /** @brief Check whether speech is currently detected. */
-  bool IsDetected() const;
+  /**
+   * @brief Check activity in the legacy detector-owned stream.
+   * @deprecated Use `IsDetected(stream)`.
+   */
+  [[deprecated("Use IsDetected(stream)")]] bool IsDetected() const;
 
-  /** @brief Remove the front queued speech segment. */
-  void Pop() const;
+  /**
+   * @brief Remove a segment from the legacy detector-owned queue.
+   * @deprecated Use `Pop(stream)`.
+   */
+  [[deprecated("Use Pop(stream)")]] void Pop() const;
 
-  /** @brief Remove all queued speech segments. */
-  void Clear() const;
+  /**
+   * @brief Clear the legacy detector-owned segment queue.
+   * @deprecated Use `Clear(stream)`.
+   */
+  [[deprecated("Use Clear(stream)")]] void Clear() const;
 
-  /** @brief Return the front queued speech segment. */
-  SpeechSegment Front() const;
+  /**
+   * @brief Return a segment from the legacy detector-owned queue.
+   * @deprecated Use `Front(stream)`.
+   */
+  [[deprecated("Use Front(stream)")]] SpeechSegment Front() const;
 
-  /** @brief Like Front(), but returns the segment in a shared pointer. */
+  /**
+   * @brief Return the front legacy segment in a shared pointer.
+   * @deprecated Use `Front(stream)` and manage the returned value directly.
+   */
+  [[deprecated("Use Front(stream)")]]
   std::shared_ptr<SpeechSegment> FrontPtr() const;
 
-  /** @brief Reset the detector state. */
-  void Reset() const;
+  /**
+   * @brief Reset the legacy detector-owned stream.
+   * @deprecated Use `Reset(stream)`.
+   */
+  [[deprecated("Use Reset(stream)")]] void Reset() const;
 
-  /** @brief Flush buffered context at end of input. */
-  void Flush() const;
+  /**
+   * @brief Flush the legacy detector-owned stream.
+   * @deprecated Use `Flush(stream)`.
+   */
+  [[deprecated("Use Flush(stream)")]] void Flush() const;
 
  private:
   explicit VoiceActivityDetector(const SherpaOnnxVoiceActivityDetector *p);
@@ -2374,8 +2464,8 @@ class SHERPA_ONNX_API OfflineSpeakerDiarization
   void SetConfig(const OfflineSpeakerDiarizationConfig &config) const;
 
   /** @brief Run offline speaker diarization. */
-  std::vector<OfflineSpeakerDiarizationSegment> Process(
-      const float *samples, int32_t n) const;
+  std::vector<OfflineSpeakerDiarizationSegment> Process(const float *samples,
+                                                        int32_t n) const;
 
   /** @brief Run offline speaker diarization with a progress callback. */
   std::vector<OfflineSpeakerDiarizationSegment> Process(

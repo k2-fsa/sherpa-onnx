@@ -198,7 +198,7 @@ def main():
                     segment = vad.front_of(vad_stream)
                     vad.pop(vad_stream)
                     asr_stream = recognizer.create_stream()
-                    asr_stream.accept_waveform(config.sample_rate, segment.samples)
+                    asr_stream.accept_waveform(vad.sample_rate, segment.samples)
                     recognizer.decode_stream(asr_stream)
                     display.update_text(asr_stream.result.text.strip())
                     display.finalize_current_sentence()
@@ -213,7 +213,7 @@ def main():
                         if segment.samples:
                             asr_stream = recognizer.create_stream()
                             asr_stream.accept_waveform(
-                                config.sample_rate, segment.samples
+                                vad.sample_rate, segment.samples
                             )
                             recognizer.decode_stream(asr_stream)
                             text = asr_stream.result.text.strip()

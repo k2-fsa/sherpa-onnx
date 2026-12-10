@@ -7,6 +7,8 @@ per-language examples. Follow nearby code and keep changes within the task.
 
 - Re-read the current `todo.md` when asked to work on it.
 - Do not commit or push unless requested. Stage only task-related files.
+- Always use braces for `if`, `for`, and `while` statements, including single-line
+  bodies.
 - Follow existing examples; use fixed model/audio paths unless arguments are
   requested. Update existing READMEs rather than adding new ones unnecessarily.
 - Run new CI tests first after setup/version checks; avoid unrelated job waits.

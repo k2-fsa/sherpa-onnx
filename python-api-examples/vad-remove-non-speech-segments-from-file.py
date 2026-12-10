@@ -97,7 +97,7 @@ def main():
     stream = vad.create_stream()
 
     # Input can have any chunk size or sample rate. The stream buffers it and
-    # resamples to config.sample_rate (16000 by default) if needed.
+    # resamples to the VAD model sample rate if needed.
     stream.accept_waveform(input_sample_rate, samples)
 
     # Flush finishes input, processes all ready windows, and finalizes speech.
@@ -112,7 +112,7 @@ def main():
     speech_samples = np.array(speech_samples, dtype=np.float32)
 
     # Detected speech samples use the model's sample rate, not the input rate.
-    sf.write(args.output, speech_samples, samplerate=config.sample_rate)
+    sf.write(args.output, speech_samples, samplerate=vad.sample_rate)
 
     print(f"Saved to {args.output}")
 

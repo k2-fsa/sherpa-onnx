@@ -35,16 +35,10 @@ class SileroVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.silero_vad.model), sess_opts_);
     Init(nullptr, 0);
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
 
     min_silence_samples_ =
         sample_rate_ * config_.silero_vad.min_silence_duration;
@@ -58,15 +52,9 @@ class SileroVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     auto buf = ReadFile(mgr, config.silero_vad.model);
     Init(buf.data(), buf.size());
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
 
     min_silence_samples_ =
         sample_rate_ * config_.silero_vad.min_silence_duration;
@@ -74,8 +62,7 @@ class SileroVadModel::Impl {
     min_speech_samples_ = sample_rate_ * config_.silero_vad.min_speech_duration;
   }
 
-  float Run(const float *samples, int32_t n,
-            std::vector<Ort::Value> *states) {
+  float Run(const float *samples, int32_t n, std::vector<Ort::Value> *states) {
     if (is_v5_) {
       return RunV5(samples, n, states);
     } else {
@@ -120,8 +107,7 @@ class SileroVadModel::Impl {
     }
 
     if (prob > threshold && state->temp_start != 0 && !state->triggered) {
-      if (state->current_sample - state->temp_start <
-          min_speech_samples_) {
+      if (state->current_sample - state->temp_start < min_speech_samples_) {
         return false;
       }
 
@@ -161,8 +147,7 @@ class SileroVadModel::Impl {
         state->temp_end = state->current_sample;
       }
 
-      if (state->current_sample - state->temp_end <
-          min_silence_samples_) {
+      if (state->current_sample - state->temp_end < min_silence_samples_) {
         // continue speaking
         return true;
       }
@@ -177,6 +162,8 @@ class SileroVadModel::Impl {
   }
 
   int32_t WindowShift() const { return config_.silero_vad.window_size; }
+
+  int32_t SampleRate() const { return sample_rate_; }
 
   int32_t WindowSize() const {
     return config_.silero_vad.window_size + window_overlap_;
@@ -206,6 +193,15 @@ class SileroVadModel::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
+    Ort::ModelMetadata meta_data = sess_->GetModelMetadata();
+    Ort::AllocatorWithDefaultOptions allocator;
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(sample_rate_, "sample_rate", 16000);
+    if (sample_rate_ <= 0) {
+      SHERPA_ONNX_LOGE("Invalid VAD model sample rate: %d",
+                       static_cast<int32_t>(sample_rate_));
+      SHERPA_ONNX_EXIT(-1);
+    }
+
     GetInputNames(sess_.get(), &input_names_, &input_names_ptr_);
     GetOutputNames(sess_.get(), &output_names_, &output_names_ptr_);
 
@@ -215,13 +211,16 @@ class SileroVadModel::Impl {
     } else if (input_names_.size() == 3 && output_names_.size() == 2) {
       is_v5_ = true;
 
-      // 64 for 16kHz
-      // 32 for 8kHz
-      window_overlap_ = 64;
+      // Silero VAD v5 uses 64 samples of overlap at 16 kHz and 32 at 8 kHz.
+      window_overlap_ = sample_rate_ == 8000 ? 32 : 64;
 
-      if (config_.silero_vad.window_size != 512) {
-        SHERPA_ONNX_LOGE(
-            "For silero_vad  v5, we require window_size to be 512 for 16kHz");
+      int32_t expected_window_size = sample_rate_ == 8000 ? 256 : 512;
+      if (config_.silero_vad.window_size == 512 && sample_rate_ == 8000) {
+        config_.silero_vad.window_size = expected_window_size;
+      }
+      if (config_.silero_vad.window_size != expected_window_size) {
+        SHERPA_ONNX_LOGE("For Silero VAD v5 at %d Hz, window_size must be %d",
+                         sample_rate_, expected_window_size);
         SHERPA_ONNX_EXIT(-1);
       }
     } else {
@@ -242,8 +241,8 @@ class SileroVadModel::Impl {
       // 128 - hidden dim
       std::array<int64_t, 3> shape{2, 1, 128};
 
-      Ort::Value s = Ort::Value::CreateTensor<float>(
-          allocator_, shape.data(), shape.size());
+      Ort::Value s = Ort::Value::CreateTensor<float>(allocator_, shape.data(),
+                                                     shape.size());
 
       Fill<float>(&s, 0);
       states->push_back(std::move(s));
@@ -258,8 +257,8 @@ class SileroVadModel::Impl {
 
     states->reserve(2);
     for (int32_t i = 0; i != 2; ++i) {
-      Ort::Value s = Ort::Value::CreateTensor<float>(
-          allocator_, shape.data(), shape.size());
+      Ort::Value s = Ort::Value::CreateTensor<float>(allocator_, shape.data(),
+                                                     shape.size());
 
       Fill<float>(&s, 0);
       states->push_back(std::move(s));
@@ -401,9 +400,8 @@ class SileroVadModel::Impl {
     Ort::Value sr =
         Ort::Value::CreateTensor(memory_info, &sample_rate_, 1, &sr_shape, 1);
 
-    std::array<Ort::Value, 3> inputs = {std::move(x),
-                                       std::move((*states)[0]),
-                                       std::move(sr)};
+    std::array<Ort::Value, 3> inputs = {std::move(x), std::move((*states)[0]),
+                                        std::move(sr)};
 
     auto out =
         sess_->Run({}, input_names_ptr_.data(), inputs.data(), inputs.size(),
@@ -490,6 +488,8 @@ bool SileroVadModel::IsSpeech(const float *samples, int32_t n,
 }
 
 int32_t SileroVadModel::WindowSize() const { return impl_->WindowSize(); }
+
+int32_t SileroVadModel::SampleRate() const { return impl_->SampleRate(); }
 
 int32_t SileroVadModel::WindowShift() const { return impl_->WindowShift(); }
 

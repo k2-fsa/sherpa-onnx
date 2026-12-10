@@ -34,7 +34,7 @@ class VoiceActivityDetector::Impl {
       : model_(VadModel::Create(config)),
         config_(config),
         buffer_size_in_seconds_(buffer_size_in_seconds),
-        default_state_(config, buffer_size_in_seconds) {}
+        default_state_(config, model_->SampleRate(), buffer_size_in_seconds) {}
 
   template <typename Manager>
   Impl(Manager *mgr, const VadModelConfig &config,
@@ -42,12 +42,12 @@ class VoiceActivityDetector::Impl {
       : model_(VadModel::Create(mgr, config)),
         config_(config),
         buffer_size_in_seconds_(buffer_size_in_seconds),
-        default_state_(config, buffer_size_in_seconds) {}
+        default_state_(config, model_->SampleRate(), buffer_size_in_seconds) {}
 
   std::unique_ptr<OnlineStream> CreateStream() const {
     auto stream = std::make_unique<OnlineStream>();
     stream->SetVadStreamState(std::make_unique<VadStreamState>(
-        config_, buffer_size_in_seconds_, owner_));
+        config_, model_->SampleRate(), buffer_size_in_seconds_, owner_));
     return stream;
   }
 
@@ -102,7 +102,7 @@ class VoiceActivityDetector::Impl {
     // The samples API feeds the default stream, which the detector
     // drains here, so its callers never drive IsReady()/Process()
     // themselves.
-    default_state_.AcceptWaveform(config_.sample_rate, samples, n);
+    default_state_.AcceptWaveform(model_->SampleRate(), samples, n);
     while (default_state_.IsReady(model_.get())) {
       default_state_.Process(model_.get());
     }
@@ -130,6 +130,8 @@ class VoiceActivityDetector::Impl {
   }
 
   const VadModelConfig &GetConfig() const { return config_; }
+
+  int32_t SampleRate() const { return model_->SampleRate(); }
 
  private:
   VadStreamState &GetState(const OnlineStream *stream) const;
@@ -205,6 +207,10 @@ SpeechSegment VoiceActivityDetector::CurrentSpeechSegment() const {
 
 const VadModelConfig &VoiceActivityDetector::GetConfig() const {
   return impl_->GetConfig();
+}
+
+int32_t VoiceActivityDetector::SampleRate() const {
+  return impl_->SampleRate();
 }
 
 float VoiceActivityDetector::Compute(const float *samples, int32_t n) {

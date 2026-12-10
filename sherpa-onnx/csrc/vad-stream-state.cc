@@ -16,18 +16,18 @@
 namespace sherpa_onnx {
 
 VadStreamState::VadStreamState(const VadModelConfig &config,
+                               int32_t sample_rate,
                                float buffer_size_in_seconds,
                                std::shared_ptr<const void> owner)
     : owner_(std::move(owner)),
-      buffer_(
-          static_cast<int32_t>(buffer_size_in_seconds * config.sample_rate)),
-      config_(config) {
+      buffer_(static_cast<int32_t>(buffer_size_in_seconds * sample_rate)),
+      config_(config),
+      sample_rate_(sample_rate) {
   if (!config_.silero_vad.model.empty()) {
     max_utterance_length_ =
-        config_.sample_rate * config_.silero_vad.max_speech_duration;
+        sample_rate_ * config_.silero_vad.max_speech_duration;
   } else if (!config_.ten_vad.model.empty()) {
-    max_utterance_length_ =
-        config_.sample_rate * config_.ten_vad.max_speech_duration;
+    max_utterance_length_ = sample_rate_ * config_.ten_vad.max_speech_duration;
   } else {
     SHERPA_ONNX_LOGE("Unsupported VAD model");
     SHERPA_ONNX_EXIT(-1);
@@ -47,20 +47,19 @@ void VadStreamState::AcceptWaveform(int32_t sampling_rate,
     return;
   }
 
-  if (!resampler_ && sampling_rate != config_.sample_rate) {
+  if (!resampler_ && sampling_rate != sample_rate_) {
     SHERPA_ONNX_LOGE(
         "Creating a resampler:\n"
         "   in_sample_rate: %d\n"
         "   output_sample_rate: %d\n",
-        sampling_rate, config_.sample_rate);
+        sampling_rate, sample_rate_);
 
-    float min_freq = std::min<int32_t>(sampling_rate, config_.sample_rate);
+    float min_freq = std::min<int32_t>(sampling_rate, sample_rate_);
     float lowpass_cutoff = 0.99 * 0.5 * min_freq;
 
     int32_t lowpass_filter_width = 6;
-    resampler_ =
-        std::make_unique<LinearResample>(sampling_rate, config_.sample_rate,
-                                         lowpass_cutoff, lowpass_filter_width);
+    resampler_ = std::make_unique<LinearResample>(
+        sampling_rate, sample_rate_, lowpass_cutoff, lowpass_filter_width);
   }
 
   if (resampler_) {

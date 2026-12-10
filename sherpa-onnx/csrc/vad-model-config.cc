@@ -18,7 +18,7 @@ void VadModelConfig::Register(ParseOptions *po) {
   ten_vad.Register(po);
 
   po->Register("vad-sample-rate", &sample_rate,
-               "Sample rate expected by the VAD model");
+               "Deprecated and ignored; the VAD model determines its sample rate");
 
   po->Register("vad-num-threads", &num_threads,
                "Number of threads to run the VAD model");

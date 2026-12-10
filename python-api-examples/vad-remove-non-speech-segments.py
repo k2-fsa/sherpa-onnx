@@ -104,7 +104,7 @@ def main():
                 all_samples.extend(samples)
 
                 # Feed each microphone read directly; the VAD stream handles
-                # buffering and resampling to config.sample_rate (default 16000).
+                # buffering and resampling to the VAD model sample rate.
                 stream.accept_waveform(input_sample_rate, samples)
                 while vad.is_ready(stream):
                     vad.process(stream)
@@ -127,7 +127,7 @@ def main():
 
         filename_for_speech = time.strftime("%Y%m%d-%H%M%S-speech.wav")
         # Speech segments use the model rate; the full recording uses the input rate.
-        sf.write(filename_for_speech, speech_samples, samplerate=config.sample_rate)
+        sf.write(filename_for_speech, speech_samples, samplerate=vad.sample_rate)
 
         filename_for_all = time.strftime("%Y%m%d-%H%M%S-all.wav")
         sf.write(filename_for_all, all_samples, samplerate=input_sample_rate)

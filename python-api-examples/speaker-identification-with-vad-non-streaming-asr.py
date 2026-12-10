@@ -469,12 +469,12 @@ def main():
                 while not vad.empty(vad_stream):
                     segment = vad.front_of(vad_stream)
                     vad.pop(vad_stream)
-                    if len(segment.samples) < 0.5 * vad_config.sample_rate:
+                    if len(segment.samples) < 0.5 * vad.sample_rate:
                         # this segment is too short, skip it
                         continue
                     stream = extractor.create_stream()
                     stream.accept_waveform(
-                        sample_rate=vad_config.sample_rate, waveform=segment.samples
+                        sample_rate=vad.sample_rate, waveform=segment.samples
                     )
                     stream.input_finished()
 
@@ -487,7 +487,7 @@ def main():
                     # Now for non-streaming ASR
                     asr_stream = recognizer.create_stream()
                     asr_stream.accept_waveform(
-                        sample_rate=vad_config.sample_rate, waveform=segment.samples
+                        sample_rate=vad.sample_rate, waveform=segment.samples
                     )
                     recognizer.decode_stream(asr_stream)
                     text = asr_stream.result.text

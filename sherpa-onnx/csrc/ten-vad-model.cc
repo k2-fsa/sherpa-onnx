@@ -5,7 +5,6 @@
 #include "sherpa-onnx/csrc/ten-vad-model.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -40,7 +39,7 @@ class TenVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.ten_vad.model), sess_opts_);
     Init(nullptr, 0);
@@ -53,7 +52,7 @@ class TenVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     auto buf = ReadFile(mgr, config.ten_vad.model);
     Init(buf.data(), buf.size());
   }
@@ -68,9 +67,9 @@ class TenVadModel::Impl {
 
     std::array<int64_t, 3> x_shape = {1, 3, 41};
 
-    Ort::Value x = Ort::Value::CreateTensor(
-        memory_info, last_features->data(), last_features->size(),
-        x_shape.data(), x_shape.size());
+    Ort::Value x = Ort::Value::CreateTensor(memory_info, last_features->data(),
+                                            last_features->size(),
+                                            x_shape.data(), x_shape.size());
 
     std::vector<Ort::Value> inputs;
     inputs.reserve(input_names_.size());
@@ -96,8 +95,7 @@ class TenVadModel::Impl {
     if (state->last_features.empty()) {
       // (3, 41), row major
       state->last_features.resize(3 * 41);
-      std::fill(state->last_features.begin(), state->last_features.end(),
-                0.0f);
+      std::fill(state->last_features.begin(), state->last_features.end(), 0.0f);
     }
 
     std::vector<Ort::Value> states;
@@ -107,8 +105,8 @@ class TenVadModel::Impl {
       CopyFromModelState(*state, &states, allocator_);
     }
 
-    float prob = Run(samples, n, &state->last_sample,
-                     &state->last_features, &states);
+    float prob =
+        Run(samples, n, &state->last_sample, &state->last_features, &states);
     CopyToModelState(states, state);
     return prob;
   }
@@ -137,8 +135,7 @@ class TenVadModel::Impl {
     }
 
     if (prob > threshold && state->temp_start != 0 && !state->triggered) {
-      if (state->current_sample - state->temp_start <
-          min_speech_samples_) {
+      if (state->current_sample - state->temp_start < min_speech_samples_) {
         return false;
       }
 
@@ -172,8 +169,7 @@ class TenVadModel::Impl {
         state->temp_end = state->current_sample;
       }
 
-      if (state->current_sample - state->temp_end <
-          min_silence_samples_) {
+      if (state->current_sample - state->temp_end < min_silence_samples_) {
         // continue speaking
         return true;
       }
@@ -191,6 +187,8 @@ class TenVadModel::Impl {
 
   int32_t WindowSize() const { return config_.ten_vad.window_size; }
 
+  int32_t SampleRate() const { return sample_rate_; }
+
   int32_t MinSilenceDurationSamples() const { return min_silence_samples_; }
 
   int32_t MinSpeechDurationSamples() const { return min_speech_samples_; }
@@ -203,21 +201,11 @@ class TenVadModel::Impl {
 
  private:
   void Init(void *model_data, size_t model_data_length) {
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config_.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
-
     if (config_.ten_vad.window_size > 768) {
       SHERPA_ONNX_LOGE("Windows size %d for ten-vad is too large",
                        config_.ten_vad.window_size);
       SHERPA_ONNX_EXIT(-1);
     }
-
-    min_silence_samples_ = sample_rate_ * config_.ten_vad.min_silence_duration;
-
-    min_speech_samples_ = sample_rate_ * config_.ten_vad.min_speech_duration;
 
     if (model_data) {
       sess_ = std::make_unique<Ort::Session>(env_, model_data,
@@ -228,6 +216,17 @@ class TenVadModel::Impl {
           "this function");
       SHERPA_ONNX_EXIT(-1);
     }
+
+    Ort::ModelMetadata meta_data = sess_->GetModelMetadata();
+    Ort::AllocatorWithDefaultOptions allocator;
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(sample_rate_, "sample_rate", 16000);
+    if (sample_rate_ <= 0) {
+      SHERPA_ONNX_LOGE("Invalid VAD model sample rate: %d",
+                       static_cast<int32_t>(sample_rate_));
+      SHERPA_ONNX_EXIT(-1);
+    }
+    min_silence_samples_ = sample_rate_ * config_.ten_vad.min_silence_duration;
+    min_speech_samples_ = sample_rate_ * config_.ten_vad.min_speech_duration;
 
     GetInputNames(sess_.get(), &input_names_, &input_names_ptr_);
     GetOutputNames(sess_.get(), &output_names_, &output_names_ptr_);
@@ -258,8 +257,9 @@ class TenVadModel::Impl {
   void InitMelBanks() {
     knf::FrameExtractionOptions frame_opts;
 
-    // 16 kHz, so num_fft is 16000*64/1000 = 1024
-    frame_opts.frame_length_ms = 64;
+    // Keep the FFT size at 1024 samples at the model sample rate.
+    frame_opts.samp_freq = sample_rate_;
+    frame_opts.frame_length_ms = 1024.0f * 1000 / sample_rate_;
 
     knf::MelBanksOptions mel_opts;
     mel_opts.is_librosa = true;
@@ -267,7 +267,7 @@ class TenVadModel::Impl {
     mel_opts.use_slaney_mel_scale = true;
     mel_opts.floor_to_int_bin = true;
     mel_opts.low_freq = 0;
-    mel_opts.high_freq = 8000;
+    mel_opts.high_freq = sample_rate_ / 2.0f;
     mel_opts.num_bins = 40;
 
     mel_banks_ = std::make_unique<knf::MelBanks>(mel_opts, frame_opts, 1.0f);
@@ -446,7 +446,6 @@ class TenVadModel::Impl {
   int32_t min_silence_samples_ = 0;
   int32_t min_speech_samples_ = 0;
 
-
   std::vector<float> mean_;
   std::vector<float> inv_stddev_;
   std::vector<float> window_;
@@ -465,11 +464,13 @@ TenVadModel::TenVadModel(Manager *mgr, const VadModelConfig &config)
 TenVadModel::~TenVadModel() = default;
 
 bool TenVadModel::IsSpeech(const float *samples, int32_t n,
-                          VadModelState *state) {
+                           VadModelState *state) {
   return impl_->IsSpeech(samples, n, state);
 }
 
 int32_t TenVadModel::WindowSize() const { return impl_->WindowSize(); }
+
+int32_t TenVadModel::SampleRate() const { return impl_->SampleRate(); }
 
 int32_t TenVadModel::WindowShift() const { return impl_->WindowShift(); }
 
@@ -490,7 +491,7 @@ void TenVadModel::SetThreshold(float threshold) {
 }
 
 float TenVadModel::Compute(const float *samples, int32_t n,
-                          VadModelState *state) {
+                           VadModelState *state) {
   return impl_->Compute(samples, n, state);
 }
 

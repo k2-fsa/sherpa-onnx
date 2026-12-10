@@ -87,6 +87,10 @@ class VoiceActivityDetector {
 
   const VadModelConfig &GetConfig() const;
 
+  // The sample rate used internally by the loaded VAD model. Input audio is
+  // resampled to this rate when necessary.
+  int32_t SampleRate() const;
+
   // The following methods operate on a stream created with CreateStream()
   // and mirror the corresponding methods above.
 

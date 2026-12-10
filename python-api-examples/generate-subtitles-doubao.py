@@ -535,10 +535,10 @@ def main():
                 speech = vad.front_of(vad_stream)
                 vad.pop(vad_stream)
                 segment = Segment(
-                    start=speech.start / vad.config.sample_rate,
-                    duration=len(speech.samples) / vad.config.sample_rate,
+                    start=speech.start / vad.sample_rate,
+                    duration=len(speech.samples) / vad.sample_rate,
                 )
-                wav_bytes = samples_to_wav(speech.samples, vad.config.sample_rate)
+                wav_bytes = samples_to_wav(speech.samples, vad.sample_rate)
                 future = executor.submit(client.recognize, wav_bytes)
                 pending.append((segment, future))
 

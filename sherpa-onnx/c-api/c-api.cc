@@ -1355,7 +1355,6 @@ static sherpa_onnx::VadModelConfig GetVadModelConfig(
   vad_config.ten_vad.max_speech_duration =
       SHERPA_ONNX_OR(config->ten_vad.max_speech_duration, 20);
 
-  vad_config.sample_rate = SHERPA_ONNX_OR(config->sample_rate, 16000);
   vad_config.num_threads = GetNumThreads(config->num_threads);
   vad_config.provider = SHERPA_ONNX_OR(config->provider, "cpu");
   if (vad_config.provider.empty()) {
@@ -1406,6 +1405,194 @@ void SherpaOnnxDestroyVoiceActivityDetector(
     const SherpaOnnxVoiceActivityDetector *p) {
   if (!p) return;
   delete p;
+}
+
+int32_t SherpaOnnxVoiceActivityDetectorSampleRate(
+    const SherpaOnnxVoiceActivityDetector *p) {
+  if (!p) {
+    SHERPA_ONNX_LOGE("vad is nullptr");
+    return 0;
+  }
+  return p->impl->SampleRate();
+}
+
+static const SherpaOnnxSpeechSegment *CopyVadSpeechSegment(
+    const sherpa_onnx::SpeechSegment &segment) {
+  if (segment.samples.empty()) {
+    SHERPA_ONNX_LOGE(
+        "Warning: accessing an empty VAD segment; returning NULL");
+    return nullptr;
+  }
+
+  auto samples = std::make_unique<float[]>(segment.samples.size());
+  std::copy(segment.samples.begin(), segment.samples.end(), samples.get());
+  auto ans = std::make_unique<SherpaOnnxSpeechSegment>();
+  ans->start = segment.start;
+  ans->n = segment.samples.size();
+  ans->samples = samples.release();
+  return ans.release();
+}
+
+const SherpaOnnxOnlineStream *SherpaOnnxVoiceActivityDetectorCreateStream(
+    const SherpaOnnxVoiceActivityDetector *p) {
+  if (!p) {
+    SHERPA_ONNX_LOGE("vad is nullptr");
+    return nullptr;
+  }
+  try {
+    return new SherpaOnnxOnlineStream(p->impl->CreateStream());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("Failed to create VAD stream: %s", e.what());
+    return nullptr;
+  }
+}
+
+int32_t SherpaOnnxVoiceActivityDetectorIsReady(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return 0;
+  }
+  try {
+    return p->impl->IsReady(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD IsReady failed: %s", e.what());
+    return 0;
+  }
+}
+
+void SherpaOnnxVoiceActivityDetectorProcess(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return;
+  }
+  try {
+    p->impl->Process(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD Process failed: %s", e.what());
+  }
+}
+
+int32_t SherpaOnnxVoiceActivityDetectorEmptyWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return 1;
+  }
+  try {
+    return p->impl->Empty(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD EmptyWithStream failed: %s", e.what());
+    return 1;
+  }
+}
+
+int32_t SherpaOnnxVoiceActivityDetectorDetectedWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return 0;
+  }
+  try {
+    return p->impl->IsSpeechDetected(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD DetectedWithStream failed: %s", e.what());
+    return 0;
+  }
+}
+
+void SherpaOnnxVoiceActivityDetectorPopWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return;
+  }
+  try {
+    p->impl->Pop(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD PopWithStream failed: %s", e.what());
+  }
+}
+
+void SherpaOnnxVoiceActivityDetectorClearWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return;
+  }
+  try {
+    p->impl->Clear(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD ClearWithStream failed: %s", e.what());
+  }
+}
+
+const SherpaOnnxSpeechSegment *SherpaOnnxVoiceActivityDetectorFrontWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return nullptr;
+  }
+  try {
+    const auto &segment = p->impl->Front(stream->impl.get());
+    return CopyVadSpeechSegment(segment);
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD FrontWithStream failed: %s", e.what());
+    return nullptr;
+  }
+}
+
+const SherpaOnnxSpeechSegment *
+SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return nullptr;
+  }
+  try {
+    const auto segment = p->impl->CurrentSpeechSegment(stream->impl.get());
+    return CopyVadSpeechSegment(segment);
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD CurrentSegmentWithStream failed: %s", e.what());
+    return nullptr;
+  }
+}
+
+void SherpaOnnxVoiceActivityDetectorResetWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return;
+  }
+  try {
+    p->impl->Reset(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD ResetWithStream failed: %s", e.what());
+  }
+}
+
+void SherpaOnnxVoiceActivityDetectorFlushWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream) {
+  if (!p || !stream) {
+    SHERPA_ONNX_LOGE("vad or stream is nullptr");
+    return;
+  }
+  try {
+    p->impl->Flush(stream->impl.get());
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("VAD FlushWithStream failed: %s", e.what());
+  }
 }
 
 void SherpaOnnxVoiceActivityDetectorAcceptWaveform(
@@ -1470,19 +1657,8 @@ const SherpaOnnxSpeechSegment *SherpaOnnxVoiceActivityDetectorFront(
     return nullptr;
   }
 
-  if (SherpaOnnxVoiceActivityDetectorEmpty(p)) {
-    return nullptr;
-  }
-
-  const sherpa_onnx::SpeechSegment &segment = p->impl->Front();
-
-  SherpaOnnxSpeechSegment *ans = new SherpaOnnxSpeechSegment;
-  ans->start = segment.start;
-  ans->samples = new float[segment.samples.size()];
-  std::copy(segment.samples.begin(), segment.samples.end(), ans->samples);
-  ans->n = segment.samples.size();
-
-  return ans;
+  const auto &segment = p->impl->Front();
+  return CopyVadSpeechSegment(segment);
 }
 
 void SherpaOnnxDestroySpeechSegment(const SherpaOnnxSpeechSegment *p) {
@@ -1820,8 +1996,8 @@ static const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateInternal(
   }
 
   if (has_tokens) {
-    if (!ValidateSentenceLens(config->tokens_lens,
-                              config->tokens_num_sentences, "tokens")) {
+    if (!ValidateSentenceLens(config->tokens_lens, config->tokens_num_sentences,
+                              "tokens")) {
       return nullptr;
     }
 

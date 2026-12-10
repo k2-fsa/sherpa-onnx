@@ -561,10 +561,11 @@ SherpaOnnxCreateOnlineStreamWithHotwords(
     const SherpaOnnxOnlineRecognizer *recognizer, const char *hotwords);
 
 /**
- * @brief Destroy a streaming ASR state object.
+ * @brief Destroy an online stream, including a VAD stream.
  *
  * @param stream A pointer returned by SherpaOnnxCreateOnlineStream() or
- *               SherpaOnnxCreateOnlineStreamWithHotwords().
+ *               SherpaOnnxCreateOnlineStreamWithHotwords(), or
+ *               SherpaOnnxVoiceActivityDetectorCreateStream().
  *
  * @code
  * SherpaOnnxDestroyOnlineStream(stream);
@@ -576,11 +577,12 @@ SHERPA_ONNX_API void SherpaOnnxDestroyOnlineStream(
     const SherpaOnnxOnlineStream *stream);
 
 /**
- * @brief Append audio samples to a streaming ASR stream.
+ * @brief Append audio samples to an ASR or VAD stream.
  *
  * The input is mono floating-point PCM normalized to the range [-1, 1].
- * If @p sample_rate differs from the recognizer feature sample rate,
- * sherpa-onnx resamples internally.
+ * If @p sample_rate differs from the ASR feature or VAD model sample rate,
+ * sherpa-onnx resamples internally. VAD accepts arbitrary chunk sizes. After
+ * VAD input is finished, samples are ignored with a warning until reset.
  *
  * @param stream A pointer returned by SherpaOnnxCreateOnlineStream().
  * @param sample_rate Sample rate of @p samples.
@@ -745,9 +747,13 @@ SHERPA_ONNX_API void SherpaOnnxOnlineStreamReset(
     const SherpaOnnxOnlineStream *stream);
 
 /**
- * @brief Signal end-of-input for a streaming ASR stream.
+ * @brief Signal end-of-input for an ASR or VAD stream.
  *
  * After calling this function, do not append more samples to the stream.
+ * For VAD, this releases the resampler tail; it does not process windows or
+ * finalize speech. SherpaOnnxVoiceActivityDetectorFlushWithStream() calls this
+ * internally and also processes and finalizes the remaining audio. Repeated
+ * VAD InputFinished calls are harmless.
  *
  * @param stream A pointer returned by SherpaOnnxCreateOnlineStream().
  *
@@ -1511,7 +1517,8 @@ SHERPA_ONNX_API void SherpaOnnxDecodeMultipleOfflineStreams(
  * All pointers in this struct are owned by the result object returned from
  * SherpaOnnxGetOfflineStreamResult() and become invalid after
  * SherpaOnnxDestroyOfflineRecognizerResult() is called.
- * @see SherpaOnnxGetOfflineStreamResult, SherpaOnnxDestroyOfflineRecognizerResult
+ * @see SherpaOnnxGetOfflineStreamResult,
+ * SherpaOnnxDestroyOfflineRecognizerResult
  */
 typedef struct SherpaOnnxOfflineRecognizerResult {
   /** Recognized text. */
@@ -1994,7 +2001,6 @@ typedef struct SherpaOnnxTenVadModelConfig {
  * config.silero_vad.max_speech_duration = 10.0f;
  * config.silero_vad.window_size = 512;
  *
- * config.sample_rate = 16000;
  * config.num_threads = 1;
  * config.provider = "cpu";
  * config.debug = 0;
@@ -2004,7 +2010,12 @@ typedef struct SherpaOnnxTenVadModelConfig {
 typedef struct SherpaOnnxVadModelConfig {
   /** Silero VAD configuration. */
   SherpaOnnxSileroVadModelConfig silero_vad;
-  /** Input sample rate expected by the detector, usually 16000. */
+  /**
+   * @deprecated The VAD model's sample rate is read from its metadata (or is
+   *             16000 Hz when that metadata is absent). This field is retained
+   *             for source compatibility and ignored.
+   */
+  SHERPA_ONNX_DEPRECATED("Use the sample rate reported by the loaded VAD model")
   int32_t sample_rate;
   /** Number of backend threads. */
   int32_t num_threads;
@@ -2124,13 +2135,14 @@ SHERPA_ONNX_API void SherpaOnnxCircularBufferReset(
  *
  * The segment owns @c samples. Free the whole object with
  * SherpaOnnxDestroySpeechSegment().
- * @see SherpaOnnxVoiceActivityDetectorFront, SherpaOnnxDestroySpeechSegment
+ * @see SherpaOnnxVoiceActivityDetectorFrontWithStream,
+ * SherpaOnnxDestroySpeechSegment
  */
 typedef struct SherpaOnnxSpeechSegment {
-  /** Start index, in input samples, of this segment.
+  /** Start index, in samples at the loaded VAD model sample rate.
    *
    * It is an absolute position in the input stream and keeps increasing
-   * during the lifetime of a detector, so it is 64-bit. It is -1 if the
+   * during the lifetime of a stream, so it is 64-bit. It is -1 if the
    * segment is not valid.
    */
   int64_t start;
@@ -2162,7 +2174,6 @@ typedef struct SherpaOnnxVoiceActivityDetector SherpaOnnxVoiceActivityDetector;
  * config.silero_vad.min_speech_duration = 0.5f;
  * config.silero_vad.max_speech_duration = 10.0f;
  * config.silero_vad.window_size = 512;
- * config.sample_rate = 16000;
  * config.num_threads = 1;
  *
  * const SherpaOnnxVoiceActivityDetector *vad =
@@ -2184,6 +2195,148 @@ SHERPA_ONNX_API void SherpaOnnxDestroyVoiceActivityDetector(
     const SherpaOnnxVoiceActivityDetector *p);
 
 /**
+ * @brief Get the sample rate used internally by the loaded VAD model.
+ *
+ * VAD streams resample input audio to this rate. Speech segment samples and
+ * start indices also use this rate.
+ * @param p A VAD detector.
+ * @return The model sample rate, or 0 if @p p is NULL.
+ */
+SHERPA_ONNX_API int32_t SherpaOnnxVoiceActivityDetectorSampleRate(
+    const SherpaOnnxVoiceActivityDetector *p);
+
+/**
+ * @brief Create an independent VAD stream sharing the detector's model.
+ *
+ * Feed it with SherpaOnnxOnlineStreamAcceptWaveform(), then call
+ * SherpaOnnxVoiceActivityDetectorIsReady() /
+ * SherpaOnnxVoiceActivityDetectorProcess(). Only pass the stream to the
+ * detector that created it. Different streams may be processed from different
+ * threads; model inference is serialized. Calls consuming or resetting the same
+ * stream must be synchronized by the caller.
+ * @param p The detector whose model is shared.
+ * @return An owned stream, or NULL on error. Destroy it with
+ *         SherpaOnnxDestroyOnlineStream(), before destroying the detector.
+ * @see vad_stream_usage
+ */
+SHERPA_ONNX_API const SherpaOnnxOnlineStream *
+SherpaOnnxVoiceActivityDetectorCreateStream(
+    const SherpaOnnxVoiceActivityDetector *p);
+
+/**
+ * @brief Check whether a VAD stream has a model window ready to process.
+ * @param p The detector that created @p stream.
+ * @param stream A stream returned by
+ * SherpaOnnxVoiceActivityDetectorCreateStream().
+ * @return 1 if ready; 0 if not ready or on invalid arguments.
+ */
+SHERPA_ONNX_API int32_t
+SherpaOnnxVoiceActivityDetectorIsReady(const SherpaOnnxVoiceActivityDetector *p,
+                                       const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Process one ready model window. Do nothing if the stream is not ready.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream. NULL, foreign, or non-VAD streams log an error
+ *               and are ignored, as in the other per-stream VAD operations.
+ */
+SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorProcess(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Check the completed-segment queue of a VAD stream.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream.
+ * @return 1 if empty or on invalid arguments; otherwise 0.
+ */
+SHERPA_ONNX_API int32_t SherpaOnnxVoiceActivityDetectorEmptyWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Check current speech activity, independently of the completed queue.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream.
+ * @return 1 if speech is active; otherwise 0, including on invalid arguments.
+ */
+SHERPA_ONNX_API int32_t SherpaOnnxVoiceActivityDetectorDetectedWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Remove the first completed segment. Do nothing if the queue is empty.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream.
+ */
+SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorPopWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Remove all completed segments without resetting speech detection.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream.
+ */
+SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorClearWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Copy the first completed speech segment of a VAD stream.
+ *
+ * The copy remains valid after popping, clearing, resetting, or destroying the
+ * stream. Free it with SherpaOnnxDestroySpeechSegment(). An empty queue logs a
+ * warning and returns NULL.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream.
+ * @return An owned segment, or NULL if the queue is empty or on error.
+ */
+SHERPA_ONNX_API const SherpaOnnxSpeechSegment *
+SherpaOnnxVoiceActivityDetectorFrontWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Copy the ongoing speech segment; this does not remove a queued
+ * segment.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream.
+ * @return An owned segment, or NULL if there are no speech samples or on error.
+ *         Free it with SherpaOnnxDestroySpeechSegment(). Samples and start
+ * indices use the loaded VAD model sample rate, even when input is resampled.
+ */
+SHERPA_ONNX_API const SherpaOnnxSpeechSegment *
+SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Reset detection, queued segments, resampling, and input-finished
+ * state.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream, reusable for a new recording after this call.
+ */
+SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorResetWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
+ * @brief Finish input, process remaining windows, and finalize ongoing speech.
+ *
+ * Calls InputFinished internally; a separate
+ * SherpaOnnxOnlineStreamInputFinished() call is optional. Repeated calls are
+ * safe and do not duplicate segments. Drain the queue after flushing. Further
+ * input logs a warning and is ignored until ResetWithStream() is called.
+ * @param p The detector that created @p stream.
+ * @param stream A VAD stream.
+ * @see SherpaOnnxVoiceActivityDetectorResetWithStream, vad_stream_usage
+ */
+SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorFlushWithStream(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const SherpaOnnxOnlineStream *stream);
+
+/**
  * @brief Feed audio samples to the VAD.
  *
  * Input samples are mono floating-point PCM in the range [-1, 1].
@@ -2197,27 +2350,47 @@ SHERPA_ONNX_API void SherpaOnnxDestroyVoiceActivityDetector(
  *                                               wave->samples + i,
  *                                               window_size);
  * @endcode
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxOnlineStreamAcceptWaveform() instead.
  */
-SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-    const SherpaOnnxVoiceActivityDetector *p, const float *samples, int32_t n);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOnlineStreamAcceptWaveform() instead")
+void SherpaOnnxVoiceActivityDetectorAcceptWaveform(
+    const SherpaOnnxVoiceActivityDetector *p,
+    const float *samples,
+    int32_t n
+);
+// clang-format on
 
 /**
  * @brief Check whether the detector currently has any completed speech segment.
  *
  * @param p A pointer returned by SherpaOnnxCreateVoiceActivityDetector().
  * @return 1 if no completed speech segment is available; otherwise 0.
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxVoiceActivityDetectorEmptyWithStream() instead.
  */
-SHERPA_ONNX_API int32_t
-SherpaOnnxVoiceActivityDetectorEmpty(const SherpaOnnxVoiceActivityDetector *p);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorEmptyWithStream() instead")
+int32_t SherpaOnnxVoiceActivityDetectorEmpty(
+    const SherpaOnnxVoiceActivityDetector *p
+);
+// clang-format on
 
 /**
  * @brief Check whether the detector is currently inside speech.
  *
  * @param p A pointer returned by SherpaOnnxCreateVoiceActivityDetector().
  * @return 1 if speech is currently detected; otherwise 0.
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxVoiceActivityDetectorDetectedWithStream() instead.
  */
-SHERPA_ONNX_API int32_t SherpaOnnxVoiceActivityDetectorDetected(
-    const SherpaOnnxVoiceActivityDetector *p);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorDetectedWithStream() instead")
+int32_t SherpaOnnxVoiceActivityDetectorDetected(
+    const SherpaOnnxVoiceActivityDetector *p
+);
+// clang-format on
 
 /**
  * @brief Remove the front speech segment from the detector queue.
@@ -2234,17 +2407,29 @@ SHERPA_ONNX_API int32_t SherpaOnnxVoiceActivityDetectorDetected(
  * SherpaOnnxDestroySpeechSegment(segment);
  * SherpaOnnxVoiceActivityDetectorPop(vad);
  * @endcode
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxVoiceActivityDetectorPopWithStream() instead.
  */
-SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorPop(
-    const SherpaOnnxVoiceActivityDetector *p);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorPopWithStream() instead")
+void SherpaOnnxVoiceActivityDetectorPop(
+    const SherpaOnnxVoiceActivityDetector *p
+);
+// clang-format on
 
 /**
  * @brief Remove all queued speech segments.
  *
  * @param p A pointer returned by SherpaOnnxCreateVoiceActivityDetector().
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxVoiceActivityDetectorClearWithStream() instead.
  */
-SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorClear(
-    const SherpaOnnxVoiceActivityDetector *p);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorClearWithStream() instead")
+void SherpaOnnxVoiceActivityDetectorClear(
+    const SherpaOnnxVoiceActivityDetector *p
+);
+// clang-format on
 
 /**
  * @brief Get the first queued speech segment.
@@ -2265,16 +2450,22 @@ SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorClear(
  * }
  * @endcode
  * @see SherpaOnnxSpeechSegment, SherpaOnnxDestroySpeechSegment
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxVoiceActivityDetectorFrontWithStream() instead.
  */
-SHERPA_ONNX_API const SherpaOnnxSpeechSegment *
-SherpaOnnxVoiceActivityDetectorFront(const SherpaOnnxVoiceActivityDetector *p);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorFrontWithStream() instead")
+const SherpaOnnxSpeechSegment *SherpaOnnxVoiceActivityDetectorFront(
+    const SherpaOnnxVoiceActivityDetector *p
+);
+// clang-format on
 
 /**
- * @brief Destroy a speech segment returned by
- * SherpaOnnxVoiceActivityDetectorFront().
+ * @brief Destroy an owned speech segment returned by any VAD accessor.
  *
- * @param p A pointer returned by SherpaOnnxVoiceActivityDetectorFront().
- * @see SherpaOnnxVoiceActivityDetectorFront
+ * @param p An owned speech segment, or NULL.
+ * @see SherpaOnnxVoiceActivityDetectorFrontWithStream,
+ *      SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream
  */
 SHERPA_ONNX_API void SherpaOnnxDestroySpeechSegment(
     const SherpaOnnxSpeechSegment *p);
@@ -2283,9 +2474,15 @@ SHERPA_ONNX_API void SherpaOnnxDestroySpeechSegment(
  * @brief Reset a voice activity detector so it can process a new stream.
  *
  * @param p A pointer returned by SherpaOnnxCreateVoiceActivityDetector().
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxVoiceActivityDetectorResetWithStream() instead.
  */
-SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorReset(
-    const SherpaOnnxVoiceActivityDetector *p);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorResetWithStream() instead")
+void SherpaOnnxVoiceActivityDetectorReset(
+    const SherpaOnnxVoiceActivityDetector *p
+);
+// clang-format on
 
 /**
  * @brief Flush buffered tail samples and force final segmentation.
@@ -2297,9 +2494,15 @@ SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorReset(
  * @code
  * SherpaOnnxVoiceActivityDetectorFlush(vad);
  * @endcode
+ * @deprecated Create a VAD stream and use
+ * SherpaOnnxVoiceActivityDetectorFlushWithStream() instead.
  */
-SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorFlush(
-    const SherpaOnnxVoiceActivityDetector *p);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorFlushWithStream() instead")
+void SherpaOnnxVoiceActivityDetectorFlush(
+    const SherpaOnnxVoiceActivityDetector *p
+);
+// clang-format on
 
 // ============================================================
 // For offline Text-to-Speech (i.e., non-streaming TTS)
@@ -2519,7 +2722,8 @@ typedef struct SherpaOnnxOfflineTtsModelConfig {
  * config.model.kokoro.voices = "./kokoro-en-v0_19/voices.bin";
  * config.model.kokoro.tokens = "./kokoro-en-v0_19/tokens.txt";
  * // Download it from
- * // https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+ * //
+ * https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
  * config.model.kokoro.lexicon = "./lexicon-en-us.txt";
  * config.model.num_threads = 2;
  * config.model.provider = "cpu";
@@ -2546,7 +2750,8 @@ typedef struct SherpaOnnxOfflineTtsConfig {
  *
  * The returned structure owns @c samples. Free the whole object with
  * SherpaOnnxDestroyOfflineTtsGeneratedAudio().
- * @see SherpaOnnxOfflineTtsGenerateWithConfig, SherpaOnnxDestroyOfflineTtsGeneratedAudio
+ * @see SherpaOnnxOfflineTtsGenerateWithConfig,
+ * SherpaOnnxDestroyOfflineTtsGeneratedAudio
  */
 typedef struct SherpaOnnxGeneratedAudio {
   /** Generated mono samples in the range [-1, 1]. */
@@ -2611,7 +2816,8 @@ typedef struct SherpaOnnxOfflineTts SherpaOnnxOfflineTts;
  * config.model.kokoro.voices = "./kokoro-en-v0_19/voices.bin";
  * config.model.kokoro.tokens = "./kokoro-en-v0_19/tokens.txt";
  * // Download it from
- * // https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+ * //
+ * https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
  * config.model.kokoro.lexicon = "./lexicon-en-us.txt";
  * config.model.num_threads = 2;
  *
@@ -2661,8 +2867,8 @@ SherpaOnnxOfflineTtsNumSpeakers(const SherpaOnnxOfflineTts *tts);
  * @return Language/voice of the model. Free it with
  *         SherpaOnnxDestroyOfflineTtsLang().
  */
-SHERPA_ONNX_API const char *
-SherpaOnnxOfflineTtsLang(const SherpaOnnxOfflineTts *tts);
+SHERPA_ONNX_API const char *SherpaOnnxOfflineTtsLang(
+    const SherpaOnnxOfflineTts *tts);
 
 /**
  * @brief Free a string returned by SherpaOnnxOfflineTtsLang().
@@ -2692,11 +2898,15 @@ SHERPA_ONNX_API void SherpaOnnxDestroyOfflineTtsLang(const char *s);
  * @endcode
  * @see SherpaOnnxDestroyOfflineTtsGeneratedAudio, SherpaOnnxGenerationConfig
  */
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
-    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead") const
-    SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerate(
-        const SherpaOnnxOfflineTts *tts, const char *text, int32_t sid,
-        float speed);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerate(
+    const SherpaOnnxOfflineTts *tts,
+    const char *text,
+    int32_t sid,
+    float speed
+);
+// clang-format on
 
 /**
  * @brief Generate speech and receive incremental audio chunks through a
@@ -2715,11 +2925,16 @@ SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
  * @return Final generated audio, or NULL on error. Free it with
  *         SherpaOnnxDestroyOfflineTtsGeneratedAudio().
  */
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
-    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead") const
-    SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallback(
-        const SherpaOnnxOfflineTts *tts, const char *text, int32_t sid,
-        float speed, SherpaOnnxGeneratedAudioCallback callback);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallback(
+    const SherpaOnnxOfflineTts *tts,
+    const char *text,
+    int32_t sid,
+    float speed,
+    SherpaOnnxGeneratedAudioCallback callback
+);
+// clang-format on
 
 /**
  * @brief Generate speech with a progress callback.
@@ -2745,11 +2960,16 @@ SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
  *                                                      Progress);
  * @endcode
  */
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
-    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead") const
-    SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithProgressCallback(
-        const SherpaOnnxOfflineTts *tts, const char *text, int32_t sid,
-        float speed, SherpaOnnxGeneratedAudioProgressCallback callback);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithProgressCallback(
+    const SherpaOnnxOfflineTts *tts,
+    const char *text,
+    int32_t sid,
+    float speed,
+    SherpaOnnxGeneratedAudioProgressCallback callback
+);
+// clang-format on
 
 /**
  * @brief Generate speech with a progress callback that receives a user pointer.
@@ -2765,14 +2985,17 @@ SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
  * @return Final generated audio, or NULL on error. Free it with
  *         SherpaOnnxDestroyOfflineTtsGeneratedAudio().
  */
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
-    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead") const
-    SherpaOnnxGeneratedAudio
-        *SherpaOnnxOfflineTtsGenerateWithProgressCallbackWithArg(
-            const SherpaOnnxOfflineTts *tts, const char *text, int32_t sid,
-            float speed,
-            SherpaOnnxGeneratedAudioProgressCallbackWithArg callback,
-            void *arg);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithProgressCallbackWithArg(
+    const SherpaOnnxOfflineTts *tts,
+    const char *text,
+    int32_t sid,
+    float speed,
+    SherpaOnnxGeneratedAudioProgressCallbackWithArg callback,
+    void *arg
+);
+// clang-format on
 
 /**
  * @brief Same as SherpaOnnxOfflineTtsGenerateWithCallback() but with a user
@@ -2789,24 +3012,36 @@ SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
  * @return Final generated audio, or NULL on error. Free it with
  *         SherpaOnnxDestroyOfflineTtsGeneratedAudio().
  */
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
-    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead") const
-    SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallbackWithArg(
-        const SherpaOnnxOfflineTts *tts, const char *text, int32_t sid,
-        float speed, SherpaOnnxGeneratedAudioCallbackWithArg callback,
-        void *arg);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallbackWithArg(
+    const SherpaOnnxOfflineTts *tts,
+    const char *text,
+    int32_t sid,
+    float speed,
+    SherpaOnnxGeneratedAudioCallbackWithArg callback,
+    void *arg
+);
+// clang-format on
 
 /**
  * @brief Deprecated ZipVoice-specific generation API.
  *
  * Use SherpaOnnxOfflineTtsGenerateWithConfig() instead.
  */
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
-    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead") const
-    SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithZipvoice(
-        const SherpaOnnxOfflineTts *tts, const char *text,
-        const char *prompt_text, const float *prompt_samples, int32_t n_prompt,
-        int32_t prompt_sr, float speed, int32_t num_steps);
+// clang-format off
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithZipvoice(
+    const SherpaOnnxOfflineTts *tts,
+    const char *text,
+    const char *prompt_text,
+    const float *prompt_samples,
+    int32_t n_prompt,
+    int32_t prompt_sr,
+    float speed,
+    int32_t num_steps
+);
+// clang-format on
 
 /**
  * @brief Generation-time parameters shared by advanced TTS APIs.
@@ -3554,7 +3789,8 @@ typedef struct SherpaOnnxSpeakerEmbeddingExtractor
  * @param config Speaker embedding extractor configuration.
  * @return A newly allocated extractor on success, or NULL on error. Free it
  *         with SherpaOnnxDestroySpeakerEmbeddingExtractor().
- * @see SherpaOnnxSpeakerEmbeddingExtractorConfig, SherpaOnnxDestroySpeakerEmbeddingExtractor
+ * @see SherpaOnnxSpeakerEmbeddingExtractorConfig,
+ * SherpaOnnxDestroySpeakerEmbeddingExtractor
  */
 SHERPA_ONNX_API const SherpaOnnxSpeakerEmbeddingExtractor *
 SherpaOnnxCreateSpeakerEmbeddingExtractor(

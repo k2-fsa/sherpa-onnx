@@ -39,6 +39,8 @@ n   *              model keeps no state of its own.
   //                          WindowShift()+32 for 8kHz
   int32_t WindowSize() const override;
 
+  int32_t SampleRate() const override;
+
   // 512
   int32_t WindowShift() const override;
 
