@@ -23,8 +23,8 @@ class SileroVadModel : public VadModel {
    * @param samples Pointer to a 1-d array containing audio samples.
    *                Each sample should be normalized to the range [-1, 1].
    * @param n Number of samples.
-   * @param state The state of the stream this window belongs to; the
-n   *              model keeps no state of its own.
+   * @param state The state of the stream this window belongs to; the model
+   *              keeps no state of its own.
    *
    * @return Return true if speech is detected. Return false otherwise.
    */
@@ -34,9 +34,8 @@ n   *              model keeps no state of its own.
   float Compute(const float *samples, int32_t n,
                 VadModelState *state) override;
 
-  // For silero vad V4, it is WindowShift().
-  // For silero vad V5, it is WindowShift()+64 for 16kHz and
-  //                          WindowShift()+32 for 8kHz
+  // For Silero VAD v4, it is WindowShift(). For v5, it includes the model's
+  // recurrent-state overlap: 64 samples at 16 kHz and 32 samples at 8 kHz.
   int32_t WindowSize() const override;
 
   int32_t SampleRate() const override;

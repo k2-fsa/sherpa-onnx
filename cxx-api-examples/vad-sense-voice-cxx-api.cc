@@ -105,9 +105,13 @@ int32_t main() {
     return -1;
   }
   const int32_t vad_sample_rate = vad.SampleRate();
-  // Feed fixed-duration chunks at the input rate; VAD resamples internally.
+  // The stream accepts arbitrary chunks; here, feed 0.1-second chunks.
+  // VAD resamples internally.
   const float chunk_duration_seconds = 0.1f;  // Change to 0.2f for 200 ms.
-  const int32_t chunk_size = wave.sample_rate * chunk_duration_seconds;
+  int32_t chunk_size =
+      wave.sample_rate * chunk_duration_seconds > 0
+          ? wave.sample_rate * chunk_duration_seconds
+          : 1;
   size_t i = 0;
   bool is_eof = false;
   while (!is_eof) {

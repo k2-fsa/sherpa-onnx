@@ -14,12 +14,46 @@
 
 #include "sherpa-onnx/csrc/alsa.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/circular-buffer.h"
 #include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/resample.h"
 #include "sherpa-onnx/csrc/voice-activity-detector.h"
 
 bool stop = false;
+static void DecodeVadSegments(
+    sherpa_onnx::VoiceActivityDetector *vad,
+    const sherpa_onnx::OnlineStream *vad_stream,
+    sherpa_onnx::OfflineRecognizer *recognizer, int32_t vad_sample_rate,
+    int32_t asr_sample_rate, int32_t *index) {
+  while (!vad->Empty(vad_stream)) {
+    const auto &segment = vad->Front(vad_stream);
+    auto stream = recognizer->CreateStream();
+    if (vad_sample_rate == asr_sample_rate) {
+      stream->AcceptWaveform(asr_sample_rate, segment.samples.data(),
+                             segment.samples.size());
+    } else {
+      const float min_freq =
+          std::min<int32_t>(vad_sample_rate, asr_sample_rate);
+      const float lowpass_cutoff = 0.99 * 0.5 * min_freq;
+      sherpa_onnx::LinearResample resampler(vad_sample_rate, asr_sample_rate,
+                                             lowpass_cutoff, 6);
+      std::vector<float> asr_samples;
+      resampler.Resample(segment.samples.data(), segment.samples.size(), true,
+                         &asr_samples);
+      stream->AcceptWaveform(asr_sample_rate, asr_samples.data(),
+                             asr_samples.size());
+    }
+    recognizer->DecodeStream(stream.get());
+    const auto &result = stream->GetResult();
+    if (!result.text.empty()) {
+      fprintf(stderr, "%2d: %s\n", *index, result.text.c_str());
+      ++*index;
+    }
+    vad->Pop(vad_stream);
+  }
+}
+
 static void Handler(int32_t /*sig*/) {
   stop = true;
   fprintf(stderr, "\nCaught Ctrl + C. Exiting...\n");
@@ -120,6 +154,8 @@ as the device_name.
   fprintf(stderr, "Recognizer created!\n");
 
   auto vad = std::make_unique<sherpa_onnx::VoiceActivityDetector>(vad_config);
+  const int32_t vad_sample_rate = vad->SampleRate();
+  auto vad_stream = vad->CreateStream();
 
   std::string device_name = po.GetArg(1);
   sherpa_onnx::Alsa alsa(device_name.c_str());
@@ -135,27 +171,25 @@ as the device_name.
 
   fprintf(stderr, "Started. Please speak\n");
 
-  int32_t window_size = vad_config.silero_vad.window_size;
+  // The stream accepts arbitrary chunk sizes and handles model windows.
+  float chunk_duration_seconds = 0.1f;
+  int32_t chunk_size = sample_rate * chunk_duration_seconds;
   int32_t index = 0;
 
   while (!stop) {
-    const std::vector<float> &samples = alsa.Read(window_size);
-    vad->AcceptWaveform(samples.data(), samples.size());
-
-    while (!vad->Empty()) {
-      const auto &segment = vad->Front();
-      auto s = recognizer.CreateStream();
-      s->AcceptWaveform(sample_rate, segment.samples.data(),
-                        segment.samples.size());
-      recognizer.DecodeStream(s.get());
-      const auto &result = s->GetResult();
-      if (!result.text.empty()) {
-        fprintf(stderr, "%2d: %s\n", index, result.text.c_str());
-        ++index;
-      }
-      vad->Pop();
+    const std::vector<float> &samples = alsa.Read(chunk_size);
+    vad_stream->AcceptWaveform(sample_rate, samples.data(), samples.size());
+    while (vad->IsReady(vad_stream.get())) {
+      vad->Process(vad_stream.get());
     }
+
+    DecodeVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate,
+                      sample_rate, &index);
   }
+
+  vad->Flush(vad_stream.get());
+  DecodeVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate,
+                    sample_rate, &index);
 
   return 0;
 }

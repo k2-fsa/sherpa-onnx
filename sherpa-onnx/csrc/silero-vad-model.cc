@@ -396,8 +396,9 @@ class SileroVadModel::Impl {
                                  x_shape.data(), x_shape.size());
 
     int64_t sr_shape = 1;
+    int64_t sr_value = sample_rate_;
     Ort::Value sr =
-        Ort::Value::CreateTensor(memory_info, &sample_rate_, 1, &sr_shape, 1);
+        Ort::Value::CreateTensor(memory_info, &sr_value, 1, &sr_shape, 1);
 
     std::array<Ort::Value, 3> inputs = {std::move(x), std::move((*states)[0]),
                                         std::move(sr)};
@@ -424,8 +425,9 @@ class SileroVadModel::Impl {
                                  x_shape.data(), x_shape.size());
 
     int64_t sr_shape = 1;
+    int64_t sr_value = sample_rate_;
     Ort::Value sr =
-        Ort::Value::CreateTensor(memory_info, &sample_rate_, 1, &sr_shape, 1);
+        Ort::Value::CreateTensor(memory_info, &sr_value, 1, &sr_shape, 1);
 
     std::vector<Ort::Value> inputs;
     inputs.reserve(input_names_.size());

@@ -20,7 +20,7 @@ class LinearResample;
 namespace sherpa_onnx {
 
 struct SpeechSegment {
-  // Start of this segment in the input stream, in samples.
+  // Start of this segment on the VAD model-rate timeline, in samples.
   //
   // It is an absolute position and keeps increasing during the lifetime of
   // the detector, so it is 64-bit. 2^63 samples is about 18 million years

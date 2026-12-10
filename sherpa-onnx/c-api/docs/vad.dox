@@ -1,76 +1,139 @@
-# Introduction
+/**
+@page vad Voice Activity Detection (VAD)
 
-This folder contains C API examples for [sherpa-onnx][sherpa-onnx].
+sherpa-onnx supports two VAD model families through the
+@ref SherpaOnnxCreateVoiceActivityDetector() API. Configure exactly one
+by filling in the corresponding field of @ref SherpaOnnxVadModelConfig.
+The model sample rate is read from ONNX metadata and defaults to 16 kHz when
+the metadata is absent. The deprecated @c sample_rate config field is ignored.
+VAD streams accept audio at its input sample rate and resample internally when
+needed. Returned speech samples and sample indices use the model sample rate.
 
-Please refer to the documentation
-https://k2-fsa.github.io/sherpa/onnx/c-api/index.html
-for details.
+@see SherpaOnnxCreateVoiceActivityDetector, SherpaOnnxVadModelConfig
 
+@tableofcontents
 
-## File descriptions
+@section vad_silero Silero VAD
 
-- [vad-whisper-c-api.c](./vad-whisper-c-api.c),
-  [vad-moonshine-c-api.c](./vad-moonshine-c-api.c), and
-  [vad-sense-voice-c-api.c](./vad-sense-voice-c-api.c) combine VAD with offline
-  ASR. Each creates an independent VAD stream, feeds arbitrary audio chunks,
-  processes ready windows, and consumes copied speech segments at the VAD
-  sample rate. At EOF, `SherpaOnnxVoiceActivityDetectorFlushWithStream()` finishes
-  the input and queues the final speech segment. The stream resamples internally;
-  no separate resampling or model-window slicing is needed. See the
-  [VAD stream usage guide](https://k2-fsa.github.io/sherpa/onnx/c-api/vad.html#vad_stream_usage)
-  for the lifecycle, ownership rules, and sharing a detector between streams.
+Silero VAD is a widely used voice activity detection model.
+The recommended window size is 512 samples.
 
-  A C++ counterpart is available for
-  [SenseVoice](../cxx-api-examples/vad-sense-voice-cxx-api.cc).
-  [vad-cxx-api.cc](../cxx-api-examples/vad-cxx-api.cc) removes silence from a
-  file. The C++ microphone examples also use independent VAD streams and
-  snapshots of ongoing speech for partial recognition.
+@code
+SherpaOnnxVadModelConfig config;
+memset(&config, 0, sizeof(config));
+config.silero_vad.model = "./silero_vad.onnx";
+config.silero_vad.threshold = 0.25f;
+config.silero_vad.min_silence_duration = 0.5f;
+config.silero_vad.min_speech_duration = 0.5f;
+config.silero_vad.max_speech_duration = 10.0f;
+config.silero_vad.window_size = 512;
+config.num_threads = 1;
 
+const SherpaOnnxVoiceActivityDetector *vad =
+    SherpaOnnxCreateVoiceActivityDetector(&config, 30.0f);
+@endcode
 
-- [vosk-c-api.c](./vosk-c-api.c) demonstrates non-streaming recognition with
-  an exported Vosk ONNX model.
+Model file: `silero_vad.onnx`
 
-- [streaming-vosk-c-api.c](./streaming-vosk-c-api.c) demonstrates streaming
-  recognition with an exported Vosk ONNX model.
+Example source: [vad-whisper-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c)
 
-- [decode-file-c-api.c](./decode-file-c-api.c) This file shows how to use the C API
-  for speech recognition with a streaming model.
+@section vad_ten Ten VAD
 
-- [offline-tts-c-api.c](./offline-tts-c-api.c) This file shows how to use the C API
-  to convert text to speech with a non-streaming model.
+Ten VAD is an alternative VAD model. The recommended window size is 256
+samples.
 
-- [speech-enhancement-gtcrn-c-api.c](./speech-enhancement-gtcrn-c-api.c)
-  This file shows how to use the C API for speech enhancement with GTCRN
-  models.
+@code
+SherpaOnnxVadModelConfig config;
+memset(&config, 0, sizeof(config));
+config.ten_vad.model = "./ten-vad.onnx";
+config.ten_vad.threshold = 0.25f;
+config.ten_vad.min_silence_duration = 0.5f;
+config.ten_vad.min_speech_duration = 0.5f;
+config.ten_vad.max_speech_duration = 10.0f;
+config.ten_vad.window_size = 256;
+config.num_threads = 1;
 
-- [speech-enhancement-dpdfnet-c-api.c](./speech-enhancement-dpdfnet-c-api.c)
-  This file shows how to use the C API for speech enhancement with DPDFNet
-  models. Use 16 kHz DPDFNet models such as `dpdfnet_baseline.onnx`,
-  `dpdfnet2.onnx`, `dpdfnet4.onnx`, or `dpdfnet8.onnx` for downstream ASR and
-  `dpdfnet2_48khz_hr.onnx` for 48 kHz enhancement output.
+const SherpaOnnxVoiceActivityDetector *vad =
+    SherpaOnnxCreateVoiceActivityDetector(&config, 30.0f);
+@endcode
 
-- [online-speech-enhancement-gtcrn-c-api.c](./online-speech-enhancement-gtcrn-c-api.c)
-  This file shows how to use the C API for online speech enhancement with
-  GTCRN models.
+Model file: `ten-vad.onnx`
 
-- [online-speech-enhancement-dpdfnet-c-api.c](./online-speech-enhancement-dpdfnet-c-api.c)
-  This file shows how to use the C API for online speech enhancement with
-  DPDFNet models. Use `dpdfnet_baseline.onnx`, `dpdfnet2.onnx`,
-  `dpdfnet4.onnx`, or `dpdfnet8.onnx` for 16 kHz output.
+Example source: [vad-whisper-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c)
 
-- [speech-enhancement-voxlock-c-api.c](./speech-enhancement-voxlock-c-api.c)
-  This file shows how to use the C API for target-speaker voice isolation with
-  VoxLock.
+@section vad_stream_usage Stream-scoped C API
 
-- [speech-enhancement-voxlock-with-voice-sample-c-api.c](./speech-enhancement-voxlock-with-voice-sample-c-api.c)
-  This file shows how to use the C API for VoxLock with a voice sample of the
-  speaker to keep.
+Create one detector from a model config, then create an independent stream for
+each audio source. A detector can be shared by multiple streams. Pass the
+actual input sample rate to @ref SherpaOnnxOnlineStreamAcceptWaveform(); a VAD
+stream resamples to the model sample rate when needed. Process ready windows
+with @ref SherpaOnnxVoiceActivityDetectorIsReady() and
+@ref SherpaOnnxVoiceActivityDetectorProcess(), then drain completed
+segments with @ref SherpaOnnxVoiceActivityDetectorFrontWithStream() and
+@ref SherpaOnnxVoiceActivityDetectorPopWithStream().
 
-- [online-speech-enhancement-voxlock-c-api.c](./online-speech-enhancement-voxlock-c-api.c)
-  This file shows how to use the C API for online target-speaker voice
-  isolation with VoxLock.
+At end of input, call @ref SherpaOnnxVoiceActivityDetectorFlushWithStream() and
+drain the queue again so the resampler tail and any final speech are returned.
+Destroy copied segments with @ref SherpaOnnxDestroySpeechSegment(). Destroy
+each stream and the detector with their matching destroy functions. A stream
+must only be used with the detector that created it.
 
-- [online-speech-enhancement-voxlock-with-voice-sample-c-api.c](./online-speech-enhancement-voxlock-with-voice-sample-c-api.c)
-  This file shows how to use the C API for online VoxLock with a voice sample.
+@code
+const SherpaOnnxVoiceActivityDetector *vad =
+    SherpaOnnxCreateVoiceActivityDetector(&config, 30.0f);
+const SherpaOnnxOnlineStream *stream =
+    SherpaOnnxVoiceActivityDetectorCreateStream(vad);
 
-[sherpa-onnx]: https://github.com/k2-fsa/sherpa-onnx
+SherpaOnnxOnlineStreamAcceptWaveform(stream, input_sample_rate, samples, n);
+while (SherpaOnnxVoiceActivityDetectorIsReady(vad, stream)) {
+  SherpaOnnxVoiceActivityDetectorProcess(vad, stream);
+}
+while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+  const SherpaOnnxSpeechSegment *segment =
+      SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
+  if (segment) {
+    // Consume samples at SherpaOnnxVoiceActivityDetectorSampleRate(vad).
+    SherpaOnnxDestroySpeechSegment(segment);
+  }
+  SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+}
+
+SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream);
+while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+  const SherpaOnnxSpeechSegment *segment =
+      SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
+  if (segment) {
+    // Consume the final segment.
+    SherpaOnnxDestroySpeechSegment(segment);
+  }
+  SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+}
+SherpaOnnxDestroyOnlineStream(stream);
+SherpaOnnxDestroyVoiceActivityDetector(vad);
+@endcode
+
+Examples: [vad-sense-voice-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-sense-voice-c-api.c),
+[vad-moonshine-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-moonshine-c-api.c),
+and [vad-whisper-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c).
+@section vad_cpp_streams C++ and Python VAD streams
+
+An empty segment queue is a normal state. C++ `Front()` and Python `front` /
+`front_of(stream)` return a segment with `start == -1` and empty samples when
+no segment is queued. `Pop()` / `pop()` do nothing on an empty queue. Python
+segment accessors return owned copies that survive queue changes.
+
+For the C++ stream API, `VoiceActivityDetector::Flush(stream)` marks input
+finished, releases the resampler tail, processes ready windows, and finalizes
+ongoing speech. Drain the queued segments after flushing. A separate
+`stream->InputFinished()` call is not required. Further audio is ignored with a
+warning until `Reset(stream)` is called. Python uses the equivalent
+`vad.flush(stream)` and `vad.reset(stream)` methods.
+
+See the Python
+[file example](https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/vad-remove-non-speech-segments-from-file.py)
+and
+[microphone example](https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/vad-remove-non-speech-segments.py).
+This end-of-input behavior applies to the stream overload; the legacy C API
+flush operation can still be used during an ongoing input.
+
+*/

@@ -13,10 +13,48 @@
 
 #include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/parse-options.h"
 #include "sherpa-onnx/csrc/resample.h"
 #include "sherpa-onnx/csrc/voice-activity-detector.h"
 #include "sherpa-onnx/csrc/wave-reader.h"
+
+static void DrainVadSegments(
+    sherpa_onnx::VoiceActivityDetector *vad,
+    const sherpa_onnx::OnlineStream *vad_stream,
+    sherpa_onnx::OfflineRecognizer *recognizer, int32_t vad_sample_rate) {
+  while (!vad->Empty(vad_stream)) {
+    const auto &segment = vad->Front(vad_stream);
+    const double duration =
+        segment.samples.size() / static_cast<double>(vad_sample_rate);
+    const double start_time =
+        segment.start / static_cast<double>(vad_sample_rate);
+    const double end_time = start_time + duration;
+    if (duration >= 0.1) {
+      auto stream = recognizer->CreateStream();
+      if (vad_sample_rate == 16000) {
+        stream->AcceptWaveform(16000, segment.samples.data(),
+                              segment.samples.size());
+      } else {
+        const float min_freq = std::min<int32_t>(vad_sample_rate, 16000);
+        const float lowpass_cutoff = 0.99 * 0.5 * min_freq;
+        sherpa_onnx::LinearResample resampler(vad_sample_rate, 16000,
+                                               lowpass_cutoff, 6);
+        std::vector<float> asr_samples;
+        resampler.Resample(segment.samples.data(), segment.samples.size(), true,
+                           &asr_samples);
+        stream->AcceptWaveform(16000, asr_samples.data(), asr_samples.size());
+      }
+      recognizer->DecodeStream(stream.get());
+      const auto &result = stream->GetResult();
+      if (!result.text.empty()) {
+        fprintf(stdout, "%.3f -- %.3f: %s\n", start_time, end_time,
+                result.text.c_str());
+      }
+    }
+    vad->Pop(vad_stream);
+  }
+}
 
 int main(int32_t argc, char *argv[]) {
   const char *kUsageMessage = R"usage(
@@ -190,53 +228,27 @@ for a list of pre-trained models to download.
     return -1;
   }
 
-  if (sampling_rate != 16000) {
-    fprintf(stderr, "Resampling from %d Hz to 16000 Hz", sampling_rate);
-    float min_freq = std::min<int32_t>(sampling_rate, 16000);
-    float lowpass_cutoff = 0.99 * 0.5 * min_freq;
-
-    int32_t lowpass_filter_width = 6;
-    auto resampler = std::make_unique<sherpa_onnx::LinearResample>(
-        sampling_rate, 16000, lowpass_cutoff, lowpass_filter_width);
-    std::vector<float> out_samples;
-    resampler->Resample(samples.data(), samples.size(), true, &out_samples);
-    samples = std::move(out_samples);
-    fprintf(stderr, "Resampling done\n");
-  }
-
+  const float audio_duration =
+      samples.size() / static_cast<float>(sampling_rate);
+  const int32_t vad_sample_rate = vad->SampleRate();
+  auto vad_stream = vad->CreateStream();
   fprintf(stderr, "Started!\n");
-  int32_t window_size = vad_config.silero_vad.window_size;
+  // The stream accepts arbitrary chunk sizes and handles model windows.
+  float chunk_duration_seconds = 0.1f;
+  int32_t chunk_size = std::max<int32_t>(
+      1, sampling_rate * chunk_duration_seconds);
   int32_t i = 0;
   while (i < samples.size()) {
-    if (i + window_size <= samples.size()) {
-      vad->AcceptWaveform(samples.data() + i, window_size);
-    } else {
-      vad->Flush();
+    int32_t n = std::min<int32_t>(chunk_size, samples.size() - i);
+    vad_stream->AcceptWaveform(sampling_rate, samples.data() + i, n);
+    i += n;
+    while (vad->IsReady(vad_stream.get())) {
+      vad->Process(vad_stream.get());
     }
-
-    i += window_size;
-
-    while (!vad->Empty()) {
-      const auto &segment = vad->Front();
-      double duration = segment.samples.size() / 16000.;
-      double start_time = segment.start / 16000.;
-      double end_time = start_time + duration;
-      if (duration < 0.1) {
-        vad->Pop();
-        continue;
-      }
-
-      auto s = recognizer.CreateStream();
-      s->AcceptWaveform(16000, segment.samples.data(), segment.samples.size());
-      recognizer.DecodeStream(s.get());
-      const auto &result = s->GetResult();
-      if (!result.text.empty()) {
-        fprintf(stdout, "%.3f -- %.3f: ", start_time, end_time);
-        fprintf(stdout, "%s\n", result.text.c_str());
-      }
-      vad->Pop();
-    }
+    DrainVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate);
   }
+  vad->Flush(vad_stream.get());
+  DrainVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate);
 
   const auto end = std::chrono::steady_clock::now();
 
@@ -251,7 +263,7 @@ for a list of pre-trained models to download.
     fprintf(stderr, "max active paths: %d\n", asr_config.max_active_paths);
   }
 
-  float duration = samples.size() / 16000.;
+  float duration = audio_duration;
   fprintf(stderr, "Elapsed seconds: %.3f s\n", elapsed_seconds);
   float rtf = elapsed_seconds / duration;
   fprintf(stderr, "Real time factor (RTF): %.3f / %.3f = %.3f\n",

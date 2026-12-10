@@ -167,7 +167,6 @@ as the device_name.
     std::cerr << "Failed to create VAD stream\n";
     return -1;
   }
-  const int32_t vad_sample_rate = vad.SampleRate();
   auto recognizer = CreateOfflineRecognizer();
 
   int32_t expected_sample_rate = 16000;
@@ -235,8 +234,8 @@ as the device_name.
         auto result = recognizer.GetResult(&stream);
         display.UpdateText(result.text);
         display.Display();
+        started_time = std::chrono::steady_clock::now();
       }
-      started_time = current_time;
     }
   }
 

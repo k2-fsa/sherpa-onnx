@@ -1417,10 +1417,11 @@ int32_t SherpaOnnxVoiceActivityDetectorSampleRate(
 }
 
 static const SherpaOnnxSpeechSegment *CopyVadSpeechSegment(
-    const sherpa_onnx::SpeechSegment &segment) {
+    const sherpa_onnx::SpeechSegment &segment, bool warn_if_empty) {
   if (segment.samples.empty()) {
-    SHERPA_ONNX_LOGE(
-        "Warning: accessing an empty VAD segment; returning NULL");
+    if (warn_if_empty) {
+      SHERPA_ONNX_LOGE("VAD segment queue is empty");
+    }
     return nullptr;
   }
 
@@ -1543,7 +1544,7 @@ const SherpaOnnxSpeechSegment *SherpaOnnxVoiceActivityDetectorFrontWithStream(
   }
   try {
     const auto &segment = p->impl->Front(stream->impl.get());
-    return CopyVadSpeechSegment(segment);
+    return CopyVadSpeechSegment(segment, true);
   } catch (const std::exception &e) {
     SHERPA_ONNX_LOGE("VAD FrontWithStream failed: %s", e.what());
     return nullptr;
@@ -1560,7 +1561,7 @@ SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(
   }
   try {
     const auto segment = p->impl->CurrentSpeechSegment(stream->impl.get());
-    return CopyVadSpeechSegment(segment);
+    return CopyVadSpeechSegment(segment, false);
   } catch (const std::exception &e) {
     SHERPA_ONNX_LOGE("VAD CurrentSegmentWithStream failed: %s", e.what());
     return nullptr;
@@ -1658,7 +1659,7 @@ const SherpaOnnxSpeechSegment *SherpaOnnxVoiceActivityDetectorFront(
   }
 
   const auto &segment = p->impl->Front();
-  return CopyVadSpeechSegment(segment);
+  return CopyVadSpeechSegment(segment, true);
 }
 
 void SherpaOnnxDestroySpeechSegment(const SherpaOnnxSpeechSegment *p) {

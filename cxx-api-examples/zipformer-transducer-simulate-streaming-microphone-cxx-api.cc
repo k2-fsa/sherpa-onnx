@@ -140,7 +140,6 @@ int32_t main() {
     std::cerr << "Failed to create VAD stream\n";
     return -1;
   }
-  const int32_t vad_sample_rate = vad.SampleRate();
   auto recognizer = CreateOfflineRecognizer();
 
   sherpa_onnx::Microphone mic;
@@ -220,8 +219,8 @@ int32_t main() {
         auto result = recognizer.GetResult(&stream);
         display.UpdateText(result.text);
         display.Display();
+        started_time = std::chrono::steady_clock::now();
       }
-      started_time = current_time;
     }
   }
 

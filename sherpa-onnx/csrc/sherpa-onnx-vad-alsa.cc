@@ -14,10 +14,32 @@
 
 #include "sherpa-onnx/csrc/alsa.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/voice-activity-detector.h"
 #include "sherpa-onnx/csrc/wave-writer.h"
 
 bool stop = false;
+static void SaveSegments(sherpa_onnx::VoiceActivityDetector *vad,
+                         const sherpa_onnx::OnlineStream *vad_stream,
+                         int32_t vad_sample_rate, int32_t *index) {
+  while (!vad->Empty(vad_stream)) {
+    const auto &segment = vad->Front(vad_stream);
+    float duration =
+        segment.samples.size() / static_cast<float>(vad_sample_rate);
+    fprintf(stderr, "Duration: %.3f seconds\n", duration);
+
+    std::ostringstream os;
+    os << "seg-" << *index << "-" << std::fixed << std::setprecision(3)
+       << duration << "s.wav";
+    ++*index;
+    sherpa_onnx::WriteWave(os.str(), vad_sample_rate, segment.samples.data(),
+                           segment.samples.size());
+    fprintf(stderr, "Saved to %s\n", os.str().c_str());
+    fprintf(stderr, "----------\n");
+    vad->Pop(vad_stream);
+  }
+}
+
 static void Handler(int32_t sig) {
   stop = true;
   fprintf(stderr, "\nCaught Ctrl + C. Exiting...\n");
@@ -89,44 +111,38 @@ as the device_name.
   }
 
   auto vad = std::make_unique<sherpa_onnx::VoiceActivityDetector>(config);
+  const int32_t vad_sample_rate = vad->SampleRate();
+  auto vad_stream = vad->CreateStream();
 
   fprintf(stderr, "Started. Please speak\n");
 
-  int32_t window_size = config.silero_vad.window_size;
+  // The stream accepts arbitrary chunk sizes and handles model windows.
+  float chunk_duration_seconds = 0.1f;
+  int32_t chunk_size = sample_rate * chunk_duration_seconds;
   bool printed = false;
 
   int32_t k = 0;
   while (!stop) {
-    const std::vector<float> &samples = alsa.Read(window_size);
+    const std::vector<float> &samples = alsa.Read(chunk_size);
 
-    vad->AcceptWaveform(samples.data(), samples.size());
+    vad_stream->AcceptWaveform(sample_rate, samples.data(), samples.size());
+    while (vad->IsReady(vad_stream.get())) {
+      vad->Process(vad_stream.get());
+    }
 
-    if (vad->IsSpeechDetected() && !printed) {
+    if (vad->IsSpeechDetected(vad_stream.get()) && !printed) {
       printed = true;
       fprintf(stderr, "\nDetected speech!\n");
     }
-    if (!vad->IsSpeechDetected()) {
+    if (!vad->IsSpeechDetected(vad_stream.get())) {
       printed = false;
     }
 
-    while (!vad->Empty()) {
-      const auto &segment = vad->Front();
-      float duration = segment.samples.size() / static_cast<float>(sample_rate);
-
-      fprintf(stderr, "Duration: %.3f seconds\n", duration);
-
-      std::ostringstream os;
-      os << "seg-" << k << "-" << std::fixed << std::setprecision(3) << duration
-         << "s.wav";
-      k += 1;
-      sherpa_onnx::WriteWave(os.str(), 16000, segment.samples.data(),
-                             segment.samples.size());
-      fprintf(stderr, "Saved to %s\n", os.str().c_str());
-      fprintf(stderr, "----------\n");
-
-      vad->Pop();
-    }
+    SaveSegments(vad.get(), vad_stream.get(), vad_sample_rate, &k);
   }
+
+  vad->Flush(vad_stream.get());
+  SaveSegments(vad.get(), vad_stream.get(), vad_sample_rate, &k);
 
   return 0;
 }
