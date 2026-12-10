@@ -1160,6 +1160,10 @@ void VoiceActivityDetector::Destroy(
   SherpaOnnxDestroyVoiceActivityDetector(p);
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 void VoiceActivityDetector::AcceptWaveform(const float *samples,
                                            int32_t n) const {
   SherpaOnnxVoiceActivityDetectorAcceptWaveform(p_, samples, n);
@@ -1206,6 +1210,9 @@ void VoiceActivityDetector::Reset() const {
 void VoiceActivityDetector::Flush() const {
   SherpaOnnxVoiceActivityDetectorFlush(p_);
 }
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 LinearResampler LinearResampler::Create(int32_t samp_rate_in_hz,
                                         int32_t samp_rate_out_hz,

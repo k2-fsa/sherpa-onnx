@@ -84,7 +84,9 @@ jobs:
           if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
             for source in cxx-api-examples/*simulate-streaming-alsa-cxx-api.cc; do
               g++ -std=c++17 -fsyntax-only "$source" \
-                -I . -I build/install/include -I build/_deps/kaldi_native_fbank-src
+                -I . -I build/install/include \
+                -I build/_deps/kaldi_native_fbank-src \
+                -I build/_deps/eigen-src
             done
           fi
           rm -rf build/vad-microphone-include

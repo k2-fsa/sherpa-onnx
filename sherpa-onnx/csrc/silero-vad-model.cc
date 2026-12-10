@@ -197,8 +197,7 @@ class SileroVadModel::Impl {
     Ort::AllocatorWithDefaultOptions allocator;
     SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(sample_rate_, "sample_rate", 16000);
     if (sample_rate_ <= 0) {
-      SHERPA_ONNX_LOGE("Invalid VAD model sample rate: %d",
-                       static_cast<int32_t>(sample_rate_));
+      SHERPA_ONNX_LOGE("Invalid VAD model sample rate: %d", sample_rate_);
       SHERPA_ONNX_EXIT(-1);
     }
 
@@ -464,7 +463,7 @@ class SileroVadModel::Impl {
   std::vector<std::string> output_names_;
   std::vector<const char *> output_names_ptr_;
 
-  int64_t sample_rate_;
+  int32_t sample_rate_;
   int32_t min_silence_samples_;
   int32_t min_speech_samples_;
 

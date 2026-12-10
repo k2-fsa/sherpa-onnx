@@ -1719,7 +1719,6 @@ struct VadModelConfig {
    * @deprecated The loaded VAD model determines its sample rate from metadata;
    * this field is retained for source compatibility and ignored.
    */
-  [[deprecated("VAD sample rate is read from model metadata")]]
   int32_t sample_rate = 16000;
   /** Number of inference threads. */
   int32_t num_threads = 1;
