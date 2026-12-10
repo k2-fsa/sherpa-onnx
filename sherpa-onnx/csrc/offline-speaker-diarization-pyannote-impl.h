@@ -105,22 +105,32 @@ class OfflineSpeakerDiarizationPyannoteImpl
       const float *audio, int32_t n,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const override {
-    OfflineStream stream(SpeakerDiarizationTag{SampleRate()});
-    if (n > 0) {
-      stream.AcceptWaveform(SampleRate(), audio, n);
-    }
-    return Process(&stream, std::move(callback), callback_arg);
+    OfflineStream defaults(SpeakerDiarizationTag{SampleRate()});
+    return ProcessImpl(audio, n, GetOptions(defaults), std::move(callback),
+                       callback_arg);
   }
 
   OfflineSpeakerDiarizationResult Process(
       const OfflineStream *stream,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const override {
-    Options opts = GetOptions(*stream);
     std::vector<float> samples = stream->GetFrames();
-    const float *audio = samples.data();
-    int32_t n = static_cast<int32_t>(samples.size());
+    return ProcessImpl(samples.data(), static_cast<int32_t>(samples.size()),
+                       GetOptions(*stream), std::move(callback), callback_arg);
+  }
 
+ private:
+  struct Options {
+    float min_active_ratio = 0;
+    float min_duration_on = 0;
+    float min_duration_off = 0;
+    int32_t window_shift = 0;
+  };
+
+  OfflineSpeakerDiarizationResult ProcessImpl(
+      const float *audio, int32_t n, const Options &opts,
+      OfflineSpeakerDiarizationProgressCallback callback,
+      void *callback_arg) const {
     Timer total_timer(config_.segmentation.debug);
     Timer segmentation_timer(config_.segmentation.debug);
     std::vector<Matrix2D> segmentations =
@@ -258,14 +268,6 @@ class OfflineSpeakerDiarizationPyannoteImpl
 
     return result;
   }
-
- private:
-  struct Options {
-    float min_active_ratio = 0;
-    float min_duration_on = 0;
-    float min_duration_off = 0;
-    int32_t window_shift = 0;
-  };
 
   // The checks are written so that NaN, which fails every comparison, is
   // rejected too
