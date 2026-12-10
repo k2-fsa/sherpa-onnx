@@ -621,7 +621,8 @@ CreateOfflineRecognizerWrapper(const Napi::CallbackInfo &info) {
 
   if (!recognizer) {
     Napi::TypeError::New(
-        env, ConfigErrorMessage(info[0], "Failed to create offline recognizer."))
+        env,
+        ConfigErrorMessage(info[0], "Failed to create offline recognizer."))
         .ThrowAsJavaScriptException();
 
     return {};
@@ -688,7 +689,8 @@ Napi::Value CreateOfflineRecognizerAsyncWrapper(
 
   Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
 
-  auto *worker = new CreateRecognizerAsyncWorker(env, cfg, deferred, error_message);
+  auto *worker =
+      new CreateRecognizerAsyncWorker(env, cfg, deferred, error_message);
   worker->Queue();
 
   return deferred.Promise();
