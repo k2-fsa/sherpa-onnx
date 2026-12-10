@@ -1260,6 +1260,13 @@ bool QwenAsrTokenizer::IsSpecialToken(const std::string &token) const {
   return HasPipeSpecialDelimiters(token) || special_token_set_.count(token) > 0;
 }
 
+bool QwenAsrTokenizer::ContainsSpecialToken(const std::string &text) const {
+  return std::any_of(special_tokens_.begin(), special_tokens_.end(),
+                     [&text](const auto &token) {
+                       return text.find(token.first) != std::string::npos;
+                     });
+}
+
 int64_t QwenAsrTokenizer::GetTokenId(const std::string &token) const {
   auto it = token2id_.find(token);
   if (it == token2id_.end()) {
