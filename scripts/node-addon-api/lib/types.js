@@ -337,6 +337,8 @@
  * @property {number} [numThreads]
  * @property {boolean|number} [debug]
  * @property {string} [provider]
+ * @property {string} [litertDispatchDir] - Where LiteRT finds its
+ *   accelerator library, used with a .tflite model and provider 'npu'.
  */
 
 /**

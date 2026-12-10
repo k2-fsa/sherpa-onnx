@@ -216,6 +216,8 @@ export class OfflineModelConfig {
   public fireRedAsrCtc: OfflineFireRedAsrCtcModelConfig = new OfflineFireRedAsrCtcModelConfig();
   public w2vBertCtc: OfflineW2vBertCtcModelConfig = new OfflineW2vBertCtcModelConfig();
   public kaldi: KaldiModelConfig = new KaldiModelConfig();
+  // Where LiteRT finds its accelerator library (.tflite model, provider 'npu')
+  public litertDispatchDir: string = '';
 }
 
 export class OfflineLMConfig {

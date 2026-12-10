@@ -1160,6 +1160,12 @@ typedef struct SherpaOnnxOfflineModelConfig {
   SherpaOnnxOfflineW2vBertCtcModelConfig w2v_bert_ctc;
   /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
   SherpaOnnxKaldiModelConfig kaldi;
+  /**
+   * Where LiteRT finds its accelerator library, used with a .tflite model
+   * and provider "npu"; for a Pixel, the directory holding
+   * libLiteRtDispatch_GoogleTensor.so.
+   */
+  const char *litert_dispatch_dir;
 } SherpaOnnxOfflineModelConfig;
 
 /**
