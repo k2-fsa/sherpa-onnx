@@ -526,6 +526,14 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
   SHERPA_ONNX_JNI_READ_STRING(ans.model_config.w2v_bert_ctc.model, model,
                               w2v_bert_ctc_config_cls, w2v_bert_ctc_config);
 
+  fid = env->GetFieldID(model_config_cls, "kaldi",
+                        "Lcom/k2fsa/sherpa/onnx/KaldiModelConfig;");
+  jobject kaldi_config = env->GetObjectField(model_config, fid);
+  jclass kaldi_config_cls = env->GetObjectClass(kaldi_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.kaldi.model_dir, modelDir,
+                              kaldi_config_cls, kaldi_config);
+
   fid = env->GetFieldID(model_config_cls, "dolphin",
                         "Lcom/k2fsa/sherpa/onnx/OfflineDolphinModelConfig;");
   jobject dolphin_config = env->GetObjectField(model_config, fid);

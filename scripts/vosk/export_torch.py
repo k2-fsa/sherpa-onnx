@@ -130,7 +130,7 @@ def main():
 
     conf = read_model_conf(in_dir / "conf" / "model.conf")
     factor = int(conf["frame-subsampling-factor"])  # required, never assumed
-    acoustic_scale = float(conf.get("acoustic-scale", "1.0"))
+    acoustic_scale = float(conf.get("acoustic-scale", "0.1"))
     print(
         f"model.conf: frame_subsampling_factor={factor} "
         f"acoustic_scale={acoustic_scale}"

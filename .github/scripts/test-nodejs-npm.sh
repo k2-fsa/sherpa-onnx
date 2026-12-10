@@ -13,6 +13,12 @@ ls -lh node_modules
 echo "---test version---"
 node ./test-version.js
 
+echo "---test Vosk ONNX ASR (offline and streaming)---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test-offline-vosk.js
+node ./test-online-vosk.js
+rm -rf vosk-model-small-en-us-0.15-onnx-int8
+
 echo "---test forced alignment (english-mfa-v3.1.0)---"
 
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
@@ -149,6 +155,15 @@ download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts
 node ./test-offline-tts-vits-en-lexicon.js
 node ./test-offline-tts-vits-en-phonemize.js
 rm -rf vits-piper-en_US-amy-low*
+
+echo "---"
+
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+download https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+node ./test-offline-tts-vits-vi-lexicon.js
+rm -rf vits-piper-vi_VN-vais1000-medium* vietnamese-tn*
+rm -f lexicon-vi.txt
 
 echo "---"
 

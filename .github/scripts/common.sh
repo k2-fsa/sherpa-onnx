@@ -52,6 +52,22 @@ _sherpa_register_cleanup() {
   fi
 }
 
+# Remove downloaded model artifacts from the current example directory.
+# This is useful in CI scripts that run multiple examples in one job and do
+# not need to keep each model on disk after its test has completed.
+cleanup_model_files() {
+  find . -maxdepth 1 -type f \
+    \( -name '*.onnx' -o -name '*.onnx_data' -o -name '*.tar.bz2' -o -name '*.zip' \) \
+    -delete
+  for model_dir in */; do
+    [[ -d "$model_dir" ]] || continue
+    if find "$model_dir" -type f \
+      \( -name '*.onnx' -o -name '*.onnx_data' \) -print -quit | grep -q .; then
+      rm -rf "$model_dir"
+    fi
+  done
+}
+
 # Download a file with retry logic and validation
 # Validates that downloaded files are not empty and not HTML error pages
 # Retries with random sleep (1-10 seconds) between attempts

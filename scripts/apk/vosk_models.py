@@ -1,0 +1,32 @@
+# Published Vosk ONNX ZIP assets smaller than 100 MB (decimal).
+# Sizes checked against the asr-models GitHub release on 2026-12-08.
+# Keep each variant separate so its APK name identifies the exact model.
+VOSK_MODELS = [
+    ("vosk-model-en-us-0.22-lgraph-onnx-int8", "en", "English", 77652163),
+    ("vosk-model-en-us-daanzu-20200905-lgraph-onnx-int8", "en", "English", 82433375),
+    ("vosk-model-small-cn-0.22-onnx", "zh", "Chinese", 41587464),
+    ("vosk-model-small-cn-0.22-onnx-int8", "zh", "Chinese", 32714526),
+    ("vosk-model-small-de-0.15-onnx", "de", "German", 44144363),
+    ("vosk-model-small-de-0.15-onnx-int8", "de", "German", 35618302),
+    ("vosk-model-small-de-zamia-0.3-onnx", "de", "German", 47884816),
+    ("vosk-model-small-de-zamia-0.3-onnx-int8", "de", "German", 42094008),
+    ("vosk-model-small-en-in-0.4-onnx", "en", "English", 36647836),
+    ("vosk-model-small-en-in-0.4-onnx-int8", "en", "English", 28356790),
+    ("vosk-model-small-en-us-0.15-onnx", "en", "English", 38800789),
+    ("vosk-model-small-en-us-0.15-onnx-int8", "en", "English", 30201682),
+    ("vosk-model-small-en-us-zamia-0.5-onnx", "en", "English", 46999868),
+    ("vosk-model-small-en-us-zamia-0.5-onnx-int8", "en", "English", 41221520),
+    ("vosk-model-small-fr-0.22-onnx", "fr", "French", 39818320),
+    ("vosk-model-small-fr-0.22-onnx-int8", "fr", "French", 31227798),
+    ("vosk-model-small-fr-pguyot-0.3-onnx", "fr", "French", 42650774),
+    ("vosk-model-small-fr-pguyot-0.3-onnx-int8", "fr", "French", 36800463),
+    ("vosk-model-small-ja-0.22-onnx", "ja", "Japanese", 47666133),
+    ("vosk-model-small-ja-0.22-onnx-int8", "ja", "Japanese", 39045531),
+    ("vosk-model-small-ko-0.22-onnx", "ko", "Korean", 86071792),
+    ("vosk-model-small-uk-v3-nano-onnx", "uk", "Ukrainian", 74622006),
+    ("vosk-model-small-uk-v3-nano-onnx-int8", "uk", "Ukrainian", 61969147),
+    ("vosk-model-small-vn-0.4-onnx", "vi", "Vietnamese", 33045770),
+    ("vosk-model-small-vn-0.4-onnx-int8", "vi", "Vietnamese", 27526852),
+    ("vosk-model-vn-0.4-onnx", "vi", "Vietnamese", 73812887),
+    ("vosk-model-vn-0.4-onnx-int8", "vi", "Vietnamese", 68293958),
+]

@@ -92,14 +92,12 @@ def main():
 
     config = sherpa_onnx.VadModelConfig()
     config.silero_vad.model = args.silero_vad_model
-    config.sample_rate = sample_rate
 
-    window_size = config.silero_vad.window_size
-
-    buffer = []
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=30)
+    vad_stream = vad.create_stream()
 
     all_samples = []
+    speech_samples = []
 
     print("Started! Please speak. Press Ctrl C to exit")
 
@@ -108,20 +106,22 @@ def main():
             samples = alsa.read(samples_per_read)  # a blocking read
             samples = np.array(samples)
 
-            buffer = np.concatenate([buffer, samples])
-
-            all_samples = np.concatenate([all_samples, samples])
-
-            while len(buffer) > window_size:
-                vad.accept_waveform(buffer[:window_size])
-                buffer = buffer[window_size:]
+            all_samples.extend(samples)
+            vad_stream.accept_waveform(sample_rate, samples)
+            while vad.is_ready(vad_stream):
+                vad.process(vad_stream)
+                while not vad.empty(vad_stream):
+                    segment = vad.front_of(vad_stream)
+                    vad.pop(vad_stream)
+                    speech_samples.extend(segment.samples)
     except KeyboardInterrupt:
         print("\nCaught Ctrl + C. Saving & Exiting")
 
-        speech_samples = []
-        while not vad.empty():
-            speech_samples.extend(vad.front.samples)
-            vad.pop()
+        vad.flush(vad_stream)
+        while not vad.empty(vad_stream):
+            segment = vad.front_of(vad_stream)
+            vad.pop(vad_stream)
+            speech_samples.extend(segment.samples)
 
         speech_samples = np.array(speech_samples, dtype=np.float32)
 

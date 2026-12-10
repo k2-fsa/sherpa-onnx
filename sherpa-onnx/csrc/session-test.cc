@@ -275,6 +275,156 @@ TEST(Provider, CudaConfigFileDoesNotThrowWithoutCudaEp) {
   });
 }
 
+TEST(CoreMLProviderOptions, EmptyWhenConfigIsEmpty) {
+  EXPECT_TRUE(BuildCoreMLProviderOptions({}).empty());
+  EXPECT_TRUE(BuildCoreMLProviderOptions({{"DEBUG", "1"}}).empty());
+}
+
+TEST(CoreMLProviderOptions, DropsDebugAndPassesKeys) {
+  std::unordered_map<std::string, std::string> config = {
+      {"ModelFormat", "MLProgram"},
+      {"MLComputeUnits", "ALL"},
+      {"ModelCacheDirectory", "/tmp/coreml-cache"},
+      {"DEBUG", "1"},
+  };
+  auto opts = BuildCoreMLProviderOptions(config);
+  EXPECT_EQ(opts.at("ModelFormat"), "MLProgram");
+  EXPECT_EQ(opts.at("MLComputeUnits"), "ALL");
+  EXPECT_EQ(opts.at("ModelCacheDirectory"), "/tmp/coreml-cache");
+  EXPECT_EQ(opts.count("DEBUG"), 0);
+  EXPECT_EQ(opts.size(), 3);
+}
+
+#if defined(__APPLE__)
+TEST(Provider, CoreMLConfigFileDoesNotThrow) {
+  TempConfigFile config(
+      "ModelFormat=MLProgram\n"
+      "MLComputeUnits=ALL\n"
+      "LogSeverityLevel=2\n");
+  ASSERT_TRUE(config.Ok());
+  EXPECT_NO_THROW({
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+    auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+    (void)sess_opts;
+  });
+}
+
+TEST(Provider, CoreMLBadOptionFallsBackToCpu) {
+  // onnxruntime rejects the unknown key; the session options stay usable and
+  // run on cpu.
+  TempConfigFile config("NoSuchCoreMLOption=1\n");
+  ASSERT_TRUE(config.Ok());
+  EXPECT_NO_THROW({
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "coreml-session-test");
+    auto sess_opts = GetSessionOptionsImpl(1, "coreml:" + config.Path());
+    (void)sess_opts;
+  });
+}
+#endif
+
+TEST(NnapiFlags, NoKeysMeansNoFlags) {
+  uint32_t flags = 123;
+  EXPECT_TRUE(BuildNnapiFlags({}, &flags));
+  EXPECT_EQ(flags, 0u);
+  EXPECT_TRUE(BuildNnapiFlags({{"DEBUG", "1"}}, &flags));
+  EXPECT_EQ(flags, 0u);
+}
+
+TEST(NnapiFlags, SetsFlagsForOneAndTrue) {
+  uint32_t flags = 0;
+  EXPECT_TRUE(BuildNnapiFlags({{"NNAPI_FLAG_USE_FP16", "1"},
+                               {"NNAPI_FLAG_USE_NCHW", "true"},
+                               {"NNAPI_FLAG_CPU_DISABLED", "0"},
+                               {"NNAPI_FLAG_CPU_ONLY", "false"}},
+                              &flags));
+  EXPECT_EQ(flags, 0x001u | 0x002u);
+
+  EXPECT_TRUE(BuildNnapiFlags({{"NNAPI_FLAG_CPU_DISABLED", "1"}}, &flags));
+  EXPECT_EQ(flags, 0x004u);
+
+  EXPECT_TRUE(BuildNnapiFlags({{"NNAPI_FLAG_CPU_ONLY", "1"}}, &flags));
+  EXPECT_EQ(flags, 0x008u);
+}
+
+TEST(NnapiFlags, RejectsCpuDisabledWithCpuOnly) {
+  uint32_t flags = 77;
+  EXPECT_FALSE(BuildNnapiFlags({{"NNAPI_FLAG_CPU_DISABLED", "1"},
+                                {"NNAPI_FLAG_CPU_ONLY", "1"}},
+                               &flags));
+  EXPECT_EQ(flags, 77u);
+}
+
+TEST(NnapiFlags, RejectsInvalidValue) {
+  uint32_t flags = 77;
+  for (const char *value : {"TRUE", "yes", "2", ""}) {
+    EXPECT_FALSE(BuildNnapiFlags({{"NNAPI_FLAG_USE_FP16", value}}, &flags))
+        << value;
+  }
+  EXPECT_EQ(flags, 77u);
+}
+
+TEST(NnapiFlags, RejectsUnknownKey) {
+  uint32_t flags = 77;
+  EXPECT_FALSE(BuildNnapiFlags({{"NNAPI_FLAG_USE_FP16", "1"},
+                                {"NNAPI_FLAG_NO_SUCH_FLAG", "1"}},
+                               &flags));
+  EXPECT_EQ(flags, 77u);
+}
+
+TEST(XnnpackProviderOptions, NoKeysMeansNoOptions) {
+  std::unordered_map<std::string, std::string> options = {{"x", "y"}};
+  EXPECT_TRUE(BuildXnnpackProviderOptions({}, &options));
+  EXPECT_TRUE(options.empty());
+
+  options = {{"x", "y"}};
+  EXPECT_TRUE(BuildXnnpackProviderOptions({{"DEBUG", "1"}}, &options));
+  EXPECT_TRUE(options.empty());
+}
+
+TEST(XnnpackProviderOptions, PassesNumThreads) {
+  std::unordered_map<std::string, std::string> options;
+  EXPECT_TRUE(BuildXnnpackProviderOptions(
+      {{"intra_op_num_threads", "2"}, {"DEBUG", "1"}}, &options));
+  EXPECT_EQ(options.size(), 1u);
+  EXPECT_EQ(options.at("intra_op_num_threads"), "2");
+
+  EXPECT_TRUE(
+      BuildXnnpackProviderOptions({{"intra_op_num_threads", "0"}}, &options));
+  EXPECT_EQ(options.at("intra_op_num_threads"), "0");
+}
+
+TEST(XnnpackProviderOptions, RejectsInvalidValue) {
+  for (const char *value :
+       {"", "-1", "2abc", "two", "1.5", " 2", "1234567890"}) {
+    std::unordered_map<std::string, std::string> options = {{"x", "y"}};
+    EXPECT_FALSE(BuildXnnpackProviderOptions({{"intra_op_num_threads", value}},
+                                             &options))
+        << value;
+    EXPECT_EQ(options.size(), 1u);
+    EXPECT_EQ(options.count("x"), 1u);
+  }
+}
+
+TEST(XnnpackProviderOptions, RejectsUnknownKey) {
+  std::unordered_map<std::string, std::string> options = {{"x", "y"}};
+  EXPECT_FALSE(BuildXnnpackProviderOptions(
+      {{"intra_op_num_threads", "2"}, {"intra_op_threads", "2"}}, &options));
+  EXPECT_EQ(options.size(), 1u);
+  EXPECT_EQ(options.count("x"), 1u);
+}
+
+TEST(Provider, XnnpackConfigFileDoesNotThrow) {
+  // With an onnxruntime that has no XNNPACK the options are not used and the
+  // session options stay usable on cpu.
+  TempConfigFile config("intra_op_num_threads=2\n");
+  ASSERT_TRUE(config.Ok());
+  EXPECT_NO_THROW({
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "xnnpack-session-test");
+    auto sess_opts = GetSessionOptionsImpl(1, "xnnpack:" + config.Path());
+    (void)sess_opts;
+  });
+}
+
 TEST(Provider, ConvertsOpenVINOCaseInsensitively) {
   EXPECT_EQ(StringToProvider("openvino"), Provider::kOpenVINO);
   EXPECT_EQ(StringToProvider("OpenVINO"), Provider::kOpenVINO);

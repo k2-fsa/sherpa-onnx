@@ -151,10 +151,30 @@ use `enableExternalBuffer: false` when processing audio.
 |[./test_keyword_spotter_transducer.js](./test_keyword_spotter_transducer.js)| Keyword spotting from a file using a Zipformer model|
 |[./test_keyword_spotter_transducer_microphone.js](./test_keyword_spotter_transducer_microphone.js)| Keyword spotting from a microphone using a Zipformer model|
 
+## Vosk ONNX models
+
+The native addon supports exported Vosk ONNX models through
+`modelConfig.kaldi.modelDir`. Feature settings, decoder options, and vocabulary
+come from the model directory; no tokens file or feature dimensions are needed.
+
+```bash
+curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+unzip vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test_asr_non_streaming_vosk.js
+node ./test_asr_non_streaming_vosk_async.js
+node ./test_asr_streaming_vosk.js
+```
+
+These examples use fixed paths to the model and its bundled WAV. The async
+example uses `OfflineRecognizer.createAsync()` and `decodeAsync()`. The streaming
+example feeds 0.2-second chunks, prints partial results, and calls
+`inputFinished()` without adding silence padding.
+
 ## Streaming speech-to-text from files
 
 |File| Description|
 |---|---|
+|[./test_asr_streaming_vosk.js](./test_asr_streaming_vosk.js)| Streaming recognition using an exported Vosk ONNX model|
 |[./test_asr_streaming_t_one_ctc.js](./test_asr_streaming_t_one_ctc.js)| Streaming speech recognition from a file using a T-one CTC model|
 |[./test_asr_streaming_transducer.js](./test_asr_streaming_transducer.js)| Streaming speech recognition from a file using a Zipformer transducer model|
 |[./test_asr_streaming_transducer_itn.js](./test_asr_streaming_transducer_itn.js)| Streaming speech recognition from a file using a Zipformer transducer model with ITN|
@@ -178,6 +198,8 @@ use `enableExternalBuffer: false` when processing audio.
 
 |File| Description|
 |---|---|
+|[./test_asr_non_streaming_vosk.js](./test_asr_non_streaming_vosk.js)| Non-streaming recognition using an exported Vosk ONNX model|
+|[./test_asr_non_streaming_vosk_async.js](./test_asr_non_streaming_vosk_async.js)| Async creation and decoding using an exported Vosk ONNX model|
 |[./test_asr_non_streaming_transducer.js](./test_asr_non_streaming_transducer.js)|Non-streaming speech recognition from a file with a Zipformer transducer model|
 |[./test_asr_non_streaming_fire_red_asr.js](./test_asr_non_streaming_fire_red_asr.js)| Non-streaming speech recognition from a file using [FireRedAsr](https://github.com/FireRedTeam/FireRedASR)|
 |[./test_asr_non_streaming_fire_red_asr_ctc.js](./test_asr_non_streaming_fire_red_asr_ctc.js)| Non-streaming speech recognition from a file using [FireRedAsr](https://github.com/FireRedTeam/FireRedASR) CTC model|
@@ -244,6 +266,8 @@ use `enableExternalBuffer: false` when processing audio.
 |[./test_tts_non_streaming_supertonic_en_play_async.js](./test_tts_non_streaming_supertonic_en_play_async.js)| Text-to-speech with a Supertonic English Model (async API + live playback)|
 |[./test_tts_non_streaming_vits_piper_en_lexicon.js](./test_tts_non_streaming_vits_piper_en_lexicon.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) English model (sync API)|
 |[./test_tts_non_streaming_vits_piper_en_lexicon_async.js](./test_tts_non_streaming_vits_piper_en_lexicon_async.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) English model (async API)|
+|[./test_tts_non_streaming_vits_piper_vi_lexicon.js](./test_tts_non_streaming_vits_piper_vi_lexicon.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) Vietnamese model using lexicon + TN FST (sync API)|
+|[./test_tts_non_streaming_vits_piper_vi_lexicon_async.js](./test_tts_non_streaming_vits_piper_vi_lexicon_async.js)| Text-to-speech with a [piper](https://github.com/rhasspy/piper) Vietnamese model using lexicon + TN FST (async API)|
 |[./test_tts_non_streaming_vits_coqui_de.js](./test_tts_non_streaming_vits_coqui_de.js)| Text-to-speech with a [coqui](https://github.com/coqui-ai/TTS) German model (sync API)|
 |[./test_tts_non_streaming_vits_coqui_de_async.js](./test_tts_non_streaming_vits_coqui_de_async.js)| Text-to-speech with a [coqui](https://github.com/coqui-ai/TTS) German model (async API)|
 |[./test_tts_non_streaming_vits_zh_ll_lexicon.js](./test_tts_non_streaming_vits_zh_ll_lexicon.js)| Text-to-speech with a Chinese model using [cppjieba](https://github.com/yanyiwu/cppjieba) (sync API)|
@@ -926,6 +950,38 @@ tar xvf vits-piper-en_GB-cori-medium.tar.bz2
 rm vits-piper-en_GB-cori-medium.tar.bz2
 
 node ./test_tts_non_streaming_vits_piper_en_lexicon_async.js
+```
+
+### Text-to-speech with piper VITS models (Vietnamese lexicon + TN, sync API)
+
+```bash
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+tar xvf vits-piper-vi_VN-vais1000-medium.tar.bz2
+rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+tar xvf vietnamese-tn.tar.bz2
+rm vietnamese-tn.tar.bz2
+
+node ./test_tts_non_streaming_vits_piper_vi_lexicon.js
+```
+
+### Text-to-speech with piper VITS models (Vietnamese lexicon + TN, async API)
+
+```bash
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+tar xvf vits-piper-vi_VN-vais1000-medium.tar.bz2
+rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+tar xvf vietnamese-tn.tar.bz2
+rm vietnamese-tn.tar.bz2
+
+node ./test_tts_non_streaming_vits_piper_vi_lexicon_async.js
 ```
 
 ### Text-to-speech with Coqui-ai/TTS VITS models (German, sync API)

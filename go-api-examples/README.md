@@ -15,6 +15,9 @@ for details.
 - [./non-streaming-decode-files](./non-streaming-decode-files) It shows how to use
   a non-streaming ASR model to decode files
 
+- [./non-streaming-vosk-decode-files](./non-streaming-vosk-decode-files) It shows how to use
+  an exported Vosk ONNX model for non-streaming ASR
+
 - [./non-streaming-speaker-diarization](./non-streaming-speaker-diarization) It shows how to use
   a speaker segmentation model and a speaker embedding model for speaker diarization.
 
@@ -73,6 +76,9 @@ for details.
 
 - [./streaming-decode-files](./streaming-decode-files) It shows how to use a streaming
   model for streaming speech recognition
+
+- [./streaming-vosk-decode-files](./streaming-vosk-decode-files) It shows how to use
+  an exported Vosk ONNX model for streaming ASR
 
 - [./streaming-hlg-decoding](./streaming-hlg-decoding) It shows how to use a streaming
   model for streaming speech recognition with HLG decoding

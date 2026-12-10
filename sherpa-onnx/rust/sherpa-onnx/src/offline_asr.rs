@@ -11,6 +11,7 @@
 //! - `rust-api-examples/examples/moonshine_v2.rs`
 //! - `rust-api-examples/examples/fire_red_asr_ctc.rs`
 //! - `rust-api-examples/examples/w2v_bert_ctc.rs`
+//! - `rust-api-examples/examples/offline_vosk.rs`
 //!
 //! ```no_run
 //! use sherpa_onnx::{
@@ -37,6 +38,7 @@
 //! println!("{}", stream.get_result().expect("result").text);
 //! ```
 
+use crate::kaldi::KaldiModelConfig;
 use crate::utils::to_c_ptr;
 use serde::{Deserialize, Serialize};
 use sherpa_onnx_sys as sys;
@@ -393,7 +395,8 @@ impl OfflineCohereTranscribeModelConfig {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Offline w2v-BERT 2.0 CTC model configuration.
 pub struct OfflineW2vBertCtcModelConfig {
     pub model: Option<String>,
@@ -506,6 +509,7 @@ pub struct OfflineModelConfig {
     pub qwen3_asr: OfflineQwen3ASRModelConfig,
     pub cohere_transcribe: OfflineCohereTranscribeModelConfig,
     pub w2v_bert_ctc: OfflineW2vBertCtcModelConfig,
+    pub kaldi: KaldiModelConfig,
 
     pub tokens: Option<String>,
     pub num_threads: i32,
@@ -535,11 +539,19 @@ impl OfflineModelConfig {
             tdnn: self
                 .tdnn
                 .to_sys(cstrings),
+            tokens: to_c_ptr(&self.tokens, cstrings),
+            num_threads: self.num_threads,
+            debug: self.debug as i32,
+            provider: to_c_ptr(&self.provider, cstrings),
+            model_type: to_c_ptr(&self.model_type, cstrings),
+            modeling_unit: to_c_ptr(&self.modeling_unit, cstrings),
+            bpe_vocab: to_c_ptr(&self.bpe_vocab, cstrings),
+            telespeech_ctc: to_c_ptr(&self.telespeech_ctc, cstrings),
             sense_voice: self
                 .sense_voice
                 .to_sys(cstrings),
-            canary: self
-                .canary
+            moonshine: self
+                .moonshine
                 .to_sys(cstrings),
             fire_red_asr: self
                 .fire_red_asr
@@ -547,11 +559,11 @@ impl OfflineModelConfig {
             dolphin: self
                 .dolphin
                 .to_sys(cstrings),
-            moonshine: self
-                .moonshine
-                .to_sys(cstrings),
             zipformer_ctc: self
                 .zipformer_ctc
+                .to_sys(cstrings),
+            canary: self
+                .canary
                 .to_sys(cstrings),
             wenet_ctc: self
                 .wenet_ctc
@@ -578,14 +590,9 @@ impl OfflineModelConfig {
                 .w2v_bert_ctc
                 .to_sys(cstrings),
 
-            tokens: to_c_ptr(&self.tokens, cstrings),
-            num_threads: self.num_threads,
-            debug: self.debug as i32,
-            provider: to_c_ptr(&self.provider, cstrings),
-            model_type: to_c_ptr(&self.model_type, cstrings),
-            modeling_unit: to_c_ptr(&self.modeling_unit, cstrings),
-            bpe_vocab: to_c_ptr(&self.bpe_vocab, cstrings),
-            telespeech_ctc: to_c_ptr(&self.telespeech_ctc, cstrings),
+            kaldi: self
+                .kaldi
+                .to_sys(cstrings),
         }
     }
 }
@@ -704,6 +711,10 @@ pub struct OfflineRecognizerResult {
     pub lang: String,
     /// Empty unless the stream option top_k_langs is set.
     pub lang_probs: Vec<LangProb>,
+    /// Log-probability of each token in `tokens`, for the decoders that compute it (for example
+    /// the transducer greedy search); empty otherwise. `exp(mean)` gives a confidence score.
+    #[serde(default)]
+    pub ys_log_probs: Vec<f32>,
 }
 
 /// Offline speech recognizer.
@@ -924,6 +935,20 @@ mod tests {
         );
         let restored: OfflineRecognizerConfig = from_value(value.clone()).unwrap();
         assert_eq!(to_value(restored).unwrap(), value);
+    }
+
+    #[test]
+    fn offline_result_keeps_token_log_probs() {
+        // The shape OfflineRecognitionResult::AsJsonString() writes.
+        let json = r#"{"lang": "", "lang_probs": [], "emotion": "", "event": "", "text": " Hello", "timestamps": [0.24, 0.40], "durations": [0.08, 0.16], "tokens":[" Hel", "lo"], "ys_log_probs": [-0.010050, -0.693147], "words": []}"#;
+        let result: OfflineRecognizerResult = serde_json::from_str(json).unwrap();
+        assert_eq!(result.tokens.len(), result.ys_log_probs.len());
+        assert_eq!(result.ys_log_probs, vec![-0.010050, -0.693147]);
+
+        // Older JSON without the field still parses.
+        let json = r#"{"lang": "", "lang_probs": [], "text": "", "tokens": []}"#;
+        let result: OfflineRecognizerResult = serde_json::from_str(json).unwrap();
+        assert!(result.ys_log_probs.is_empty());
     }
 
     #[test]

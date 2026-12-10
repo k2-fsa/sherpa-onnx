@@ -5,6 +5,10 @@ on:
     branches:
       - master
       - rust-ios
+    paths:
+      - '.github/workflows/test-tauri-hello-world.yaml'
+      - 'tauri-examples/hello_world/**'
+      - 'rust-api/**'
 
   workflow_dispatch:
 
@@ -108,7 +112,7 @@ jobs:
         shell: bash
         run: |
           cd tauri-examples/hello_world/src-tauri
-          sed -i.bak 's/sherpa-onnx = "2.0.3"/sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }/' Cargo.toml
+          sed -i.bak 's/sherpa-onnx = "2.0.4"/sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }/' Cargo.toml
           rm -f Cargo.toml.bak
           cat Cargo.toml
 
@@ -435,7 +439,7 @@ jobs:
         shell: bash
         run: |
           cd tauri-examples/hello_world/src-tauri
-          sed -i.bak 's/sherpa-onnx = "2.0.3"/sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }/' Cargo.toml
+          sed -i.bak 's/sherpa-onnx = "2.0.4"/sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }/' Cargo.toml
           rm -f Cargo.toml.bak
           cat Cargo.toml
 
@@ -616,7 +620,7 @@ jobs:
         shell: bash
         run: |
           cd tauri-examples/hello_world/src-tauri
-          sed -i.bak 's/sherpa-onnx = "2.0.3"/sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }/' Cargo.toml
+          sed -i.bak 's/sherpa-onnx = "2.0.4"/sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }/' Cargo.toml
           rm -f Cargo.toml.bak
           cat Cargo.toml
 

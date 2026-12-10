@@ -58,4 +58,25 @@ const SherpaOnnxVoiceActivityDetector *vad =
 Model file: `ten-vad.onnx`
 
 Example source: [vad-whisper-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c)
+@section vad_cpp_streams C++ and Python VAD streams
+
+An empty segment queue is a normal state. C++ `Front()` and Python `front` /
+`front_of(stream)` return a segment with `start == -1` and empty samples when
+no segment is queued. `Pop()` / `pop()` do nothing on an empty queue. Python
+segment accessors return owned copies that survive queue changes.
+
+For the C++ stream API, `VoiceActivityDetector::Flush(stream)` marks input
+finished, releases the resampler tail, processes ready windows, and finalizes
+ongoing speech. Drain the queued segments after flushing. A separate
+`stream->InputFinished()` call is not required. Further audio is ignored with a
+warning until `Reset(stream)` is called. Python uses the equivalent
+`vad.flush(stream)` and `vad.reset(stream)` methods.
+
+See the Python
+[file example](https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/vad-remove-non-speech-segments-from-file.py)
+and
+[microphone example](https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/vad-remove-non-speech-segments.py).
+This end-of-input behavior applies to the stream overload; the legacy C API
+flush operation can still be used during an ongoing input.
+
 */

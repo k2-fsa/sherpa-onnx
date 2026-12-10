@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 
-set -ex
+# Use bash -x new-release.sh when command tracing is needed.
+set -e
 
 cd "$(dirname "$0")"
 
-old_version_code=20261119
-new_version_code=20261122
+old_version_code=20261122
+new_version_code=20261209
 
-old_version="2\.0\.2"
-new_version="2\.0\.3"
+old_version="2\.0\.3"
+new_version="2\.0\.4"
 
 replace_str="s/$old_version/$new_version/g"
 
 sed -i.bak "$replace_str" ./CMakeLists.txt
+# Update binary URLs only; checksums are refreshed after publishing the assets.
+sed -i.bak "/sherpa-onnx-v/s/$old_version/$new_version/g" ./Package.swift
 
 sed -i.bak "$replace_str" ./sherpa-onnx/csrc/version.cc
 sha1=$(git describe --match=NeVeRmAtCh --always --abbrev=8)
@@ -52,7 +55,7 @@ done
 sed -i.bak "$replace_str" ./pom.xml
 sed -i.bak "$replace_str" ./sherpa-onnx/java-api/pom.xml
 sed -i.bak "$replace_str" ./sherpa-onnx/java-api/README.md
-sed -i.bak "$replace_str" ./jitpack.yml
+sed -i.bak "$replace_str" ./jitpack-install.sh
 sed -i.bak "$replace_str" ./android/SherpaOnnxAar/README.md
 
 find java-api-examples -name "README.md" -type f -exec sed -i.bak "$replace_str" {} \;
@@ -64,7 +67,9 @@ find ./rust-api-examples -name "*.md" -type f -exec sed -i.bak "$replace_str" {}
 find ./rust-api-examples -name "*.toml" -type f -exec sed -i.bak "$replace_str" {} \;
 
 find sherpa-onnx/rust -name "*.rs" -type f -exec sed -i.bak "$replace_str" {} \;
-find sherpa-onnx/rust -name "*.md" -type f -exec sed -i.bak "$replace_str" {} \;
+# Preserve historical release references in the Windows ARM64 compatibility note.
+find sherpa-onnx/rust -name "*.md" ! -path "sherpa-onnx/rust/sherpa-onnx/README.md" -type f -exec sed -i.bak "$replace_str" {} \;
+sed -i.bak "/^sherpa-onnx = /s/$old_version/$new_version/g" sherpa-onnx/rust/sherpa-onnx/README.md
 find sherpa-onnx/rust -name "*.toml" -type f -exec sed -i.bak "$replace_str" {} \;
 
 find tauri-examples -name "*.json" -type f -exec sed -i.bak "$replace_str" {} \;
@@ -89,7 +94,12 @@ find harmony-os -name BuildProfile.ets -type f -exec sed -i.bak "$replace_str" {
 
 find mfc-examples -name "README.md" -type f -exec sed -i.bak "$replace_str" {} \;
 
+sed -i.bak "$replace_str" .github/scripts/test-xcframework.sh
+
 find .github/workflows -name "*.yaml" -type f -exec sed -i.bak "$replace_str" {} \;
 
-find . -name "*.bak" -exec rm {} \;
+while IFS= read -r -d '' file; do
+  rm -f "$file.bak"
+done < <(git ls-files -z)
 
+printf 'Updated release metadata: version %s, version code %s, commit %s\n' "${new_version//\\/}" "$new_version_code" "$sha1"

@@ -17,10 +17,12 @@
 #include "sherpa-onnx/csrc/online-paraformer-decoder.h"
 #include "sherpa-onnx/csrc/online-stream-state.h"
 #include "sherpa-onnx/csrc/online-transducer-decoder.h"
+#include "sherpa-onnx/csrc/vad-stream-state.h"
 
 namespace sherpa_onnx {
 
 struct TransducerKeywordResult;
+struct KaldiStreamState;
 class OnlineStream {
  public:
   explicit OnlineStream(const FeatureExtractorConfig &config = {},
@@ -44,6 +46,11 @@ class OnlineStream {
    * more waveform.  This will help flush out the last frame or two
    * of features, in the case where snip-edges == false; it also
    * affects the return value of IsLastFrame().
+   *
+   * For a VAD stream, this releases the resampler tail without computing
+   * ASR features. Further audio is ignored with a warning until reset.
+   * VoiceActivityDetector::Flush(stream) calls this internally and also
+   * processes remaining windows and finalizes the last speech segment.
    */
   void InputFinished() const;
 
@@ -127,6 +134,10 @@ class OnlineStream {
   kaldi_decoder::FasterDecoder *GetFasterDecoder() const;
   int32_t &GetFasterDecoderProcessedFrames();
 
+  // for streaming kaldi nnet3 (vosk ONNX) models
+  void SetKaldiStreamState(std::shared_ptr<KaldiStreamState> state);
+  std::shared_ptr<KaldiStreamState> GetKaldiStreamState() const;
+
   // for streaming paraformer
   std::vector<float> &GetParaformerFeatCache();
   std::vector<float> &GetParaformerEncoderOutCache();
@@ -142,6 +153,17 @@ class OnlineStream {
   int32_t GetOptionInt(const std::string &key, int32_t default_value = 0) const;
   float GetOptionFloat(const std::string &key,
                        float default_value = 0.0f) const;
+
+  // The per-stream state of a VoiceActivityDetector, set by
+  // VoiceActivityDetector::CreateStream(). While it is set, samples
+  // passed to AcceptWaveform() are buffered for the VAD instead of being
+  // converted to features.
+  //
+  // The stream is passed as a const pointer to the VAD methods, so the
+  // state is returned as a mutable pointer: the detector updates it while
+  // processing the stream.
+  void SetVadStreamState(std::unique_ptr<VadStreamState> state);
+  VadStreamState *GetVadStreamState() const;
 
  private:
   class Impl;

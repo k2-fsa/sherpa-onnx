@@ -84,6 +84,14 @@ OnlineModelConfig GetOnlineModelConfig(JNIEnv *env, jclass model_config_cls,
   SHERPA_ONNX_JNI_READ_STRING(ans.t_one_ctc.model, model, t_one_ctc_config_cls,
                               t_one_ctc_config);
 
+  fid = env->GetFieldID(model_config_cls, "kaldi",
+                        "Lcom/k2fsa/sherpa/onnx/KaldiModelConfig;");
+  jobject kaldi_config = env->GetObjectField(model_config, fid);
+  jclass kaldi_config_cls = env->GetObjectClass(kaldi_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.kaldi.model_dir, modelDir,
+                              kaldi_config_cls, kaldi_config);
+
   SHERPA_ONNX_JNI_READ_STRING(ans.tokens, tokens, model_config_cls,
                               model_config);
 
@@ -275,6 +283,18 @@ Java_com_k2fsa_sherpa_onnx_OnlineRecognizer_newFromAsset(JNIEnv *env,
     SHERPA_ONNX_LOGE("%s", config.ToString().c_str());
 #endif
   }
+
+#if __ANDROID_API__ >= 9
+  if (!config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+#else
+  if (!config.Validate()) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+#endif
 
   sherpa_onnx::OnlineRecognizer *recognizer = nullptr;
   try {

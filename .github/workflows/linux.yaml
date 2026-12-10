@@ -26,8 +26,10 @@ on:
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
       - 'c-api-examples/**'
   pull_request:
     branches:
@@ -52,8 +54,10 @@ on:
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 
@@ -274,6 +278,22 @@ jobs:
           export PATH=$PWD/build/bin:$PATH
 
           .github/scripts/test-fa.sh
+
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-offline.sh
+
+      - name: Test kaldi online (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-online.sh
 
       - name: Show fa result zh-aishell3-pinyin
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

@@ -329,7 +329,7 @@ int32_t GetWhisperLanguageTokenId(const std::string &lang) {
   return (it != kLangToToken.end()) ? it->second : -1;
 }
 
-std::string GetWhisperLanguageCode(int32_t token_id) {
+const std::unordered_map<int32_t, std::string> &GetWhisperId2Lang() {
   static const std::unordered_map<int32_t, std::string> kTokenToLang = {
       {50276, "hi"},  {50297, "cy"}, {50328, "oc"}, {50326, "so"},
       {50265, "fr"},  {50304, "az"}, {50310, "eu"}, {50355, "ba"},
@@ -356,9 +356,13 @@ std::string GetWhisperLanguageCode(int32_t token_id) {
       {50352, "haw"}, {50338, "fo"}, {50316, "kk"}, {50322, "si"},
       {50331, "tg"},  {50289, "th"}, {50272, "ar"}, {50334, "am"},
       {50320, "mr"},  {50337, "uz"}, {50333, "gu"}};
+  return kTokenToLang;
+}
 
-  auto it = kTokenToLang.find(token_id);
-  return (it != kTokenToLang.end()) ? it->second : std::string{};
+std::string GetWhisperLanguageCode(int32_t token_id) {
+  const auto &id2lang = GetWhisperId2Lang();
+  auto it = id2lang.find(token_id);
+  return (it != id2lang.end()) ? it->second : std::string{};
 }
 
 const std::vector<int32_t> &GetAllWhisperLanguageTokenIds() {

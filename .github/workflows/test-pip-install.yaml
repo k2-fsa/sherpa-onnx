@@ -4,6 +4,17 @@ on:
   push:
     branches:
       - master
+    paths:
+      - '.github/workflows/test-pip-install.yaml'
+      - 'setup.py'
+      - 'pyproject.toml'
+      - 'sherpa-onnx/python/**'
+      - 'python-api-examples/**'
+      - 'cmake/**'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
   workflow_dispatch:
 
 concurrency:

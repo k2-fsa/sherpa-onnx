@@ -49,6 +49,8 @@ jobs:
             onnxmltools==1.13.0 \
             "numpy<2" soundfile requests
 
+          python3 -m pip install piper_phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html
+
           python3 -m pip install --verbose sherpa_onnx_bin sherpa_onnx_core sherpa_onnx --no-index -f https://k2-fsa.github.io/sherpa/onnx/cpu.html
 
       - name: Generate script

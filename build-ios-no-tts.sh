@@ -119,6 +119,7 @@ echo "Generate xcframework"
 mkdir -p "build/simulator/lib"
 for f in libkaldi-native-fbank-core.a libkissfft-float.a libsherpa-onnx-c-api.a libsherpa-onnx-core.a \
          libsherpa-onnx-fst.a libsherpa-onnx-fstfar.a libsherpa-onnx-kaldifst-core.a libkaldi-decoder-core.a libssentencepiece_core.a libutf8proc.a \
+         libsherpa-onnx-fstlookahead.a libsherpa-onnx-fstngram.a \
          libkaldi-hmm-gmm-core.a libkaldi-native-io-core.a; do
   lipo -create build/simulator_arm64/lib/${f} \
                build/simulator_x86_64/lib/${f} \
@@ -134,6 +135,8 @@ libtool -static -o build/simulator/sherpa-onnx.a \
   build/simulator/lib/libsherpa-onnx-core.a  \
   build/simulator/lib/libsherpa-onnx-fst.a   \
   build/simulator/lib/libsherpa-onnx-fstfar.a   \
+  build/simulator/lib/libsherpa-onnx-fstlookahead.a \
+  build/simulator/lib/libsherpa-onnx-fstngram.a \
   build/simulator/lib/libsherpa-onnx-kaldifst-core.a \
   build/simulator/lib/libkaldi-decoder-core.a \
   build/simulator/lib/libkaldi-hmm-gmm-core.a \
@@ -148,6 +151,8 @@ libtool -static -o build/os64/sherpa-onnx.a \
   build/os64/lib/libsherpa-onnx-core.a \
   build/os64/lib/libsherpa-onnx-fst.a   \
   build/os64/lib/libsherpa-onnx-fstfar.a   \
+  build/os64/lib/libsherpa-onnx-fstlookahead.a \
+  build/os64/lib/libsherpa-onnx-fstngram.a \
   build/os64/lib/libsherpa-onnx-kaldifst-core.a \
   build/os64/lib/libkaldi-decoder-core.a \
   build/os64/lib/libkaldi-hmm-gmm-core.a \
@@ -196,9 +201,9 @@ MEOF
   <key>CFBundleExecutable</key>
   <string>SherpaOnnxC</string>
   <key>CFBundleVersion</key>
-  <string>20261122</string>
+  <string>20261209</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.0.3</string>
+  <string>2.0.4</string>
   <key>MinimumOSVersion</key>
   <string>13.0</string>
   <key>CFBundleSupportedPlatforms</key>

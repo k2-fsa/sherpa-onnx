@@ -548,6 +548,10 @@ final class SherpaOnnxOfflineLMConfig extends Struct {
   external double scale;
 }
 
+final class SherpaOnnxKaldiModelConfig extends Struct {
+  external Pointer<Utf8> modelDir;
+}
+
 final class SherpaOnnxOfflineModelConfig extends Struct {
   external SherpaOnnxOfflineTransducerModelConfig transducer;
   external SherpaOnnxOfflineParaformerModelConfig paraformer;
@@ -584,6 +588,7 @@ final class SherpaOnnxOfflineModelConfig extends Struct {
   external SherpaOnnxOfflineQwen3AsrModelConfig qwen3Asr;
   external SherpaOnnxOfflineCohereTranscribeModelConfig cohereTranscribe;
   external SherpaOnnxOfflineW2vBertCtcModelConfig w2vBertCtc;
+  external SherpaOnnxKaldiModelConfig kaldi;
 }
 
 final class SherpaOnnxOfflineRecognizerConfig extends Struct {
@@ -668,6 +673,7 @@ final class SherpaOnnxOnlineModelConfig extends Struct {
   external SherpaOnnxOnlineNemoCtcModelConfig nemoCtc;
 
   external SherpaOnnxOnlineToneCtcModelConfig toneCtc;
+  external SherpaOnnxKaldiModelConfig kaldi;
 }
 
 final class SherpaOnnxOnlineCtcFstDecoderConfig extends Struct {

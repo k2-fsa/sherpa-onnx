@@ -182,7 +182,9 @@ class ForcedAligner {
     freeConfig(config, Module);
 
     if (!handle) {
-      throw new Error('Failed to create the forced aligner');
+      throw new Error(
+          'Failed to create ForcedAligner. Config:\n' +
+          JSON.stringify(configObj, null, 2));
     }
 
     this.handle = handle;

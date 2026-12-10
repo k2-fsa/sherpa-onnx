@@ -341,9 +341,26 @@ GeneratedAudio OfflineTtsSupertonicImpl::Process(
   }
   auto *dur_data = dp_output.GetTensorMutableData<float>();
   std::vector<float> duration(dur_data, dur_data + 1);
-  if (speed != 1.0f) {
-    for (auto &dur : duration) {
+  for (auto &dur : duration) {
+    float raw_dur = dur;
+    // Reject NaN, inf or non-positive durations from the duration predictor.
+    if (!std::isfinite(dur) || dur <= 0.0f) {
+      SHERPA_ONNX_LOGE(
+          "Invalid duration from the duration predictor: %f (speed: %f). "
+          "Text: \"%s\"",
+          raw_dur, speed, text.c_str());
+      return {};
+    }
+    if (speed != 1.0f) {
       dur /= speed;
+      // e.g., 1 / inf is 0, which must not be clamped to kMinDuration.
+      if (!std::isfinite(dur) || dur <= 0.0f) {
+        SHERPA_ONNX_LOGE(
+            "Invalid duration from the duration predictor: %f (speed: %f). "
+            "Text: \"%s\"",
+            raw_dur, speed, text.c_str());
+        return {};
+      }
       if (dur < kMinDuration) {
         dur = kMinDuration;
       }
@@ -370,26 +387,26 @@ GeneratedAudio OfflineTtsSupertonicImpl::Process(
   auto *text_emb_data = text_enc_output.GetTensorMutableData<float>();
   auto text_emb_shape = text_emb_info.GetShape();
 
-  float wav_len_max =
-      *std::max_element(duration.begin(), duration.end()) * cfg.ae.sample_rate;
+  int32_t chunk_size = cfg.ae.base_chunk_size * cfg.ttl.chunk_compress_factor;
+  const int64_t max_wav_len = static_cast<int64_t>(kMaxLatentLen) * chunk_size;
   std::vector<int64_t> wav_lengths;
   wav_lengths.reserve(bsz);
   for (float d : duration) {
-    int64_t wav_len = static_cast<int64_t>(d * cfg.ae.sample_rate);
-    if (wav_len < 1) {
-      wav_len = 1;
+    // Computed in double so that a very large duration does not overflow.
+    double wav_len = static_cast<double>(d) * cfg.ae.sample_rate;
+    if (wav_len > static_cast<double>(max_wav_len)) {
+      SHERPA_ONNX_LOGE(
+          "Duration (%f s) exceeds the maximum latent length (%d). Text: "
+          "\"%s\"",
+          d, kMaxLatentLen, text.c_str());
+      return {};
     }
-    wav_lengths.push_back(wav_len);
+    wav_lengths.push_back(std::max<int64_t>(static_cast<int64_t>(wav_len), 1));
   }
-  int32_t chunk_size = cfg.ae.base_chunk_size * cfg.ttl.chunk_compress_factor;
+  int64_t wav_len_max =
+      *std::max_element(wav_lengths.begin(), wav_lengths.end());
   int32_t latent_len =
       static_cast<int32_t>((wav_len_max + chunk_size - 1) / chunk_size);
-  if (latent_len > kMaxLatentLen) {
-    SHERPA_ONNX_LOGE(
-        "Latent length (%d) exceeds maximum (%d), capping to prevent OOM",
-        latent_len, kMaxLatentLen);
-    latent_len = kMaxLatentLen;
-  }
 
   int32_t latent_dim = cfg.ttl.latent_dim * cfg.ttl.chunk_compress_factor;
   size_t latent_total_size = static_cast<size_t>(bsz) *

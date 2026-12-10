@@ -9,6 +9,12 @@ for details.
 
 ## File descriptions
 
+- [vosk-c-api.c](./vosk-c-api.c) demonstrates non-streaming recognition with
+  an exported Vosk ONNX model.
+
+- [streaming-vosk-c-api.c](./streaming-vosk-c-api.c) demonstrates streaming
+  recognition with an exported Vosk ONNX model.
+
 - [decode-file-c-api.c](./decode-file-c-api.c) This file shows how to use the C API
   for speech recognition with a streaming model.
 

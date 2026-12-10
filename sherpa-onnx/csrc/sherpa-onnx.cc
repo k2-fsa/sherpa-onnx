@@ -86,8 +86,12 @@ for a list of pre-trained models to download.
 
   float left_padding_second = 0.5;
   float right_padding_second = 0.8;
+  int32_t num_run = 1;
 
   config.Register(&po);
+  po.Register("num-run", &num_run,
+              "Number of decoding runs with fresh streams and one recognizer. "
+              "The average RTF excludes the first run. Must be positive.");
   po.Register("language", &language,
               "Per-stream language hint for prompt-conditioned multilingual "
               "models, e.g., en, fr, ja, or auto. Empty means auto.");
@@ -99,6 +103,10 @@ for a list of pre-trained models to download.
               "Number of seconds for right padding");
 
   po.Read(argc, argv);
+  if (num_run < 1) {
+    fprintf(stderr, "--num-run must be positive\n");
+    return -1;
+  }
   if (po.NumArgs() < 1) {
     po.PrintUsage();
     fprintf(stderr, "Error! Please provide at lease 1 wav file\n");
@@ -124,90 +132,113 @@ for a list of pre-trained models to download.
   sherpa_onnx::OnlineRecognizer recognizer(config);
   printf("Recognizer created in %.5f s\n", timer.Elapsed());
 
-  std::vector<Stream> ss;
+  double total_rtf = 0;
+  for (int32_t run = 0; run < num_run; ++run) {
+    std::vector<Stream> ss;
 
-  const auto begin = std::chrono::steady_clock::now();
-  std::vector<float> durations;
+    const auto begin = std::chrono::steady_clock::now();
+    double total_duration = 0;
 
-  for (int32_t i = 1; i <= po.NumArgs(); ++i) {
-    const std::string wav_filename = po.GetArg(i);
-    int32_t sampling_rate = -1;
+    for (int32_t i = 1; i <= po.NumArgs(); ++i) {
+      const std::string wav_filename = po.GetArg(i);
+      int32_t sampling_rate = -1;
 
-    bool is_ok = false;
-    std::vector<float> samples =
-        sherpa_onnx::ReadWave(wav_filename, &sampling_rate, &is_ok);
+      bool is_ok = false;
+      std::vector<float> samples =
+          sherpa_onnx::ReadWave(wav_filename, &sampling_rate, &is_ok);
 
-    if (!is_ok) {
-      fprintf(stderr, "Failed to read '%s'\n", wav_filename.c_str());
-      return -1;
-    }
-
-    const float duration = samples.size() / static_cast<float>(sampling_rate);
-
-    auto s = recognizer.CreateStream();
-    if (!language.empty()) {
-      s->SetOption("language", language);
-    }
-
-    std::vector<float> left_paddings(
-        static_cast<int>(left_padding_second * sampling_rate), 0);
-    s->AcceptWaveform(sampling_rate, left_paddings.data(),
-                      left_paddings.size());
-
-    s->AcceptWaveform(sampling_rate, samples.data(), samples.size());
-
-    std::vector<float> tail_paddings(
-        static_cast<int>(right_padding_second * sampling_rate), 0);
-    // Note: We can call AcceptWaveform() multiple times.
-    s->AcceptWaveform(sampling_rate, tail_paddings.data(),
-                      tail_paddings.size());
-
-    // Call InputFinished() to indicate that no audio samples are available
-    s->InputFinished();
-    ss.push_back({std::move(s), duration, 0});
-  }
-
-  std::vector<sherpa_onnx::OnlineStream *> ready_streams;
-  for (;;) {
-    ready_streams.clear();
-    for (auto &s : ss) {
-      const auto p_ss = s.online_stream.get();
-      if (recognizer.IsReady(p_ss)) {
-        ready_streams.push_back(p_ss);
-      } else if (s.elapsed_seconds == 0) {
-        const auto end = std::chrono::steady_clock::now();
-        const float elapsed_seconds =
-            std::chrono::duration_cast<std::chrono::milliseconds>(end - begin)
-                .count() /
-            1000.;
-        s.elapsed_seconds = elapsed_seconds;
+      if (!is_ok) {
+        fprintf(stderr, "Failed to read '%s'\n", wav_filename.c_str());
+        return -1;
       }
+
+      const float duration = samples.size() / static_cast<float>(sampling_rate);
+      total_duration += duration;
+
+      auto s = recognizer.CreateStream();
+      if (!language.empty()) {
+        s->SetOption("language", language);
+      }
+
+      std::vector<float> left_paddings(
+          static_cast<int>(left_padding_second * sampling_rate), 0);
+      s->AcceptWaveform(sampling_rate, left_paddings.data(),
+                        left_paddings.size());
+
+      s->AcceptWaveform(sampling_rate, samples.data(), samples.size());
+
+      std::vector<float> tail_paddings(
+          static_cast<int>(right_padding_second * sampling_rate), 0);
+      // Note: We can call AcceptWaveform() multiple times.
+      s->AcceptWaveform(sampling_rate, tail_paddings.data(),
+                        tail_paddings.size());
+
+      // Call InputFinished() to indicate that no audio samples are available
+      s->InputFinished();
+      ss.push_back({std::move(s), duration, 0});
     }
 
-    if (ready_streams.empty()) {
-      break;
+    std::vector<sherpa_onnx::OnlineStream *> ready_streams;
+    for (;;) {
+      ready_streams.clear();
+      for (auto &s : ss) {
+        const auto p_ss = s.online_stream.get();
+        if (recognizer.IsReady(p_ss)) {
+          ready_streams.push_back(p_ss);
+        } else if (s.elapsed_seconds == 0) {
+          const auto end = std::chrono::steady_clock::now();
+          const float elapsed_seconds =
+              std::chrono::duration_cast<std::chrono::milliseconds>(end - begin)
+                  .count() /
+              1000.;
+          s.elapsed_seconds = elapsed_seconds;
+        }
+      }
+
+      if (ready_streams.empty()) {
+        break;
+      }
+
+      recognizer.DecodeStreams(ready_streams.data(), ready_streams.size());
     }
 
-    recognizer.DecodeStreams(ready_streams.data(), ready_streams.size());
+    const double elapsed =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - begin)
+            .count();
+    const double rtf = elapsed / total_duration;
+    if (run == 0) {
+      fprintf(stderr, "First run RTF: %.3f (%.3f s / %.3f s)\n", rtf, elapsed,
+              total_duration);
+    } else {
+      total_rtf += rtf;
+    }
+
+    std::ostringstream os;
+    if (num_run > 1) {
+      os << "Run " << run + 1 << "/" << num_run << "\n";
+    }
+    for (int32_t i = 1; i <= po.NumArgs(); ++i) {
+      const auto &s = ss[i - 1];
+      const float rtf = s.elapsed_seconds / s.duration;
+
+      os << po.GetArg(i) << "\n";
+      os << "Number of threads: " << config.model_config.num_threads << ", "
+         << std::setprecision(2) << "Elapsed seconds: " << s.elapsed_seconds
+         << ", Audio duration (s): " << s.duration
+         << ", Real time factor (RTF) = " << s.elapsed_seconds << "/"
+         << s.duration << " = " << rtf << "\n";
+      const auto r = recognizer.GetResult(s.online_stream.get());
+      os << r.text << "\n";
+      os << r.AsJsonString() << "\n\n";
+    }
+
+    std::cerr << os.str();
   }
 
-  std::ostringstream os;
-  for (int32_t i = 1; i <= po.NumArgs(); ++i) {
-    const auto &s = ss[i - 1];
-    const float rtf = s.elapsed_seconds / s.duration;
-
-    os << po.GetArg(i) << "\n";
-    os << "Number of threads: " << config.model_config.num_threads << ", "
-       << std::setprecision(2) << "Elapsed seconds: " << s.elapsed_seconds
-       << ", Audio duration (s): " << s.duration
-       << ", Real time factor (RTF) = " << s.elapsed_seconds << "/"
-       << s.duration << " = " << rtf << "\n";
-    const auto r = recognizer.GetResult(s.online_stream.get());
-    os << r.text << "\n";
-    os << r.AsJsonString() << "\n\n";
+  if (num_run > 1) {
+    fprintf(stderr, "Average RTF excluding first run (%d runs): %.3f\n",
+            num_run - 1, total_rtf / (num_run - 1));
   }
-
-  std::cerr << os.str();
 
   return 0;
 }

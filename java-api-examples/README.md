@@ -44,6 +44,7 @@ downstream ASR and `dpdfnet2_48khz_hr.onnx` for 48 kHz enhancement output.
 ./run-streaming-decode-file-paraformer.sh
 ./run-streaming-decode-file-tone-ctc.sh
 ./run-streaming-decode-file-transducer.sh
+./run-streaming-decode-file-vosk.sh
 ```
 
 ## Non-Streaming Speech recognition
@@ -65,6 +66,7 @@ downstream ASR and `dpdfnet2_48khz_hr.onnx` for 48 kHz enhancement output.
 ./run-non-streaming-decode-file-tele-speech-ctc.sh
 ./run-non-streaming-decode-file-transducer-hotwords.sh
 ./run-non-streaming-decode-file-transducer.sh
+./run-non-streaming-decode-file-vosk.sh
 ./run-non-streaming-decode-file-w2v-bert-ctc.sh
 ./run-non-streaming-decode-file-wenet-ctc.sh
 ./run-non-streaming-decode-file-whisper-multiple.sh
@@ -89,6 +91,7 @@ downstream ASR and `dpdfnet2_48khz_hr.onnx` for 48 kHz enhancement output.
 ./run-non-streaming-tts-matcha-zh-lexicon.sh
 ./run-non-streaming-tts-piper-en-with-callback-lexicon.sh
 ./run-non-streaming-tts-piper-en-lexicon.sh
+./run-non-streaming-tts-piper-vi-lexicon.sh
 ./run-non-streaming-tts-vits-zh-lexicon.sh
 ./run-pocket-tts.sh
 ./run-zipvoice-tts-lexicon.sh

@@ -20,6 +20,31 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlin.concurrent.thread
 
+private fun copyModelDirectory(context: Context, assetPath: String): String {
+    val destination = File(context.filesDir, assetPath)
+    fun copy(path: String, target: File) {
+        val children = context.assets.list(path) ?: error("Cannot list asset: $path")
+        if (children.isNotEmpty()) {
+            check(target.isDirectory || target.mkdirs()) { "Cannot create $target" }
+            for (child in children) {
+                copy("$path/$child", File(target, child))
+            }
+        } else {
+            context.assets.open(path).use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+    }
+    // Copy on initialization so app updates cannot reuse stale model files.
+    if (destination.exists()) {
+        check(destination.deleteRecursively()) { "Cannot remove $destination" }
+    }
+    check(destination.parentFile!!.isDirectory || destination.parentFile!!.mkdirs())
+    copy(assetPath, destination)
+    return destination.absolutePath
+}
+
+
 private const val TAG = "sherpa-onnx"
 private const val REQUEST_RECORD_AUDIO_PERMISSION = 200
 
@@ -326,6 +351,12 @@ class MainActivity : AppCompatActivity() {
                 config.hr.ruleFsts = copyAssetToInternalStorage(config.hr.ruleFsts, this)
             }
 
+            assetManager = null
+        }
+
+        if (config.modelConfig.kaldi.modelDir.isNotEmpty()) {
+            config.modelConfig.kaldi.modelDir =
+                copyModelDirectory(this, config.modelConfig.kaldi.modelDir)
             assetManager = null
         }
 

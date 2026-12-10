@@ -53,7 +53,21 @@ jobs:
             -v ${{ github.workspace }}:/workspace \
             -w /workspace \
             quay.io/pypa/manylinux2014_x86_64 \
-            bash -c '
+            bash -e -o pipefail -c '
+              # GitHub dependency downloads can fail transiently (HTTP 403).
+              # Retry setup, but never package wheels after a failed build.
+              retry() {
+                for attempt in 1 2 3; do
+                  if "$@"; then
+                    return 0
+                  fi
+                  if [ "$attempt" -lt 3 ]; then
+                    sleep 10
+                  fi
+                done
+                return 1
+              }
+
               uname -a
               gcc --version
               cmake --version
@@ -85,7 +99,7 @@ jobs:
 
               python3 -m pip install setuptools wheel twine
 
-              git clone --depth 1 --branch v1.2.12 https://github.com/alsa-project/alsa-lib
+              retry git clone --depth 1 --branch v1.2.12 https://github.com/alsa-project/alsa-lib
               pushd alsa-lib
               ./gitcompile
               popd
@@ -97,7 +111,7 @@ jobs:
               mkdir build
               pushd build
 
-              cmake \
+              retry cmake \
                 -D SHERPA_ONNX_ENABLE_TTS=ON \
                 -D CMAKE_BUILD_TYPE=Release \
                 -D BUILD_SHARED_LIBS=ON \

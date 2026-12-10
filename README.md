@@ -362,6 +362,19 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [Modelship](https://github.com/modelship-ai/modelship)
+
+> Self-hosted OpenAI-compatible inference server (Apache-2.0) that serves LLMs, embeddings, speech and
+> images behind one `/v1` API. It runs sherpa-onnx in-process on CPU for text-to-speech with Kokoro,
+> offline speech-to-text with Parakeet and streaming speech-to-text with Nemotron, and wires them into its
+> realtime voice endpoint (VAD → STT → LLM → TTS).
+
+### [multi-speaker-agent-demo](https://github.com/nia-teams/multi-speaker-agent-demo)
+
+> A browser audio workbench using `sherpa-onnx-node` with ERes2Net speaker
+> embeddings for session-scoped speaker attribution. It combines local voiceprint
+> clustering with cloud streaming ASR and Agent suggestions for multi-speaker conversations.
+
 ### [Off Grid AI Desktop](https://github.com/off-grid-ai/OGAD)
 
 > Private on-device AI assistant for macOS, Windows and Linux (Electron, AGPL-3.0).
@@ -372,6 +385,12 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 > iOS app for reading EPUBs, PDFs, and documents aloud. It uses sherpa-onnx
 > to synthesize speech locally with Piper voices and can import books from OPDS catalogs.
+
+### [Murmur](https://www.murmurtts.com)
+
+> Offline text-to-speech app for Mac and Windows. On Intel Macs it uses sherpa-onnx
+> to run Kokoro (`kokoro-int8-multi-lang-v1_0`) locally, since MLX needs Apple Silicon.
+> It also offers voice cloning, multi-speaker projects and batch export. Closed source, with a free plan.
 
 ### [Sherpa Voice / @siteed/sherpa-onnx.rn](https://github.com/deeeed/audiolab)
 
@@ -724,12 +743,26 @@ It uses the C API of sherpa-onnx (`SherpaOnnxOfflineTts`) with Piper VITS voices
 - [Releases](https://github.com/whispem/ambivox/releases)
 - Docker images for x86-64 and arm64 · MIT
 
+### [Onigio](https://onigio.com)
+
+> A desktop AI agent for Windows and Linux with hands-free voice conversation:
+> it keeps listening, answers out loud, and you can interrupt it at any time.
+> Speech runs on the device.
+
+It uses the Rust bindings of sherpa-onnx for speech recognition with SenseVoice and Paraformer,
+streaming recognition, voice activity detection with Silero VAD, wake-word spotting,
+speaker embeddings and Kokoro text-to-speech.
+
+- [Website](https://onigio.com)
+- [Download](https://onigio.com/download)
+- [Voice conversation docs](https://github.com/stareing/onigio/blob/main/docs/voice.md)
+
 ### [Knovum](https://github.com/madebyzan/knovum)
 
-> Local-first desktop knowledge workspace (Tauri 2 + Rust + Vue 3, MIT) where notes, PDFs and
-> recordings sit on one infinite canvas. Offline speaker diarization turns a recording into speaker
-> tracks, and transcript segments stay citable, so a quote keeps pointing at the speaker and the
-> time range it came from even after the note around it is edited.
+> A local-first AI knowledge workspace that connects notes, PDFs and recordings into cited answers
+> and finished content. It uses sherpa-onnx for offline speaker diarization — a recording becomes
+> speaker tracks, transcript segments stay citable, so a quote keeps pointing at the speaker and
+> the time range it came from even after the note around it is edited.
 
 It binds the sherpa-onnx C API from Rust through generated bindings over `sherpa-onnx.h`
 (`SherpaOnnxCreateOfflineSpeakerDiarization` and the `OfflineSpeakerDiarization*` functions),

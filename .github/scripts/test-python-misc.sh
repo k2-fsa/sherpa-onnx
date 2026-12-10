@@ -3,7 +3,7 @@
 # Test group: speech enhancement, source separation, speaker
 # recognition/diarization, text post-processing, audio tagging.
 #
-# One of several groups run in parallel by .github/workflows/run-python-test.yaml.
+# One of several groups run in parallel by .github/workflows/python.yaml.
 # Run .github/scripts/test-python.sh to run every group sequentially.
 
 set -e
@@ -15,6 +15,9 @@ export GIT_CLONE_PROTECTION_ACTIVE=false
 
 log "test version"
 python3 ./python-api-examples/version-test.py
+
+log "test VAD stream file examples"
+bash "$SCRIPT_DIR/test-python-vad.sh"
 
 log "test offline speech enhancement (VoxLock)"
 

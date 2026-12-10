@@ -16,6 +16,7 @@ set(sources
   cat.cc
   circular-buffer.cc
   context-graph.cc
+  cpu-limit.cc
   endpoint.cc
   fa-feature-extractor.cc
   fa-lexicon.cc
@@ -26,6 +27,11 @@ set(sources
   fst-utils.cc
   homophone-replacer.cc
   hypothesis.cc
+  kaldi-decoder.cc
+  kaldi-ivector.cc
+  kaldi-model-config.cc
+  kaldi-model.cc
+  kaldi-stream-state.cc
   keyword-spotter-impl.cc
   keyword-spotter.cc
   lfr.cc
@@ -132,6 +138,7 @@ set(sources
   online-transducer-nemo-model.cc
   online-wenet-ctc-model-config.cc
   online-wenet-ctc-model.cc
+  online-zapformer-transducer-model.cc
   online-zipformer-transducer-model.cc
   online-zipformer2-ctc-model-config.cc
   online-zipformer2-ctc-model.cc
@@ -161,6 +168,7 @@ set(sources
   utils.cc
   vad-model-config.cc
   vad-model.cc
+  vad-stream-state.cc
   version.cc
   voice-activity-detector.cc
   wave-reader.cc
@@ -844,8 +852,13 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     cat-test.cc
     circular-buffer-test.cc
     context-graph-test.cc
+    cpu-limit-test.cc
     fa-lexicon-test.cc
     forced-aligner-test.cc
+    kaldi-decoder-test.cc
+    kaldi-ivector-test.cc
+    kaldi-model-config-test.cc
+    kaldi-stream-state-test.cc
     lfr-test.cc
     math-test.cc
     offline-ctc-fst-decoder-config-test.cc
@@ -853,6 +866,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-cohere-transcribe-impl-test.cc
     offline-recognizer-ctc-impl-test.cc
     offline-recognizer-funasr-nano-impl-test.cc
+    offline-recognizer-kaldi-impl-test.cc
     offline-recognizer-moonshine-v2-impl-test.cc
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
@@ -877,11 +891,16 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     transpose-test.cc
     unbind-test.cc
     utfcpp-test.cc
+    utils-test.cc
+    vad-stream-state-test.cc
     wave-reader-test.cc
   )
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
+      character-lexicon-test.cc
+      melo-tts-lexicon-test.cc
       offline-tts-frontend-test.cc
+      offline-tts-kitten-impl-test.cc
       sentence-piece-tokenizer-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )

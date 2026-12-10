@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "sherpa-onnx/csrc/features.h"
+#include "sherpa-onnx/csrc/kaldi-stream-state.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 #include "sherpa-onnx/csrc/transducer-keyword-decoder.h"
 
@@ -24,11 +25,27 @@ class OnlineStream::Impl {
 
   void AcceptWaveform(int32_t sampling_rate, const float *waveform, int32_t n) {
     std::scoped_lock lock(mutex_);
+    if (vad_stream_state_) {
+      vad_stream_state_->AcceptWaveform(sampling_rate, waveform, n);
+      return;
+    }
     feat_extractor_.AcceptWaveform(sampling_rate, waveform, n);
+  }
+
+  void SetVadStreamState(std::unique_ptr<VadStreamState> state) {
+    vad_stream_state_ = std::move(state);
+  }
+
+  VadStreamState *GetVadStreamState() const {
+    return vad_stream_state_.get();
   }
 
   void InputFinished() const {
     std::scoped_lock lock(mutex_);
+    if (vad_stream_state_) {
+      vad_stream_state_->InputFinished();
+      return;
+    }
     feat_extractor_.InputFinished();
   }
 
@@ -210,6 +227,14 @@ class OnlineStream::Impl {
     return faster_decoder_processed_frames_;
   }
 
+  void SetKaldiStreamState(std::shared_ptr<KaldiStreamState> state) {
+    kaldi_state_ = std::move(state);
+  }
+
+  std::shared_ptr<KaldiStreamState> GetKaldiStreamState() const {
+    return kaldi_state_;
+  }
+
  private:
   FeatureExtractor feat_extractor_;
   mutable std::mutex mutex_;
@@ -238,8 +263,12 @@ class OnlineStream::Impl {
   OnlineParaformerDecoderResult paraformer_result_;
   OnlineTransducerDecoderResultNoOrt qnn_result_;
   std::unordered_map<std::string, std::string> options_;
+
+  // set by VoiceActivityDetector::CreateStream()
+  std::unique_ptr<VadStreamState> vad_stream_state_;
   std::unique_ptr<kaldi_decoder::FasterDecoder> faster_decoder_;
   int32_t faster_decoder_processed_frames_ = 0;
+  std::shared_ptr<KaldiStreamState> kaldi_state_;
 };
 
 OnlineStream::OnlineStream(const FeatureExtractorConfig &config /*= {}*/,
@@ -384,6 +413,15 @@ int32_t &OnlineStream::GetFasterDecoderProcessedFrames() {
   return impl_->GetFasterDecoderProcessedFrames();
 }
 
+void OnlineStream::SetKaldiStreamState(
+    std::shared_ptr<KaldiStreamState> state) {
+  impl_->SetKaldiStreamState(std::move(state));
+}
+
+std::shared_ptr<KaldiStreamState> OnlineStream::GetKaldiStreamState() const {
+  return impl_->GetKaldiStreamState();
+}
+
 std::vector<float> &OnlineStream::GetParaformerFeatCache() {
   return impl_->GetParaformerFeatCache();
 }
@@ -416,6 +454,14 @@ int32_t OnlineStream::GetOptionInt(const std::string &key,
 float OnlineStream::GetOptionFloat(const std::string &key,
                                    float default_value) const {
   return impl_->GetOptionFloat(key, default_value);
+}
+
+void OnlineStream::SetVadStreamState(std::unique_ptr<VadStreamState> state) {
+  impl_->SetVadStreamState(std::move(state));
+}
+
+VadStreamState *OnlineStream::GetVadStreamState() const {
+  return impl_->GetVadStreamState();
 }
 
 }  // namespace sherpa_onnx

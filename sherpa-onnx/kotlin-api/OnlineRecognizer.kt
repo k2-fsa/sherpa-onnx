@@ -44,6 +44,7 @@ data class OnlineModelConfig(
     var zipformer2Ctc: OnlineZipformer2CtcModelConfig = OnlineZipformer2CtcModelConfig(),
     var neMoCtc: OnlineNeMoCtcModelConfig = OnlineNeMoCtcModelConfig(),
     var toneCtc: OnlineToneCtcModelConfig = OnlineToneCtcModelConfig(),
+    var kaldi: KaldiModelConfig = KaldiModelConfig(),
     var tokens: String = "",
     var numThreads: Int = 1,
     var debug: Boolean = false,
@@ -613,6 +614,12 @@ fun getModelConfig(type: Int): OnlineModelConfig? {
                     joiner = "$modelDir/joiner.int8.onnx",
                 ),
                 tokens = "$modelDir/tokens.txt",
+            )
+        }
+
+        34 -> {
+            return OnlineModelConfig(
+                kaldi = KaldiModelConfig(modelDir = "vosk-model-small-en-us-0.15-onnx-int8"),
             )
         }
 

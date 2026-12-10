@@ -302,6 +302,9 @@ if(SHERPA_ONNX_ENABLE_TTS)
 
   add_executable(offline-tts-piper-cxx-api ./offline-tts-piper-cxx-api.cc)
   target_link_libraries(offline-tts-piper-cxx-api sherpa-onnx-cxx-api)
+
+  add_executable(offline-tts-piper-vi-cxx-api ./offline-tts-piper-vi-cxx-api.cc)
+  target_link_libraries(offline-tts-piper-vi-cxx-api sherpa-onnx-cxx-api)
 endif()
 
 add_executable(forced-alignment-en-cxx-api ./forced-alignment-en-cxx-api.cc)
@@ -309,3 +312,9 @@ target_link_libraries(forced-alignment-en-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(forced-alignment-zh-cxx-api ./forced-alignment-zh-cxx-api.cc)
 target_link_libraries(forced-alignment-zh-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(vosk-cxx-api ./vosk-cxx-api.cc)
+target_link_libraries(vosk-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(streaming-vosk-cxx-api ./streaming-vosk-cxx-api.cc)
+target_link_libraries(streaming-vosk-cxx-api sherpa-onnx-cxx-api)

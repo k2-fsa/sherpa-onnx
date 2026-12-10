@@ -263,6 +263,12 @@ class OfflineSpeechDenoiser extends SpeechDenoiserBase {
 
     freeConfig(config, Module);
 
+    if (!handle) {
+      throw new Error(
+          'Failed to create OfflineSpeechDenoiser. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
+
     this.handle = handle;
     this.sampleRate =
         Module._SherpaOnnxOfflineSpeechDenoiserGetSampleRate(this.handle);
@@ -292,6 +298,12 @@ class OnlineSpeechDenoiser extends SpeechDenoiserBase {
     const handle = Module._SherpaOnnxCreateOnlineSpeechDenoiser(config.ptr);
 
     freeConfig(config, Module);
+
+    if (!handle) {
+      throw new Error(
+          'Failed to create OnlineSpeechDenoiser. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
 
     this.handle = handle;
     this.sampleRate =

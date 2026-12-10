@@ -4,10 +4,12 @@
 #ifndef SHERPA_ONNX_CSRC_UTILS_H_
 #define SHERPA_ONNX_CSRC_UTILS_H_
 
+#include <cstdint>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "kaldi-hmm-gmm/csrc/eigen.h"
 #include "sherpa-onnx/csrc/symbol-table.h"
 #include "ssentencepiece/csrc/ssentencepiece.h"
 
@@ -77,6 +79,32 @@ bool EncodeKeywords(std::istream &is, const SymbolTable &symbol_table,
                     std::vector<std::string> *keywords,
                     std::vector<float> *boost_scores,
                     std::vector<float> *threshold);
+
+/* Pad feature rows to the AM input window of an exported kaldi nnet3
+ * model: pad_left copies of the first row go before the T rows of
+ * feat_dim floats and pad_right copies of the last row after them.
+ *
+ * @param feats  T rows of feat_dim features, flat.
+ * @param T  number of input rows.
+ * @param feat_dim  width of one input row.
+ * @param pad_left  rows to add before the first input row.
+ * @param pad_right  rows to add after the last input row.
+ *
+ * @return the window matrix of (pad_left + T + pad_right) rows.
+ */
+khg::FloatMatrix PadFeatures(const std::vector<float> &feats, int32_t T,
+                             int32_t feat_dim, int32_t pad_left,
+                             int32_t pad_right);
+
+/* Repeat one i-vector over the rows of the AM input window.
+ *
+ * @param ivector  one i-vector.
+ * @param num_rows  number of window rows.
+ *
+ * @return the window matrix of num_rows copies of the i-vector.
+ */
+khg::FloatMatrix PadIvector(const khg::FloatVector &ivector,
+                            int32_t num_rows);
 
 }  // namespace sherpa_onnx
 

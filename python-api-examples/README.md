@@ -1,5 +1,19 @@
 # File description
 
+All VAD examples below, including VAD+ASR and speaker identification, use an
+explicit stream created with `vad.create_stream()`. Feed chunks with
+`vad_stream.accept_waveform(input_sample_rate, samples)`, process ready windows
+with `vad.is_ready(vad_stream)` / `vad.process(vad_stream)`, and drain completed
+segments with `empty`, `front_of`, and `pop`, passing the same VAD stream.
+At EOF or Ctrl+C, call `vad.flush(vad_stream)` and drain the final segments.
+A separate `input_finished()` call is unnecessary. Speech samples and segment
+positions use the configured VAD sample rate (16000 by default).
+
+The simulated streaming Paraformer and SenseVoice examples use
+`vad.current_segment_of(vad_stream)` for partial recognition and queued segments
+for final recognition. ASR and speaker-embedding streams are separate from the
+VAD stream.
+
 - [./http_server.py](./http_server.py) It defines which files to serve.
   Files are saved in [./web](./web).
 - [non_streaming_server.py](./non_streaming_server.py) WebSocket server for
@@ -9,7 +23,15 @@
   Parakeet TDT v3.
 - [vad-remove-non-speech-segments.py](./vad-remove-non-speech-segments.py) It uses
   [silero-vad](https://github.com/snakers4/silero-vad) to remove non-speech
-  segments and concatenate all speech segments into a single one.
+  segments from microphone input and concatenate completed speech segments
+  into a single file. It uses `create_stream()`, `is_ready()`/`process()`,
+  and the per-stream segment accessors. Each microphone read is fed directly
+  to the stream, which handles model window sizes internally. On Ctrl+C,
+  it finishes and flushes the stream to include the final speech segment.
+- [vad-remove-non-speech-segments-from-file.py](./vad-remove-non-speech-segments-from-file.py)
+  It feeds a WAV file to the VAD stream and calls `flush(stream)`
+  to finish input, process all ready windows, and finalize the last speech
+  segment. The stream resamples input audio internally; the output WAV uses the model's 16 kHz sample rate.
 - [vad-with-non-streaming-asr.py](./vad-with-non-streaming-asr.py) It shows
   how to use VAD with a non-streaming ASR model for speech recognition from
   a microphone

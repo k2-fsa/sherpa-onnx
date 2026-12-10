@@ -23,6 +23,23 @@ npm i
 In the following, we describe how to use [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
 for text-to-speech and speech-to-text.
 
+# Vosk ONNX speech recognition
+
+The WASM examples support streaming and non-streaming recognition with an
+exported Vosk ONNX model. Set `modelConfig.kaldi.modelDir` to the model directory;
+feature settings and vocabulary are loaded from it, so no tokens file is needed.
+
+```bash
+curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+unzip vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test-offline-vosk.js
+node ./test-online-vosk.js
+```
+
+Both examples use fixed paths to the downloaded model and its bundled WAV.
+The streaming example feeds 0.2-second chunks and calls `inputFinished()` to
+flush the last chunk without adding silence padding.
+
 # Punctuation
 
 In the following, we demonstrate how to add punctuations to text with the
@@ -262,6 +279,29 @@ You can use the following command to run it:
 wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2
 tar xvf vits-piper-en_US-amy-low.tar.bz2
 node ./test-offline-tts-vits-en-lexicon.js
+```
+
+## ./test-offline-tts-vits-vi-lexicon.js
+
+[./test-offline-tts-vits-vi-lexicon.js](./test-offline-tts-vits-vi-lexicon.js) shows how to use
+[vits-piper-vi_VN-vais1000-medium.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2)
+with Vietnamese lexicon-based phonemization (`lexicon-vi.txt`) and Vietnamese text
+normalization (`vietnamese-tn/vietnamese_tn.fst`) for text-to-speech.
+
+You can use the following command to run it:
+
+```bash
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+tar xvf vits-piper-vi_VN-vais1000-medium.tar.bz2
+rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+tar xvf vietnamese-tn.tar.bz2
+rm vietnamese-tn.tar.bz2
+
+node ./test-offline-tts-vits-vi-lexicon.js
 ```
 
 ## ./test-offline-tts-vits-zh-lexicon.js

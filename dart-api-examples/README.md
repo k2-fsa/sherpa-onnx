@@ -111,6 +111,10 @@ For concrete Flutter examples, see
 | [streaming-speech-enhancement-voxlock](./streaming-speech-enhancement-voxlock) | Streaming target-speaker voice isolation with VoxLock |
 | [streaming-speech-enhancement-voxlock-with-voice-sample](./streaming-speech-enhancement-voxlock-with-voice-sample) | Streaming target-speaker voice isolation with VoxLock and a voice sample |
 
+For Vosk ASR, run `./run-vosk.sh` in either `non-streaming-asr` or
+`streaming-asr`. Both examples use fixed model and audio paths and report
+elapsed time, audio duration, and RTF.
+
 ## Running an example
 
 ```bash
@@ -127,7 +131,7 @@ cd my-example
 
 # Add sherpa_onnx to pubspec.yaml:
 #   dependencies:
-#     sherpa_onnx: ^2.0.3
+#     sherpa_onnx: ^2.0.4
 #     path: ^1.9.0
 
 dart pub get

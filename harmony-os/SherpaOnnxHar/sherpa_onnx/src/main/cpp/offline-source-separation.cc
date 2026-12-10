@@ -126,7 +126,8 @@ CreateOfflineSourceSeparationWrapper(const Napi::CallbackInfo &info) {
 #endif
 
   if (!ss) {
-    Napi::TypeError::New(env, "Please check your source separation config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create source separation."))
         .ThrowAsJavaScriptException();
     return {};
   }

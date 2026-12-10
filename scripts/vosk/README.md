@@ -249,7 +249,7 @@ artifact):
 ```
 ./onnx-model-cn/
 ├── am/
-│   ├── final.onnx            # float32 AM (opset 17, dynamic batch+time;
+│   ├── final.onnx            # float32 AM (opset 13, dynamic batch+time;
 │   │                         #   single file, metadata embedded)
 │   ├── final.int8.onnx       # quantized AM (QInt8 weights, per-channel;
 │   │                         #   the input affine stays float32)
@@ -273,11 +273,11 @@ in `log.md` (markdown); the stdout summary:
 ```
 date: 2026-11-25 15:56
 source: vosk-model-small-cn-0.22  <-  torch-model-cn/am/am.pt
-toolchain: torch 2.15.0, opset 17
+toolchain: torch 2.15.0, opset 13
 model: input_dim=40 ivector_dim=40 num_pdfs=2112
 subsampling: frame_subsampling_factor=3 left/right=26/14
 
-wrote final.onnx: opset 17, dynamic batch+time
+wrote final.onnx: opset 13, dynamic batch+time
 
 decimation analysis (output rows 0::3)
 
@@ -718,6 +718,55 @@ its bundled kaldi clashes in-process.)  Test wavs:
 [zh.wav](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/zh.wav),
 [en.wav](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/en.wav),
 [de.wav](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/de.wav).
+
+### Streaming recognizer regression tests
+
+After building with `SHERPA_ONNX_ENABLE_TESTS=ON`, run the C++ lifecycle
+tests against an exported model directory:
+
+```bash
+SHERPA_ONNX_TEST_KALDI_MODEL_DIR=/path/to/model-onnx \
+  ./build/bin/kaldi-stream-state-test
+```
+
+The C++ test covers chunk sizing, ready-row calculation, feature offsets,
+reset, finalization, and invalid chunk options. Model-dependent tests skip
+when `SHERPA_ONNX_TEST_KALDI_MODEL_DIR` is not set.
+
+When decoding with the streaming CLI (`sherpa-onnx`), pass
+`--left-padding=0 --right-padding=0`: its default 0.5 s/0.8 s silence
+padding (for zipformer-style models) makes vosk models insert words at
+the utterance edges.
+
+For a real recurrent model, use `vosk-model-en-us-0.42-gigaspeech-onnx-int8`
+and its `test_wavs/en.wav` with the C++ test command above to exercise
+the LSTM state path.
+
+The shared CI script `.github/scripts/test-kaldi-online.sh` also checks
+this model's transcript. It downloads the int8 ZIP from
+[Hugging Face](https://huggingface.co/csukuangfj/vosk-models-onnx/resolve/main/asr/en/vosk-model-en-us-0.42-gigaspeech-onnx-int8.zip)
+because the archive exceeds GitHub's release asset size limit. Setting
+`SHERPA_ONNX_KALDI_SKIP_LARGE=1` skips both large HCLG models, including
+this recurrent model, on memory-constrained platforms such as Windows x86.
+
+Both local decoding CLIs accept `--num-run` for repeated timing:
+
+```bash
+./build/bin/sherpa-onnx --num-run=6 --num-threads=1 \
+  --kaldi-model-dir=/path/to/model-onnx /path/to/speech.wav
+./build/bin/sherpa-onnx-offline --num-run=6 --num-threads=1 \
+  --kaldi-model-dir=/path/to/model-onnx /path/to/speech.wav
+```
+
+The recognizer is created once and each run uses fresh streams. With
+`--num-run=6`, the first run's RTF is reported separately and the average
+uses runs 2 through 6. Timing includes reading the WAV files, preparing
+features, and decoding; it excludes recognizer creation and printing
+results. For multiple input files, the summary RTF is the total elapsed
+time divided by their combined audio duration. The default is one run,
+which reports the first-run RTF without an average. The online CLI adds
+0.5 seconds of left padding and 0.8 seconds of right padding by default;
+use `--left-padding=0 --right-padding=0` to measure without that padding.
 
 ## Notes on semantics
 
