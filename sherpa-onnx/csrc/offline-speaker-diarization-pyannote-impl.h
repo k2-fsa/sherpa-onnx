@@ -105,11 +105,8 @@ class OfflineSpeakerDiarizationPyannoteImpl
       const float *audio, int32_t n,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const override {
-    OfflineStream stream(SpeakerDiarizationTag{SampleRate()});
-    if (n > 0) {
-      stream.AcceptWaveform(SampleRate(), audio, n);
-    }
-    return Process(&stream, std::move(callback), callback_arg);
+    return ProcessImpl(audio, n, DefaultOptions(), std::move(callback),
+                       callback_arg);
   }
 
   OfflineSpeakerDiarizationResult Process(
@@ -118,9 +115,22 @@ class OfflineSpeakerDiarizationPyannoteImpl
       void *callback_arg = nullptr) const override {
     Options opts = GetOptions(*stream);
     std::vector<float> samples = stream->GetFrames();
-    const float *audio = samples.data();
-    int32_t n = static_cast<int32_t>(samples.size());
+    return ProcessImpl(samples.data(), static_cast<int32_t>(samples.size()),
+                       opts, std::move(callback), callback_arg);
+  }
 
+ private:
+  struct Options {
+    float min_active_ratio = 0;
+    float min_duration_on = 0;
+    float min_duration_off = 0;
+    int32_t window_shift = 0;
+  };
+
+  OfflineSpeakerDiarizationResult ProcessImpl(
+      const float *audio, int32_t n, const Options &opts,
+      OfflineSpeakerDiarizationProgressCallback callback,
+      void *callback_arg) const {
     Timer total_timer(config_.segmentation.debug);
     Timer segmentation_timer(config_.segmentation.debug);
     std::vector<Matrix2D> segmentations =
@@ -259,46 +269,54 @@ class OfflineSpeakerDiarizationPyannoteImpl
     return result;
   }
 
- private:
-  struct Options {
-    float min_active_ratio = 0;
-    float min_duration_on = 0;
-    float min_duration_off = 0;
-    int32_t window_shift = 0;
-  };
+  Options DefaultOptions() const {
+    Options opts;
+    opts.min_active_ratio = kMinActiveRatio;
+    opts.min_duration_on = config_.min_duration_on;
+    opts.min_duration_off = config_.min_duration_off;
+    opts.window_shift = segmentation_model_.GetModelMetaData().window_shift;
+    return opts;
+  }
 
   // The checks are written so that NaN, which fails every comparison, is
   // rejected too
   Options GetOptions(const OfflineStream &stream) const {
-    Options opts;
+    Options opts = DefaultOptions();
 
-    opts.min_active_ratio =
-        stream.GetOptionFloat("min_active_ratio", kMinActiveRatio);
-    if (!(opts.min_active_ratio >= 0 && opts.min_active_ratio <= 1)) {
-      SHERPA_ONNX_LOGE("min_active_ratio %f is not in [0, 1]. Use %.1f",
-                       opts.min_active_ratio, kMinActiveRatio);
-      opts.min_active_ratio = kMinActiveRatio;
+    if (stream.HasOption("min_active_ratio")) {
+      float v =
+          stream.GetOptionFloat("min_active_ratio", opts.min_active_ratio);
+      if (v >= 0 && v <= 1) {
+        opts.min_active_ratio = v;
+      } else {
+        SHERPA_ONNX_LOGE("min_active_ratio %f is not in [0, 1]. Use %.1f", v,
+                         opts.min_active_ratio);
+      }
     }
 
-    opts.min_duration_on =
-        stream.GetOptionFloat("min_duration_on", config_.min_duration_on);
-    if (!(opts.min_duration_on >= 0)) {
-      SHERPA_ONNX_LOGE("min_duration_on %f is not >= 0. Use %.3f",
-                       opts.min_duration_on, config_.min_duration_on);
-      opts.min_duration_on = config_.min_duration_on;
+    if (stream.HasOption("min_duration_on")) {
+      float v = stream.GetOptionFloat("min_duration_on", opts.min_duration_on);
+      if (v >= 0) {
+        opts.min_duration_on = v;
+      } else {
+        SHERPA_ONNX_LOGE("min_duration_on %f is not >= 0. Use %.3f", v,
+                         opts.min_duration_on);
+      }
     }
 
-    opts.min_duration_off =
-        stream.GetOptionFloat("min_duration_off", config_.min_duration_off);
-    if (!(opts.min_duration_off >= 0)) {
-      SHERPA_ONNX_LOGE("min_duration_off %f is not >= 0. Use %.3f",
-                       opts.min_duration_off, config_.min_duration_off);
-      opts.min_duration_off = config_.min_duration_off;
+    if (stream.HasOption("min_duration_off")) {
+      float v =
+          stream.GetOptionFloat("min_duration_off", opts.min_duration_off);
+      if (v >= 0) {
+        opts.min_duration_off = v;
+      } else {
+        SHERPA_ONNX_LOGE("min_duration_off %f is not >= 0. Use %.3f", v,
+                         opts.min_duration_off);
+      }
     }
 
-    const auto &meta_data = segmentation_model_.GetModelMetaData();
-    opts.window_shift = meta_data.window_shift;
     if (stream.HasOption("window_shift_ratio")) {
+      const auto &meta_data = segmentation_model_.GetModelMetaData();
       float ratio = stream.GetOptionFloat("window_shift_ratio", 0);
       if (ratio > 0 && ratio <= 1) {
         opts.window_shift =
