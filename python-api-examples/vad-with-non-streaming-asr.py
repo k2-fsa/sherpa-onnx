@@ -489,7 +489,7 @@ def main():
                     segment = vad.front_of(vad_stream)
                     vad.pop(vad_stream)
                     stream = recognizer.create_stream()
-                    stream.accept_waveform(config.sample_rate, segment.samples)
+                    stream.accept_waveform(vad.sample_rate, segment.samples)
 
                     recognizer.decode_stream(stream)
 

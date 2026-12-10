@@ -9,6 +9,24 @@ for details.
 
 ## File descriptions
 
+- [vad-whisper-c-api.c](./vad-whisper-c-api.c),
+  [vad-moonshine-c-api.c](./vad-moonshine-c-api.c), and
+  [vad-sense-voice-c-api.c](./vad-sense-voice-c-api.c) combine VAD with offline
+  ASR. Each creates an independent VAD stream, feeds arbitrary audio chunks,
+  processes ready windows, and consumes copied speech segments at the VAD
+  sample rate. At EOF, `SherpaOnnxVoiceActivityDetectorFlushWithStream()` finishes
+  the input and queues the final speech segment. The stream resamples internally;
+  no separate resampling or model-window slicing is needed. See the
+  [VAD stream usage guide](https://k2-fsa.github.io/sherpa/onnx/c-api/vad.html#vad_stream_usage)
+  for the lifecycle, ownership rules, and sharing a detector between streams.
+
+  A C++ counterpart is available for
+  [SenseVoice](../cxx-api-examples/vad-sense-voice-cxx-api.cc).
+  [vad-cxx-api.cc](../cxx-api-examples/vad-cxx-api.cc) removes silence from a
+  file. The C++ microphone examples also use independent VAD streams and
+  snapshots of ongoing speech for partial recognition.
+
+
 - [vosk-c-api.c](./vosk-c-api.c) demonstrates non-streaming recognition with
   an exported Vosk ONNX model.
 

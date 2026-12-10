@@ -20,7 +20,7 @@ class LinearResample;
 namespace sherpa_onnx {
 
 struct SpeechSegment {
-  // Start of this segment in the input stream, in samples.
+  // Start of this segment on the VAD model-rate timeline, in samples.
   //
   // It is an absolute position and keeps increasing during the lifetime of
   // the detector, so it is 64-bit. 2^63 samples is about 18 million years
@@ -45,7 +45,8 @@ struct SpeechSegment {
 // processed from different threads as well.
 class VadStreamState {
  public:
-  VadStreamState(const VadModelConfig &config, float buffer_size_in_seconds,
+  VadStreamState(const VadModelConfig &config, int32_t sample_rate,
+                 float buffer_size_in_seconds,
                  std::shared_ptr<const void> owner = nullptr);
   ~VadStreamState();
 
@@ -54,7 +55,7 @@ class VadStreamState {
   }
 
   // The VAD sample rate the accepted samples are converted to.
-  int32_t ExpectedSampleRate() const { return config_.sample_rate; }
+  int32_t ExpectedSampleRate() const { return sample_rate_; }
 
   // Resample `waveform` to the VAD sample rate if needed and buffer it.
   //
@@ -154,6 +155,8 @@ class VadStreamState {
   CircularBuffer buffer_;
 
   VadModelConfig config_;
+
+  int32_t sample_rate_;
 
   int32_t max_utterance_length_ = -1;  // in samples
 

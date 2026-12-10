@@ -4,6 +4,10 @@
 sherpa-onnx supports two VAD model families through the
 @ref SherpaOnnxCreateVoiceActivityDetector() API. Configure exactly one
 by filling in the corresponding field of @ref SherpaOnnxVadModelConfig.
+The model sample rate is read from ONNX metadata and defaults to 16 kHz when
+the metadata is absent. The deprecated @c sample_rate config field is ignored.
+VAD streams accept audio at its input sample rate and resample internally when
+needed. Returned speech samples and sample indices use the model sample rate.
 
 @see SherpaOnnxCreateVoiceActivityDetector, SherpaOnnxVadModelConfig
 
@@ -23,7 +27,6 @@ config.silero_vad.min_silence_duration = 0.5f;
 config.silero_vad.min_speech_duration = 0.5f;
 config.silero_vad.max_speech_duration = 10.0f;
 config.silero_vad.window_size = 512;
-config.sample_rate = 16000;
 config.num_threads = 1;
 
 const SherpaOnnxVoiceActivityDetector *vad =
@@ -48,7 +51,6 @@ config.ten_vad.min_silence_duration = 0.5f;
 config.ten_vad.min_speech_duration = 0.5f;
 config.ten_vad.max_speech_duration = 10.0f;
 config.ten_vad.window_size = 256;
-config.sample_rate = 16000;
 config.num_threads = 1;
 
 const SherpaOnnxVoiceActivityDetector *vad =
@@ -58,6 +60,61 @@ const SherpaOnnxVoiceActivityDetector *vad =
 Model file: `ten-vad.onnx`
 
 Example source: [vad-whisper-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c)
+
+@section vad_stream_usage Stream-scoped C API
+
+Create one detector from a model config, then create an independent stream for
+each audio source. A detector can be shared by multiple streams. Pass the
+actual input sample rate to @ref SherpaOnnxOnlineStreamAcceptWaveform(); a VAD
+stream resamples to the model sample rate when needed. Process ready windows
+with @ref SherpaOnnxVoiceActivityDetectorIsReady() and
+@ref SherpaOnnxVoiceActivityDetectorProcess(), then drain completed
+segments with @ref SherpaOnnxVoiceActivityDetectorFrontWithStream() and
+@ref SherpaOnnxVoiceActivityDetectorPopWithStream().
+
+At end of input, call @ref SherpaOnnxVoiceActivityDetectorFlushWithStream() and
+drain the queue again so the resampler tail and any final speech are returned.
+Destroy copied segments with @ref SherpaOnnxDestroySpeechSegment(). Destroy
+each stream and the detector with their matching destroy functions. A stream
+must only be used with the detector that created it.
+
+@code
+const SherpaOnnxVoiceActivityDetector *vad =
+    SherpaOnnxCreateVoiceActivityDetector(&config, 30.0f);
+const SherpaOnnxOnlineStream *stream =
+    SherpaOnnxVoiceActivityDetectorCreateStream(vad);
+
+SherpaOnnxOnlineStreamAcceptWaveform(stream, input_sample_rate, samples, n);
+while (SherpaOnnxVoiceActivityDetectorIsReady(vad, stream)) {
+  SherpaOnnxVoiceActivityDetectorProcess(vad, stream);
+}
+while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+  const SherpaOnnxSpeechSegment *segment =
+      SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
+  if (segment) {
+    // Consume samples at SherpaOnnxVoiceActivityDetectorSampleRate(vad).
+    SherpaOnnxDestroySpeechSegment(segment);
+  }
+  SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+}
+
+SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream);
+while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+  const SherpaOnnxSpeechSegment *segment =
+      SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
+  if (segment) {
+    // Consume the final segment.
+    SherpaOnnxDestroySpeechSegment(segment);
+  }
+  SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+}
+SherpaOnnxDestroyOnlineStream(stream);
+SherpaOnnxDestroyVoiceActivityDetector(vad);
+@endcode
+
+Examples: [vad-sense-voice-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-sense-voice-c-api.c),
+[vad-moonshine-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-moonshine-c-api.c),
+and [vad-whisper-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c).
 @section vad_cpp_streams C++ and Python VAD streams
 
 An empty segment queue is a normal state. C++ `Front()` and Python `front` /

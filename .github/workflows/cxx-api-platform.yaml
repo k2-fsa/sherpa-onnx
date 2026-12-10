@@ -29,6 +29,13 @@ jobs:
         with:
           key: ${{ inputs.os }}-cxx-api-shared
 
+      - name: Install ALSA headers
+        if: startsWith(inputs.os, 'ubuntu-')
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev
+
       - name: Build sherpa-onnx
         shell: bash
         run: |
@@ -63,6 +70,26 @@ jobs:
             otool -L ./install/lib/libsherpa-onnx-c-api.dylib
             otool -L ./install/lib/libsherpa-onnx-cxx-api.dylib
           fi
+
+      - name: Compile VAD microphone examples
+        shell: bash
+        run: |
+          mkdir -p build/vad-microphone-include
+          curl -fSL https://raw.githubusercontent.com/PortAudio/portaudio/v19.7.0/include/portaudio.h \
+            -o build/vad-microphone-include/portaudio.h
+          for source in cxx-api-examples/*simulate-streaming-microphone-cxx-api.cc; do
+            g++ -std=c++17 -fsyntax-only "$source" \
+              -I . -I build/install/include -I build/vad-microphone-include
+          done
+          if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+            for source in cxx-api-examples/*simulate-streaming-alsa-cxx-api.cc; do
+              g++ -std=c++17 -fsyntax-only "$source" \
+                -I . -I build/install/include \
+                -I build/_deps/kaldi_native_fbank-src \
+                -I build/_deps/eigen-src
+            done
+          fi
+          rm -rf build/vad-microphone-include
 
       - uses: actions/upload-artifact@v4
         with:
@@ -1218,6 +1245,35 @@ jobs:
         run: |
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test VAD + SenseVoice streams
+        shell: bash
+        run: |
+          name=vad-sense-voice-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          mkdir vad-sense-voice-test
+          cp $name vad-sense-voice-test/
+          cd vad-sense-voice-test
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          tar xf sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+          for vad_model in silero_vad.onnx ten-vad.onnx; do
+            curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$vad_model
+            ./$name | tee "$vad_model.txt"
+            # Fail if the run produced no completed speech segments.
+            test -s "$vad_model.txt"
+            grep -E '^[0-9]+\.[0-9]+ -- [0-9]+\.[0-9]+: .+' "$vad_model.txt"
+            rm "$vad_model"
+          done
+          cd ..
+          rm -rf vad-sense-voice-test
+          rm "$name"
 
       - name: Test silero-vad
         shell: bash

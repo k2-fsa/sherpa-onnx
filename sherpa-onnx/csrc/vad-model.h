@@ -116,6 +116,8 @@ class VadModel {
 
   virtual int32_t WindowSize() const = 0;
 
+  virtual int32_t SampleRate() const = 0;
+
   virtual int32_t WindowShift() const = 0;
 
   virtual int32_t MinSilenceDurationSamples() const = 0;

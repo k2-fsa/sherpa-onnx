@@ -33,7 +33,8 @@ Each model family has its own documentation page with config examples:
 - @ref online_asr — Streaming ASR: Transducer (Zipformer), Nemotron, Paraformer, Zipformer2 CTC, T-One CTC
 - @ref tts — Text-to-Speech: Kokoro, VITS (Piper), Matcha, Kitten, ZipVoice, Pocket, Supertonic
 - @ref vad — Voice Activity Detection: Silero VAD, Ten VAD
-  (see @ref vad_cpp_streams for C++/Python stream lifecycle and examples)
+  (see @ref vad_stream_usage for C stream lifecycle and
+  @ref vad_cpp_streams for C++/Python stream lifecycle and examples)
 - @ref audio_tagging — Audio Tagging: Zipformer, CED
 - @ref punctuation — Punctuation: Offline (CT-Transformer), Online (CNN-BiLSTM)
 - @ref speech_enhancement — Speech Enhancement: GTCRN, DPDFNet, VoxLock (offline and online)
@@ -133,6 +134,8 @@ Useful examples include:
 
 **Other features (C API):**
 - [`vad-whisper-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c)
+- [`vad-sense-voice-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-sense-voice-c-api.c)
+- [`vad-moonshine-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-moonshine-c-api.c)
 - [`audio-tagging-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/audio-tagging-c-api.c)
 - [`speaker-identification-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/speaker-identification-c-api.c)
 - [`offline-speaker-diarization-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-speaker-diarization-c-api.c)
@@ -150,6 +153,7 @@ Useful examples include:
 - [`offline-tts-piper-vi-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/offline-tts-piper-vi-cxx-api.cc)
 - [`pocket-tts-en-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/pocket-tts-en-cxx-api.cc)
 - [`vad-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vad-cxx-api.cc)
+- [`vad-sense-voice-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vad-sense-voice-cxx-api.cc)
 - [`offline-speaker-diarization-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/offline-speaker-diarization-cxx-api.cc)
 - [`speaker-identification-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/speaker-identification-cxx-api.cc)
 - [`spoken-language-identification-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/spoken-language-identification-cxx-api.cc)

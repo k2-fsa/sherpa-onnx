@@ -16,6 +16,10 @@ struct VadModelConfig {
   SileroVadModelConfig silero_vad;
   TenVadModelConfig ten_vad;
 
+  // VAD models determine their sample rate from metadata; this field is
+  // retained for source compatibility and ignored.
+  // Keep the deprecated annotation in the public C API. An attribute here
+  // also warns every internal constructor, parser, and ToString() call.
   int32_t sample_rate = 16000;
   int32_t num_threads = 1;
   std::string provider = "cpu";

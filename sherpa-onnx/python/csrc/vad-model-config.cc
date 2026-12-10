@@ -27,7 +27,8 @@ void PybindVadModelConfig(py::module *m) {
            py::arg("provider") = "cpu", py::arg("debug") = false)
       .def_readwrite("silero_vad", &PyClass::silero_vad)
       .def_readwrite("ten_vad", &PyClass::ten_vad)
-      .def_readwrite("sample_rate", &PyClass::sample_rate)
+      .def_readwrite("sample_rate", &PyClass::sample_rate,
+                     "Deprecated and ignored; use vad.sample_rate instead.")
       .def_readwrite("num_threads", &PyClass::num_threads)
       .def_readwrite("provider", &PyClass::provider)
       .def_readwrite("debug", &PyClass::debug)

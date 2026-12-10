@@ -15,6 +15,7 @@
 #include "portaudio.h"  // NOLINT
 #include "sherpa-onnx/csrc/circular-buffer.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/microphone.h"
 #include "sherpa-onnx/csrc/resample.h"
 #include "sherpa-onnx/csrc/voice-activity-detector.h"
@@ -22,7 +23,26 @@
 
 bool stop = false;
 std::mutex mutex;
-sherpa_onnx::CircularBuffer buffer(16000 * 60);
+std::unique_ptr<sherpa_onnx::CircularBuffer> buffer;
+
+static void SaveVadSegments(sherpa_onnx::VoiceActivityDetector *vad,
+                            const sherpa_onnx::OnlineStream *vad_stream,
+                            int32_t vad_sample_rate, int32_t *index) {
+  while (!vad->Empty(vad_stream)) {
+    const auto &segment = vad->Front(vad_stream);
+    float duration =
+        segment.samples.size() / static_cast<float>(vad_sample_rate);
+    fprintf(stderr, "Duration: %.3f seconds\n", duration);
+    char filename[128];
+    snprintf(filename, sizeof(filename), "seg-%d-%.3fs.wav", *index, duration);
+    ++*index;
+    sherpa_onnx::WriteWave(filename, vad_sample_rate, segment.samples.data(),
+                           segment.samples.size());
+    fprintf(stderr, "Saved to %s\n", filename);
+    fprintf(stderr, "----------\n");
+    vad->Pop(vad_stream);
+  }
+}
 
 static int32_t RecordCallback(const void *input_buffer,
                               void * /*output_buffer*/,
@@ -31,7 +51,8 @@ static int32_t RecordCallback(const void *input_buffer,
                               PaStreamCallbackFlags /*status_flags*/,
                               void * /*user_data*/) {
   std::scoped_lock lock(mutex);
-  buffer.Push(reinterpret_cast<const float *>(input_buffer), frames_per_buffer);
+  buffer->Push(reinterpret_cast<const float *>(input_buffer),
+               frames_per_buffer);
 
   return stop ? paComplete : paContinue;
 }
@@ -99,26 +120,24 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_v
     mic_sample_rate = atof(pSampleRateStr);
     fprintf(stderr, "Use sample rate %f for mic\n", mic_sample_rate);
   }
+  buffer = std::make_unique<sherpa_onnx::CircularBuffer>(
+      static_cast<int32_t>(mic_sample_rate * 60));
+
   if (!mic.OpenDevice(device_index, mic_sample_rate, 1, RecordCallback,
                       nullptr)) {
     fprintf(stderr, "Failed to open microphone device %d\n", device_index);
     SHERPA_ONNX_EXIT(EXIT_FAILURE);
   }
 
-  float sample_rate = 16000;
-  std::unique_ptr<sherpa_onnx::LinearResample> resampler;
-  if (mic_sample_rate != sample_rate) {
-    float min_freq = std::min(mic_sample_rate, sample_rate);
-    float lowpass_cutoff = 0.99 * 0.5 * min_freq;
-
-    int32_t lowpass_filter_width = 6;
-    resampler = std::make_unique<sherpa_onnx::LinearResample>(
-        mic_sample_rate, sample_rate, lowpass_cutoff, lowpass_filter_width);
-  }
-
   auto vad = std::make_unique<sherpa_onnx::VoiceActivityDetector>(config);
+  const int32_t vad_sample_rate = vad->SampleRate();
+  auto vad_stream = vad->CreateStream();
 
-  int32_t window_size = config.silero_vad.window_size;
+  const int32_t input_sample_rate = static_cast<int32_t>(mic_sample_rate);
+  // The stream accepts arbitrary chunk sizes and handles model windows.
+  float chunk_duration_seconds = 0.1f;
+  int32_t chunk_size = std::max<int32_t>(
+      1, input_sample_rate * chunk_duration_seconds);
   bool printed = false;
 
   int32_t k = 0;
@@ -126,45 +145,43 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_v
     {
       std::scoped_lock lock(mutex);
 
-      while (buffer.Size() >= window_size) {
-        std::vector<float> samples = buffer.Get(buffer.Head(), window_size);
-        buffer.Pop(window_size);
-
-        if (resampler) {
-          std::vector<float> tmp;
-          resampler->Resample(samples.data(), samples.size(), true, &tmp);
-          samples = std::move(tmp);
-        }
-
-        vad->AcceptWaveform(samples.data(), samples.size());
-
-        if (vad->IsSpeechDetected() && !printed) {
-          printed = true;
-          fprintf(stderr, "\nDetected speech!\n");
-        }
-        if (!vad->IsSpeechDetected()) {
-          printed = false;
-        }
-
-        while (!vad->Empty()) {
-          const auto &segment = vad->Front();
-          float duration = segment.samples.size() / sample_rate;
-          fprintf(stderr, "Duration: %.3f seconds\n", duration);
-
-          char filename[128];
-          snprintf(filename, sizeof(filename), "seg-%d-%.3fs.wav", k, duration);
-          k += 1;
-          sherpa_onnx::WriteWave(filename, sample_rate, segment.samples.data(),
-                                 segment.samples.size());
-          fprintf(stderr, "Saved to %s\n", filename);
-          fprintf(stderr, "----------\n");
-
-          vad->Pop();
+      while (buffer->Size() >= chunk_size) {
+        std::vector<float> samples = buffer->Get(buffer->Head(), chunk_size);
+        buffer->Pop(chunk_size);
+        vad_stream->AcceptWaveform(input_sample_rate, samples.data(),
+                                   samples.size());
+        while (vad->IsReady(vad_stream.get())) {
+          vad->Process(vad_stream.get());
         }
       }
     }
+
+    if (vad->IsSpeechDetected(vad_stream.get()) && !printed) {
+      printed = true;
+      fprintf(stderr, "\nDetected speech!\n");
+    }
+    if (!vad->IsSpeechDetected(vad_stream.get())) {
+      printed = false;
+    }
+    SaveVadSegments(vad.get(), vad_stream.get(), vad_sample_rate, &k);
     Pa_Sleep(100);  // sleep for 100ms
   }
+
+  mic.CloseDevice();
+  {
+    std::scoped_lock lock(mutex);
+    if (buffer->Size() > 0) {
+      std::vector<float> samples = buffer->Get(buffer->Head(), buffer->Size());
+      buffer->Pop(buffer->Size());
+      vad_stream->AcceptWaveform(input_sample_rate, samples.data(),
+                                 samples.size());
+      while (vad->IsReady(vad_stream.get())) {
+        vad->Process(vad_stream.get());
+      }
+    }
+  }
+  vad->Flush(vad_stream.get());
+  SaveVadSegments(vad.get(), vad_stream.get(), vad_sample_rate, &k);
 
   return 0;
 }

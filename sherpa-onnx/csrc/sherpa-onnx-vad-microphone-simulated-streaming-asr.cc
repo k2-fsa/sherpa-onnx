@@ -18,6 +18,7 @@
 #include "portaudio.h"  // NOLINT
 #include "sherpa-onnx/csrc/circular-buffer.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/microphone.h"
 #include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/resample.h"
@@ -184,8 +185,11 @@ A model with RTF < 0.2 should work with this program.
   }
 
   auto vad = std::make_unique<sherpa_onnx::VoiceActivityDetector>(vad_config);
+  auto vad_stream = vad->CreateStream();
 
-  int32_t window_size = vad_config.silero_vad.window_size;
+  // The stream accepts arbitrary chunk sizes and handles model windows.
+  float chunk_duration_seconds = 0.1f;
+  int32_t chunk_size = sample_rate * chunk_duration_seconds;
 
   int32_t offset = 0;
   bool speech_started = false;
@@ -219,18 +223,22 @@ A model with RTF < 0.2 should work with this program.
       samples_queue.pop();
     }
 
-    for (; offset + window_size < buffer.size(); offset += window_size) {
-      vad->AcceptWaveform(buffer.data() + offset, window_size);
-      if (!speech_started && vad->IsSpeechDetected()) {
+    for (; offset + chunk_size <= buffer.size(); offset += chunk_size) {
+      vad_stream->AcceptWaveform(sample_rate, buffer.data() + offset,
+                                 chunk_size);
+      while (vad->IsReady(vad_stream.get())) {
+        vad->Process(vad_stream.get());
+      }
+      if (!speech_started && vad->IsSpeechDetected(vad_stream.get())) {
         speech_started = true;
         started_time = std::chrono::steady_clock::now();
       }
     }
 
     if (!speech_started) {
-      if (buffer.size() > 10 * window_size) {
-        offset -= buffer.size() - 10 * window_size;
-        buffer = {buffer.end() - 10 * window_size, buffer.end()};
+      if (buffer.size() > 10 * chunk_size) {
+        offset -= buffer.size() - 10 * chunk_size;
+        buffer = {buffer.end() - 10 * chunk_size, buffer.end()};
       }
     }
 
@@ -252,10 +260,10 @@ A model with RTF < 0.2 should work with this program.
       started_time = std::chrono::steady_clock::now();
     }
 
-    while (!vad->Empty()) {
+    while (!vad->Empty(vad_stream.get())) {
       // when stopping speak, this while loop is executed
 
-      vad->Pop();
+      vad->Pop(vad_stream.get());
 
       display.FinalizeCurrentSentence();
       display.Display();
@@ -264,6 +272,49 @@ A model with RTF < 0.2 should work with this program.
       offset = 0;
       speech_started = false;
     }
+  }
+
+  mic.CloseDevice();
+
+  // Process audio queued by the microphone before it was closed.
+  {
+    std::scoped_lock lock(mutex);
+    while (!samples_queue.empty()) {
+      const auto &samples = samples_queue.front();
+      if (!resampler) {
+        buffer.insert(buffer.end(), samples.begin(), samples.end());
+      } else {
+        resampler->Resample(samples.data(), samples.size(), false, &resampled);
+        buffer.insert(buffer.end(), resampled.begin(), resampled.end());
+      }
+      samples_queue.pop();
+    }
+  }
+  if (resampler) {
+    resampler->Resample(nullptr, 0, true, &resampled);
+    buffer.insert(buffer.end(), resampled.begin(), resampled.end());
+  }
+
+  if (offset < buffer.size()) {
+    vad_stream->AcceptWaveform(sample_rate, buffer.data() + offset,
+                               buffer.size() - offset);
+    while (vad->IsReady(vad_stream.get())) {
+      vad->Process(vad_stream.get());
+    }
+  }
+
+  vad->Flush(vad_stream.get());
+  while (!vad->Empty(vad_stream.get())) {
+    const auto &segment = vad->Front(vad_stream.get());
+    auto stream = recognizer.CreateStream();
+    stream->AcceptWaveform(vad->SampleRate(), segment.samples.data(),
+                           segment.samples.size());
+    recognizer.DecodeStream(stream.get());
+    const auto &result = stream->GetResult();
+    display.UpdateText(result.text);
+    vad->Pop(vad_stream.get());
+    display.FinalizeCurrentSentence();
+    display.Display();
   }
 
   return 0;

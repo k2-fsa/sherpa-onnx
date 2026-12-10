@@ -1081,7 +1081,6 @@ VoiceActivityDetector VoiceActivityDetector::Create(
   c.ten_vad.window_size = config.ten_vad.window_size;
   c.ten_vad.max_speech_duration = config.ten_vad.max_speech_duration;
 
-  c.sample_rate = config.sample_rate;
   c.num_threads = config.num_threads;
   c.provider = config.provider.c_str();
   c.debug = config.debug;
@@ -1094,11 +1093,77 @@ VoiceActivityDetector::VoiceActivityDetector(
     const SherpaOnnxVoiceActivityDetector *p)
     : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(p) {}
 
+int32_t VoiceActivityDetector::SampleRate() const {
+  return SherpaOnnxVoiceActivityDetectorSampleRate(p_);
+}
+
+OnlineStream VoiceActivityDetector::CreateStream() const {
+  return OnlineStream{SherpaOnnxVoiceActivityDetectorCreateStream(p_)};
+}
+
+bool VoiceActivityDetector::IsReady(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorIsReady(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Process(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorProcess(p_, stream->Get());
+}
+
+bool VoiceActivityDetector::IsEmpty(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorEmptyWithStream(p_, stream->Get());
+}
+
+bool VoiceActivityDetector::IsDetected(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorDetectedWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Pop(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorPopWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Clear(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorClearWithStream(p_, stream->Get());
+}
+
+static SpeechSegment GetSpeechSegment(
+    const SherpaOnnxSpeechSegment *segment) {
+  SpeechSegment ans;
+  if (segment) {
+    ans.start = segment->start;
+    ans.samples.assign(segment->samples, segment->samples + segment->n);
+    SherpaOnnxDestroySpeechSegment(segment);
+  }
+  return ans;
+}
+
+SpeechSegment VoiceActivityDetector::Front(const OnlineStream *stream) const {
+  return GetSpeechSegment(
+      SherpaOnnxVoiceActivityDetectorFrontWithStream(p_, stream->Get()));
+}
+
+SpeechSegment VoiceActivityDetector::CurrentSegment(
+    const OnlineStream *stream) const {
+  return GetSpeechSegment(
+      SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(p_, stream->Get()));
+}
+
+void VoiceActivityDetector::Reset(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorResetWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Flush(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorFlushWithStream(p_, stream->Get());
+}
+
 void VoiceActivityDetector::Destroy(
     const SherpaOnnxVoiceActivityDetector *p) const {
   SherpaOnnxDestroyVoiceActivityDetector(p);
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 void VoiceActivityDetector::AcceptWaveform(const float *samples,
                                            int32_t n) const {
   SherpaOnnxVoiceActivityDetectorAcceptWaveform(p_, samples, n);
@@ -1145,6 +1210,9 @@ void VoiceActivityDetector::Reset() const {
 void VoiceActivityDetector::Flush() const {
   SherpaOnnxVoiceActivityDetectorFlush(p_);
 }
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 LinearResampler LinearResampler::Create(int32_t samp_rate_in_hz,
                                         int32_t samp_rate_out_hz,

@@ -839,14 +839,14 @@ def main():
                 speech = vad.front_of(vad_stream)
                 vad.pop(vad_stream)
                 stream = recognizer.create_stream()
-                stream.accept_waveform(vad.config.sample_rate, speech.samples)
+                stream.accept_waveform(vad.sample_rate, speech.samples)
                 recognizer.decode_stream(stream)
                 text = stream.result.text
                 if text in (".", "The."):
                     continue
                 segment = Segment(
-                    start=speech.start / vad.config.sample_rate,
-                    duration=len(speech.samples) / vad.config.sample_rate,
+                    start=speech.start / vad.sample_rate,
+                    duration=len(speech.samples) / vad.sample_rate,
                 )
                 segment.text = text
                 segment_list.append(segment)

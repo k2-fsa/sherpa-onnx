@@ -39,6 +39,8 @@ class FakeVadModel : public VadModel {
 
   int32_t WindowSize() const override { return window_size_; }
 
+  int32_t SampleRate() const override { return 16000; }
+
   int32_t WindowShift() const override { return window_shift_; }
 
   int32_t MinSilenceDurationSamples() const override { return 0; }
@@ -75,7 +77,7 @@ std::vector<float> Window(float value) {
 }  // namespace
 
 TEST(VadStreamState, WindowBoundary) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({false});
 
   auto samples = Window(0);
@@ -97,7 +99,7 @@ TEST(VadStreamState, WindowBoundary) {
 }
 
 TEST(VadStreamState, SavesSegmentWhenSpeechEnds) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({true, true, false});
 
   for (int32_t i = 0; i < 3; ++i) {
@@ -127,8 +129,8 @@ TEST(VadStreamState, TwoStreamsAreIndependent) {
   VadModelConfig config = TestConfig();
   FakeVadModel model({true, false, false, true});
 
-  VadStreamState first(config, 60);
-  VadStreamState second(config, 60);
+  VadStreamState first(config, 16000, 60);
+  VadStreamState second(config, 16000, 60);
 
   for (int32_t i = 0; i < 3; ++i) {
     auto samples = Window(0.01f);
@@ -165,7 +167,7 @@ TEST(VadStreamState, TwoStreamsAreIndependent) {
 }
 
 TEST(VadStreamState, FlushSavesOpenSegment) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({true, true});
 
   for (int32_t i = 0; i < 2; ++i) {
@@ -187,7 +189,7 @@ TEST(VadStreamState, FlushSavesOpenSegment) {
 }
 
 TEST(VadStreamState, ResetClearsEverything) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({true});
 
   auto samples = Window(0.01f);
@@ -208,7 +210,7 @@ TEST(VadStreamState, ResetClearsEverything) {
 }
 
 TEST(VadStreamState, ResamplesInput) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({false});
 
   // 3:1 resampling: 4710 samples at 48 kHz are 1570 samples at 16 kHz,
@@ -236,7 +238,8 @@ TEST(VadStreamState, ResamplesInput) {
 
 TEST(VadStreamState, InputFinishedReleasesResamplerTail) {
   OnlineStream stream;
-  stream.SetVadStreamState(std::make_unique<VadStreamState>(TestConfig(), 60));
+  stream.SetVadStreamState(
+      std::make_unique<VadStreamState>(TestConfig(), 16000, 60));
   auto *state = stream.GetVadStreamState();
   FakeVadModel model({true});
 

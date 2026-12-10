@@ -26,7 +26,7 @@ Feed audio samples to the VAD.
 Args:
   samples:
     A 1-D float32 array of audio samples. The sample rate must match
-    the one configured in ``VadModelConfig``.
+    the loaded model rate returned by ``sample_rate``.
 )doc";
 
 static constexpr const char *kIsSpeechDetectedDoc = R"doc(
@@ -190,6 +190,8 @@ void PybindVoiceActivityDetector(py::module *m) {
    processed from different threads. Each stream must be passed to the detector
    that created it. Call flush(stream) at the end of input, then drain queued
    segments. Further audio is ignored with a warning until reset(stream).
+6. sample_rate returns the rate read from the VAD model metadata, or 16000 Hz
+   when the metadata does not include a sample_rate entry.
       )")
       .def(py::init<const VadModelConfig &, float>(), py::arg("config"),
            py::arg("buffer_size_in_seconds") = 60,
@@ -202,63 +204,56 @@ void PybindVoiceActivityDetector(py::module *m) {
           py::arg("samples"), kAcceptWaveformDoc,
           py::call_guard<py::gil_scoped_release>())
       .def_property_readonly("config", &PyClass::GetConfig)
+      .def_property_readonly("sample_rate", &PyClass::SampleRate,
+                             "Sample rate used internally by the VAD model.")
       .def("create_stream", &PyClass::CreateStream, kCreateStreamDoc,
            py::call_guard<py::gil_scoped_release>())
       .def("is_ready", &PyClass::IsReady, py::arg("stream"), kIsReadyDoc,
            py::call_guard<py::gil_scoped_release>())
       .def("process", &PyClass::Process, py::arg("stream"), kProcessDoc,
            py::call_guard<py::gil_scoped_release>())
+      .def("empty", static_cast<bool (PyClass::*)() const>(&PyClass::Empty),
+           kEmptyDoc, py::call_guard<py::gil_scoped_release>())
       .def("empty",
-           static_cast<bool (PyClass::*)() const>(&PyClass::Empty), kEmptyDoc,
+           static_cast<bool (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Empty),
+           py::arg("stream"), kEmptyStreamDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "empty",
-          static_cast<bool (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Empty),
-          py::arg("stream"), kEmptyStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
       .def("pop", static_cast<void (PyClass::*)()>(&PyClass::Pop), kPopDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "pop",
-          static_cast<void (PyClass::*)(const OnlineStream *)>(&PyClass::Pop),
-          py::arg("stream"), kPopStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("pop",
+           static_cast<void (PyClass::*)(const OnlineStream *)>(&PyClass::Pop),
+           py::arg("stream"), kPopStreamDoc,
+           py::call_guard<py::gil_scoped_release>())
       .def("clear", static_cast<void (PyClass::*)()>(&PyClass::Clear),
            kClearDoc, py::call_guard<py::gil_scoped_release>())
-      .def(
-          "clear",
-          static_cast<void (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Clear),
-          py::arg("stream"), kClearStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("clear",
+           static_cast<void (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Clear),
+           py::arg("stream"), kClearStreamDoc,
+           py::call_guard<py::gil_scoped_release>())
       .def("is_speech_detected",
            static_cast<bool (PyClass::*)() const>(&PyClass::IsSpeechDetected),
            kIsSpeechDetectedDoc, py::call_guard<py::gil_scoped_release>())
-      .def(
-          "is_speech_detected",
-          static_cast<bool (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::IsSpeechDetected),
-          py::arg("stream"), kIsSpeechDetectedStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("is_speech_detected",
+           static_cast<bool (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::IsSpeechDetected),
+           py::arg("stream"), kIsSpeechDetectedStreamDoc,
+           py::call_guard<py::gil_scoped_release>())
+      .def("reset", static_cast<void (PyClass::*)() const>(&PyClass::Reset),
+           kResetDoc, py::call_guard<py::gil_scoped_release>())
       .def("reset",
-           static_cast<void (PyClass::*)() const>(&PyClass::Reset), kResetDoc,
+           static_cast<void (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Reset),
+           py::arg("stream"), kResetStreamDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "reset",
-          static_cast<void (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Reset),
-          py::arg("stream"), kResetStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("flush", static_cast<void (PyClass::*)() const>(&PyClass::Flush),
+           kFlushDoc, py::call_guard<py::gil_scoped_release>())
       .def("flush",
-           static_cast<void (PyClass::*)() const>(&PyClass::Flush), kFlushDoc,
+           static_cast<void (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Flush),
+           py::arg("stream"), kFlushStreamDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "flush",
-          static_cast<void (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Flush),
-          py::arg("stream"), kFlushStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
       .def_property_readonly(
           "front",
           [](const PyClass &self) -> SpeechSegment { return self.Front(); },
@@ -270,16 +265,14 @@ void PybindVoiceActivityDetector(py::module *m) {
           },
           py::arg("stream"), kFrontOfDoc,
           py::call_guard<py::gil_scoped_release>())
-      .def_property_readonly(
-          "current_segment",
-          static_cast<SpeechSegment (PyClass::*)() const>(
-              &PyClass::CurrentSpeechSegment))
-      .def(
-          "current_segment_of",
-          static_cast<SpeechSegment (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::CurrentSpeechSegment),
-          py::arg("stream"), kCurrentSegmentOfDoc,
-          py::call_guard<py::gil_scoped_release>());
+      .def_property_readonly("current_segment",
+                             static_cast<SpeechSegment (PyClass::*)() const>(
+                                 &PyClass::CurrentSpeechSegment))
+      .def("current_segment_of",
+           static_cast<SpeechSegment (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::CurrentSpeechSegment),
+           py::arg("stream"), kCurrentSegmentOfDoc,
+           py::call_guard<py::gil_scoped_release>());
 }
 
 }  // namespace sherpa_onnx
