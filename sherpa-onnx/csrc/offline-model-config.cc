@@ -276,6 +276,15 @@ bool OfflineModelConfig::Validate() const {
 
 template <typename Manager>
 bool OfflineModelConfig::Validate(Manager *mgr) const {
+  if (EndsWith(w2v_bert_ctc.model, ".tflite")) {
+    SHERPA_ONNX_LOGE(
+        "w2v_bert_ctc: a LiteRT model is read from the file system, not from "
+        "a resource manager. Copy '%s' to a file and create the recognizer "
+        "without a manager",
+        w2v_bert_ctc.model.c_str());
+    return false;
+  }
+
   return ValidateOfflineModelConfig(
       *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
       [mgr](const auto &c) -> bool { return c.Validate(mgr); });

@@ -56,6 +56,10 @@ def main():
     for w in args.waves:
         samples, sample_rate = sf.read(w, dtype="float32", always_2d=True)
         assert sample_rate == 16000, (w, sample_rate)
+        # One input row is two 25 ms frames, 10 ms apart: 560 samples.
+        if samples.shape[0] < 560:
+            print(f"{w}: skipped, shorter than one input row (35 ms)")
+            continue
         x = compute_features(samples[:, 0], sample_rate)
         rows = x.shape[0]
         match = next(((p, n) for p, n in sigs if p >= rows), None)

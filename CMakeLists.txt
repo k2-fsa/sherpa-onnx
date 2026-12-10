@@ -658,6 +658,12 @@ if(NOT BUILD_SHARED_LIBS)
   if(UNIX AND NOT APPLE)
     set(SHERPA_ONNX_PKG_CONFIG_EXTRA_LIBS "-lstdc++ -lm -pthread -ldl")
   endif()
+
+  if(SHERPA_ONNX_ENABLE_LITERT)
+    # libsherpa-onnx-core.a calls LiteRT's C API; libLiteRt.so is installed
+    # next to it.
+    set(SHERPA_ONNX_PKG_CONFIG_EXTRA_LIBS "-lLiteRt ${SHERPA_ONNX_PKG_CONFIG_EXTRA_LIBS}")
+  endif()
 endif()
 
 if(NOT BUILD_SHARED_LIBS)
