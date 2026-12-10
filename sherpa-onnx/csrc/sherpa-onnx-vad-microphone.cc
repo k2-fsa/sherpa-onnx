@@ -167,6 +167,7 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_v
     Pa_Sleep(100);  // sleep for 100ms
   }
 
+  mic.CloseDevice();
   {
     std::scoped_lock lock(mutex);
     if (buffer->Size() > 0) {

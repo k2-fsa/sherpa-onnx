@@ -274,11 +274,25 @@ A model with RTF < 0.2 should work with this program.
     }
   }
 
-  vad->Flush(vad_stream.get());
-  while (!vad->Empty(vad_stream.get())) {
-    vad->Pop(vad_stream.get());
-    display.FinalizeCurrentSentence();
-    display.Display();
+  mic.CloseDevice();
+
+  // Process audio queued by the microphone before it was closed.
+  {
+    std::scoped_lock lock(mutex);
+    while (!samples_queue.empty()) {
+      const auto &samples = samples_queue.front();
+      if (!resampler) {
+        buffer.insert(buffer.end(), samples.begin(), samples.end());
+      } else {
+        resampler->Resample(samples.data(), samples.size(), false, &resampled);
+        buffer.insert(buffer.end(), resampled.begin(), resampled.end());
+      }
+      samples_queue.pop();
+    }
+  }
+  if (resampler) {
+    resampler->Resample(nullptr, 0, true, &resampled);
+    buffer.insert(buffer.end(), resampled.begin(), resampled.end());
   }
 
   if (offset < buffer.size()) {
@@ -288,8 +302,16 @@ A model with RTF < 0.2 should work with this program.
       vad->Process(vad_stream.get());
     }
   }
+
   vad->Flush(vad_stream.get());
   while (!vad->Empty(vad_stream.get())) {
+    const auto &segment = vad->Front(vad_stream.get());
+    auto stream = recognizer.CreateStream();
+    stream->AcceptWaveform(vad->SampleRate(), segment.samples.data(),
+                           segment.samples.size());
+    recognizer.DecodeStream(stream.get());
+    const auto &result = stream->GetResult();
+    display.UpdateText(result.text);
     vad->Pop(vad_stream.get());
     display.FinalizeCurrentSentence();
     display.Display();
