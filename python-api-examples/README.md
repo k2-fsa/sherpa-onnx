@@ -35,6 +35,9 @@ VAD stream.
 - [vad-with-non-streaming-asr.py](./vad-with-non-streaming-asr.py) It shows
   how to use VAD with a non-streaming ASR model for speech recognition from
   a microphone
+- [fire-red-vad-with-sense-voice.py](./fire-red-vad-with-sense-voice.py)
+  It uses the FireRedVAD ONNX model with Silero-style speech/silence duration
+  smoothing to decode a WAV file with SenseVoice.
 - [offline-speech-enhancement-gtcrn.py](./offline-speech-enhancement-gtcrn.py)
   It shows how to use the offline speech denoiser API with GTCRN.
 

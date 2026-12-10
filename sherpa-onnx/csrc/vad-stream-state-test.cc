@@ -27,7 +27,7 @@ class FakeVadModel : public VadModel {
 
   bool IsSpeech(const float *samples, int32_t n,
                 VadModelState *state) override {
-    int32_t k = state->current_sample;
+    int64_t k = state->current_sample;
     state->current_sample += 1;
     return pattern_[k % pattern_.size()];
   }

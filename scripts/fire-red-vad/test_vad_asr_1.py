@@ -4,8 +4,8 @@
 """Decode each closed FireRedVAD segment with the repository SenseVoice model."""
 
 import argparse
-from pathlib import Path
 import time
+from pathlib import Path
 
 import numpy as np
 import sherpa_onnx
@@ -14,23 +14,15 @@ import soundfile as sf
 from test_onnx import OnnxModel, StreamVadPostprocessor
 
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
-DEFAULT_WAV = Path.home() / "Downloads" / "lei-jun-test.wav"
-DEFAULT_ASR = ROOT / "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
-
-
 def parse_args():
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
-    parser.add_argument("--wav", type=Path, default=DEFAULT_WAV)
-    parser.add_argument("--vad-model", type=Path, default=HERE / "fire_red_vad.onnx")
-    parser.add_argument(
-        "--asr-model", type=Path, default=DEFAULT_ASR / "model.int8.onnx"
-    )
-    parser.add_argument("--tokens", type=Path, default=DEFAULT_ASR / "tokens.txt")
-    parser.add_argument("--output", type=Path, default=HERE / "1.txt")
+    parser.add_argument("--wav", type=Path, required=True)
+    parser.add_argument("--vad-model", type=Path, required=True)
+    parser.add_argument("--asr-model", type=Path, required=True)
+    parser.add_argument("--tokens", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
     return parser.parse_args()
 
 

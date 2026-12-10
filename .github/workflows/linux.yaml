@@ -95,13 +95,26 @@ jobs:
           ls -lh
           du -h -d1 .
 
-      - name: Build sherpa-onnx
+      - name: Download VAD unit test models
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/vad-test-models"
+          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+          for model in silero_vad.onnx silero_vad_v5.onnx \
+            ten-vad.onnx ten-vad.int8.onnx \
+            fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            curl -fSL --retry 3 "$url/$model" \
+              -o "$RUNNER_TEMP/vad-test-models/$model"
+          done
+
+      - name: Build sherpa-onnx and run unit tests
         shell: bash
         run: |
           docker run --rm \
             --volume ${{ github.workspace }}/:/home/runner/work/sherpa-onnx/sherpa-onnx \
+            --volume "$RUNNER_TEMP/vad-test-models:/vad-test-models:ro" \
             quay.io/pypa/manylinux2014_x86_64 \
-            bash -c '
+            bash -e -c '
               uname -a
               gcc --version
 
@@ -153,12 +166,18 @@ jobs:
                 -DALSA_INCLUDE_DIR=$p/alsa-lib/include \
                 -DALSA_LIBRARY=$p/alsa-lib/src/.libs/libasound.so \
                 -D SHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
+                -D SHERPA_ONNX_ENABLE_TESTS=ON \
                 -D CMAKE_BUILD_TYPE=${{ matrix.build_type }} \
                 -D BUILD_SHARED_LIBS=${{ matrix.shared_lib }} \
                 -D CMAKE_INSTALL_PREFIX=./install \
                 ..
 
               make -j2
+
+              cp /vad-test-models/*.onnx /tmp/
+              ctest --verbose --no-tests=error -R "^vad-model-test$"
+              ctest --output-on-failure --no-tests=error -E "^vad-model-test$"
+
               make install
 
               ls -lh lib
@@ -170,14 +189,12 @@ jobs:
               echo "----"
               ls -lh install/bin
 
-              if [[ "${{ matrix.build_type }}" == "Release" &&
-                    "${{ matrix.shared_lib }}" == "OFF" &&
-                    "${{ matrix.with_tts }}" == "OFF" ]]; then
-                cmake -DSHERPA_ONNX_ENABLE_TESTS=ON .. &&
-                cmake --build . --target offline-recognizer-funasr-nano-impl-test --parallel 2 &&
-                ctest --output-on-failure --no-tests=error -R "^offline-recognizer-funasr-nano-impl-test$"
-              fi
             '
+
+      - name: Remove downloaded VAD unit test models
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/vad-test-models"
 
       - name: Display dependencies of sherpa-onnx for linux
         shell: bash

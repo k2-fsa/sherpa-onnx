@@ -12,57 +12,113 @@ import sherpa_onnx
 import soundfile as sf
 
 from test_onnx import OnnxModel
-from test_vad_asr_1 import DEFAULT_ASR, DEFAULT_WAV, HERE, ROOT, decode_segment
+from test_vad_asr_1 import decode_segment
 
 
 class SileroStyleSmoother:
-    """Threshold smoothing with a 250 ms minimum speech and silence duration."""
+    """Apply Silero VAD threshold, hysteresis, and duration rules."""
 
-    def __init__(self, frame_shift, sample_rate):
+    def __init__(self, frame_shift, frame_length, sample_rate):
         self.frame_shift = frame_shift
+        self.frame_length = frame_length
         self.sample_rate = sample_rate
-        self.min_speech_frames = 25
-        self.min_silence_frames = 25
+        self.threshold = 0.5
+        self.min_speech_samples = int(sample_rate * 0.25)
+        self.min_silence_samples = int(sample_rate * 0.25)
         self.reset()
 
     def reset(self):
-        self.frame = 0
+        self.current_sample = 0
         self.start = None
-        self.speech_frames = 0
-        self.silence_frames = 0
+        self.temp_start = 0
+        self.temp_end = 0
+        self.triggered = False
+        self.buffer_head = 0
         self.segments = []
 
     def process(self, prob):
-        is_speech = prob >= 0.5
-        if self.start is None:
-            if is_speech:
-                self.speech_frames += 1
-                if self.speech_frames >= self.min_speech_frames:
-                    self.start = self.frame - self.speech_frames + 1
-                    self.silence_frames = 0
-            else:
-                self.speech_frames = 0
-        elif is_speech:
-            self.silence_frames = 0
+        # Match VadStreamState's handling of long segments.
+        if self.current_sample - self.buffer_head > self.sample_rate * 20:
+            threshold = 0.9
+            min_silence_samples = int(self.sample_rate * 0.1)
         else:
-            self.silence_frames += 1
-            if self.silence_frames >= self.min_silence_frames:
-                end = self.frame - self.silence_frames + 1
-                self.segments.append((self.start, max(self.start, end)))
-                self.start = None
-                self.speech_frames = 0
-                self.silence_frames = 0
-        self.frame += 1
+            threshold = self.threshold
+            min_silence_samples = self.min_silence_samples
 
-    def finish(self):
-        if self.start is not None:
-            self.segments.append((self.start, self.frame))
+        is_speech = self.is_speech(prob, threshold, min_silence_samples)
+
+        if is_speech:
+            if self.start is None:
+                self.start = max(
+                    self.current_sample
+                    - 2 * self.frame_length
+                    - self.min_speech_samples,
+                    self.buffer_head,
+                )
+        else:
+            if self.start is not None:
+                end = self.current_sample - min_silence_samples
+                self.segments.append((self.start, end))
+                self.buffer_head = end
+            else:
+                self.buffer_head = max(
+                    self.buffer_head,
+                    self.current_sample
+                    - 2 * self.frame_length
+                    - self.min_speech_samples,
+                )
             self.start = None
+
+    def is_speech(self, prob, threshold, min_silence_samples):
+        self.current_sample += self.frame_shift
+
+        if prob > threshold and self.temp_end != 0:
+            self.temp_end = 0
+
+        if prob > threshold and self.temp_start == 0:
+            self.temp_start = self.current_sample
+            return False
+
+        if prob > threshold and self.temp_start != 0 and not self.triggered:
+            if self.current_sample - self.temp_start < self.min_speech_samples:
+                return False
+
+            self.triggered = True
+            return True
+
+        if prob < threshold and not self.triggered:
+            self.temp_start = 0
+            self.temp_end = 0
+            return False
+
+        if prob > max(threshold - 0.15, 0.01) and self.triggered:
+            return True
+
+        if prob > threshold and not self.triggered:
+            self.triggered = True
+            return True
+
+        if prob < threshold and self.triggered:
+            if self.temp_end == 0:
+                self.temp_end = self.current_sample
+
+            if self.current_sample - self.temp_end < min_silence_samples:
+                return True
+
+            self.temp_start = 0
+            self.temp_end = 0
+            self.triggered = False
+            return False
+
+        return False
+
+    def finish(self, num_samples):
+        if self.start is not None:
+            self.segments.append((self.start, num_samples))
+            self.start = None
+            self.triggered = False
         return [
-            (
-                start * self.frame_shift / self.sample_rate,
-                end * self.frame_shift / self.sample_rate,
-            )
+            (start / self.sample_rate, end / self.sample_rate)
             for start, end in self.segments
         ]
 
@@ -71,13 +127,11 @@ def parse_args():
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
-    parser.add_argument("--wav", type=Path, default=DEFAULT_WAV)
-    parser.add_argument("--vad-model", type=Path, default=HERE / "fire_red_vad.onnx")
-    parser.add_argument(
-        "--asr-model", type=Path, default=DEFAULT_ASR / "model.int8.onnx"
-    )
-    parser.add_argument("--tokens", type=Path, default=DEFAULT_ASR / "tokens.txt")
-    parser.add_argument("--output", type=Path, default=HERE / "2.txt")
+    parser.add_argument("--wav", type=Path, required=True)
+    parser.add_argument("--vad-model", type=Path, required=True)
+    parser.add_argument("--asr-model", type=Path, required=True)
+    parser.add_argument("--tokens", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
     return parser.parse_args()
 
 
@@ -102,7 +156,9 @@ def main():
         print(f"Audio: {args.wav}")
         chunk_size = sample_rate // 10
         states = vad_model.get_init_states()
-        smoother = SileroStyleSmoother(vad_model.frame_shift, sample_rate)
+        smoother = SileroStyleSmoother(
+            vad_model.frame_shift, vad_model.frame_length, sample_rate
+        )
         emitted = 0
         start_time = time.perf_counter()
 
@@ -111,9 +167,9 @@ def main():
             for prob in probs:
                 smoother.process(float(prob))
                 if smoother.start is None and len(smoother.segments) > emitted:
-                    start_frame, end_frame = smoother.segments[-1]
-                    start = start_frame * vad_model.frame_shift / sample_rate
-                    end = end_frame * vad_model.frame_shift / sample_rate
+                    start_sample, end_sample = smoother.segments[-1]
+                    start = start_sample / sample_rate
+                    end = end_sample / sample_rate
                     emitted = len(smoother.segments)
                     decode_segment(
                         recognizer, samples, sample_rate, start, end, emitted, output
@@ -126,7 +182,7 @@ def main():
             consume(probs)
         probs, states = vad_model.input_finished(states)
         consume(probs)
-        segments = smoother.finish()
+        segments = smoother.finish(len(samples))
         if len(segments) > emitted:
             start, end = segments[-1]
             decode_segment(

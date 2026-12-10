@@ -18,6 +18,8 @@ set(sources
   context-graph.cc
   cpu-limit.cc
   endpoint.cc
+  fire-red-vad-model-config.cc
+  fire-red-vad-model.cc
   fa-feature-extractor.cc
   fa-lexicon.cc
   features.cc
@@ -483,7 +485,7 @@ else()
   target_link_libraries(sherpa-onnx-core ${onnxruntime_lib_files})
 endif()
 
-if(NOT WIN32)
+if(NOT WIN32 AND NOT APPLE)
   target_link_libraries(sherpa-onnx-core -lm)
 endif()
 
@@ -885,6 +887,9 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     vad-stream-state-test.cc
     wave-reader-test.cc
   )
+  if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND sherpa_onnx_test_srcs vad-model-test.cc)
+  endif()
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
       character-lexicon-test.cc

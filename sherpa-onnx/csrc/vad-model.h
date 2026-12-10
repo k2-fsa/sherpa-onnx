@@ -4,6 +4,7 @@
 #ifndef SHERPA_ONNX_CSRC_VAD_MODEL_H_
 #define SHERPA_ONNX_CSRC_VAD_MODEL_H_
 
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -28,9 +29,12 @@ struct VadModelState {
   // Counters used by IsSpeech() to smooth single windows into speech and
   // silence runs.
   bool triggered = false;
-  int32_t current_sample = 0;
-  int32_t temp_start = 0;
-  int32_t temp_end = 0;
+
+  // Absolute sample positions keep increasing until the stream is reset.
+  // At 16 kHz, a signed 32-bit counter overflows in about 37 hours.
+  int64_t current_sample = 0;
+  int64_t temp_start = 0;
+  int64_t temp_end = 0;
 
   // The last sample and features of ten-vad, which span windows.
   float last_sample = 0;
