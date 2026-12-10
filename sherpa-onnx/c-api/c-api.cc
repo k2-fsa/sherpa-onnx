@@ -3931,7 +3931,17 @@ SherpaOnnxCreateVoiceActivityDetectorOHOS(
                                                  buffer_size_in_seconds);
   }
 
+  if (!config) {
+    SHERPA_ONNX_LOGE("vad config is nullptr");
+    return nullptr;
+  }
+
   auto vad_config = GetVadModelConfig(config);
+
+  if (!vad_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
 
   SherpaOnnxVoiceActivityDetector *p = new SherpaOnnxVoiceActivityDetector;
   try {
