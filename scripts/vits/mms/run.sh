@@ -35,7 +35,10 @@ pushd $d
 
 for f in G_100000.pth config.json vocab.txt; do
   if [ ! -f $f ]; then
-    curl -SL --fail -o $f.tmp https://huggingface.co/facebook/mms-tts/resolve/main/models/$language/$f
+    if ! curl -SL --fail -o $f.tmp https://huggingface.co/facebook/mms-tts/resolve/main/models/$language/$f; then
+      rm -f $f.tmp
+      exit 1
+    fi
     mv $f.tmp $f
   fi
 done
