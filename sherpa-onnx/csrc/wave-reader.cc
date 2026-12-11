@@ -374,7 +374,7 @@ std::vector<float> ReadWave(std::istream &is, int32_t *sampling_rate,
         static_cast<int32_t>(samples.size()));
   }
 
-  return samples[0];
+  return std::move(samples[0]);
 }
 
 std::vector<std::vector<float>> ReadWaveMultiChannel(std::istream &is,
