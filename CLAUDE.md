@@ -59,4 +59,10 @@ is allowed and Doxygen is available, run `doxygen Doxyfile` from
   dependencies after their users; check registration objects survive static linking.
   Search the whole repo for other link/package lists, including CI.
 - Follow existing C/C++ formatting, header guards, and copyright headers.
+  Use blank lines generously to separate logical steps, branches, and groups of
+  related members, following nearby files.
+  Prefer Eigen operations over handwritten element-wise loops when practical.
   `./scripts/check_style_cpplint.sh 1` checks uncommitted changes.
+  After changing C++ code, run both `./scripts/check_style_cpplint.sh 1` and
+  the clang-tidy check (`cmake` with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`, then
+  `cmake --build build --target check`).

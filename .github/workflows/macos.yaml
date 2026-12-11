@@ -111,11 +111,22 @@ jobs:
 
           cmake \
             -DSHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
+            -DSHERPA_ONNX_ENABLE_TESTS=ON \
             -D BUILD_SHARED_LIBS=$BUILD_SHARED_LIBS \
             -D CMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             -D CMAKE_OSX_ARCHITECTURES="$arch" \
             -D CMAKE_INSTALL_PREFIX=./install \
             ..
+
+      - name: Download VAD unit test models
+        shell: bash
+        run: |
+          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+          for model in silero_vad.onnx silero_vad_v5.onnx \
+            ten-vad.onnx ten-vad.int8.onnx \
+            fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            curl -fSL --retry 3 "$url/$model" -o "/tmp/$model"
+          done
 
       - name: Build sherpa-onnx for macos
         shell: bash
@@ -131,6 +142,24 @@ jobs:
 
           file ./bin/sherpa-onnx
           rm -rfv ./install/lib/pkgconfig
+
+      - name: Run long-running VAD unit tests
+        shell: bash
+        run: ctest --test-dir build --verbose --no-tests=error -R '^vad-model-test$'
+
+      - name: Run remaining unit tests
+        shell: bash
+        run: ctest --test-dir build --output-on-failure --no-tests=error -E '^vad-model-test$'
+
+      - name: Remove downloaded VAD unit test models
+        if: always()
+        shell: bash
+        run: |
+          for model in silero_vad.onnx silero_vad_v5.onnx \
+            ten-vad.onnx ten-vad.int8.onnx \
+            fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            rm -f "/tmp/$model"
+          done
 
       - name: Display dependencies of sherpa-onnx for macos
         shell: bash

@@ -127,6 +127,8 @@ class VadStreamState {
   }
 
  private:
+  friend class VadStreamStateTestPeer;
+
   bool IsReadyLocked(const VadModel *model) const;
 
   void ProcessLocked(VadModel *model);

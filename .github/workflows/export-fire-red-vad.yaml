@@ -3,7 +3,7 @@ name: export-fire-red-vad
 on:
   push:
     branches:
-      - export-fire-red-vad
+      - runtime-fire-red-vad
   workflow_dispatch:
 
 concurrency:

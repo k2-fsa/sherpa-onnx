@@ -4,7 +4,7 @@
 #ifndef SHERPA_ONNX_CSRC_VAD_MODEL_H_
 #define SHERPA_ONNX_CSRC_VAD_MODEL_H_
 
-#include <cstring>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -28,9 +28,12 @@ struct VadModelState {
   // Counters used by IsSpeech() to smooth single windows into speech and
   // silence runs.
   bool triggered = false;
-  int32_t current_sample = 0;
-  int32_t temp_start = 0;
-  int32_t temp_end = 0;
+
+  // Absolute sample positions keep increasing until the stream is reset.
+  // At 16 kHz, a signed 32-bit counter overflows in about 37 hours.
+  int64_t current_sample = 0;
+  int64_t temp_start = 0;
+  int64_t temp_end = 0;
 
   // The last sample and features of ten-vad, which span windows.
   float last_sample = 0;
@@ -39,33 +42,10 @@ struct VadModelState {
 
 // Helpers for subclasses whose recurrent states are Ort::Value tensors.
 
-inline void CopyToModelState(const std::vector<Ort::Value> &src,
-                             VadModelState *dst) {
-  dst->states.clear();
-  dst->state_shapes.clear();
-  for (const auto &s : src) {
-    auto info = s.GetTensorTypeAndShapeInfo();
-    dst->state_shapes.push_back(info.GetShape());
-    const float *p = s.GetTensorData<float>();
-    dst->states.emplace_back(p, p + info.GetElementCount());
-  }
-}
+void CopyToModelState(const std::vector<Ort::Value> &src, VadModelState *dst);
 
-inline void CopyFromModelState(const VadModelState &src,
-                               std::vector<Ort::Value> *dst,
-                               OrtAllocator *allocator) {
-  dst->clear();
-  dst->reserve(src.states.size());
-  for (size_t i = 0; i < src.states.size(); ++i) {
-    const auto &shape = src.state_shapes[i];
-    Ort::Value v = Ort::Value::CreateTensor(
-        allocator, const_cast<int64_t *>(shape.data()), shape.size(),
-        ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT);
-    std::memcpy(v.GetTensorMutableData<float>(), src.states[i].data(),
-                src.states[i].size() * sizeof(float));
-    dst->push_back(std::move(v));
-  }
-}
+void CopyFromModelState(const VadModelState &src, std::vector<Ort::Value> *dst,
+                        OrtAllocator *allocator);
 
 class VadModel {
  public:

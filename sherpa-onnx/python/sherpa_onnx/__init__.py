@@ -78,6 +78,7 @@ from sherpa_onnx.lib._sherpa_onnx import (
     OnlineSpeechDenoiser,
     OnlineSpeechDenoiserConfig,
     OnlineStream,
+    FireRedVadModelConfig,
     SentencePieceTokenizer,
     SileroVadModelConfig,
     SpeakerEmbeddingExtractor,

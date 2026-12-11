@@ -16,22 +16,19 @@ from fireredvad.core.detect_model import DetectModel
 from onnxruntime.quantization import QuantType, quantize_dynamic
 
 
-NUM_CACHES = 8
-CACHE_SHAPE = (1, 128, 19)
-
-
 class StreamingModelWithPackedCache(nn.Module):
-    def __init__(self, model):
+    def __init__(self, model, num_caches):
         super().__init__()
         self.model = model
+        self.num_caches = num_caches
 
     def forward(self, feat, caches_in):
-        caches = [caches_in[i] for i in range(NUM_CACHES)]
+        caches = [caches_in[i] for i in range(self.num_caches)]
         probs, caches_out = self.model(feat, caches=caches)
         return probs, torch.stack(caches_out)
 
 
-def cmvn_metadata(cmvn_path: Path) -> dict[str, str]:
+def cmvn_metadata(cmvn_path: Path, num_caches, cache_channels, cache_length):
     stats = kaldi_native_io.DoubleMatrix.read(str(cmvn_path)).numpy()
     if stats.shape != (2, 81):
         raise ValueError(f"Expected 80-dimensional CMVN stats, got {stats.shape}")
@@ -56,9 +53,9 @@ def cmvn_metadata(cmvn_path: Path) -> dict[str, str]:
         "frame_length": "400",
         "frame_shift": "160",
         "feat_dim": "80",
-        "num_caches": str(NUM_CACHES),
-        "cache_channels": str(CACHE_SHAPE[1]),
-        "cache_length": str(CACHE_SHAPE[2]),
+        "num_caches": str(num_caches),
+        "cache_channels": str(cache_channels),
+        "cache_length": str(cache_length),
         "neg_mean": ",".join(format(float(x), ".9g") for x in neg_mean),
         "inv_stddev": ",".join(format(float(x), ".9g") for x in inv_stddev),
     }
@@ -78,22 +75,35 @@ def add_metadata(model_path: Path, metadata: dict[str, str]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", type=Path, required=True,
-                        help="Directory containing the FireRedVAD Stream-VAD model")
-    parser.add_argument("--output", type=Path, default=Path("fire_red_vad.onnx"))
+    parser.add_argument(
+        "--model-dir",
+        type=Path,
+        required=True,
+        help="Directory containing the FireRedVAD Stream-VAD model",
+    )
+    parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
     task_dir = args.model_dir
     checkpoint = task_dir / "model.pth.tar"
     cmvn_path = task_dir / "cmvn.ark"
     if not checkpoint.is_file() or not cmvn_path.is_file():
-        raise FileNotFoundError(f"Missing FireRedVAD checkpoint or CMVN under {task_dir}")
+        raise FileNotFoundError(
+            f"Missing FireRedVAD checkpoint or CMVN under {task_dir}"
+        )
 
     model = DetectModel.from_pretrained(str(task_dir)).eval()
-    wrapper = StreamingModelWithPackedCache(model).eval()
+    num_caches = 1 + len(model.dfsmn.fsmns)
+    cache_channels = model.dfsmn.fsmn1.lookback_filter.in_channels
+    cache_length = model.dfsmn.fsmn1.lookback_padding
+    if cache_length <= 0:
+        raise ValueError(f"Invalid FireRedVAD cache length: {cache_length}")
+
+    cache_shape = (1, cache_channels, cache_length)
+    wrapper = StreamingModelWithPackedCache(model, num_caches).eval()
 
     feat = torch.zeros(1, 1, 80, dtype=torch.float32)
-    caches = torch.zeros(NUM_CACHES, *CACHE_SHAPE, dtype=torch.float32)
+    caches = torch.zeros(num_caches, *cache_shape, dtype=torch.float32)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     torch.onnx.export(
         wrapper,
@@ -106,7 +116,7 @@ def main() -> None:
         dynamo=False,
     )
 
-    metadata = cmvn_metadata(cmvn_path)
+    metadata = cmvn_metadata(cmvn_path, num_caches, cache_channels, cache_length)
     add_metadata(args.output, metadata)
 
     int8_output = args.output.with_name(f"{args.output.stem}.int8.onnx")

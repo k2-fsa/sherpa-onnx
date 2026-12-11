@@ -64,6 +64,7 @@ audio files are removed when the script exits.
 
 ```bash
 python3 export_onnx.py --model-dir /path/to/Stream-VAD \
+  --output ./fire_red_vad.onnx
 ```
 
 ## Files in this directory
