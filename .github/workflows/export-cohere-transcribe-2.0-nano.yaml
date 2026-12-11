@@ -39,11 +39,12 @@ jobs:
         shell: bash
         run: |
           pushd scripts/cohere_transcribe/v2
-          ./run.sh
+          bash ./run.sh
           popd
 
           mv -v scripts/cohere_transcribe/v2/*.tar.bz2 .
           mv -v scripts/cohere_transcribe/v2/sherpa-onnx-cohere-transcribe-2.0-nano ./
+          mv -v scripts/cohere_transcribe/v2/sherpa-onnx-cohere-transcribe-2.0-nano-int8 ./
 
       - name: Release
         uses: svenstaro/upload-release-action@v2
@@ -65,6 +66,7 @@ jobs:
           timeout_seconds: 200
           shell: bash
           command: |
+            set -e
             git config --global user.email "csukuangfj@gmail.com"
             git config --global user.name "Fangjun Kuang"
             models=(
@@ -91,7 +93,7 @@ jobs:
               git status
               git add .
 
-              git commit -m "add models"
+              git diff --cached --quiet || git commit -m "add models"
               git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/$d main
 
               popd
@@ -109,6 +111,7 @@ jobs:
           timeout_seconds: 200
           shell: bash
           command: |
+            set -e
             git config --global user.email "csukuangfj@gmail.com"
             git config --global user.name "Fangjun Kuang"
             export GIT_LFS_SKIP_SMUDGE=1
@@ -125,7 +128,7 @@ jobs:
             ls -lh
             git add .
 
-            git commit -m "add models"
+            git diff --cached --quiet || git commit -m "add models"
             git push https://oauth2:${MS_TOKEN}@www.modelscope.cn/csukuangfj/asr-models.git
             popd
 

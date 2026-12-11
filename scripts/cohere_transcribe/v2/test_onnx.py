@@ -284,6 +284,9 @@ def main():
         print(f"fp32: {result['fp32']}")
         if "int8" in result:
             print(f"int8: {result['int8']}")
+        for tag in ("fp32", "int8"):
+            if tag in result and not result[tag].strip():
+                raise SystemExit(f"{tag} transcript is empty for {args.wav}")
         return
 
     with open(os.path.join(args.model_dir, "tests", "samples.json")) as f:
@@ -295,7 +298,7 @@ def main():
     }
     selected = [s for s in samples if args.all or s["sample_id"] in default_ids]
 
-    n_match_fp32, n_match_i8, n_i8 = 0, 0, 0
+    n_match_fp32, n_match_i8, n_i8, n_empty = 0, 0, 0, 0
     for s in selected:
         wav_path = os.path.join(args.model_dir, "tests", s["audio"])
         result = decode_wav(
@@ -310,6 +313,12 @@ def main():
             cache_shape,
             mel_name,
         )
+        if not result["fp32"].strip():
+            n_empty += 1
+            print(f"[{s['sample_id']}] fp32 transcript is empty!")
+        if "int8" in result and not result["int8"].strip():
+            n_empty += 1
+            print(f"[{s['sample_id']}] int8 transcript is empty!")
         expected = s["outputs"]["verbatim"]["transcript"]
         ok = result["fp32"] == expected
         n_match_fp32 += ok
@@ -332,7 +341,10 @@ def main():
         print()
     # Transcript equality is reported per clip above but is not a hard gate:
     # greedy argmax can flip a single borderline token (e.g. punctuation)
-    # on kernel noise.
+    # on kernel noise. An empty transcript means a broken export, so it
+    # fails to stop run.sh from packaging it.
+    if n_empty:
+        raise SystemExit(f"{n_empty} empty transcript(s)")
 
 
 if __name__ == "__main__":
