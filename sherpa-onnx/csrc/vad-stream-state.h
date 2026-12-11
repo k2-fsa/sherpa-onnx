@@ -121,10 +121,7 @@ class VadStreamState {
   }
 
   // It is empty if IsSpeechDetected() returns false
-  SpeechSegment CurrentSpeechSegment() const {
-    std::scoped_lock lock(mutex_);
-    return cur_segment_;
-  }
+  SpeechSegment CurrentSpeechSegment() const;
 
  private:
   friend class VadStreamStateTestPeer;
@@ -150,9 +147,6 @@ class VadStreamState {
   VadModelState model_state_;
 
   std::queue<SpeechSegment> segments_;
-
-  // it is empty if no speech is detected
-  SpeechSegment cur_segment_;
 
   CircularBuffer buffer_;
 
