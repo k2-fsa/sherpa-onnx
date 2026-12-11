@@ -317,11 +317,16 @@ def generate_tokens_txt(model_dir, output_path):
     for entry in tokenizer.get("added_tokens", []):
         vocab[entry["content"]] = entry["id"]
 
+    id_to_token = {}
+    for tok, idx in vocab.items():
+        # keep the first token for a duplicated id, matching the old scan
+        # which returned the first match
+        id_to_token.setdefault(idx, tok)
+
     max_id = max(vocab.values())
     with open(output_path, "w", encoding="utf-8") as f:
         for i in range(max_id + 1):
-            matches = [tok for tok, idx in vocab.items() if idx == i]
-            token = matches[0] if matches else f"<unused_{i}>"
+            token = id_to_token.get(i, f"<unused_{i}>")
             f.write(f"{token} {i}\n")
 
     print(f"Wrote {max_id + 1} tokens to {output_path}")

@@ -191,7 +191,8 @@ class OfflineCohereTranscribeModel::Impl {
 
     std::string model_type;
     SHERPA_ONNX_READ_META_DATA_STR_ALLOW_EMPTY(model_type, "model_type");
-    if (!Contains(model_type, "cohere-transcribe")) {
+    if (!Contains(model_type, "cohere-transcribe") &&
+        !Contains(model_type, "cohere_asr_v2")) {
       SHERPA_ONNX_LOGE(
           "Expect model type 'cohere-transcribe-03-2026' or "
           "'cohere-transcribe-2.0'. Given: '%s'",

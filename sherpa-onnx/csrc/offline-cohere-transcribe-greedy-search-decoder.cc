@@ -62,7 +62,7 @@ OfflineCohereTranscribeGreedySearchDecoder::Decode(
 
   std::vector<int32_t> predicted_tokens;
 
-  int32_t num_possible_tokens;
+  int32_t num_possible_tokens = 0;
   if (model_->IsV2()) {
     // v2 can emit more than 6 tokens per second on dense speech; also make
     // sure very short clips still get enough steps. The old 6 tok/s cap is
