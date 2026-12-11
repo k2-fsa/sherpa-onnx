@@ -12,23 +12,33 @@ add_library(sherpa-onnx-cxx-api cxx-api.cc)
 target_link_libraries(sherpa-onnx-cxx-api sherpa-onnx-c-api)
 target_include_directories(sherpa-onnx-cxx-api PUBLIC ${PROJECT_SOURCE_DIR})
 
-# Compile the ABI marker with the library's configuration and target flags.
-# Keep the marker in native object code so static LTO archives can be read too.
+# Record the libstdc++ ABI used for this build in an installed header, so
+# that callers built with the other ABI fail at compile time.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  target_sources(sherpa-onnx-cxx-api PRIVATE cxx-api-build-config.cc)
-  set_source_files_properties(cxx-api-build-config.cc PROPERTIES
-    COMPILE_OPTIONS -fno-lto)
-  if(BUILD_SHARED_LIBS)
-    # Preserve the hidden marker when the linker garbage-collects sections.
-    target_link_options(sherpa-onnx-cxx-api PRIVATE
-      "LINKER:--undefined=sherpa_onnx_cxx_api_libstdcxx_abi")
+  include(CheckCXXSourceCompiles)
+  foreach(abi 0 1)
+    check_cxx_source_compiles("
+      #include <string>
+      #if !defined(_GLIBCXX_USE_CXX11_ABI) || _GLIBCXX_USE_CXX11_ABI != ${abi}
+      #error
+      #endif
+      int main() { return 0; }" SHERPA_ONNX_LIBSTDCXX_ABI_${abi})
+  endforeach()
+
+  # If neither matches (not libstdc++), the header checks nothing.
+  set(SHERPA_ONNX_CHECK_CXX11_ABI OFF)
+  if(SHERPA_ONNX_LIBSTDCXX_ABI_0)
+    set(SHERPA_ONNX_CHECK_CXX11_ABI ON)
+    set(SHERPA_ONNX_CXX11_ABI 0)
+  elseif(SHERPA_ONNX_LIBSTDCXX_ABI_1)
+    set(SHERPA_ONNX_CHECK_CXX11_ABI ON)
+    set(SHERPA_ONNX_CXX11_ABI 1)
   endif()
 
-  configure_file(install-cxx-api-build-config.cmake.in
-    install-cxx-api-build-config.cmake @ONLY)
-  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/install-cxx-api-build-config-$<CONFIG>.cmake"
-    INPUT "${CMAKE_CURRENT_BINARY_DIR}/install-cxx-api-build-config.cmake")
-  install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install-cxx-api-build-config-$<CONFIG>.cmake")
+  configure_file(cxx-api-build-config.h.in
+    ${CMAKE_CURRENT_BINARY_DIR}/cxx-api-build-config.h)
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cxx-api-build-config.h
+    DESTINATION include/sherpa-onnx/c-api)
 endif()
 
 if(ANDROID OR (UNIX AND NOT APPLE))

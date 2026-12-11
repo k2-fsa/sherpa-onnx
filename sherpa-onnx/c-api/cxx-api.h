@@ -56,8 +56,8 @@
 
 #include "sherpa-onnx/c-api/c-api.h"
 
-#if __has_include("sherpa-onnx/c-api/cxx-api-build-config.h")
-#include "sherpa-onnx/c-api/cxx-api-build-config.h"
+#if __has_include("cxx-api-build-config.h")
+#include "cxx-api-build-config.h"
 #endif
 
 namespace sherpa_onnx::cxx {
