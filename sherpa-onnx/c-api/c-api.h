@@ -1976,19 +1976,34 @@ typedef struct SherpaOnnxTenVadModelConfig {
   float max_speech_duration;
 } SherpaOnnxTenVadModelConfig;
 
+/** @brief Configuration for a FireRed VAD model. */
+typedef struct SherpaOnnxFireRedVadModelConfig {
+  /** Path to `fire_red_vad.onnx`. */
+  const char *model;
+  /** Speech probability threshold. */
+  float threshold;
+  /** Minimum silence duration in seconds used to close a speech segment. */
+  float min_silence_duration;
+  /** Minimum speech duration in seconds to keep a detected segment. */
+  float min_speech_duration;
+  /** Maximum speech duration in seconds before forced split. */
+  float max_speech_duration;
+} SherpaOnnxFireRedVadModelConfig;
+
 /**
  * @brief Configuration shared by voice activity detectors.
  *
  * Exactly one VAD model family should be configured. Set either
- * @c silero_vad.model or @c ten_vad.model.
+ * @c silero_vad.model, @c ten_vad.model, or @c fire_red_vad.model.
  *
- * If both are configured, the implementation will choose one of them, and
+ * If more than one is configured, the implementation will choose one, and
  * which one is used is implementation-defined. Do not rely on any precedence
  * rule.
  *
  * Example model files:
  * - `./silero_vad.onnx`
  * - `./ten-vad.onnx`
+ * - `./fire_red_vad.onnx`
  *
  * @code
  * SherpaOnnxVadModelConfig config;
@@ -2025,6 +2040,8 @@ typedef struct SherpaOnnxVadModelConfig {
   int32_t debug;
   /** Ten VAD configuration. */
   SherpaOnnxTenVadModelConfig ten_vad;
+  /** FireRed VAD configuration. */
+  SherpaOnnxFireRedVadModelConfig fire_red_vad;
 } SherpaOnnxVadModelConfig;
 
 /** @brief Opaque circular-buffer handle used by helper APIs. */

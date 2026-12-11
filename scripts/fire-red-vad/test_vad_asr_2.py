@@ -92,6 +92,7 @@ class SileroStyleSmoother:
             return False
 
         if prob > max(threshold - 0.15, 0.01) and self.triggered:
+            self.temp_end = 0
             return True
 
         if prob > threshold and not self.triggered:

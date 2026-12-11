@@ -1081,6 +1081,13 @@ VoiceActivityDetector VoiceActivityDetector::Create(
   c.ten_vad.window_size = config.ten_vad.window_size;
   c.ten_vad.max_speech_duration = config.ten_vad.max_speech_duration;
 
+  c.fire_red_vad.model = config.fire_red_vad.model.c_str();
+  c.fire_red_vad.threshold = config.fire_red_vad.threshold;
+  c.fire_red_vad.min_silence_duration =
+      config.fire_red_vad.min_silence_duration;
+  c.fire_red_vad.min_speech_duration = config.fire_red_vad.min_speech_duration;
+  c.fire_red_vad.max_speech_duration = config.fire_red_vad.max_speech_duration;
+
   c.num_threads = config.num_threads;
   c.provider = config.provider.c_str();
   c.debug = config.debug;
@@ -1125,8 +1132,7 @@ void VoiceActivityDetector::Clear(const OnlineStream *stream) const {
   SherpaOnnxVoiceActivityDetectorClearWithStream(p_, stream->Get());
 }
 
-static SpeechSegment GetSpeechSegment(
-    const SherpaOnnxSpeechSegment *segment) {
+static SpeechSegment GetSpeechSegment(const SherpaOnnxSpeechSegment *segment) {
   SpeechSegment ans;
   if (segment) {
     ans.start = segment->start;
@@ -1144,7 +1150,8 @@ SpeechSegment VoiceActivityDetector::Front(const OnlineStream *stream) const {
 SpeechSegment VoiceActivityDetector::CurrentSegment(
     const OnlineStream *stream) const {
   return GetSpeechSegment(
-      SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(p_, stream->Get()));
+      SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(p_,
+                                                              stream->Get()));
 }
 
 void VoiceActivityDetector::Reset(const OnlineStream *stream) const {

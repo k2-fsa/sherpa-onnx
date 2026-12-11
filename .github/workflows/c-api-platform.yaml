@@ -1408,6 +1408,24 @@ jobs:
           rm -rf *.onnx
           rm *.wav
 
+      - name: Test FireRed VAD + Whisper tiny.en
+        shell: bash
+        run: |
+          gcc -o vad-whisper-c-api ./c-api-examples/vad-whisper-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/Obama.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
+          tar xf sherpa-onnx-whisper-tiny.en.tar.bz2
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+          ./vad-whisper-c-api
+          rm -rf sherpa-onnx-* *.onnx *.wav vad-whisper-c-api
+
       - name: Test silero-vad + Moonshine
         shell: bash
         run: |
@@ -1461,6 +1479,24 @@ jobs:
           rm -rf sherpa-onnx-*
           rm -rf *.onnx
           rm *.wav
+
+      - name: Test FireRed VAD + Moonshine
+        shell: bash
+        run: |
+          gcc -o vad-moonshine-c-api ./c-api-examples/vad-moonshine-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/Obama.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+          tar xf sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+          ./vad-moonshine-c-api
+          rm -rf sherpa-onnx-* *.onnx *.wav vad-moonshine-c-api
 
       - name: Test silero-vad + sense-voice
         shell: bash
@@ -1527,6 +1563,24 @@ jobs:
           rm -rf sherpa-onnx-sense-voice-*
           rm -rf *.onnx
           rm *.wav
+
+      - name: Test FireRed VAD + SenseVoice C API
+        shell: bash
+        run: |
+          gcc -o vad-sense-voice-c-api ./c-api-examples/vad-sense-voice-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          tar xf sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+          ./vad-sense-voice-c-api
+          rm -rf sherpa-onnx-sense-voice-* *.onnx *.wav vad-sense-voice-c-api
 
       - name: Test online punctuation
         shell: bash
