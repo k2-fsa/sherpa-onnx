@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/csrc/vad-stream-state.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -264,6 +265,64 @@ TEST(VadStreamState, InputFinishedReleasesResamplerTail) {
   stream.AcceptWaveform(48000, audio.data(), audio.size());
   stream.InputFinished();
   ASSERT_TRUE(state->IsReady(&model));
+}
+
+TEST(VadStreamState, CurrentSpeechSegment) {
+  VadStreamState state(TestConfig(), 16000, 60);
+  FakeVadModel model({true, true, false, true, true});
+
+  SpeechSegment cur = state.CurrentSpeechSegment();
+  EXPECT_EQ(cur.start, -1);
+  EXPECT_TRUE(cur.samples.empty());
+
+  auto w1 = Window(0.01f);
+  state.AcceptWaveform(16000, w1.data(), w1.size());
+  state.Process(&model);
+  cur = state.CurrentSpeechSegment();
+  EXPECT_EQ(cur.start, 0);
+  ASSERT_EQ(cur.samples.size(), 512u);
+  EXPECT_EQ(cur.samples.front(), 0.01f);
+  EXPECT_EQ(cur.samples.back(), 0.01f);
+
+  auto w2 = Window(0.02f);
+  state.AcceptWaveform(16000, w2.data(), w2.size());
+  state.Process(&model);
+  cur = state.CurrentSpeechSegment();
+  EXPECT_EQ(cur.start, 0);
+  ASSERT_EQ(cur.samples.size(), 2u * 512);
+  EXPECT_EQ(cur.samples[0], 0.01f);
+  EXPECT_EQ(cur.samples[512], 0.02f);
+
+  auto w3 = Window(0.03f);
+  state.AcceptWaveform(16000, w3.data(), w3.size());
+  state.Process(&model);
+  cur = state.CurrentSpeechSegment();
+  EXPECT_EQ(cur.start, -1);
+  EXPECT_TRUE(cur.samples.empty());
+
+  // Flush clears the open speech segment.
+  auto w4 = Window(0.04f);
+  state.AcceptWaveform(16000, w4.data(), w4.size());
+  state.Process(&model);
+  cur = state.CurrentSpeechSegment();
+  EXPECT_EQ(cur.start, 3 * 512);
+  EXPECT_EQ(cur.samples.size(), 512u);
+
+  state.Flush(&model);
+  cur = state.CurrentSpeechSegment();
+  EXPECT_EQ(cur.start, -1);
+  EXPECT_TRUE(cur.samples.empty());
+
+  // Reset clears the open speech segment.
+  auto w5 = Window(0.05f);
+  state.AcceptWaveform(16000, w5.data(), w5.size());
+  state.Process(&model);
+  EXPECT_NE(state.CurrentSpeechSegment().start, -1);
+
+  state.Reset();
+  cur = state.CurrentSpeechSegment();
+  EXPECT_EQ(cur.start, -1);
+  EXPECT_TRUE(cur.samples.empty());
 }
 
 }  // namespace sherpa_onnx
