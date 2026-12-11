@@ -133,25 +133,38 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
         "use_punct", config_.model_config.cohere_transcribe.use_punct);
 
     std::vector<std::string> prompt_str;
-    prompt_str.reserve(9);
-    prompt_str.emplace_back("<|startofcontext|>");
-    prompt_str.emplace_back("<|startoftranscript|>");
-    prompt_str.emplace_back("<|emo:undefined|>");
-    prompt_str.push_back(std::string("<|") + language + "|>");
-    prompt_str.push_back(std::string("<|") + language + "|>");
-    if (use_punct) {
+    if (model_->IsV2()) {
+      // v2 prompt, see the prompt_template in the checkpoint's
+      // processor_config.json. Note that use_punct/use_itn have no
+      // <|nopnc|> style counterparts in v2.
+      prompt_str.reserve(6);
+      prompt_str.emplace_back("\xe2\x96\x81");
+      prompt_str.emplace_back("<|startofcontext|>");
+      prompt_str.emplace_back("<|startoftranscript|>");
       prompt_str.emplace_back("<|pnc|>");
+      prompt_str.emplace_back("<|verbatim|>");
+      prompt_str.push_back(std::string("<|") + language + "|>");
     } else {
-      prompt_str.emplace_back("<|nopnc|>");
-    }
+      prompt_str.reserve(9);
+      prompt_str.emplace_back("<|startofcontext|>");
+      prompt_str.emplace_back("<|startoftranscript|>");
+      prompt_str.emplace_back("<|emo:undefined|>");
+      prompt_str.push_back(std::string("<|") + language + "|>");
+      prompt_str.push_back(std::string("<|") + language + "|>");
+      if (use_punct) {
+        prompt_str.emplace_back("<|pnc|>");
+      } else {
+        prompt_str.emplace_back("<|nopnc|>");
+      }
 
-    if (use_itn) {
-      prompt_str.emplace_back("<|itn|>");
-    } else {
-      prompt_str.emplace_back("<|noitn|>");
+      if (use_itn) {
+        prompt_str.emplace_back("<|itn|>");
+      } else {
+        prompt_str.emplace_back("<|noitn|>");
+      }
+      prompt_str.emplace_back("<|notimestamp|>");
+      prompt_str.emplace_back("<|nodiarize|>");
     }
-    prompt_str.emplace_back("<|notimestamp|>");
-    prompt_str.emplace_back("<|nodiarize|>");
 
     std::vector<int64_t> prompt_ids;
     prompt_ids.reserve(prompt_str.size());
