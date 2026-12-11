@@ -102,9 +102,23 @@ class VoiceActivityDetector::Impl {
     // The samples API feeds the default stream, which the detector
     // drains here, so its callers never drive IsReady()/Process()
     // themselves.
-    default_state_.AcceptWaveform(model_->SampleRate(), samples, n);
-    while (default_state_.IsReady(model_.get())) {
-      default_state_.Process(model_.get());
+    if (n <= 0) {
+      return;
+    }
+
+    // Feed and drain in bounded chunks so passing a long recording does not
+    // duplicate it in default_state_.samples_ and pin that capacity for the
+    // lifetime of the detector.
+    int32_t chunk_size = std::max<int32_t>(16384, model_->WindowSize());
+    int32_t offset = 0;
+    while (offset < n) {
+      int32_t num_samples = std::min(chunk_size, n - offset);
+      default_state_.AcceptWaveform(model_->SampleRate(), samples + offset,
+                                    num_samples);
+      while (default_state_.IsReady(model_.get())) {
+        default_state_.Process(model_.get());
+      }
+      offset += num_samples;
     }
   }
 
