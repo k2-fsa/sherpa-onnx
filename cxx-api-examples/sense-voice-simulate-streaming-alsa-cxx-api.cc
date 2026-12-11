@@ -8,6 +8,8 @@
 // clang-format off
 //
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+// wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
+// wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
 //
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
 // tar xvf sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
@@ -58,11 +60,31 @@ static void RecordCallback(sherpa_onnx::Alsa *alsa) {
 static sherpa_onnx::cxx::VoiceActivityDetector CreateVad() {
   using namespace sherpa_onnx::cxx;  // NOLINT
   VadModelConfig config;
-  config.silero_vad.model = "./silero_vad.onnx";
-  config.silero_vad.threshold = 0.5;
-  config.silero_vad.min_silence_duration = 0.1;
-  config.silero_vad.min_speech_duration = 0.25;
-  config.silero_vad.max_speech_duration = 8;
+  if (FileExists("./silero_vad.onnx")) {
+    config.silero_vad.model = "./silero_vad.onnx";
+    config.silero_vad.threshold = 0.5;
+    config.silero_vad.min_silence_duration = 0.1;
+    config.silero_vad.min_speech_duration = 0.25;
+    config.silero_vad.max_speech_duration = 8;
+  } else if (FileExists("./ten-vad.onnx")) {
+    config.ten_vad.model = "./ten-vad.onnx";
+    config.ten_vad.threshold = 0.5;
+    config.ten_vad.min_silence_duration = 0.1;
+    config.ten_vad.min_speech_duration = 0.25;
+    config.ten_vad.max_speech_duration = 8;
+    config.ten_vad.window_size = 256;
+  } else if (FileExists("./fire_red_vad.onnx")) {
+    config.fire_red_vad.model = "./fire_red_vad.onnx";
+    config.fire_red_vad.threshold = 0.5;
+    config.fire_red_vad.min_silence_duration = 0.1;
+    config.fire_red_vad.min_speech_duration = 0.25;
+    config.fire_red_vad.max_speech_duration = 8;
+  } else {
+    std::cerr << "Please provide silero_vad.onnx, ten-vad.onnx, or "
+                 "fire_red_vad.onnx\n";
+    exit(-1);
+  }
+
   config.debug = false;
 
   VoiceActivityDetector vad = VoiceActivityDetector::Create(config, 20);

@@ -1355,6 +1355,17 @@ static sherpa_onnx::VadModelConfig GetVadModelConfig(
   vad_config.ten_vad.max_speech_duration =
       SHERPA_ONNX_OR(config->ten_vad.max_speech_duration, 20);
 
+  vad_config.fire_red_vad.model =
+      SHERPA_ONNX_OR(config->fire_red_vad.model, "");
+  vad_config.fire_red_vad.threshold =
+      SHERPA_ONNX_OR(config->fire_red_vad.threshold, 0.5);
+  vad_config.fire_red_vad.min_silence_duration =
+      SHERPA_ONNX_OR(config->fire_red_vad.min_silence_duration, 0.25);
+  vad_config.fire_red_vad.min_speech_duration =
+      SHERPA_ONNX_OR(config->fire_red_vad.min_speech_duration, 0.25);
+  vad_config.fire_red_vad.max_speech_duration =
+      SHERPA_ONNX_OR(config->fire_red_vad.max_speech_duration, 20);
+
   vad_config.num_threads = GetNumThreads(config->num_threads);
   vad_config.provider = SHERPA_ONNX_OR(config->provider, "cpu");
   if (vad_config.provider.empty()) {

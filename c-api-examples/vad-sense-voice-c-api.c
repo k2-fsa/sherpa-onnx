@@ -12,6 +12,9 @@
 // To use ten-vad:
 //  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
 //
+// To use FireRed VAD:
+//  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+//
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
 //
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
@@ -36,6 +39,7 @@ int32_t main() {
   const char *vad_filename;
   int32_t use_silero_vad = 0;
   int32_t use_ten_vad = 0;
+  int32_t use_fire_red_vad = 0;
 
   if (SherpaOnnxFileExists("./silero_vad.onnx")) {
     printf("Use silero-vad\n");
@@ -45,8 +49,14 @@ int32_t main() {
     printf("Use ten-vad\n");
     vad_filename = "./ten-vad.onnx";
     use_ten_vad = 1;
+  } else if (SherpaOnnxFileExists("./fire_red_vad.onnx")) {
+    printf("Use FireRed VAD\n");
+    vad_filename = "./fire_red_vad.onnx";
+    use_fire_red_vad = 1;
   } else {
-    fprintf(stderr, "Please provide either silero_vad.onnx or ten-vad.onnx\n");
+    fprintf(
+        stderr,
+        "Please provide silero_vad.onnx, ten-vad.onnx, or fire_red_vad.onnx\n");
     return -1;
   }
 
@@ -105,6 +115,12 @@ int32_t main() {
     vadConfig.ten_vad.min_speech_duration = 0.5;
     vadConfig.ten_vad.max_speech_duration = 10;
     vadConfig.ten_vad.window_size = 256;
+  } else if (use_fire_red_vad) {
+    vadConfig.fire_red_vad.model = vad_filename;
+    vadConfig.fire_red_vad.threshold = 0.5;
+    vadConfig.fire_red_vad.min_silence_duration = 0.25;
+    vadConfig.fire_red_vad.min_speech_duration = 0.25;
+    vadConfig.fire_red_vad.max_speech_duration = 20;
   }
 
   vadConfig.num_threads = 1;
@@ -132,12 +148,12 @@ int32_t main() {
     return -1;
   }
 
-  // The stream accepts arbitrary chunks; here, feed 0.1-second chunks. VAD resamples internally.
+  // The stream accepts arbitrary chunks; here, feed 0.1-second chunks. VAD
+  // resamples internally.
   const float chunk_duration_seconds = 0.1f;  // Change to 0.2f for 200 ms.
-  int32_t chunk_size =
-      wave->sample_rate * chunk_duration_seconds > 0
-          ? wave->sample_rate * chunk_duration_seconds
-          : 1;
+  int32_t chunk_size = wave->sample_rate * chunk_duration_seconds > 0
+                           ? wave->sample_rate * chunk_duration_seconds
+                           : 1;
   int32_t i = 0;
   int32_t is_eof = 0;
   while (!is_eof) {

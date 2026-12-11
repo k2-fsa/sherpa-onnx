@@ -1703,6 +1703,20 @@ struct TenVadModelConfig {
   float max_speech_duration = 20;
 };
 
+/** @brief FireRed VAD model configuration. */
+struct FireRedVadModelConfig {
+  /** Model ONNX file. */
+  std::string model;
+  /** Detection threshold. */
+  float threshold = 0.5;
+  /** Minimum silence duration in seconds. */
+  float min_silence_duration = 0.25;
+  /** Minimum speech duration in seconds. */
+  float min_speech_duration = 0.25;
+  /** Maximum speech duration in seconds before forced split. */
+  float max_speech_duration = 20;
+};
+
 /**
  * @brief VAD model configuration.
  *
@@ -1714,6 +1728,8 @@ struct VadModelConfig {
   SileroVadModelConfig silero_vad;
   /** Ten VAD configuration. */
   TenVadModelConfig ten_vad;
+  /** FireRed VAD configuration. */
+  FireRedVadModelConfig fire_red_vad;
 
   /**
    * @deprecated The loaded VAD model determines its sample rate from metadata;

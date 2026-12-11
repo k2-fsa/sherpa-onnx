@@ -1263,7 +1263,7 @@ jobs:
           curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
           tar xf sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
           curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
-          for vad_model in silero_vad.onnx ten-vad.onnx; do
+          for vad_model in silero_vad.onnx ten-vad.onnx fire_red_vad.onnx; do
             curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$vad_model
             ./$name | tee "$vad_model.txt"
             # Fail if the run produced no completed speech segments.
@@ -1338,6 +1338,29 @@ jobs:
         with:
           name: ten-vad-test-wavs-cxx-${{ inputs.os }}
           path: ./vad-test-ten-vad/*.wav
+
+      - name: Test FireRed VAD
+        shell: bash
+        run: |
+          name=vad-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          ./$name
+          test -s lei-jun-test-no-silence.wav
+          mkdir vad-test-fire-red-vad
+          cp -v lei-jun-test-no-silence.wav vad-test-fire-red-vad/
+          rm -f $name *.onnx *.wav
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fire-red-vad-test-wavs-cxx-${{ inputs.os }}
+          path: ./vad-test-fire-red-vad/*.wav
 
       - name: Test Online punctuation
         shell: bash
