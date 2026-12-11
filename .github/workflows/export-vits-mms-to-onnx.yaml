@@ -1,0 +1,61 @@
+name: export-vits-mms-to-onnx
+
+on:
+  push:
+    branches:
+      - export-vits-mms
+
+  workflow_dispatch:
+
+concurrency:
+  group: export-vits-mms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-vits-mms-onnx:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: vits mms ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: urd-script_arabic
+            text: "آپ کا انٹرنیٹ بحال ہو گیا ہے۔ کیا میں آپ کی مزید مدد کر سکتا ہوں؟"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python3 -m pip install -qq torch==2.5.1+cpu --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install -qq onnx onnxruntime soundfile scipy cython setuptools sherpa-onnx
+
+      - name: Export ${{ matrix.language }}
+        shell: bash
+        run: |
+          cd scripts/vits/mms
+          ./run.sh ${{ matrix.language }}
+
+      - name: Test ${{ matrix.language }}
+        shell: bash
+        run: |
+          cd scripts/vits/mms
+          ./test.py \
+            --model-dir vits-mms-${{ matrix.language }} \
+            --text "${{ matrix.text }}" \
+            --output vits-mms-${{ matrix.language }}/test.wav
+
+          tar cjf vits-mms-${{ matrix.language }}.tar.bz2 vits-mms-${{ matrix.language }}
+          ls -lh *.tar.bz2
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vits-mms-${{ matrix.language }}
+          path: scripts/vits/mms/vits-mms-${{ matrix.language }}.tar.bz2
