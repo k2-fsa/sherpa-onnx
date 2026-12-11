@@ -772,6 +772,29 @@ jobs:
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
 
+      - name: Test streaming NeMo CTC
+        shell: bash
+        run: |
+          gcc -o streaming-nemo-ctc-c-api ./c-api-examples/streaming-nemo-ctc-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh streaming-nemo-ctc-c-api
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8.tar.bz2
+          tar xvf sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8.tar.bz2
+          rm sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8.tar.bz2
+
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+
+          ./streaming-nemo-ctc-c-api
+
+          rm -rf sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8
+          rm streaming-nemo-ctc-c-api
+
       - name: Test streaming-vosk-c-api
         shell: bash
         run: |
