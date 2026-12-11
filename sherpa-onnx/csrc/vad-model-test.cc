@@ -113,17 +113,32 @@ class VadLongRunningTest : public ::testing::TestWithParam<ModelFile> {
     // model exercises minimum durations and both smoothing transitions.
     // These thresholds are deliberately outside the normal configuration range.
     int32_t num_windows = sample_rate_ / model_->WindowShift() + 1;
-    for (float threshold : {-1.0f, 2.0f, -1.0f}) {
+    const float thresholds[] = {-1.0f, 2.0f, -1.0f};
+    for (int32_t phase = 0; phase != 3; ++phase) {
+      float threshold = thresholds[phase];
       model_->SetThreshold(threshold);
 
       bool speech = false;
+      bool saw_speech = false;
+      bool saw_silence = false;
       for (int32_t i = 0; i != num_windows; ++i) {
         speech = model_->IsSpeech(samples.data(), samples.size(), &baseline);
+        saw_speech |= speech;
+        saw_silence |= !speech;
         bool shifted_speech =
             model_->IsSpeech(samples.data(), samples.size(), &shifted);
 
         ASSERT_EQ(shifted_speech, speech);
         ASSERT_NO_FATAL_FAILURE(CompareModelStates(baseline, shifted, offset));
+      }
+
+      EXPECT_TRUE(saw_speech);
+      if (phase == 1) {
+        EXPECT_TRUE(saw_silence);
+        EXPECT_FALSE(baseline.triggered);
+        EXPECT_FALSE(speech);
+      } else {
+        EXPECT_TRUE(baseline.triggered);
       }
     }
 
@@ -204,6 +219,7 @@ class VadLongRunningTest : public ::testing::TestWithParam<ModelFile> {
     vad.Flush(shifted.get());
     ASSERT_NO_FATAL_FAILURE(CompareSegments(&vad, baseline.get(), shifted.get(),
                                             offset, &num_segments));
+    EXPECT_GT(num_segments, 0);
     EXPECT_GT(VadStreamStateTestPeer::ModelState(*b).current_sample,
               std::numeric_limits<int32_t>::max());
 

@@ -153,6 +153,7 @@ class TenVadModel::Impl {
 
     if ((prob > threshold - 0.15) && state->triggered) {
       // speaking
+      state->temp_end = 0;
       return true;
     }
 

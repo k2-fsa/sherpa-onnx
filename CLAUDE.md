@@ -63,3 +63,6 @@ is allowed and Doxygen is available, run `doxygen Doxyfile` from
   related members, following nearby files.
   Prefer Eigen operations over handwritten element-wise loops when practical.
   `./scripts/check_style_cpplint.sh 1` checks uncommitted changes.
+  After changing C++ code, run both `./scripts/check_style_cpplint.sh 1` and
+  the clang-tidy check (`cmake` with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`, then
+  `cmake --build build --target check`).

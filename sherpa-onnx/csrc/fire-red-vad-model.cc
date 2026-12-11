@@ -133,6 +133,7 @@ class FireRedVadModel::Impl {
     }
 
     if (prob > std::max(threshold - 0.15f, 0.01f) && state->triggered) {
+      state->temp_end = 0;
       return true;
     }
 

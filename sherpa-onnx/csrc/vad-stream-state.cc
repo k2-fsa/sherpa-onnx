@@ -173,7 +173,7 @@ void VadStreamState::ProcessLocked(VadModel *model) {
                         buffer_.Head());
       cur_segment_.start = start_;
     }
-    int64_t num_samples = buffer_.Tail() - start_ - 1;
+    int64_t num_samples = buffer_.Tail() - start_;
     // num_samples is bounded by the buffer size, so it fits in int32_t.
     cur_segment_.samples =
         buffer_.Get(start_, static_cast<int32_t>(num_samples));

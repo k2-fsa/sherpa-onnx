@@ -39,11 +39,6 @@ class SileroVadModel::Impl {
     sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.silero_vad.model), sess_opts_);
     Init(nullptr, 0);
-
-    min_silence_samples_ =
-        sample_rate_ * config_.silero_vad.min_silence_duration;
-
-    min_speech_samples_ = sample_rate_ * config_.silero_vad.min_speech_duration;
   }
 
   template <typename Manager>
@@ -55,11 +50,6 @@ class SileroVadModel::Impl {
         sample_rate_(16000) {
     auto buf = ReadFile(mgr, config.silero_vad.model);
     Init(buf.data(), buf.size());
-
-    min_silence_samples_ =
-        sample_rate_ * config_.silero_vad.min_silence_duration;
-
-    min_speech_samples_ = sample_rate_ * config_.silero_vad.min_speech_duration;
   }
 
   float Run(const float *samples, int32_t n, std::vector<Ort::Value> *states) {
@@ -131,6 +121,7 @@ class SileroVadModel::Impl {
     }
     if ((prob > neg_threshold) && state->triggered) {
       // speaking
+      state->temp_end = 0;
       return true;
     }
 
@@ -200,6 +191,11 @@ class SileroVadModel::Impl {
       SHERPA_ONNX_LOGE("Invalid VAD model sample rate: %d", sample_rate_);
       SHERPA_ONNX_EXIT(-1);
     }
+
+    min_silence_samples_ =
+        sample_rate_ * config_.silero_vad.min_silence_duration;
+    min_speech_samples_ =
+        sample_rate_ * config_.silero_vad.min_speech_duration;
 
     GetInputNames(sess_.get(), &input_names_, &input_names_ptr_);
     GetOutputNames(sess_.get(), &output_names_, &output_names_ptr_);
@@ -466,8 +462,8 @@ class SileroVadModel::Impl {
   std::vector<const char *> output_names_ptr_;
 
   int32_t sample_rate_;
-  int32_t min_silence_samples_;
-  int32_t min_speech_samples_;
+  int32_t min_silence_samples_ = 0;
+  int32_t min_speech_samples_ = 0;
 
   int32_t window_overlap_ = 0;
 

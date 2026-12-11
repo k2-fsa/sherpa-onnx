@@ -5,7 +5,6 @@
 #define SHERPA_ONNX_CSRC_VAD_MODEL_H_
 
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -43,33 +42,10 @@ struct VadModelState {
 
 // Helpers for subclasses whose recurrent states are Ort::Value tensors.
 
-inline void CopyToModelState(const std::vector<Ort::Value> &src,
-                             VadModelState *dst) {
-  dst->states.clear();
-  dst->state_shapes.clear();
-  for (const auto &s : src) {
-    auto info = s.GetTensorTypeAndShapeInfo();
-    dst->state_shapes.push_back(info.GetShape());
-    const float *p = s.GetTensorData<float>();
-    dst->states.emplace_back(p, p + info.GetElementCount());
-  }
-}
+void CopyToModelState(const std::vector<Ort::Value> &src, VadModelState *dst);
 
-inline void CopyFromModelState(const VadModelState &src,
-                               std::vector<Ort::Value> *dst,
-                               OrtAllocator *allocator) {
-  dst->clear();
-  dst->reserve(src.states.size());
-  for (size_t i = 0; i < src.states.size(); ++i) {
-    const auto &shape = src.state_shapes[i];
-    Ort::Value v = Ort::Value::CreateTensor(
-        allocator, const_cast<int64_t *>(shape.data()), shape.size(),
-        ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT);
-    std::memcpy(v.GetTensorMutableData<float>(), src.states[i].data(),
-                src.states[i].size() * sizeof(float));
-    dst->push_back(std::move(v));
-  }
-}
+void CopyFromModelState(const VadModelState &src, std::vector<Ort::Value> *dst,
+                        OrtAllocator *allocator);
 
 class VadModel {
  public:

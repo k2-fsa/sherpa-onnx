@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/python/csrc/vad-model-config.h"
 
+#include <memory>
 #include <string>
 
 #include "sherpa-onnx/csrc/vad-model-config.h"
@@ -20,6 +21,24 @@ void PybindVadModelConfig(py::module *m) {
   using FireRedConfig = FireRedVadModelConfig;
   py::class_<FireRedConfig>(*m, "FireRedVadModelConfig")
       .def(py::init<>())
+      .def(py::init([](const std::string &model, float threshold,
+                       float min_silence_duration, float min_speech_duration,
+                       float max_speech_duration)
+                        -> std::unique_ptr<FireRedConfig> {
+             auto ans = std::make_unique<FireRedConfig>();
+
+             ans->model = model;
+             ans->threshold = threshold;
+             ans->min_silence_duration = min_silence_duration;
+             ans->min_speech_duration = min_speech_duration;
+             ans->max_speech_duration = max_speech_duration;
+
+             return ans;
+           }),
+           py::arg("model"), py::arg("threshold") = 0.5,
+           py::arg("min_silence_duration") = 0.25,
+           py::arg("min_speech_duration") = 0.25,
+           py::arg("max_speech_duration") = 20)
       .def_readwrite("model", &FireRedConfig::model)
       .def_readwrite("threshold", &FireRedConfig::threshold)
       .def_readwrite("min_silence_duration",
