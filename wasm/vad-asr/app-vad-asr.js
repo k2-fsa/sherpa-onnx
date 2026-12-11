@@ -6,6 +6,7 @@ const startBtn = document.getElementById('startBtn');
 const stopBtn = document.getElementById('stopBtn');
 const clearBtn = document.getElementById('clearBtn');
 const soundClips = document.getElementById('sound-clips');
+const speechIndicator = document.getElementById('speech-indicator');
 
 let textArea = document.getElementById('results');
 
@@ -19,25 +20,18 @@ clearBtn.onclick = function() {
 };
 
 function getDisplayResult() {
-  let i = 0;
-  let ans = '';
-  for (let s in resultList) {
-    if (resultList[s] == '') {
-      continue;
-    }
-
-    if (resultList[s] == 'Speech detected') {
-      ans += '' + i + ': ' + resultList[s];
-      i += 1;
-    } else {
-      ans += ', ' + resultList[s] + '\n';
-    }
+  const results = resultList.filter((result) => result !== '');
+  if (lastResult !== '') {
+    results.push(lastResult);
   }
 
-  if (lastResult.length > 0) {
-    ans += '' + i + ': ' + lastResult + '\n';
-  }
-  return ans;
+  return results.map((result, index) => `${index}: ${result}`).join('\n');
+}
+
+function updateSpeechIndicator(detected) {
+  speechIndicator.classList.toggle('speech-detected', detected);
+  speechIndicator.setAttribute(
+      'aria-label', detected ? 'Speech detected' : 'No speech detected');
 }
 
 Module = {};
@@ -45,17 +39,63 @@ Module = {};
 let audioCtx;
 let mediaStream;
 
-let expectedSampleRate = 16000;
-let recordSampleRate;  // the sampleRate of the microphone
+let recordSampleRate;  // sample rate of the audio context
+let vadSampleRate;
 let recorder = null;   // the microphone
-let leftchannel = [];  // TODO: Use a single channel
-
-let recordingLength = 0;  // number of samples so far
-
 let vad = null;
-let buffer = null;
+let vadStream = null;
 let recognizer = null;
 let printed = false;
+let microphoneStatsWindow;
+let microphoneStatsWindowIndex = 0;
+let microphoneStatsWindowSamples = 0;
+let microphoneStatsSumSquares = 0;
+let microphoneStatsLogged = false;
+
+function resetMicrophoneStats() {
+  microphoneStatsWindow.fill(0);
+  microphoneStatsWindowIndex = 0;
+  microphoneStatsWindowSamples = 0;
+  microphoneStatsSumSquares = 0;
+}
+
+function updateMicrophoneStats(samples) {
+  if (microphoneStatsLogged) {
+    return;
+  }
+
+  for (const sample of samples) {
+    const oldSample = microphoneStatsWindow[microphoneStatsWindowIndex];
+    microphoneStatsSumSquares -= oldSample * oldSample;
+    microphoneStatsWindow[microphoneStatsWindowIndex] = sample;
+    microphoneStatsSumSquares += sample * sample;
+    microphoneStatsWindowIndex =
+        (microphoneStatsWindowIndex + 1) % microphoneStatsWindow.length;
+    microphoneStatsWindowSamples =
+        Math.min(microphoneStatsWindowSamples + 1,
+                 microphoneStatsWindow.length);
+  }
+}
+
+function logMicrophoneStats() {
+  if (microphoneStatsLogged || microphoneStatsWindowSamples === 0) {
+    return;
+  }
+
+  let min = Infinity;
+  let max = -Infinity;
+  for (const sample of microphoneStatsWindow) {
+    min = Math.min(min, sample);
+    max = Math.max(max, sample);
+  }
+  const rms = Math.sqrt(
+      microphoneStatsSumSquares / microphoneStatsWindowSamples);
+  console.log(
+      `Microphone audio before the first VAD segment ends ` +
+      `(last 3 seconds): RMS=${rms.toFixed(6)}, min=${min.toFixed(6)}, ` +
+      `max=${max.toFixed(6)}`);
+  microphoneStatsLogged = true;
+}
 
 function fileExists(filename) {
   const filenameLen = Module.lengthBytesUTF8(filename) + 1;
@@ -100,38 +140,17 @@ function initOfflineRecognizer() {
       joiner: './nemo-transducer-joiner.onnx',
     };
     config.modelConfig.modelType = 'nemo_transducer';
-  } else if (fileExists('paraformer.onnx')) {
-    config.modelConfig.paraformer = {
-      model: './paraformer.onnx',
-    };
-  } else if (fileExists('telespeech.onnx')) {
-    config.modelConfig.telespeechCtc = './telespeech.onnx';
-  } else if (fileExists('moonshine-preprocessor.onnx')) {
-    // moonshine v1
-    config.modelConfig.moonshine = {
-      preprocessor: './moonshine-preprocessor.onnx',
-      encoder: './moonshine-encoder.onnx',
-      uncachedDecoder: './moonshine-uncached-decoder.onnx',
-      cachedDecoder: './moonshine-cached-decoder.onnx'
-    };
-  } else if (fileExists('moonshine-merged-decoder.ort')) {
-    // moonshine v2
-    config.modelConfig.moonshine = {
-      encoder: './moonshine-encoder.ort',
-      mergedDecoder: './moonshine-merged-decoder.ort'
-    };
-  } else if (fileExists('dolphin.onnx')) {
-    config.modelConfig.dolphin = {model: './dolphin.onnx'};
   } else if (fileExists('zipformer-ctc.onnx')) {
-    // you need to rename model.int8.onnx from zipformer CTC to
-    // zipformer-ctc.onnx
-    config.modelConfig.zipformerCtc = {model: './zipformer-ctc.onnx'};
+    config.modelConfig.zipformerCtc = {
+      model: './zipformer-ctc.onnx',
+    };
   } else {
     console.log('Please specify a model.');
     alert('Please specify a model.');
   }
 
-  recognizer = new OfflineRecognizer(config, Module);
+  recognizer = new globalThis[Symbol.for('sherpaOnnx.OfflineRecognizer')](
+      config, Module);
 }
 
 // https://emscripten.org/docs/api_reference/module.html#Module.locateFile
@@ -182,205 +201,208 @@ Module.onRuntimeInitialized = function() {
 
   startBtn.disabled = false;
 
-  vad = createVad(Module);
+  const config = {
+    sileroVad: {model: '', minSilenceDuration: 0.25},
+    tenVad: {model: '', minSilenceDuration: 0.25},
+    fireRedVad: {model: '', minSilenceDuration: 0.25},
+    numThreads: 1,
+    provider: 'cpu',
+    bufferSizeInSeconds: 30,
+  };
+  if (fileExists('silero_vad.onnx') == 1) {
+    config.sileroVad.model = 'silero_vad.onnx';
+  } else if (fileExists('ten-vad.onnx') == 1) {
+    config.tenVad.model = 'ten-vad.onnx';
+  } else if (fileExists('fire_red_vad.onnx') == 1) {
+    config.fireRedVad.model = 'fire_red_vad.onnx';
+  }
+  vad = globalThis[Symbol.for('sherpaOnnx.createVad')](Module, config);
+  vadStream = vad.createStream();
+  vadSampleRate = vad.getSampleRate();
+  updateSpeechIndicator(false);
   console.log('vad is created!', vad);
-
-  buffer = new CircularBuffer(30 * 16000, Module);
-  console.log('CircularBuffer is created!', buffer);
 
   initOfflineRecognizer();
 };
 
-if (navigator.mediaDevices.getUserMedia) {
+function processAudio(e) {
+  if (!vad || !vadStream || !recognizer) {
+    return;
+  }
+  const samples = new Float32Array(e.inputBuffer.getChannelData(0));
+  updateMicrophoneStats(samples);
+  vadStream.acceptWaveform(recordSampleRate, samples);
+  processVadStream();
+  renderResults();
+}
+
+function processVadStream() {
+  while (vad.isReady(vadStream)) {
+    vad.process(vadStream);
+    const detected = vad.isDetected(vadStream);
+    updateSpeechIndicator(detected);
+
+    if (detected && !printed) {
+      printed = true;
+      lastResult = 'Speech detected';
+    } else if (!detected) {
+      printed = false;
+      lastResult = '';
+    }
+
+    while (!vad.isEmpty(vadStream)) {
+      logMicrophoneStats();
+      const segment = vad.front(vadStream);
+      vad.pop(vadStream);
+      processVadSegment(segment);
+    }
+  }
+}
+
+function processVadSegment(segment) {
+  const duration = segment.samples.length / vadSampleRate;
+  let result = `Duration: ${duration.toFixed(3)} seconds`;
+
+  const stream = recognizer.createStream();
+  stream.acceptWaveform(vadSampleRate, segment.samples);
+  recognizer.decode(stream);
+  const recognitionResult = recognizer.getResult(stream);
+  stream.free();
+
+  if (recognitionResult.text !== '') {
+    result += `. Result: ${recognitionResult.text}`;
+  }
+
+  resultList.push(result);
+  appendAudioClip(segment.samples, result);
+}
+
+function appendAudioClip(samples, label) {
+  const pcmSamples = new Int16Array(samples.length);
+  for (let i = 0; i < samples.length; ++i) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    pcmSamples[i] = sample * 32767;
+  }
+
+  const clipContainer = document.createElement('article');
+  const clipLabel = document.createElement('p');
+  const audio = document.createElement('audio');
+  const deleteButton = document.createElement('button');
+  const clipName = `${new Date().toISOString()}--${label}`;
+
+  clipContainer.classList.add('clip');
+  audio.controls = true;
+  deleteButton.textContent = 'Delete';
+  deleteButton.className = 'delete';
+  clipLabel.textContent = clipName;
+  clipContainer.appendChild(audio);
+  clipContainer.appendChild(clipLabel);
+  clipContainer.appendChild(deleteButton);
+  soundClips.appendChild(clipContainer);
+
+  audio.src = window.URL.createObjectURL(toWav(pcmSamples));
+  deleteButton.onclick = function(e) {
+    e.target.parentNode.remove();
+  };
+  clipLabel.onclick = function() {
+    const existingName = clipLabel.textContent;
+    const newClipName = prompt('Enter a new name for your sound clip?');
+    clipLabel.textContent = newClipName === null ? existingName : newClipName;
+  };
+}
+
+function renderResults() {
+  textArea.value = getDisplayResult();
+  textArea.scrollTop = textArea.scrollHeight;
+}
+
+function startRecording() {
+  audioCtx.resume().then(() => {
+    if (audioCtx.state != 'running') {
+      console.error(`AudioContext is not running: ${audioCtx.state}`);
+      return;
+    }
+
+    mediaStream.connect(recorder);
+    recorder.connect(audioCtx.destination);
+    if (!microphoneStatsLogged) {
+      resetMicrophoneStats();
+    }
+
+    console.log('recorder started');
+    stopBtn.disabled = false;
+    startBtn.disabled = true;
+  }).catch((error) => {
+    console.error('Failed to start microphone audio:', error);
+  });
+}
+
+function stopRecording() {
+  if (!vad || !vadStream) {
+    return;
+  }
+  vad.reset(vadStream);
+  printed = false;
+  lastResult = '';
+  updateSpeechIndicator(false);
+  textArea.value = getDisplayResult();
+  console.log('recorder stopped');
+
+  // stopBtn recording
+  recorder.disconnect(audioCtx.destination);
+  mediaStream.disconnect(recorder);
+
+  startBtn.style.background = '';
+  startBtn.style.color = '';
+  // mediaRecorder.requestData();
+
+  stopBtn.disabled = true;
+  startBtn.disabled = false;
+}
+
+function setupAudioRecorder(stream) {
+  if (!audioCtx) {
+    audioCtx = new AudioContext();
+  }
+  console.log(audioCtx);
+  recordSampleRate = audioCtx.sampleRate;
+  microphoneStatsWindow = new Float32Array(recordSampleRate * 3);
+
+  mediaStream = audioCtx.createMediaStreamSource(stream);
+  console.log('media stream', mediaStream);
+
+  const bufferSize = 4096;
+  const numberOfInputChannels = 1;
+  const numberOfOutputChannels = 2;
+  recorder = audioCtx.createScriptProcessor ?
+      audioCtx.createScriptProcessor(
+          bufferSize, numberOfInputChannels, numberOfOutputChannels) :
+      audioCtx.createJavaScriptNode(
+          bufferSize, numberOfInputChannels, numberOfOutputChannels);
+
+  console.log('recorder', recorder);
+  recorder.onaudioprocess = processAudio;
+  startBtn.onclick = startRecording;
+  stopBtn.onclick = stopRecording;
+}
+
+function handleAudioInputError(error) {
+  console.log('The following error occurred: ' + error);
+}
+
+function initializeAudioInput() {
+  if (!navigator.mediaDevices.getUserMedia) {
+    console.log('getUserMedia not supported on your browser!');
+    alert('getUserMedia not supported on your browser!');
+    return;
+  }
+
   console.log('getUserMedia supported.');
-
-  // see https://w3c.github.io/mediacapture-main/#dom-mediadevices-getusermedia
-  const constraints = {audio: true};
-
-  let onSuccess = function(stream) {
-    if (!audioCtx) {
-      audioCtx = new AudioContext({sampleRate: expectedSampleRate});
-    }
-    console.log(audioCtx);
-    recordSampleRate = audioCtx.sampleRate;
-    console.log('sample rate ' + recordSampleRate);
-
-    // creates an audio node from the microphone incoming stream
-    mediaStream = audioCtx.createMediaStreamSource(stream);
-    console.log('media stream', mediaStream);
-
-    // https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/createScriptProcessor
-    // bufferSize: the onaudioprocess event is called when the buffer is full
-    var bufferSize = 4096;
-    var numberOfInputChannels = 1;
-    var numberOfOutputChannels = 2;
-    if (audioCtx.createScriptProcessor) {
-      recorder = audioCtx.createScriptProcessor(
-          bufferSize, numberOfInputChannels, numberOfOutputChannels);
-    } else {
-      recorder = audioCtx.createJavaScriptNode(
-          bufferSize, numberOfInputChannels, numberOfOutputChannels);
-    }
-    console.log('recorder', recorder);
-
-    recorder.onaudioprocess = function(e) {
-      let samples = new Float32Array(e.inputBuffer.getChannelData(0))
-      samples = downsampleBuffer(samples, expectedSampleRate);
-      buffer.push(samples);
-      while (buffer.size() > vad.config.sileroVad.windowSize) {
-        const s = buffer.get(buffer.head(), vad.config.sileroVad.windowSize);
-        vad.acceptWaveform(s);
-        buffer.pop(vad.config.sileroVad.windowSize);
-
-        if (vad.isDetected() && !printed) {
-          printed = true;
-          lastResult = 'Speech detected';
-        }
-
-        if (!vad.isDetected()) {
-          printed = false;
-          if (lastResult != '') {
-            resultList.push(lastResult);
-          }
-          lastResult = '';
-        }
-
-        while (!vad.isEmpty()) {
-          const segment = vad.front();
-          const duration = segment.samples.length / expectedSampleRate;
-          let durationStr = `Duration: ${duration.toFixed(3)} seconds`;
-          vad.pop();
-
-          // non-streaming asr
-          const stream = recognizer.createStream();
-          stream.acceptWaveform(expectedSampleRate, segment.samples);
-          recognizer.decode(stream);
-          let recognitionResult = recognizer.getResult(stream);
-          console.log(recognitionResult);
-          let text = recognitionResult.text;
-          stream.free();
-          console.log(text);
-
-          if (text != '') {
-            durationStr += `. Result: ${text}`;
-          }
-
-          resultList.push(durationStr);
-
-          // now save the segment to a wav file
-          let buf = new Int16Array(segment.samples.length);
-          for (var i = 0; i < segment.samples.length; ++i) {
-            let s = segment.samples[i];
-            if (s >= 1)
-              s = 1;
-            else if (s <= -1)
-              s = -1;
-
-            buf[i] = s * 32767;
-          }
-
-          let clipName = new Date().toISOString() + '--' + durationStr;
-
-          const clipContainer = document.createElement('article');
-          const clipLabel = document.createElement('p');
-          const audio = document.createElement('audio');
-          const deleteButton = document.createElement('button');
-
-          clipContainer.classList.add('clip');
-          audio.setAttribute('controls', '');
-          deleteButton.textContent = 'Delete';
-          deleteButton.className = 'delete';
-
-          clipLabel.textContent = clipName;
-
-          clipContainer.appendChild(audio);
-
-          clipContainer.appendChild(clipLabel);
-          clipContainer.appendChild(deleteButton);
-          soundClips.appendChild(clipContainer);
-
-          audio.controls = true;
-          const blob = toWav(buf);
-
-          leftchannel = [];
-          const audioURL = window.URL.createObjectURL(blob);
-          audio.src = audioURL;
-
-          deleteButton.onclick = function(e) {
-            let evtTgt = e.target;
-            evtTgt.parentNode.parentNode.removeChild(evtTgt.parentNode);
-          };
-
-          clipLabel.onclick = function() {
-            const existingName = clipLabel.textContent;
-            const newClipName = prompt('Enter a new name for your sound clip?');
-            if (newClipName === null) {
-              clipLabel.textContent = existingName;
-            } else {
-              clipLabel.textContent = newClipName;
-            }
-          };
-        }
-      }
-
-      textArea.value = getDisplayResult();
-      textArea.scrollTop = textArea.scrollHeight;  // auto scroll
-    };
-
-    startBtn.onclick = function() {
-      mediaStream.connect(recorder);
-      recorder.connect(audioCtx.destination);
-
-      console.log('recorder started');
-
-      stopBtn.disabled = false;
-      startBtn.disabled = true;
-    };
-
-    stopBtn.onclick = function() {
-      vad.reset();
-      buffer.reset();
-      console.log('recorder stopped');
-
-      // stopBtn recording
-      recorder.disconnect(audioCtx.destination);
-      mediaStream.disconnect(recorder);
-
-      startBtn.style.background = '';
-      startBtn.style.color = '';
-      // mediaRecorder.requestData();
-
-      stopBtn.disabled = true;
-      startBtn.disabled = false;
-    };
-  };
-
-  let onError = function(err) {
-    console.log('The following error occurred: ' + err);
-  };
-
-  navigator.mediaDevices.getUserMedia(constraints).then(onSuccess, onError);
-} else {
-  console.log('getUserMedia not supported on your browser!');
-  alert('getUserMedia not supported on your browser!');
+  navigator.mediaDevices.getUserMedia({audio: true}).then(
+      setupAudioRecorder, handleAudioInputError);
 }
 
-// this function is copied/modified from
-// https://gist.github.com/meziantou/edb7217fddfbb70e899e
-function flatten(listOfSamples) {
-  let n = 0;
-  for (let i = 0; i < listOfSamples.length; ++i) {
-    n += listOfSamples[i].length;
-  }
-  let ans = new Int16Array(n);
-
-  let offset = 0;
-  for (let i = 0; i < listOfSamples.length; ++i) {
-    ans.set(listOfSamples[i], offset);
-    offset += listOfSamples[i].length;
-  }
-  return ans;
-}
+initializeAudioInput();
 
 // this function is copied/modified from
 // https://gist.github.com/meziantou/edb7217fddfbb70e899e
@@ -400,8 +422,8 @@ function toWav(samples) {
   view.setUint32(16, 16, true);                  // subchunk1Size, 16 for PCM
   view.setUint32(20, 1, true);                   // audioFormat, 1 for PCM
   view.setUint16(22, 1, true);                   // numChannels: 1 channel
-  view.setUint32(24, expectedSampleRate, true);  // sampleRate
-  view.setUint32(28, expectedSampleRate * 2, true);  // byteRate
+  view.setUint32(24, vadSampleRate, true);  // sampleRate
+  view.setUint32(28, vadSampleRate * 2, true);  // byteRate
   view.setUint16(32, 2, true);                       // blockAlign
   view.setUint16(34, 16, true);                      // bitsPerSample
   view.setUint32(36, 0x61746164, true);              // Subchunk2ID
@@ -415,28 +437,3 @@ function toWav(samples) {
 
   return new Blob([view], {type: 'audio/wav'});
 }
-
-// this function is copied from
-// https://github.com/awslabs/aws-lex-browser-audio-capture/blob/master/lib/worker.js#L46
-function downsampleBuffer(buffer, exportSampleRate) {
-  if (exportSampleRate === recordSampleRate) {
-    return buffer;
-  }
-  var sampleRateRatio = recordSampleRate / exportSampleRate;
-  var newLength = Math.round(buffer.length / sampleRateRatio);
-  var result = new Float32Array(newLength);
-  var offsetResult = 0;
-  var offsetBuffer = 0;
-  while (offsetResult < result.length) {
-    var nextOffsetBuffer = Math.round((offsetResult + 1) * sampleRateRatio);
-    var accum = 0, count = 0;
-    for (var i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
-      accum += buffer[i];
-      count++;
-    }
-    result[offsetResult] = accum / count;
-    offsetResult++;
-    offsetBuffer = nextOffsetBuffer;
-  }
-  return result;
-};

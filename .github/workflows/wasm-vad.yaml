@@ -1,0 +1,96 @@
+name: wasm-vad
+
+on:
+  push:
+    branches:
+      - wasm
+      - js-vad
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+  workflow_dispatch:
+
+concurrency:
+  group: wasm-vad-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  wasm_vad:
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa'
+    runs-on: ubuntu-latest
+    name: wasm VAD demo for ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: silero-vad
+            model: silero_vad.onnx
+            title: '<a href="https://github.com/snakers4/silero-vad">silero-vad</a>'
+          - name: ten-vad
+            model: ten-vad.onnx
+            title: '<a href="https://github.com/TEN-framework/ten-vad">ten-vad</a>'
+          - name: fire-red-vad
+            model: fire_red_vad.onnx
+            title: '<a href="https://github.com/FireRedTeam/FireRedVAD">FireRed VAD</a>'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup emsdk
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.23
+          actions-cache-folder: emsdk-cache
+
+      - name: Get sherpa-onnx version
+        shell: bash
+        run: |
+          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d '"' -f 2)
+          echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
+          echo "SHERPA_ONNX_VERSION: $SHERPA_ONNX_VERSION"
+
+      - name: Download VAD model
+        shell: bash
+        run: |
+          cd wasm/vad/assets
+          curl -fSL -O "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${{ matrix.model }}"
+          ls -lh
+
+      - name: Set VAD model name in the demo
+        shell: bash
+        run: |
+          sed -i.bak 's|__VAD_MODEL__|${{ matrix.title }}|' wasm/vad/index.html
+          rm -f wasm/vad/index.html.bak
+          grep -n "VAD Demo\|with" wasm/vad/index.html
+
+      - name: Build wasm demo
+        shell: bash
+        run: ./build-wasm-simd-vad.sh
+
+      - name: Package
+        shell: bash
+        run: |
+          name=sherpa-onnx-${SHERPA_ONNX_VERSION}-wasm-vad-${{ matrix.name }}
+          cp -r build-wasm-simd-vad/install/bin/wasm/vad "$name"
+          zip -r "$name.zip" "$name"
+          ls -lh "$name.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-wasm-vad-${{ matrix.name }}
+          path: ./sherpa-onnx-*-wasm-vad-${{ matrix.name }}.zip
+
+      - name: Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./sherpa-onnx-*-wasm-vad-${{ matrix.name }}.zip
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: ${{ github.ref_name }}

@@ -107,11 +107,11 @@ available in the current directory.
 Create one detector from a model config, then create an independent stream for
 each audio source. A detector can be shared by multiple streams. Pass the
 actual input sample rate to @ref SherpaOnnxOnlineStreamAcceptWaveform(); a VAD
-stream resamples to the model sample rate when needed. Process ready windows
-with @ref SherpaOnnxVoiceActivityDetectorIsReady() and
-@ref SherpaOnnxVoiceActivityDetectorProcess(), then drain completed
-segments with @ref SherpaOnnxVoiceActivityDetectorFrontWithStream() and
-@ref SherpaOnnxVoiceActivityDetectorPopWithStream().
+stream resamples to the model sample rate when needed. After each input chunk, process every ready window with
+@ref SherpaOnnxVoiceActivityDetectorIsReady() and
+@ref SherpaOnnxVoiceActivityDetectorProcess(). The detector state and completed
+segment queue are updated by `Process()`, so query `DetectedWithStream()` and
+drain segments inside that processing loop.
 
 At end of input, call @ref SherpaOnnxVoiceActivityDetectorFlushWithStream() and
 drain the queue again so the resampler tail and any final speech are returned.
@@ -128,26 +128,35 @@ const SherpaOnnxOnlineStream *stream =
 SherpaOnnxOnlineStreamAcceptWaveform(stream, input_sample_rate, samples, n);
 while (SherpaOnnxVoiceActivityDetectorIsReady(vad, stream)) {
   SherpaOnnxVoiceActivityDetectorProcess(vad, stream);
-}
-while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
-  const SherpaOnnxSpeechSegment *segment =
-      SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
-  if (segment) {
-    // Consume samples at SherpaOnnxVoiceActivityDetectorSampleRate(vad).
-    SherpaOnnxDestroySpeechSegment(segment);
+  if (SherpaOnnxVoiceActivityDetectorDetectedWithStream(vad, stream)) {
+    // Speech is currently active.
   }
-  SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+  while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+    const SherpaOnnxSpeechSegment *segment =
+        SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
+    if (segment) {
+      // Consume samples at SherpaOnnxVoiceActivityDetectorSampleRate(vad).
+      SherpaOnnxDestroySpeechSegment(segment);
+    }
+    SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+  }
 }
 
 SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream);
-while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
-  const SherpaOnnxSpeechSegment *segment =
-      SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
-  if (segment) {
-    // Consume the final segment.
-    SherpaOnnxDestroySpeechSegment(segment);
+while (SherpaOnnxVoiceActivityDetectorIsReady(vad, stream) ||
+       !SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+  if (SherpaOnnxVoiceActivityDetectorIsReady(vad, stream)) {
+    SherpaOnnxVoiceActivityDetectorProcess(vad, stream);
   }
-  SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+  while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+    const SherpaOnnxSpeechSegment *segment =
+        SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
+    if (segment) {
+      // Consume the final segment.
+      SherpaOnnxDestroySpeechSegment(segment);
+    }
+    SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+  }
 }
 SherpaOnnxDestroyOnlineStream(stream);
 SherpaOnnxDestroyVoiceActivityDetector(vad);

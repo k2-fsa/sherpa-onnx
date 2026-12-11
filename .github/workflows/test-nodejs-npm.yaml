@@ -19,6 +19,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-2022]
         python-version: ["3.10"]
+        shard: [version-vosk, forced-alignment, speech-enhancement, tts, asr, speech-enhancement-asr, speaker-diarization, sense-voice-offline, vad-moonshine-silero, vad-moonshine-ten, vad-moonshine-fire-red, vad-whisper-silero, vad-whisper-ten, vad-whisper-fire-red, vad-sense-voice-silero, vad-sense-voice-ten, vad-sense-voice-fire-red]
 
     steps:
       - uses: actions/checkout@v4
@@ -53,10 +54,10 @@ jobs:
           npm --version
 
           export d=nodejs-examples
-          ./.github/scripts/test-nodejs-npm.sh
+          ./.github/scripts/nodejs-wasm/test-nodejs-npm-${{ matrix.shard }}.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: tts-waves-${{ matrix.os }}
+          name: tts-waves-${{ matrix.os }}-${{ matrix.shard }}
           # all TTS outputs: *-lexicon.wav, *-phonemize.wav, plus the
           # own-frontend models (test-pocket-en.wav, test-supertonic-*.wav)
           path: nodejs-examples/test-*.wav
@@ -64,25 +65,25 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: test-offline-speech-enhancement-voxlock-${{ matrix.os }}
+          name: test-offline-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.shard }}
           # this workflow runs the tests from nodejs-examples (export d=...)
           path: nodejs-examples/test-offline-speech-enhancement-voxlock
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
-          name: test-offline-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
+          name: test-offline-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.shard }}
           path: nodejs-examples/test-offline-speech-enhancement-voxlock-with-voice-sample
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
-          name: test-online-speech-enhancement-voxlock-${{ matrix.os }}
+          name: test-online-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.shard }}
           path: nodejs-examples/test-online-speech-enhancement-voxlock
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
-          name: test-online-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
+          name: test-online-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.shard }}
           path: nodejs-examples/test-online-speech-enhancement-voxlock-with-voice-sample
           if-no-files-found: warn

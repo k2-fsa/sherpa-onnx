@@ -1,32 +1,20 @@
 # Introduction
 
-## Use silero-vad
+## Download VAD models
 
-Please download
-https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
-and put `silero_vad.onnx` into the current directory, i.e., `wasm/vad/assets`.
+Download one VAD model and put it into `wasm/vad/assets`:
 
-You can find example build script at
-https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/wasm-simd-hf-space-silero-vad.yaml
+- [Silero VAD](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx)
+- [TEN VAD](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx)
+- [FireRed VAD](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx)
 
-```
+The browser example chooses the first model it finds in this order: Silero,
+TEN, then FireRed. For example:
+
+```bash
 cd /path/to/sherpa-onnx/wasm/vad/assets
 wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 ```
 
-## Use ten-vad
-
-Please download
-https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
-and put `ten-vad.onnx` into the current directory, i.e., `wasm/vad/assets`.
-
-You can find example build script at
-https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/wasm-simd-hf-space-ten-vad.yaml
-
-```
-cd /path/to/sherpa-onnx/wasm/vad/assets
-wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
-cd ..
-sed -i.bak "s|.*(with <a .*|    (with <a href="https://github.com/TEN-framework/ten-vad">ten-vad</a>)|" ./index.html
-
-```
+The build and release workflow is
+[wasm-simd-vad.yaml](https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/wasm-simd-vad.yaml).
