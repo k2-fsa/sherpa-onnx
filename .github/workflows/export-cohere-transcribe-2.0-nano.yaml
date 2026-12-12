@@ -1,0 +1,135 @@
+name: export-cohere-transcribe-2.0-nano
+
+on:
+  push:
+    branches:
+      - cohere-transcribe-2.0-nano
+
+  workflow_dispatch:
+
+concurrency:
+  group: export-cohere-transcribe-2.0-nano-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-cohere-transcribe-2-0-nano:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: export cohere-transcribe-2.0-nano ${{ matrix.version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          pip install -q "torch" "transformers>=5.27.0" kaldi-native-fbank onnx onnxruntime soundfile huggingface_hub
+
+      - name: Run export
+        shell: bash
+        run: |
+          pushd scripts/cohere_transcribe/v2
+          bash ./run.sh
+          popd
+
+          mv -v scripts/cohere_transcribe/v2/*.tar.bz2 .
+          mv -v scripts/cohere_transcribe/v2/sherpa-onnx-cohere-transcribe-2.0-nano ./
+          mv -v scripts/cohere_transcribe/v2/sherpa-onnx-cohere-transcribe-2.0-nano-int8 ./
+
+      - name: Release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./*.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
+
+      - name: Publish to huggingface
+        if: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        uses: nick-fields/retry@v3
+        with:
+          max_attempts: 20
+          timeout_seconds: 200
+          shell: bash
+          command: |
+            set -e
+            git config --global user.email "csukuangfj@gmail.com"
+            git config --global user.name "Fangjun Kuang"
+            models=(
+              sherpa-onnx-cohere-transcribe-2.0-nano
+              sherpa-onnx-cohere-transcribe-2.0-nano-int8
+            )
+            for d in ${models[@]}; do
+              if [ ! -d $d ]; then
+                continue;
+              fi
+
+              export GIT_LFS_SKIP_SMUDGE=1
+              export GIT_CLONE_PROTECTION_ACTIVE=false
+              rm -rf huggingface
+              git clone https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/$d huggingface
+
+              rm -rf huggingface/*.onnx
+
+              cp -av $d/* huggingface
+
+              pushd huggingface
+              git lfs track "*.onnx"
+              git lfs track "*.wav"
+              git status
+              git add .
+
+              git diff --cached --quiet || git commit -m "add models"
+              git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/$d main
+
+              popd
+            done
+
+            rm -rf huggingface
+
+      - name: Publish to modelscope
+        if: true
+        env:
+          MS_TOKEN: ${{ secrets.MODEL_SCOPE_GIT_TOKEN }}
+        uses: nick-fields/retry@v3
+        with:
+          max_attempts: 20
+          timeout_seconds: 200
+          shell: bash
+          command: |
+            set -e
+            git config --global user.email "csukuangfj@gmail.com"
+            git config --global user.name "Fangjun Kuang"
+            export GIT_LFS_SKIP_SMUDGE=1
+            export GIT_CLONE_PROTECTION_ACTIVE=false
+
+            rm -rf ms
+            git clone https://oauth2:${MS_TOKEN}@www.modelscope.cn/csukuangfj/asr-models.git ms
+
+            cp -av *.tar.bz2 ms/
+
+            pushd ms
+            git lfs track "*.tar.bz2"
+            git status
+            ls -lh
+            git add .
+
+            git diff --cached --quiet || git commit -m "add models"
+            git push https://oauth2:${MS_TOKEN}@www.modelscope.cn/csukuangfj/asr-models.git
+            popd
+
+            rm -rf ms

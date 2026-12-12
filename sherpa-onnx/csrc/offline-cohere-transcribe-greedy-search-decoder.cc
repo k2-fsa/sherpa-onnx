@@ -62,9 +62,20 @@ OfflineCohereTranscribeGreedySearchDecoder::Decode(
 
   std::vector<int32_t> predicted_tokens;
 
-  // assume at most 6 tokens per second
-  int32_t num_possible_tokens = num_feature_frames / 100.0 * 6;
-  num_possible_tokens = std::min<int32_t>(num_possible_tokens, max_seq_len);
+  int32_t num_possible_tokens = 0;
+  if (model_->IsV2()) {
+    // v2 can emit more than 6 tokens per second on dense speech; also make
+    // sure very short clips still get enough steps. The old 6 tok/s cap is
+    // kept for v1 so its output does not change.
+    num_possible_tokens = std::max<int32_t>(
+        32, static_cast<int32_t>(num_feature_frames / 100.0 * 12));
+    num_possible_tokens = std::min<int32_t>(
+        num_possible_tokens, max_seq_len - static_cast<int32_t>(prompt.size()));
+  } else {
+    // assume at most 6 tokens per second
+    num_possible_tokens = num_feature_frames / 100.0 * 6;
+    num_possible_tokens = std::min<int32_t>(num_possible_tokens, max_seq_len);
+  }
 
   token_shape = {1, 1};
 
