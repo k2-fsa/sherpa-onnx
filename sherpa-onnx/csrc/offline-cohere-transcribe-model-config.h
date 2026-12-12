@@ -18,6 +18,7 @@ struct OfflineCohereTranscribeModelConfig {
   // This model supports 14 languages:
   // ar, de, el, en, es, fr, it
   // ja, ko, nl, pl, pt, vi, zh
+  // plus auto (v2 models only) for automatic language detection
   std::string language;
 
   // true to enable punctuations. false to disable punctuations
