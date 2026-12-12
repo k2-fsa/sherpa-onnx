@@ -400,7 +400,8 @@
  */
 
 /**
- * Online recognizer configuration passed to createOnlineRecognizer.
+ * Online recognizer configuration passed to createOnlineRecognizer and
+ * createOnlineRecognizerAsync.
  * @typedef {Object} OnlineRecognizerConfig
  * @property {FeatureConfig} [featConfig]
  * @property {OnlineModelConfig} [modelConfig]

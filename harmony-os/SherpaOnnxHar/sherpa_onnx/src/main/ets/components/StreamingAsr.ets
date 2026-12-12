@@ -4,8 +4,10 @@ import {
   onlineStreamGetOption,
   onlineStreamHasOption,
   createOnlineRecognizer,
+  createOnlineRecognizerAsync,
   createOnlineStream,
   decodeOnlineStream,
+  decodeOnlineStreamAsync,
   getOnlineStreamResultAsJson,
   inputFinished,
   isEndpoint,
@@ -145,9 +147,22 @@ export class OnlineRecognizer {
   public handle: object;
   public config: OnlineRecognizerConfig
 
-  constructor(config: OnlineRecognizerConfig, mgr?: object) {
-    this.handle = createOnlineRecognizer(config, mgr);
+  constructor(config: OnlineRecognizerConfig, mgr?: object, handle?: object) {
+    if (handle !== undefined) {
+      this.handle = handle;
+    } else {
+      this.handle = createOnlineRecognizer(config, mgr);
+    }
     this.config = config
+  }
+
+  /**
+   * Create an OnlineRecognizer off the main thread from file-system paths
+   * (without a resource manager) and resolve it.
+   */
+  static async createAsync(config: OnlineRecognizerConfig): Promise<OnlineRecognizer> {
+    const handle = await createOnlineRecognizerAsync(config);
+    return new OnlineRecognizer(config, undefined, handle);
   }
 
   createStream(): OnlineStream {
@@ -161,6 +176,15 @@ export class OnlineRecognizer {
 
   decode(stream: OnlineStream) {
     decodeOnlineStream(this.handle, stream.handle);
+  }
+
+  /**
+   * Decode a stream off the main thread. Rejects if another decodeAsync() is
+   * already in flight on the same stream; concurrent decodeAsync() calls on
+   * different streams of this recognizer are serialized natively.
+   */
+  async decodeAsync(stream: OnlineStream): Promise<void> {
+    await decodeOnlineStreamAsync(this.handle, stream.handle);
   }
 
   isEndpoint(stream: OnlineStream): boolean {

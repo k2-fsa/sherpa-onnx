@@ -10,6 +10,12 @@
 const addon = require('./addon.js');
 
 /**
+ * Internal symbol to mark async-created recognizers.
+ * Not accessible unless someone has a reference to this Symbol.
+ */
+const kFromAsyncFactory = Symbol('OnlineRecognizer.fromAsync');
+
+/**
  * Display helper for printing recognized words.
  */
 class Display {
@@ -42,7 +48,11 @@ class OnlineStream {
   }
 
   /**
-   * Accept waveform data
+   * Accept waveform data synchronously on the JavaScript thread.
+   * Samples are copied into the stream's native feature buffer before this
+   * method returns, so callers may reuse or mutate `obj.samples` immediately
+   * afterward. Throws if an async decode is currently in flight for this
+   * stream.
    * @param {Waveform} obj - { samples: Float32Array, sampleRate: number }
    */
   acceptWaveform(obj) {
@@ -94,11 +104,41 @@ class OnlineStream {
  */
 class OnlineRecognizer {
   /**
-   * @param {OnlineRecognizerConfig} config - online recognizer config (see C++ for fields)
+   * Constructor (SYNC path).
+   *
+   * Users call:
+   *   new OnlineRecognizer(config)
+   *
+   * Async factory calls this with an internal descriptor.
+   *
+   * @param {OnlineRecognizerConfig | Object} configOrInternal
    */
-  constructor(config) {
-    this.handle = addon.createOnlineRecognizer(config);
-    this.config = config
+  constructor(configOrInternal) {
+    if (configOrInternal && typeof configOrInternal === 'object' &&
+        configOrInternal[kFromAsyncFactory]) {
+      this.handle = configOrInternal.handle;
+      this.config = configOrInternal.config;
+      return;
+    }
+
+    this.handle = addon.createOnlineRecognizer(configOrInternal);
+    this.config = configOrInternal;
+  }
+
+  /**
+   * Create an OnlineRecognizer asynchronously off the main thread.
+   *
+   * @param {OnlineRecognizerConfig} config
+   * @returns {Promise<OnlineRecognizer>}
+   */
+  static async createAsync(config) {
+    const handle = await addon.createOnlineRecognizerAsync(config);
+
+    return new OnlineRecognizer({
+      [kFromAsyncFactory]: true,
+      handle,
+      config,
+    });
   }
 
   /**
@@ -125,6 +165,27 @@ class OnlineRecognizer {
    */
   decode(stream) {
     addon.decodeOnlineStream(this.handle, stream.handle);
+  }
+
+  /**
+   * Decode a stream asynchronously off the main thread.
+   *
+   * Only one operation may be in flight per OnlineStream at a time: calling
+   * decodeAsync() again or invoking stream methods (acceptWaveform,
+   * inputFinished, setOption, getOption, hasOption, isReady, isEndpoint,
+   * getResult, reset, decode, decodeStreams) on the same stream while a
+   * decodeAsync() call is pending fails with an Error. Overlapping
+   * decodeAsync() calls on different streams of the same recognizer are
+   * serialized natively.
+   *
+   * @param {OnlineStream} stream
+   * @returns {Promise<void>}
+   */
+  async decodeAsync(stream) {
+    if (!(stream instanceof OnlineStream)) {
+      throw new TypeError('Argument 0 should be an OnlineStream');
+    }
+    await addon.decodeOnlineStreamAsync(this.handle, stream.handle);
   }
 
   /**
