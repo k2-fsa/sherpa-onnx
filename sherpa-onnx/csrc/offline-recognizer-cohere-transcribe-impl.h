@@ -215,6 +215,7 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
         SHERPA_ONNX_LOGE(
             "Cohere Transcribe cannot find prompt token '%s' in tokens",
             str.c_str());
+        s->SetResult(OfflineRecognitionResult());
         return;
       }
       prompt_ids.push_back(symbol_table_[str]);
@@ -224,6 +225,7 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
       SHERPA_ONNX_LOGE(
           "Cohere Transcribe cannot find prompt token '<|endoftext|>' in "
           "tokens");
+      s->SetResult(OfflineRecognitionResult());
       return;
     }
     int64_t eos = symbol_table_["<|endoftext|>"];
