@@ -150,14 +150,15 @@ struct OnlineModelConfig {
   std::string provider = "cpu";
   /** Enable verbose debug logging. */
   bool debug = false;
-  /** Optional explicit model type hint. */
+  /** Explicit model type. Usually optional. For the 640 ms GigaAM-v4
+   * transducer, set this to "gigaam_v4". See @ref online_asr_gigaam_v4. */
   std::string model_type;
   /** Modeling unit such as `"cjkchar"` or `"bpe"`. */
   std::string modeling_unit = "cjkchar";
   /** Optional BPE vocabulary. */
   std::string bpe_vocab;
   /** Optional in-memory token content. If non-empty, it is used instead of a
-   * file. */
+   * file. GigaAM-v4 requires a token file instead. */
   std::string tokens_buf;
   /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
   KaldiModelConfig kaldi;
