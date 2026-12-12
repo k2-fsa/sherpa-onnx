@@ -10,6 +10,12 @@
 const addon = require('./addon.js');
 
 /**
+ * Internal symbol to mark async-created recognizers.
+ * Not accessible unless someone has a reference to this Symbol.
+ */
+const kFromAsyncFactory = Symbol('OnlineRecognizer.fromAsync');
+
+/**
  * Display helper for printing recognized words.
  */
 class Display {
@@ -94,11 +100,46 @@ class OnlineStream {
  */
 class OnlineRecognizer {
   /**
-   * @param {OnlineRecognizerConfig} config - online recognizer config (see C++ for fields)
+   * Constructor (SYNC path).
+   *
+   * Users call:
+   *   new OnlineRecognizer(config)
+   *
+   * Async factory calls this with an internal descriptor.
+   *
+   * @param {OnlineRecognizerConfig | Object} configOrInternal
    */
-  constructor(config) {
-    this.handle = addon.createOnlineRecognizer(config);
-    this.config = config
+  constructor(configOrInternal) {
+    // ----- async factory path -----
+    if (configOrInternal && typeof configOrInternal === 'object' &&
+        configOrInternal[kFromAsyncFactory]) {
+      this.handle = configOrInternal.handle;
+      this.config = configOrInternal.config;
+      return;
+    }
+
+    // ----- sync constructor path -----
+    this.handle = addon.createOnlineRecognizer(configOrInternal);
+    this.config = configOrInternal;
+  }
+
+  /**
+   * Create an OnlineRecognizer asynchronously (non-blocking).
+   *
+   * Model loading can take hundreds of milliseconds or more; this keeps
+   * the JavaScript thread free while the recognizer is constructed.
+   *
+   * @param {OnlineRecognizerConfig} config
+   * @returns {Promise<OnlineRecognizer>}
+   */
+  static async createAsync(config) {
+    const handle = await addon.createOnlineRecognizerAsync(config);
+
+    return new OnlineRecognizer({
+      [kFromAsyncFactory]: true,
+      handle,
+      config,
+    });
   }
 
   /**
@@ -125,6 +166,22 @@ class OnlineRecognizer {
    */
   decode(stream) {
     addon.decodeOnlineStream(this.handle, stream.handle);
+  }
+
+  /**
+   * Decode a stream asynchronously (non-blocking).
+   *
+   * Resolves with the current (partial) recognition result for the stream,
+   * mirroring OfflineRecognizer#decodeAsync. Only one decode may be in
+   * flight per recognizer at a time; a conflicting call is rejected.
+   *
+   * @param {OnlineStream} stream
+   * @returns {Promise<OnlineRecognizerResult>}
+   */
+  async decodeAsync(stream) {
+    const jsonStr =
+        await addon.decodeOnlineStreamAsync(this.handle, stream.handle);
+    return JSON.parse(jsonStr);
   }
 
   /**

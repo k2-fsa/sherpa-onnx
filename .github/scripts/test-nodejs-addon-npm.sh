@@ -530,6 +530,15 @@ if [[ $arch != "ia32" && $platform != "win32" ]]; then
   node test_asr_streaming_transducer_with_hr.js
 fi
 
+node test_asr_streaming_transducer_async.js
+
+# The same assertions as a check (requires the model downloaded above and the
+# addon built locally by test-nodejs-addon-api.yaml; the npm-only workflow that
+# also runs this script has no local build and skips this line).
+if [ -f ../scripts/node-addon-api/build/Release/sherpa-onnx.node ]; then
+  node --expose-gc ../scripts/node-addon-api/test/test_asr_streaming_transducer_async.js
+fi
+
 rm -rf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
 rm -rf dict lexicon.txt replace.fst test-hr.wav
 
