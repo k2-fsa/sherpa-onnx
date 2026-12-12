@@ -38,7 +38,12 @@ DynamicLibrary loadDylib(String? path) {
   throw UnsupportedError('Unknown platform: ${Platform.operatingSystem}');
 }
 
+String? _nativeLibraryPath;
+
+String? get nativeLibraryPath => _nativeLibraryPath;
+
 void initNativeBindings(String? path) {
   final dylib = loadDylib(path);
   SherpaOnnxBindings.init(dylib);
+  _nativeLibraryPath = path;
 }
