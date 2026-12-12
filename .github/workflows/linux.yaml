@@ -13,6 +13,7 @@ on:
       - '.github/scripts/test-offline-speech-denoiser.sh'
       - '.github/scripts/test-offline-source-separation.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
@@ -40,6 +41,7 @@ on:
       - '.github/scripts/test-offline-speech-denoiser.sh'
       - '.github/scripts/test-offline-source-separation.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-transducer.sh'
@@ -385,6 +387,7 @@ jobs:
           readelf -d build/bin/sherpa-onnx-offline
 
           .github/scripts/test-offline-cohere-transcribe.sh
+          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
           du -h -d1 .
 
       - name: Test offline CTC
