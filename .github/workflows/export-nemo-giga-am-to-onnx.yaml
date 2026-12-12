@@ -5,6 +5,18 @@ on:
     branches:
       - export-giga-am-v3
   workflow_dispatch:
+    inputs:
+      model:
+        description: GigaAM model to export
+        type: choice
+        options:
+          - legacy
+          - multilingual-v2
+        default: legacy
+      publish:
+        description: Publish Multilingual-v2 to the GitHub asr-models release and Hugging Face
+        type: boolean
+        default: false
 
 concurrency:
   group: export-nemo-giga-am-to-onnx-${{ github.ref }}
@@ -461,3 +473,79 @@ jobs:
               git push https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$d main
               cd ..
             done
+
+  export-giga-am-multilingual-v2:
+    if: inputs.model == 'multilingual-v2'
+    name: export GigaAM Multilingual-v2
+    runs-on: macos-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Export and test
+        shell: bash
+        run: |
+          pushd scripts/nemo/GigaAM
+          ./run-rnnt-multilingual-v2.sh
+          popd
+
+      - name: Package FP32 and INT8 models
+        shell: bash
+        run: |
+          rm scripts/nemo/GigaAM/source/model.safetensors
+          for precision in fp32 int8; do
+            d=sherpa-onnx-nemo-transducer-punct-giga-am-multilingual-v2-2026-12-04
+            if [[ "$precision" == int8 ]]; then
+              d="$d-int8"
+            fi
+            mv "scripts/nemo/GigaAM/model/$precision" "$d"
+            (cd "$d" && shasum -a 256 -c SHA256SUMS)
+            COPYFILE_DISABLE=1 tar cjvf "$d.tar.bz2" "$d"
+            # GitHub requires release assets to be smaller than 2 GiB.
+            if (( $(wc -c < "$d.tar.bz2") >= 2147483648 )); then
+              echo "$d.tar.bz2 exceeds the GitHub release asset limit" >&2
+              exit 1
+            fi
+            shasum -a 256 "$d.tar.bz2" > "$d.tar.bz2.SHA256SUMS"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !(inputs.publish && github.repository == 'k2-fsa/sherpa-onnx' && github.ref == 'refs/heads/master') }}
+        with:
+          name: gigaam-multilingual-v2
+          path: ./*.tar.bz2*
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish to Hugging Face
+        if: inputs.publish && github.repository == 'k2-fsa/sherpa-onnx' && github.ref == 'refs/heads/master'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        shell: bash
+        run: |
+          : "${HF_TOKEN:?HF_TOKEN is required to publish}"
+          names=(
+            sherpa-onnx-nemo-transducer-punct-giga-am-multilingual-v2-2026-12-04
+            sherpa-onnx-nemo-transducer-punct-giga-am-multilingual-v2-2026-12-04-int8
+          )
+          for d in "${names[@]}"; do
+            hf upload "csukuangfj/$d" "$d" . --repo-type model
+          done
+
+      - name: Release
+        if: inputs.publish && github.repository == 'k2-fsa/sherpa-onnx' && github.ref == 'refs/heads/master'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./*.tar.bz2*
+          overwrite: true
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
