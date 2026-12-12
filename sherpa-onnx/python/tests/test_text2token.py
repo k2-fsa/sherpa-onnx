@@ -6,8 +6,11 @@
 #
 #  ctest --verbose -R  test_text2token_py
 
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 try:
     import sentencepiece  # noqa: F401
@@ -21,6 +24,18 @@ d = "/tmp/sherpa-test-data"
 # Please refer to
 # https://github.com/pkufool/sherpa-test-data
 # to download test data for testing
+
+
+class TestCjkcharWithoutExtras(unittest.TestCase):
+    def test_cjkchar_without_optional_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tokens = Path(tmp) / "tokens.txt"
+            tokens.write_text("你 1\n好 2\n", encoding="utf-8")
+            with patch.dict(sys.modules, {"sentencepiece": None, "pypinyin": None}):
+                self.assertEqual(
+                    sherpa_onnx.text2token(["你 好"], str(tokens), output_ids=True),
+                    [[1, 2]],
+                )
 
 
 @unittest.skipUnless(has_sentencepiece, "sentencepiece is not installed")
