@@ -2253,6 +2253,9 @@ SherpaOnnxVoiceActivityDetectorIsReady(const SherpaOnnxVoiceActivityDetector *p,
 
 /**
  * @brief Process one ready model window. Do nothing if the stream is not ready.
+ *
+ * Processing updates speech detection state and the completed-segment queue.
+ * Query DetectedWithStream() and drain the queue after each Process() call.
  * @param p The detector that created @p stream.
  * @param stream A VAD stream. NULL, foreign, or non-VAD streams log an error
  *               and are ignored, as in the other per-stream VAD operations.

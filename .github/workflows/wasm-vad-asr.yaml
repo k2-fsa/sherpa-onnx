@@ -1,0 +1,121 @@
+name: wasm-vad-asr
+
+on:
+  push:
+    branches:
+      - wasm
+      - js-vad
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+  workflow_dispatch:
+
+concurrency:
+  group: wasm-vad-asr-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa'
+    name: Build VAD + ASR demos (${{ matrix.index }}/${{ matrix.total }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        total: ["12"]
+        index: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Install Python dependencies
+        shell: bash
+        run: python3 -m pip install --upgrade pip jinja2
+
+      - name: Install emsdk
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.23
+          actions-cache-folder: emsdk-cache
+
+      - name: Check emsdk
+        shell: bash
+        run: |
+          emcc -v
+          emcc --check
+
+      - name: Generate build script
+        shell: bash
+        run: |
+          cd scripts/wasm
+          ./generate-vad-asr.py \
+            --total "${{ matrix.total }}" \
+            --index "${{ matrix.index }}"
+          chmod +x run-vad-asr.sh
+          mv run-vad-asr.sh ../..
+
+      - name: Build and package demos
+        shell: bash
+        run: ./run-vad-asr.sh
+
+      - name: Identify package
+        id: package
+        shell: bash
+        run: |
+          package=$(find . -maxdepth 1 -type f -name 'sherpa-onnx-wasm-*.tar.bz2' -print -quit)
+          if [[ -z "$package" ]]; then
+            echo "No VAD + ASR package was produced" >&2
+            exit 1
+          fi
+          package_name=$(basename "$package" .tar.bz2)
+          echo "name=wasm-vad-asr-${package_name#sherpa-onnx-wasm-}" >> "$GITHUB_OUTPUT"
+          echo "path=$package" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ steps.package.outputs.path }}
+
+  release:
+    needs: build
+    if: (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa') && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get release version
+        shell: bash
+        run: |
+          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d '"' -f 2)
+          echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
+
+      - name: Download demo packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wasm-vad-asr-*
+          path: release-files
+          merge-multiple: true
+
+      - name: List demo packages
+        shell: bash
+        run: ls -lh release-files
+
+      - name: Upload packages to the current release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*.tar.bz2
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: ${{ env.SHERPA_ONNX_VERSION }}

@@ -1792,7 +1792,9 @@ class SHERPA_ONNX_API CircularBuffer
  *
  * Create an `OnlineStream` for each audio stream. Feed it with
  * `OnlineStream::AcceptWaveform()`, process ready windows, and drain completed
- * segments with the overloads that take the stream:
+ * segments with the overloads that take the stream. `Process()` updates the
+ * detection state and segment queue, so query `IsDetected()` and drain segments
+ * after each `Process()` call:
  *
  * @code
  * auto stream = vad.CreateStream();
@@ -1805,9 +1807,14 @@ class SHERPA_ONNX_API CircularBuffer
  *   }
  * }
  * vad.Flush(&stream);
- * while (!vad.IsEmpty(&stream)) {
- *   auto segment = vad.Front(&stream);
- *   vad.Pop(&stream);
+ * while (vad.IsReady(&stream) || !vad.IsEmpty(&stream)) {
+ *   if (vad.IsReady(&stream)) {
+ *     vad.Process(&stream);
+ *   }
+ *   while (!vad.IsEmpty(&stream)) {
+ *     auto segment = vad.Front(&stream);
+ *     vad.Pop(&stream);
+ *   }
  * }
  * @endcode
  *
