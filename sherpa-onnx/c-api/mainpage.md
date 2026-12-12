@@ -119,6 +119,7 @@ Useful examples include:
 - [`dolphin-ctc-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/dolphin-ctc-c-api.c)
 
 **Streaming ASR (C API):**
+- @ref online_asr_gigaam_v4 "GigaAM-v4 streaming RNN-T configuration"
 - [`streaming-vosk-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-vosk-c-api.c)
 - [`streaming-zipformer-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-zipformer-c-api.c)
 - [`streaming-nemotron-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-nemotron-c-api.c)

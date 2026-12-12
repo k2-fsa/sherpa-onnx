@@ -61,12 +61,16 @@ std::string FrontendPath(const std::string &encoder) {
       "GigaAM-v4 encoder must be named *_stream_step[.int8|.int4|.fp16].onnx");
 }
 
-enum class Head { kUnknown, kE2e, kRaw };
+enum class Head : uint8_t { kUnknown, kE2e, kRaw };
 
 Head NamedHead(const std::string &path, const std::string &e2e,
                const std::string &raw) {
-  if (EndsWith(path, e2e)) return Head::kE2e;
-  if (EndsWith(path, raw)) return Head::kRaw;
+  if (EndsWith(path, e2e)) {
+    return Head::kE2e;
+  }
+  if (EndsWith(path, raw)) {
+    return Head::kRaw;
+  }
   return Head::kUnknown;
 }
 
@@ -84,7 +88,9 @@ bool IsRawModel(const OnlineModelConfig &config) {
       NamedHead(config.transducer.joiner, "_e2e_joint.onnx", "_raw_joint.onnx");
   Head head = Head::kUnknown;
   for (const auto candidate : {decoder, joint, tokens}) {
-    if (candidate == Head::kUnknown) continue;
+    if (candidate == Head::kUnknown) {
+      continue;
+    }
     if (head != Head::kUnknown && head != candidate) {
       throw std::invalid_argument(
           "GigaAM-v4 decoder, joint, and tokens must use the same head");
@@ -141,7 +147,9 @@ class Session {
       auto shape = info.GetShape();
       // The predictor's batch axis is symbolic even in the one-stream export.
       for (auto &dim : shape) {
-        if (dim < 0) dim = 1;
+        if (dim < 0) {
+          dim = 1;
+        }
       }
       if (info.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
         auto value = Ort::Value::CreateTensor<float>(allocator, shape.data(),
@@ -249,7 +257,9 @@ class Recognizer : public OnlineRecognizerImpl {
 
   void DecodeStreams(OnlineStream **streams, int32_t n) const override {
     for (int32_t i = 0; i != n; ++i) {
-      if (IsReady(streams[i])) Decode(static_cast<Stream *>(streams[i]));
+      if (IsReady(streams[i])) {
+        Decode(static_cast<Stream *>(streams[i]));
+      }
     }
   }
 
@@ -264,7 +274,9 @@ class Recognizer : public OnlineRecognizerImpl {
     r.timestamps.reserve(decoded.tokens.size());
     for (size_t i = 0; i < decoded.tokens.size(); ++i) {
       auto piece = symbols_[decoded.tokens[i]];
-      if (piece == "<unk>") piece = raw_ ? " " : " ⁇ ";
+      if (piece == "<unk>") {
+        piece = raw_ ? " " : " ⁇ ";
+      }
       r.text += piece;
       r.tokens.push_back(std::move(piece));
       r.timestamps.push_back(decoded.timestamps[i] * 0.04f);
@@ -284,7 +296,9 @@ class Recognizer : public OnlineRecognizerImpl {
 
   void Reset(OnlineStream *stream) const override {
     auto *s = static_cast<Stream *>(stream);
-    if (!s->GetResult().tokens.empty()) ++s->GetCurrentSegment();
+    if (!s->GetResult().tokens.empty()) {
+      ++s->GetCurrentSegment();
+    }
     if (IsEndpoint(s)) {
       s->Reset();  // Keep queued frames for the next segment.
     } else {
@@ -300,7 +314,10 @@ class Recognizer : public OnlineRecognizerImpl {
  private:
   void Decode(Stream *s) const {
     auto &processed = s->GetNumProcessedFrames();
-    const int32_t remaining = s->NumFramesReady() - processed;
+    // Let the caller check for an endpoint before consuming the next chunk.
+    const int32_t available = s->NumFramesReady() - processed;
+    const int32_t remaining =
+        enable_endpoint_ ? std::min(available, kChunk) : available;
     const int32_t complete = remaining / kChunk * kChunk;
     // Drain complete chunks before padding the EOF remainder.
     int64_t count = complete > 0 ? complete : remaining;
@@ -341,7 +358,9 @@ class Recognizer : public OnlineRecognizerImpl {
     if (s->predictor.empty()) {
       s->predictor.emplace_back(nullptr);
       auto state = decoder_.ZeroState(1);
-      for (auto &value : state) s->predictor.push_back(std::move(value));
+      for (auto &value : state) {
+        s->predictor.push_back(std::move(value));
+      }
     }
     std::vector<Ort::Value> inputs;
     inputs.push_back(Tensor(&token, 1, std::array<int64_t, 2>{1, 1}));
@@ -367,7 +386,9 @@ class Recognizer : public OnlineRecognizerImpl {
 
   void DecodeFrame(std::array<float, kEncoderDim> *frame, int32_t timestamp,
                    Stream *s) const {
-    if (s->predictor.empty()) Predict(kBlank, s);
+    if (s->predictor.empty()) {
+      Predict(kBlank, s);
+    }
     auto &result = s->GetResult();
     for (int32_t n = 0; n < kMaxSymbols; ++n) {
       const int32_t token = Join(frame, s);
@@ -396,7 +417,7 @@ class Recognizer : public OnlineRecognizerImpl {
     }
     const auto *data = encoded.GetTensorData<float>();
     for (int32_t i = 0; i < valid; ++i) {
-      std::array<float, kEncoderDim> frame;
+      std::array<float, kEncoderDim> frame{};
       for (int32_t d = 0; d < kEncoderDim; ++d) {
         frame[d] = data[d * shape[2] + i];
       }

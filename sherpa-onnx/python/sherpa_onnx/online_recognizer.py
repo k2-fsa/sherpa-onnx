@@ -320,7 +320,8 @@ class OnlineRecognizer(object):
             currently only in `OnlineRecognizerTransducerImpl`.
           model_type:
             Online transducer model type. Valid values are: conformer, lstm,
-            zipformer, zipformer2. All other values lead to loading the model twice.
+            zipformer, zipformer2, gigaam_v4. For GigaAM-v4, set this to
+            "gigaam_v4" and use CPU greedy search with a matching token file.
           modeling_unit:
             The modeling unit of the model, commonly used units are bpe, cjkchar,
             cjkchar+bpe, etc. Currently, it is needed only when hotwords are

@@ -276,7 +276,8 @@ typedef struct SherpaOnnxOnlineModelConfig {
   const char *provider;
   /** Non-zero to print model debug information. */
   int32_t debug;
-  /** Optional explicit model type override. */
+  /** Explicit model type. Usually optional. For the 640 ms GigaAM-v4
+   * transducer, set this to "gigaam_v4". See @ref online_asr_gigaam_v4. */
   const char *model_type;
   /**
    * Modeling unit used by the tokens.
@@ -290,6 +291,7 @@ typedef struct SherpaOnnxOnlineModelConfig {
   /** Path to the BPE vocabulary file when BPE is used. */
   const char *bpe_vocab;
   /** Optional in-memory tokens data. Used instead of @c tokens when non-NULL.
+   * GigaAM-v4 requires a token file and does not accept in-memory tokens.
    */
   const char *tokens_buf;
   /** Size in bytes of @c tokens_buf, excluding the trailing '\0'. */

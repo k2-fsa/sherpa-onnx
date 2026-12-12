@@ -18,7 +18,7 @@ class TestOnlineGigaamV4(unittest.TestCase):
         self.package = Path(os.environ["SHERPA_ONNX_GIGAAM_STREAMING_PACKAGE"])
         encoder = os.getenv(
             "SHERPA_ONNX_GIGAAM_STREAMING_ENCODER",
-            "v4_rnnt_640ms_stream_step.int8.onnx",
+            "v4_rnnt_640ms_stream_step.onnx",
         )
         self.config = dict(
             tokens=str(self.package / "tokens.e2e.txt"),
@@ -59,7 +59,8 @@ class TestOnlineGigaamV4(unittest.TestCase):
         samples, rate = read_wave(os.environ["SHERPA_ONNX_GIGAAM_TEST_WAV"])
         stream = recognizer.create_stream()
         stream.accept_waveform(rate, [0.0] * 10240)
-        stream.accept_waveform(rate, samples[:5120])
+        # Queue a full chunk of speech and part of the next one after silence.
+        stream.accept_waveform(rate, samples[:15520])
         recognizer.decode_stream(stream)
         self.assertTrue(recognizer.is_endpoint(stream))
         self.assertEqual(recognizer.start_time(stream), 0.0)
@@ -67,12 +68,11 @@ class TestOnlineGigaamV4(unittest.TestCase):
         self.assertAlmostEqual(recognizer.start_time(stream), 0.64)
 
         reference = recognizer.create_stream()
-        reference.accept_waveform(rate, samples[:5120])
+        reference.accept_waveform(rate, samples[:15520])
         for current in (stream, reference):
-            current.accept_waveform(rate, samples[5120:10400])
             self.assertTrue(recognizer.is_ready(current))
             recognizer.decode_stream(current)
-            current.accept_waveform(rate, samples[10400:])
+            current.accept_waveform(rate, samples[15520:])
             current.input_finished()
             while recognizer.is_ready(current):
                 recognizer.decode_stream(current)

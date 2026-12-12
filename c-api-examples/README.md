@@ -15,6 +15,9 @@ for details.
 - [streaming-vosk-c-api.c](./streaming-vosk-c-api.c) demonstrates streaming
   recognition with an exported Vosk ONNX model.
 
+- [GigaAM-v4 streaming RNN-T](https://k2-fsa.github.io/sherpa/onnx/c-api/online_asr.html#online_asr_gigaam_v4)
+  shows the C configuration for the [640 ms model](../scripts/gigaam-v4-streaming/).
+
 - [decode-file-c-api.c](./decode-file-c-api.c) This file shows how to use the C API
   for speech recognition with a streaming model.
 
