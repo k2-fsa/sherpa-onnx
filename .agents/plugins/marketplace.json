@@ -1,0 +1,20 @@
+{
+  "name": "sherpa-onnx",
+  "interface": {
+    "displayName": "sherpa-onnx"
+  },
+  "plugins": [
+    {
+      "name": "sherpa-onnx",
+      "source": {
+        "source": "local",
+        "path": "./plugins/sherpa-onnx"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Coding"
+    }
+  ]
+}
