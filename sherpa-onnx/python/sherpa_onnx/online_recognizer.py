@@ -84,11 +84,10 @@ class OnlineRecognizer(object):
 
         while recognizer.is_ready(stream):
             recognizer.decode_stream(stream)
-
-        if recognizer.is_endpoint(stream):
-            result = recognizer.get_result_all(stream)
-            print("Endpoint detected:", result.text)
-            recognizer.reset(stream)  # reset for next utterance
+            if recognizer.is_endpoint(stream):
+                result = recognizer.get_result_all(stream)
+                print("Endpoint detected:", result.text)
+                recognizer.reset(stream)  # reset for next utterance
 
     Please refer to the following files for more usages:
 
