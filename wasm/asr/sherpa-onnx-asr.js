@@ -1598,7 +1598,7 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
       tdnn.len + 8 * 4 + senseVoice.len + moonshine.len + fireRedAsr.len +
       dolphin.len + zipformerCtc.len + canary.len + wenetCtc.len +
       omnilingual.len + medasr.len + funasrNano.len + fireRedAsrCtc.len +
-      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len + kaldi.len;
+      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len + kaldi.len + 1 * 4;
 
   const ptr = Module._malloc(len);
 
@@ -1625,9 +1625,11 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const bpeVocabLen = Module.lengthBytesUTF8(config.bpeVocab || '') + 1;
   const teleSpeechCtcLen =
       Module.lengthBytesUTF8(config.teleSpeechCtc || '') + 1;
+  const litertDispatchDirLen =
+      Module.lengthBytesUTF8(config.litertDispatchDir || '') + 1;
 
   const bufferLen = tokensLen + providerLen + modelTypeLen + modelingUnitLen +
-      bpeVocabLen + teleSpeechCtcLen;
+      bpeVocabLen + teleSpeechCtcLen + litertDispatchDirLen;
 
   const buffer = Module._malloc(bufferLen);
 
@@ -1651,6 +1653,12 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   Module.stringToUTF8(
       config.teleSpeechCtc || '', buffer + offset, teleSpeechCtcLen);
   offset += teleSpeechCtcLen;
+
+  const litertDispatchDirPtr = buffer + offset;
+  Module.stringToUTF8(
+      config.litertDispatchDir || '', litertDispatchDirPtr,
+      litertDispatchDirLen);
+  offset += litertDispatchDirLen;
 
   offset =
       transducer.len + paraformer.len + nemoCtc.len + whisper.len + tdnn.len;
@@ -1732,6 +1740,9 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
 
   Module._CopyHeap(kaldi.ptr, kaldi.len, ptr + offset);
   offset += kaldi.len;
+
+  Module.setValue(ptr + offset, litertDispatchDirPtr, 'i8*');
+  offset += 4;
 
   return {
     buffer: buffer,

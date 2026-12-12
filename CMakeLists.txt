@@ -87,6 +87,7 @@ option(SHERPA_ONNX_ENABLE_AXERA "Whether to build for Axera NPU " OFF)
 option(SHERPA_ONNX_ENABLE_AXCL "Whether to build for Axcl NPU " OFF)
 option(SHERPA_ONNX_ENABLE_ASCEND_NPU "Whether to build for Ascend NPU " OFF)
 option(SHERPA_ONNX_ENABLE_QNN "Whether to build for Qualcomm NPU" OFF)
+option(SHERPA_ONNX_ENABLE_LITERT "Whether to run .tflite acoustic models through LiteRT (for a phone's NPU)" OFF)
 option(SHERPA_ONNX_ENABLE_SPACEMIT "Whether to build for SpacemiT CPUs " OFF)
 set(SHERPA_ONNX_LINUX_ARM64_GPU_ONNXRUNTIME_VERSION "1.11.0" CACHE STRING "Used only for Linux ARM64 GPU. Set to 1.11.0 if you use CUDA 10.2 and cudnn8. Set it to 1.16.0 if you use CUDA 11.4 and cudnn8. Set it to 1.18.0 if you use CUDA 12.2 and cudnn8. Set it to 1.18.1 if you use CUDA 12.6 and cudnn9")
 
@@ -266,6 +267,7 @@ message(STATUS "SHERPA_ONNX_ENABLE_AXERA: ${SHERPA_ONNX_ENABLE_AXERA}")
 message(STATUS "SHERPA_ONNX_ENABLE_AXCL: ${SHERPA_ONNX_ENABLE_AXCL}")
 message(STATUS "SHERPA_ONNX_ENABLE_ASCEND_NPU: ${SHERPA_ONNX_ENABLE_ASCEND_NPU}")
 message(STATUS "SHERPA_ONNX_ENABLE_QNN: ${SHERPA_ONNX_ENABLE_QNN}")
+message(STATUS "SHERPA_ONNX_ENABLE_LITERT: ${SHERPA_ONNX_ENABLE_LITERT}")
 message(STATUS "SHERPA_ONNX_ENABLE_SPACEMIT: ${SHERPA_ONNX_ENABLE_SPACEMIT}")
 message(STATUS "SHERPA_ONNX_LINK_D3D: ${SHERPA_ONNX_LINK_D3D}")
 message(STATUS "SHERPA_ONNX_USE_STATIC_CRT: ${SHERPA_ONNX_USE_STATIC_CRT}")
@@ -454,6 +456,12 @@ if(SHERPA_ONNX_ENABLE_ASCEND_NPU)
 
   add_definitions(-DSHERPA_ONNX_ENABLE_ASCEND_NPU=1)
   message(STATUS "Build with Ascend NPU")
+endif()
+
+if(SHERPA_ONNX_ENABLE_LITERT)
+  include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/litert.cmake)
+  download_litert()
+  add_definitions(-DSHERPA_ONNX_ENABLE_LITERT=1)
 endif()
 
 if(SHERPA_ONNX_ENABLE_QNN)
@@ -649,6 +657,12 @@ if(NOT BUILD_SHARED_LIBS)
 
   if(UNIX AND NOT APPLE)
     set(SHERPA_ONNX_PKG_CONFIG_EXTRA_LIBS "-lstdc++ -lm -pthread -ldl")
+  endif()
+
+  if(SHERPA_ONNX_ENABLE_LITERT)
+    # libsherpa-onnx-core.a calls LiteRT's C API; libLiteRt.so is installed
+    # next to it.
+    set(SHERPA_ONNX_PKG_CONFIG_EXTRA_LIBS "-lLiteRt ${SHERPA_ONNX_PKG_CONFIG_EXTRA_LIBS}")
   endif()
 endif()
 
