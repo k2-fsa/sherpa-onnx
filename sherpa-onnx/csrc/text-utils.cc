@@ -781,6 +781,66 @@ bool IsUtf8(const std::string &text) {
   return true;
 }
 
+// Return the length of the well-formed UTF-8 sequence that starts at p[i],
+// or 0 if there is none. See Table 3-7 above.
+static int32_t Utf8SequenceLength(const uint8_t *p, int32_t i, int32_t n) {
+  if (p[i] <= 0x7f) {
+    return 1;
+  }
+
+  if (InRange(p[i], 0xc2, 0xdf) && i + 1 < n && InRange(p[i + 1], 0x80, 0xbf)) {
+    return 2;
+  }
+
+  if (i + 2 < n && InRange(p[i + 2], 0x80, 0xbf)) {
+    if ((p[i] == 0xe0 && InRange(p[i + 1], 0xa0, 0xbf)) ||
+        (InRange(p[i], 0xe1, 0xec) && InRange(p[i + 1], 0x80, 0xbf)) ||
+        (p[i] == 0xed && InRange(p[i + 1], 0x80, 0x9f)) ||
+        (InRange(p[i], 0xee, 0xef) && InRange(p[i + 1], 0x80, 0xbf))) {
+      return 3;
+    }
+  }
+
+  if (i + 3 < n && InRange(p[i + 2], 0x80, 0xbf) &&
+      InRange(p[i + 3], 0x80, 0xbf)) {
+    if ((p[i] == 0xf0 && InRange(p[i + 1], 0x90, 0xbf)) ||
+        (InRange(p[i], 0xf1, 0xf3) && InRange(p[i + 1], 0x80, 0xbf)) ||
+        (p[i] == 0xf4 && InRange(p[i + 1], 0x80, 0x8f))) {
+      return 4;
+    }
+  }
+
+  return 0;
+}
+
+std::string EscapeInvalidUtf8Bytes(const std::string &text) {
+  constexpr char kHex[] = "0123456789ABCDEF";
+
+  int32_t n = static_cast<int32_t>(text.size());
+  const uint8_t *p = reinterpret_cast<const uint8_t *>(text.data());
+
+  std::string ans;
+  ans.reserve(n);
+
+  int32_t i = 0;
+  while (i < n) {
+    int32_t len = Utf8SequenceLength(p, i, n);
+    if (len > 0) {
+      ans.append(text, i, len);
+      i += len;
+      continue;
+    }
+
+    ans += "<0x";
+    ans.push_back(kHex[p[i] >> 4]);
+    ans.push_back(kHex[p[i] & 0xf]);
+    ans.push_back('>');
+    i += 1;
+  }
+
+  return ans;
+}
+
 bool IsGB2312(const std::string &text) {
   int32_t n = static_cast<int32_t>(text.size());
   int32_t i = 0;

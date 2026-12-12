@@ -542,18 +542,8 @@ std::string OfflineRecognitionResult::AsJsonString() const {
   os << "[";
 
   sep = "";
-  auto oldFlags = os.flags();
   for (const auto &t : tokens) {
-    if (t.size() == 1 && static_cast<uint8_t>(t[0]) > 0x7f) {
-      const uint8_t *p = reinterpret_cast<const uint8_t *>(t.c_str());
-      os << sep << "\""
-         << "<0x" << std::hex << std::uppercase << static_cast<uint32_t>(p[0])
-         << ">"
-         << "\"";
-      os.flags(oldFlags);
-    } else {
-      os << sep << QuoteJsonString(t);
-    }
+    os << sep << QuoteJsonString(EscapeInvalidUtf8Bytes(t));
     sep = ", ";
   }
   os << "], ";
