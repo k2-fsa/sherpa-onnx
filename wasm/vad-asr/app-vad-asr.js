@@ -140,6 +140,26 @@ function initOfflineRecognizer() {
       joiner: './nemo-transducer-joiner.onnx',
     };
     config.modelConfig.modelType = 'nemo_transducer';
+  } else if (fileExists('paraformer.onnx')) {
+    config.modelConfig.paraformer = {
+      model: './paraformer.onnx',
+    };
+  } else if (fileExists('telespeech.onnx')) {
+    config.modelConfig.telespeechCtc = './telespeech.onnx';
+  } else if (fileExists('moonshine-preprocessor.onnx')) {
+    config.modelConfig.moonshine = {
+      preprocessor: './moonshine-preprocessor.onnx',
+      encoder: './moonshine-encoder.onnx',
+      uncachedDecoder: './moonshine-uncached-decoder.onnx',
+      cachedDecoder: './moonshine-cached-decoder.onnx'
+    };
+  } else if (fileExists('moonshine-merged-decoder.ort')) {
+    config.modelConfig.moonshine = {
+      encoder: './moonshine-encoder.ort',
+      mergedDecoder: './moonshine-merged-decoder.ort'
+    };
+  } else if (fileExists('dolphin.onnx')) {
+    config.modelConfig.dolphin = {model: './dolphin.onnx'};
   } else if (fileExists('zipformer-ctc.onnx')) {
     config.modelConfig.zipformerCtc = {
       model: './zipformer-ctc.onnx',

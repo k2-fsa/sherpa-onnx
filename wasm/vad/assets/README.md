@@ -17,4 +17,4 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_v
 ```
 
 The build and release workflow is
-[wasm-simd-vad.yaml](https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/wasm-simd-vad.yaml).
+[wasm-vad.yaml](https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/wasm-vad.yaml).

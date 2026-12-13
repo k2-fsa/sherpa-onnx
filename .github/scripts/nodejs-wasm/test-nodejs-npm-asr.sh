@@ -35,6 +35,38 @@ rm -rf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20
 #
 # rm -rf sherpa-onnx-funasr-nano-int8-2025-12-30
 
+echo "---test standalone offline Paraformer ITN---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-2023-09-14.tar.bz2
+download https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/itn-zh-number.wav
+download https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/itn_zh_number.fst
+node ./test-offline-paraformer-itn.js
+rm -rf sherpa-onnx-paraformer-zh-2023-09-14 itn-zh-number.wav itn_zh_number.fst
+
+echo "---test standalone offline NeMo CTC---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-ctc-en-conformer-small.tar.bz2
+node ./test-offline-nemo-ctc.js
+rm -rf sherpa-onnx-nemo-ctc-en-conformer-small
+
+echo "---test standalone offline Paraformer---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-2023-09-14.tar.bz2
+node ./test-offline-paraformer.js
+rm -rf sherpa-onnx-paraformer-zh-2023-09-14
+
+echo "---test standalone offline transducer---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-en-2023-06-26.tar.bz2
+node ./test-offline-transducer.js
+rm -rf sherpa-onnx-zipformer-en-2023-06-26
+
+echo "---test standalone offline Whisper---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
+node ./test-offline-whisper.js
+rm -rf sherpa-onnx-whisper-tiny.en
+
+echo "---test standalone offline Moonshine---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+node ./test-offline-moonshine.js
+rm -rf sherpa-onnx-moonshine-tiny-en-int8
+
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-medasr-ctc-en-int8-2025-12-25.tar.bz2
 
 node ./test-offline-medasr-ctc.js

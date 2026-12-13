@@ -14,9 +14,6 @@ concurrency:
   group: wasm-vad-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: write
-
 jobs:
   wasm_vad:
     if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa'
