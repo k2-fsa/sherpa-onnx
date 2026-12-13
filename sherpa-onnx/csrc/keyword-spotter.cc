@@ -116,14 +116,7 @@ template <typename ValidateModel, typename Exists>
 static bool ValidateKeywordSpotterConfig(const KeywordSpotterConfig &config,
                                          const ValidateModel &validate_model,
                                          const Exists &exists) {
-  if (!config.keywords_file.empty() && !config.keywords_buf.empty()) {
-    SHERPA_ONNX_LOGE(
-        "you can not provide a keywords_buf and a keywords file: '%s', "
-        "at the same time, which is confusing",
-        config.keywords_file.c_str());
-    return false;
-  }
-
+  // If both keywords_buf and keywords_file are given, keywords_buf is used.
   if (config.keywords_file.empty() && config.keywords_buf.empty()) {
     SHERPA_ONNX_LOGE(
         "Please provide either a keywords-file or the keywords-buf");
