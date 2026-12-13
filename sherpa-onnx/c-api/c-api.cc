@@ -4155,6 +4155,11 @@ SherpaOnnxCreateSpeakerEmbeddingExtractorOHOS(
 
   auto c = GetSpeakerEmbeddingExtractorConfig(config);
 
+  if (!c.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config!");
+    return nullptr;
+  }
+
   auto p = new SherpaOnnxSpeakerEmbeddingExtractor;
 
   try {
