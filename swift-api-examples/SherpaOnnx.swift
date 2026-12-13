@@ -925,13 +925,30 @@ public func sherpaOnnxTenVadModelConfig(
   )
 }
 
+public func sherpaOnnxFireRedVadModelConfig(
+  model: String = "",
+  threshold: Float = 0.5,
+  minSilenceDuration: Float = 0.25,
+  minSpeechDuration: Float = 0.25,
+  maxSpeechDuration: Float = 20
+) -> SherpaOnnxFireRedVadModelConfig {
+  return SherpaOnnxFireRedVadModelConfig(
+    model: toCPointer(model),
+    threshold: threshold,
+    min_silence_duration: minSilenceDuration,
+    min_speech_duration: minSpeechDuration,
+    max_speech_duration: maxSpeechDuration
+  )
+}
+
 public func sherpaOnnxVadModelConfig(
   sileroVad: SherpaOnnxSileroVadModelConfig = sherpaOnnxSileroVadModelConfig(),
   sampleRate: Int32 = 16000,
   numThreads: Int = 1,
   provider: String = "cpu",
   debug: Int = 0,
-  tenVad: SherpaOnnxTenVadModelConfig = sherpaOnnxTenVadModelConfig()
+  tenVad: SherpaOnnxTenVadModelConfig = sherpaOnnxTenVadModelConfig(),
+  fireRedVad: SherpaOnnxFireRedVadModelConfig = sherpaOnnxFireRedVadModelConfig()
 ) -> SherpaOnnxVadModelConfig {
   return SherpaOnnxVadModelConfig(
     silero_vad: sileroVad,
@@ -939,7 +956,8 @@ public func sherpaOnnxVadModelConfig(
     num_threads: Int32(numThreads),
     provider: toCPointer(provider),
     debug: Int32(debug),
-    ten_vad: tenVad
+    ten_vad: tenVad,
+    fire_red_vad: fireRedVad
   )
 }
 
