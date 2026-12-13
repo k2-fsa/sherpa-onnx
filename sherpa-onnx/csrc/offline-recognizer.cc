@@ -144,12 +144,26 @@ static bool ValidateOfflineRecognizerConfig(
   return validate_model();
 }
 
+// bpe_vocab is only read by the transducer recognizers with
+// modified_beam_search, to encode hotwords. Clearing modeling_unit for the
+// other models and decoding methods skips that check and keeps every other
+// check of the model config.
+static OfflineModelConfig ModelConfigToValidate(
+    const OfflineRecognizerConfig &config) {
+  OfflineModelConfig ans = config.model_config;
+  if (config.model_config.transducer.encoder_filename.empty() ||
+      config.decoding_method != "modified_beam_search") {
+    ans.modeling_unit.clear();
+  }
+  return ans;
+}
+
 bool OfflineRecognizerConfig::Validate() const {
   return ValidateOfflineRecognizerConfig(
       *this, [](const std::string &p) -> bool { return FileExists(p); },
       [this]() -> bool { return lm_config.Validate(); },
       [this]() -> bool { return hr.Validate(); },
-      [this]() -> bool { return model_config.Validate(); });
+      [this]() -> bool { return ModelConfigToValidate(*this).Validate(); });
 }
 
 template <typename Manager>
@@ -158,7 +172,9 @@ bool OfflineRecognizerConfig::Validate(Manager *mgr) const {
       *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
       [this, mgr]() -> bool { return lm_config.Validate(mgr); },
       [this, mgr]() -> bool { return hr.Validate(mgr); },
-      [this, mgr]() -> bool { return model_config.Validate(mgr); });
+      [this, mgr]() -> bool {
+        return ModelConfigToValidate(*this).Validate(mgr);
+      });
 }
 
 #if __ANDROID_API__ >= 9
