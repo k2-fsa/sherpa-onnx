@@ -220,7 +220,7 @@ std::unique_ptr<OfflineStream> OfflineRecognizer::CreateStream() const {
 }
 
 void OfflineRecognizer::DecodeStreams(OfflineStream **ss, int32_t n) const {
-  if (n == 0) {
+  if (n <= 0) {
     return;
   }
 
