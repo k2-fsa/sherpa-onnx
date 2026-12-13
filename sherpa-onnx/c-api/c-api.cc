@@ -4200,6 +4200,11 @@ const SherpaOnnxOfflineTts *SherpaOnnxCreateOfflineTtsOHOS(
 
   auto tts_config = GetOfflineTtsConfig(config);
 
+  if (!tts_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   SherpaOnnxOfflineTts *tts = new SherpaOnnxOfflineTts;
 
   try {
