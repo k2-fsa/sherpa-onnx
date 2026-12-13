@@ -309,6 +309,91 @@ static SherpaOnnxTenVadModelConfig GetTenVadConfig(const Napi::Object &obj) {
   return c;
 }
 
+static SherpaOnnxFireRedVadModelConfig GetFireRedVadConfig(
+    const Napi::Object &obj) {
+  SherpaOnnxFireRedVadModelConfig c;
+  memset(&c, 0, sizeof(c));
+  if (!obj.Has("fireRedVad") || !obj.Get("fireRedVad").IsObject()) {
+    return c;
+  }
+  Napi::Object o = obj.Get("fireRedVad").As<Napi::Object>();
+  SHERPA_ONNX_ASSIGN_ATTR_STR(model, model);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(threshold, threshold);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(min_silence_duration, minSilenceDuration);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(min_speech_duration, minSpeechDuration);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(max_speech_duration, maxSpeechDuration);
+  return c;
+}
+
+// Stream API wrappers keep the detector and its input stream as separate
+// handles, matching the C API and allowing each audio source its own state.
+static Napi::External<SherpaOnnxOnlineStream> VadCreateStream(
+    const Napi::CallbackInfo &info) {
+  auto *vad =
+      info[0].As<Napi::External<SherpaOnnxVoiceActivityDetector>>().Data();
+  auto *stream = SherpaOnnxVoiceActivityDetectorCreateStream(vad);
+  return Napi::External<SherpaOnnxOnlineStream>::New(
+      info.Env(), const_cast<SherpaOnnxOnlineStream *>(stream),
+      [](Napi::Env, SherpaOnnxOnlineStream *p) {
+        SherpaOnnxDestroyOnlineStream(p);
+      });
+}
+
+static Napi::Number VadSampleRate(const Napi::CallbackInfo &info) {
+  auto *vad =
+      info[0].As<Napi::External<SherpaOnnxVoiceActivityDetector>>().Data();
+  return Napi::Number::New(
+      info.Env(), SherpaOnnxVoiceActivityDetectorSampleRate(vad));
+}
+
+static Napi::Value VadStreamOp(const Napi::CallbackInfo &info) {
+  auto *vad =
+      info[0].As<Napi::External<SherpaOnnxVoiceActivityDetector>>().Data();
+  auto *stream = info[1].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
+  std::string op = info[2].As<Napi::String>().Utf8Value();
+  if (op == "ready") {
+    return Napi::Boolean::New(
+        info.Env(), SherpaOnnxVoiceActivityDetectorIsReady(vad, stream));
+  }
+  if (op == "empty") {
+    return Napi::Boolean::New(
+        info.Env(), SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream));
+  }
+  if (op == "detected") {
+    return Napi::Boolean::New(
+        info.Env(), SherpaOnnxVoiceActivityDetectorDetectedWithStream(vad, stream));
+  }
+  if (op == "process") {
+    SherpaOnnxVoiceActivityDetectorProcess(vad, stream);
+  } else if (op == "pop") {
+    SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
+  } else if (op == "clear") {
+    SherpaOnnxVoiceActivityDetectorClearWithStream(vad, stream);
+  } else if (op == "reset") {
+    SherpaOnnxVoiceActivityDetectorResetWithStream(vad, stream);
+  } else if (op == "flush") {
+    SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream);
+  }
+  if (op == "front" || op == "current") {
+    const SherpaOnnxSpeechSegment *segment = op == "front" ?
+        SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream) :
+        SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(vad, stream);
+    if (!segment) return info.Env().Null();
+    auto ab = Napi::ArrayBuffer::New(
+        info.Env(), const_cast<float *>(segment->samples),
+        sizeof(float) * segment->n,
+        [](Napi::Env, void *, const SherpaOnnxSpeechSegment *p) {
+          SherpaOnnxDestroySpeechSegment(p);
+        },
+        segment);
+    auto result = Napi::Object::New(info.Env());
+    result.Set("start", segment->start);
+    result.Set("samples", Napi::Float32Array::New(info.Env(), segment->n, ab, 0));
+    return result;
+  }
+  return info.Env().Undefined();
+}
+
 static Napi::External<SherpaOnnxVoiceActivityDetector>
 CreateVoiceActivityDetectorWrapper(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
@@ -372,8 +457,10 @@ CreateVoiceActivityDetectorWrapper(const Napi::CallbackInfo &info) {
   memset(&c, 0, sizeof(c));
   c.silero_vad = GetSileroVadConfig(o);
   c.ten_vad = GetTenVadConfig(o);
+  c.fire_red_vad = GetFireRedVadConfig(o);
 
-  SHERPA_ONNX_ASSIGN_ATTR_INT32(sample_rate, sampleRate);
+  // The C API retains sample_rate for ABI compatibility, but ignores it and
+  // derives the actual rate from the selected model.
   SHERPA_ONNX_ASSIGN_ATTR_INT32(num_threads, numThreads);
   SHERPA_ONNX_ASSIGN_ATTR_STR(provider, provider);
 
@@ -399,6 +486,7 @@ CreateVoiceActivityDetectorWrapper(const Napi::CallbackInfo &info) {
 #endif
   SHERPA_ONNX_DELETE_C_STR(c.silero_vad.model);
   SHERPA_ONNX_DELETE_C_STR(c.ten_vad.model);
+  SHERPA_ONNX_DELETE_C_STR(c.fire_red_vad.model);
   SHERPA_ONNX_DELETE_C_STR(c.provider);
 
   if (!vad) {
@@ -415,6 +503,10 @@ CreateVoiceActivityDetectorWrapper(const Napi::CallbackInfo &info) {
       });
 }
 
+// Keep deprecated detector-level exports for compatibility with existing
+// JavaScript users. New examples use the stream API above.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 static void VoiceActivityDetectorAcceptWaveformWrapper(
     const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
@@ -682,8 +774,15 @@ static void VoiceActivityDetectorFlushWrapper(const Napi::CallbackInfo &info) {
 
   SherpaOnnxVoiceActivityDetectorFlush(vad);
 }
+#pragma GCC diagnostic pop
 
 void InitVad(Napi::Env env, Napi::Object exports) {
+  exports.Set("voiceActivityDetectorSampleRate",
+              Napi::Function::New(env, VadSampleRate));
+  exports.Set("voiceActivityDetectorCreateStream",
+              Napi::Function::New(env, VadCreateStream));
+  exports.Set("voiceActivityDetectorStreamOp",
+              Napi::Function::New(env, VadStreamOp));
   exports.Set(Napi::String::New(env, "createCircularBuffer"),
               Napi::Function::New(env, CreateCircularBufferWrapper));
 

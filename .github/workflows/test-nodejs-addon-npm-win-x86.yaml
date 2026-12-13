@@ -15,6 +15,7 @@ on:
       - 'scripts/node-addon-api/*.js'
       - 'nodejs-addon-examples/**'
       - '.github/scripts/test-nodejs-addon-npm.sh'
+      - '.github/scripts/node-addon-tests/**'
 
   workflow_dispatch:
 
