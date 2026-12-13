@@ -4046,6 +4046,11 @@ const SherpaOnnxOnlineRecognizer *SherpaOnnxCreateOnlineRecognizerOHOS(
   sherpa_onnx::OnlineRecognizerConfig recognizer_config =
       GetOnlineRecognizerConfig(config);
 
+  if (!recognizer_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config!");
+    return nullptr;
+  }
+
   SherpaOnnxOnlineRecognizer *recognizer = new SherpaOnnxOnlineRecognizer;
 
   try {
