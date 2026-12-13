@@ -47,6 +47,25 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
         onnx.save(model, filename)
 
 
+def float32_convs(filename: str) -> list[str]:
+    """Keep the same encoder convolutions in float32 as Parakeet Ultra."""
+    model = onnx.load(filename, load_external_data=False)
+    convs = [node.name for node in model.graph.node if node.op_type == "Conv"]
+
+    # A single uint8 scale per tensor loses precision across channels in
+    # depthwise convolutions with folded BatchNorm and in the subsampler.
+    depthwise = [name for name in convs if "/depthwise_conv/" in name]
+    subsampling = [name for name in convs if name.startswith("/pre_encode/")]
+
+    # quantize_dynamic silently ignores unmatched node names.
+    if len(depthwise) != 24 or len(subsampling) != 5:
+        raise ValueError(
+            "Expected 24 depthwise and 5 subsampling convolutions, "
+            f"got {len(depthwise)} and {len(subsampling)}"
+        )
+    return depthwise + subsampling
+
+
 @torch.no_grad()
 def main():
     if Path("./parakeet-tdt-0.6b-v3.nemo").is_file():
@@ -101,6 +120,7 @@ def main():
             model_input=f"./{m}.onnx",
             model_output=f"./{m}.int8.onnx",
             weight_type=QuantType.QUInt8 if m == "encoder" else QuantType.QInt8,
+            nodes_to_exclude=float32_convs(f"./{m}.onnx") if m == "encoder" else [],
         )
         os.system("ls -lh *.onnx")
 
