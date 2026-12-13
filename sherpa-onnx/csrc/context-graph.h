@@ -85,6 +85,7 @@ class ContextGraph {
              const std::vector<float> &scores,
              const std::vector<std::string> &phrases,
              const std::vector<float> &ac_thresholds) const;
+  void UpdateNodeScores() const;
   void FillFailOutput() const;
 };
 
