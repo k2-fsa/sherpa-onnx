@@ -66,7 +66,7 @@ static bool ValidateHomophoneReplacerConfig(
 
     if (files.size() > 1) {
       SHERPA_ONNX_LOGE("Only 1 file is supported now.");
-      SHERPA_ONNX_EXIT(-1);
+      return false;
     }
 
     for (const auto &f : files) {
