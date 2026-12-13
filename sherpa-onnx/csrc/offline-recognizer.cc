@@ -157,10 +157,7 @@ bool OfflineRecognizerConfig::Validate(Manager *mgr) const {
   return ValidateOfflineRecognizerConfig(
       *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
       [this, mgr]() -> bool { return lm_config.Validate(mgr); },
-      // HomophoneReplacerConfig does not provide a Validate(Manager *mgr)
-      // overload yet (it is added by #4343), so the homophone replacer
-      // config is not checked against the resource manager for now.
-      []() -> bool { return true; },
+      [this, mgr]() -> bool { return hr.Validate(mgr); },
       [this, mgr]() -> bool { return model_config.Validate(mgr); });
 }
 
