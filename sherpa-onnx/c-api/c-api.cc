@@ -3994,6 +3994,11 @@ SherpaOnnxCreateOfflineSpeechDenoiserOHOS(
 
   auto sd_config = GetOfflineSpeechDenoiserConfig(config);
 
+  if (!sd_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   SherpaOnnxOfflineSpeechDenoiser *sd = new SherpaOnnxOfflineSpeechDenoiser;
 
   try {
