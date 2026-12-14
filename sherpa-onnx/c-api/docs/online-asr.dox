@@ -186,6 +186,13 @@ SherpaOnnxOnlineStreamInputFinished() and drain the remaining ready frames.
 No artificial silence padding is needed. Endpoint detection is disabled by
 zero-initialization; set `enable_endpoint` and the endpoint rules if needed.
 
+Word timing: if the exported `graph/` contains `phones/word_boundary.int`,
+the result has one entry per word in `tokens_arr`, and `timestamps` holds the
+start of each word in seconds. As for the other models, these starts are
+relative to the current segment; the segment's offset from the start of the
+stream is `start_time` in the result's `json`. Without that file, `count`
+is 0, `tokens_arr` and `timestamps` are NULL, and only the text is returned.
+
 Example source: [streaming-vosk-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-vosk-c-api.c)
 
 C++ wrapper configuration:
