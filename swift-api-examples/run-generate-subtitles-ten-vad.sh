@@ -2,6 +2,15 @@
 
 set -ex
 
+if [ "$#" -ne 2 ]; then
+  echo "Usage: $0 <model-type> <audio.wav>"
+  echo "Supported model types: whisper, paraformer, sense_voice"
+  exit 1
+fi
+
+model_type="$1"
+audio_file="$2"
+
 if [ ! -d ../build-macos ]; then
   echo "Please run ../build-macos.sh first!"
   exit 1
@@ -25,7 +34,10 @@ if [ ! -f ./ten-vad.onnx ]; then
   wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
 fi
 
-if [ ! -e ./generate-subtitles-ten-vad ]; then
+if [ ! -e ./generate-subtitles-ten-vad ] || \
+  [ ./generate-subtitles.swift -nt ./generate-subtitles-ten-vad ] || \
+  [ ./SherpaOnnx.swift -nt ./generate-subtitles-ten-vad ] || \
+  [ ../build-macos/install/lib/libsherpa-onnx-c-api.a -nt ./generate-subtitles-ten-vad ]; then
   # Note: We use -lc++ to link against libc++ instead of libstdc++
   swiftc \
     -lc++ \
@@ -43,4 +55,4 @@ else
 fi
 
 export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
-./generate-subtitles-ten-vad
+./generate-subtitles-ten-vad "$model_type" "$audio_file"

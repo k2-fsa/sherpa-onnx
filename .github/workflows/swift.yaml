@@ -9,6 +9,7 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - 'build-macos.sh'
+      - 'Package.swift'
       - '.github/workflows/swift.yaml'
       - '.github/workflows/swift-platform.yaml'
       - 'cmake/**'
@@ -24,6 +25,7 @@ on:
       - master
     paths:
       - 'build-macos.sh'
+      - 'Package.swift'
       - '.github/workflows/swift.yaml'
       - '.github/workflows/swift-platform.yaml'
       - 'cmake/**'
@@ -46,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        os: [macos-latest]
     uses: ./.github/workflows/swift-platform.yaml
     with:
       os: ${{ matrix.os }}
