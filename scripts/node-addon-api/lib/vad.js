@@ -5,6 +5,7 @@
 /** @typedef {import('./types').VadConfig} VadConfig */
 
 const addon = require('./addon.js');
+const externalBuffer = require('./external-buffer.js');
 const {OnlineStream} = require('./streaming-asr.js');
 
 /**
@@ -35,7 +36,8 @@ class CircularBuffer {
    */
   get(startIndex, n, enableExternalBuffer = true) {
     return addon.circularBufferGet(
-        this.handle, startIndex, n, enableExternalBuffer);
+        this.handle, startIndex, n,
+        externalBuffer.shouldUseExternalBuffer(enableExternalBuffer));
   }
 
   /**
@@ -170,12 +172,17 @@ class Vad {
 
   /**
    * Return the segment at the front of a stream or the legacy detector queue.
+   * Stream calls accept an optional enableExternalBuffer argument, which
+   * defaults to true like the legacy API. Electron uses copied buffers.
    * @param {OnlineStreamClass|boolean} [streamOrEnableExternalBuffer=true]
+   * @param {boolean} [enableExternalBuffer=true]
    * @returns {SpeechSegment}
    */
-  front(streamOrEnableExternalBuffer = true) {
+  front(streamOrEnableExternalBuffer = true, enableExternalBuffer = true) {
     if (streamOrEnableExternalBuffer instanceof OnlineStream) {
-      return this._streamOp(streamOrEnableExternalBuffer, 'front');
+      return this._streamOp(
+          streamOrEnableExternalBuffer, 'front',
+          externalBuffer.shouldUseExternalBuffer(enableExternalBuffer));
     }
     if (typeof streamOrEnableExternalBuffer !== 'boolean') {
       throw new TypeError('front() expects a VAD stream or a boolean');
@@ -216,16 +223,26 @@ class Vad {
     this._streamOp(stream, 'process');
   }
 
-  /** @param {OnlineStreamClass} stream @returns {SpeechSegment} */
-  currentSegment(stream) {
-    return this._streamOp(stream, 'current');
+  /**
+   * Return the current segment. External buffers default to true, matching
+   * front(); Electron always receives a copied buffer.
+   * @param {OnlineStreamClass} stream
+   * @param {boolean} [enableExternalBuffer=true]
+   * @returns {SpeechSegment}
+   */
+  currentSegment(stream, enableExternalBuffer = true) {
+    return this._streamOp(
+        stream, 'current',
+        externalBuffer.shouldUseExternalBuffer(enableExternalBuffer));
   }
 
-  _streamOp(stream, op) {
+  _streamOp(stream, op, enableExternalBuffer = true) {
     if (!(stream instanceof OnlineStream)) {
       throw new TypeError('stream should be an OnlineStream');
     }
-    return addon.voiceActivityDetectorStreamOp(this.handle, stream.handle, op);
+    return addon.voiceActivityDetectorStreamOp(
+        this.handle, stream.handle, op,
+        externalBuffer.shouldUseExternalBuffer(enableExternalBuffer));
   }
 
 }

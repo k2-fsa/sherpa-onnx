@@ -61,3 +61,17 @@ while (!vad.isEmpty(stream)) {
 
 See the file and microphone examples in
 [nodejs-addon-examples](../../nodejs-addon-examples/README.md).
+
+`vad.front(stream, enableExternalBuffer)` and
+`vad.currentSegment(stream, enableExternalBuffer)` use external buffers by
+default (`true`), matching the legacy `vad.front()` behavior. Pass `false` to
+copy segment samples into JavaScript-owned memory, which is needed by Electron
+versions that reject external ArrayBuffers. The Node.js wrapper detects
+Electron, warns once when `true` is requested, and selects the copy path.
+Other runtimes that reject external buffers also fall back to a copy.
+
+To disable external buffers for all supported APIs, call
+`sherpaOnnx.setExternalBufferEnabled(false)` once after requiring the package.
+This affects wave reading, VAD, speaker embeddings, speech denoisers, and
+source separation. The default is `true`. Electron always uses copied buffers;
+the wrapper warns once if an API requests an external buffer there.

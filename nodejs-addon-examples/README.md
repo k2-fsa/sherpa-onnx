@@ -81,6 +81,12 @@ the model's output sample rate and stem count.
 alive independently of the separator and other channels. Set it to `false`
 for runtimes such as Electron that require JavaScript-owned buffers.
 
+To disable external buffers across the Node.js API, call
+`sherpaOnnx.setExternalBufferEnabled(false)` once after requiring the package.
+This setting applies to all supported APIs and defaults to `true`. Electron
+automatically uses copied buffers and warns once if external buffers are
+requested.
+
 For `UVR-MDX-NET-Voc_FT.onnx` in macOS Electron 43.4.1, also disable the ONNX
 Runtime CPU memory arena to avoid a native allocator trap. Create a provider
 configuration file, e.g., `cpu.config`, containing:
@@ -330,6 +336,13 @@ node ./test_vad_models.js
 ```
 
 VAD input is accepted with `vad.createStream()` and `stream.acceptWaveform({samples, sampleRate})`. The returned stream is the same `OnlineStream` wrapper used by online ASR. Pass it to detector operations such as `vad.isReady(stream)`, `vad.process(stream)`, `vad.isDetected(stream)`, `vad.isEmpty(stream)`, and `vad.front(stream)`. The detector methods also retain their legacy no-stream forms for backward compatibility. The stream handles input resampling and model windowing; use `vad.sampleRate()` for segment audio and timestamps. Choose exactly one model field in the config: `sileroVad`, `tenVad`, or `fireRedVad`.
+
+`vad.front(stream, enableExternalBuffer)` and
+`vad.currentSegment(stream, enableExternalBuffer)` default to external buffers
+(`true`), matching legacy `vad.front()`. Set the argument to `false` to copy
+samples into JavaScript-owned memory. The wrapper detects Electron, warns once
+if `true` is requested, and uses the copy path. Other runtimes that reject
+external buffers also fall back to a copy.
 
 Check speech state and drain completed segments immediately after each
 `vad.process(stream)` call, inside the same readiness loop, before processing

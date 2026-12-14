@@ -356,12 +356,14 @@ static Napi::Value VadStreamOp(const Napi::CallbackInfo &info) {
         info.Env(), SherpaOnnxVoiceActivityDetectorIsReady(vad, stream));
   }
   if (op == "empty") {
-    return Napi::Boolean::New(
-        info.Env(), SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream));
+    return Napi::Boolean::New(info.Env(),
+                              SherpaOnnxVoiceActivityDetectorEmptyWithStream(
+                                  vad, stream));
   }
   if (op == "detected") {
-    return Napi::Boolean::New(
-        info.Env(), SherpaOnnxVoiceActivityDetectorDetectedWithStream(vad, stream));
+    return Napi::Boolean::New(info.Env(),
+                              SherpaOnnxVoiceActivityDetectorDetectedWithStream(
+                                  vad, stream));
   }
   if (op == "process") {
     SherpaOnnxVoiceActivityDetectorProcess(vad, stream);
@@ -375,20 +377,72 @@ static Napi::Value VadStreamOp(const Napi::CallbackInfo &info) {
     SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream);
   }
   if (op == "front" || op == "current") {
+    bool enable_external_buffer = true;
+    if (info.Length() > 3) {
+      if (!info[3].IsBoolean()) {
+        Napi::TypeError::New(info.Env(), "Argument 3 should be a boolean.")
+            .ThrowAsJavaScriptException();
+        return info.Env().Null();
+      }
+      enable_external_buffer = info[3].As<Napi::Boolean>().Value();
+    }
+
     const SherpaOnnxSpeechSegment *segment = op == "front" ?
         SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream) :
         SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(vad, stream);
-    if (!segment) return info.Env().Null();
-    auto ab = Napi::ArrayBuffer::New(
-        info.Env(), const_cast<float *>(segment->samples),
-        sizeof(float) * segment->n,
-        [](Napi::Env, void *, const SherpaOnnxSpeechSegment *p) {
-          SherpaOnnxDestroySpeechSegment(p);
-        },
-        segment);
+    if (!segment) {
+      return info.Env().Null();
+    }
+
+    std::unique_ptr<const SherpaOnnxSpeechSegment,
+                    decltype(&SherpaOnnxDestroySpeechSegment)>
+        segment_owner(segment, SherpaOnnxDestroySpeechSegment);
+
+    // N-API status 22 is napi_no_external_buffers_allowed. Node-addon-api
+    // uses the same value for compatibility with Node versions whose headers
+    // do not declare this status name.
+    constexpr napi_status kNoExternalBuffersAllowed =
+        static_cast<napi_status>(22);
+    Napi::ArrayBuffer array_buffer;
+    bool external_buffer_created = false;
+    if (enable_external_buffer) {
+      napi_value raw_array_buffer = nullptr;
+      const napi_status status = napi_create_external_arraybuffer(
+          info.Env(), const_cast<float *>(segment->samples),
+          sizeof(float) * segment->n,
+          [](napi_env, void *, void *hint) {
+            SherpaOnnxDestroySpeechSegment(
+                static_cast<const SherpaOnnxSpeechSegment *>(hint));
+          },
+          const_cast<SherpaOnnxSpeechSegment *>(segment), &raw_array_buffer);
+
+      if (status == napi_ok) {
+        array_buffer = Napi::ArrayBuffer(info.Env(), raw_array_buffer);
+        segment_owner.release();
+        external_buffer_created = true;
+      } else if (status != kNoExternalBuffersAllowed) {
+        Napi::Error::New(
+            info.Env(), "Failed to create external VAD segment buffer")
+            .ThrowAsJavaScriptException();
+        return info.Env().Null();
+      }
+    }
+
+    if (!external_buffer_created) {
+      array_buffer = Napi::ArrayBuffer::New(
+          info.Env(), sizeof(float) * segment->n);
+    }
+
+    Napi::Float32Array samples =
+        Napi::Float32Array::New(info.Env(), segment->n, array_buffer, 0);
+    if (!external_buffer_created) {
+      std::copy(segment->samples, segment->samples + segment->n,
+                samples.Data());
+    }
+
     auto result = Napi::Object::New(info.Env());
     result.Set("start", segment->start);
-    result.Set("samples", Napi::Float32Array::New(info.Env(), segment->n, ab, 0));
+    result.Set("samples", samples);
     return result;
   }
   return info.Env().Undefined();
