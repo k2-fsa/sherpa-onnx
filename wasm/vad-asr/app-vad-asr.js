@@ -270,12 +270,18 @@ function processVadStream() {
       lastResult = '';
     }
 
-    while (!vad.isEmpty(vadStream)) {
-      logMicrophoneStats();
-      const segment = vad.front(vadStream);
-      vad.pop(vadStream);
-      processVadSegment(segment);
-    }
+    processVadSegments();
+  }
+
+  processVadSegments();
+}
+
+function processVadSegments() {
+  while (!vad.isEmpty(vadStream)) {
+    logMicrophoneStats();
+    const segment = vad.front(vadStream);
+    vad.pop(vadStream);
+    processVadSegment(segment);
   }
 }
 
@@ -361,6 +367,8 @@ function stopRecording() {
   if (!vad || !vadStream) {
     return;
   }
+  vad.flush(vadStream);
+  processVadStream();
   vad.reset(vadStream);
   printed = false;
   lastResult = '';
