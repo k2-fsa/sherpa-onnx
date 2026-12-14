@@ -15,6 +15,7 @@
 #include "kaldi-decoder/csrc/decodable-matrix.h"
 #include "kaldi-decoder/csrc/decoder-wrappers.h"
 #include "kaldi-decoder/csrc/lattice-faster-online-decoder.h"
+#include "kaldi-hmm-gmm/csrc/hmm-utils.h"
 #include "kaldi-hmm-gmm/csrc/transition-model.h"
 #include "kaldi_native_io/csrc/io-funcs.h"
 #include "kaldifst/csrc/fstext-utils.h"
@@ -59,6 +60,135 @@ KaldiDecoder::KaldiDecoder(const std::string &model_dir) {
     LoadWordsTxt(graph_dir);
   }
   LoadTransitionModel(model_dir);
+  LoadWordBoundary(graph_dir);
+}
+
+void KaldiDecoder::LoadWordBoundary(const std::string &graph_dir) {
+  std::string path = graph_dir + "/phones/word_boundary.int";
+  if (!FileExists(path)) {
+    return;
+  }
+  auto is = OpenInputFile(path);
+  if (!is.is_open()) {
+    return;
+  }
+  // "phone-id kind" per line, kind in nonword|begin|end|internal|singleton
+  int32_t phone = 0;
+  std::string kind;
+  std::vector<PhoneKind> table;
+  while (is >> phone >> kind) {
+    if (phone < 0) {
+      SHERPA_ONNX_LOGE("Bad phone id %d in %s", phone, path.c_str());
+      return;
+    }
+    PhoneKind k = PhoneKind::kUnknown;
+    if (kind == "nonword") {
+      k = PhoneKind::kNonword;
+    } else if (kind == "begin") {
+      k = PhoneKind::kBegin;
+    } else if (kind == "end") {
+      k = PhoneKind::kEnd;
+    } else if (kind == "internal") {
+      k = PhoneKind::kInternal;
+    } else if (kind == "singleton") {
+      k = PhoneKind::kSingleton;
+    } else {
+      SHERPA_ONNX_LOGE("Unknown kind '%s' in %s", kind.c_str(), path.c_str());
+      return;
+    }
+    if (static_cast<int32_t>(table.size()) <= phone) {
+      table.resize(phone + 1, PhoneKind::kUnknown);
+    }
+    table[phone] = k;
+  }
+  word_boundary_ = std::move(table);
+}
+
+bool KaldiDecoder::WordSpans(const std::vector<int32_t> &alignment,
+                             const std::vector<int32_t> &words,
+                             std::vector<WordSpan> *spans) const {
+  spans->clear();
+  if (word_boundary_.empty()) {
+    return false;
+  }
+  std::vector<int32_t> ids;
+  for (int32_t w : words) {
+    if (w != 0) {
+      ids.push_back(w);
+    }
+  }
+  if (ids.empty()) {
+    return true;
+  }
+
+  // A partial alignment (streaming) may stop inside a phone: the split
+  // is still produced, so the return value is not checked.
+  std::vector<std::vector<int32_t>> split;
+  khg::SplitToPhones(*trans_model_, alignment, &split);
+
+  std::vector<std::pair<int32_t, int32_t>> rows;  // [first, end) per word
+  int32_t row = 0;
+  int32_t first = -1;  // first row of the word being read, -1 if none
+  for (const auto &phone_tids : split) {
+    if (phone_tids.empty()) {
+      continue;
+    }
+    int32_t n = static_cast<int32_t>(phone_tids.size());
+    int32_t phone = trans_model_->TransitionIdToPhone(phone_tids[0]);
+    PhoneKind kind = phone < static_cast<int32_t>(word_boundary_.size())
+                         ? word_boundary_[phone]
+                         : PhoneKind::kUnknown;
+    switch (kind) {
+      case PhoneKind::kBegin:
+        if (first >= 0) {  // a word without its "end" phone
+          return false;
+        }
+        first = row;
+        break;
+      case PhoneKind::kEnd:
+        if (first < 0) {
+          return false;
+        }
+        rows.emplace_back(first, row + n);
+        first = -1;
+        break;
+      case PhoneKind::kSingleton:
+        if (first >= 0) {
+          return false;
+        }
+        rows.emplace_back(row, row + n);
+        break;
+      case PhoneKind::kInternal:
+        if (first < 0) {
+          return false;
+        }
+        break;
+      case PhoneKind::kNonword:
+        if (first >= 0) {
+          return false;
+        }
+        break;
+      default:
+        return false;
+    }
+    row += n;
+  }
+  if (first >= 0) {
+    rows.emplace_back(first, row);  // partial alignment: the word goes on
+  }
+
+  if (rows.size() != ids.size()) {
+    return false;
+  }
+  spans->reserve(ids.size());
+  for (size_t i = 0; i != ids.size(); ++i) {
+    WordSpan span;
+    span.word = WordsToText({ids[i]});
+    span.first_row = rows[i].first;
+    span.end_row = rows[i].second;
+    spans->push_back(std::move(span));
+  }
+  return true;
 }
 
 void KaldiDecoder::LoadGraph(const std::string &graph_dir) {
@@ -163,6 +293,16 @@ std::string KaldiDecoder::WordsToText(const std::vector<int32_t> &words) const {
 std::string KaldiDecoder::Decode(const float *log_probs, int32_t num_rows,
                                  int32_t num_pdfs,
                                  const KaldiDecodeOptions &opts) const {
+  return Decode(log_probs, num_rows, num_pdfs, opts, nullptr);
+}
+
+std::string KaldiDecoder::Decode(const float *log_probs, int32_t num_rows,
+                                 int32_t num_pdfs,
+                                 const KaldiDecodeOptions &opts,
+                                 std::vector<WordSpan> *spans) const {
+  if (spans) {
+    spans->clear();
+  }
   if (num_rows == 0) {
     return "";
   }
@@ -209,6 +349,9 @@ std::string KaldiDecoder::Decode(const float *log_probs, int32_t num_rows,
     return "";
   }
 
+  if (spans) {
+    WordSpans(alignment, words, spans);
+  }
   return WordsToText(words);
 }
 

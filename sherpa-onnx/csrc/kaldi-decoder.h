@@ -92,6 +92,36 @@ class KaldiDecoder {
   // becomes "<id>".
   std::string WordsToText(const std::vector<int32_t> &words) const;
 
+  // One word, as written by WordsToText(), and the rows of the alignment
+  // it spans: [first_row, end_row).
+  struct WordSpan {
+    std::string word;
+    int32_t first_row = 0;
+    int32_t end_row = 0;
+  };
+
+  // True if the model dir has graph/phones/word_boundary.int, needed by
+  // WordSpans().
+  bool HasWordBoundary() const { return !word_boundary_.empty(); }
+
+  /** Where each word of a best path lies in its alignment, the way
+   * kaldi's lattice-align-words and vosk find word times: with
+   * graph/phones/word_boundary.int, a word starts on a "begin" or
+   * "singleton" phone and ends on an "end" or "singleton" phone;
+   * "nonword" phones (silence, noise) are outside every word.
+   *
+   * @param alignment  transition-ids of the best path, one per row.
+   * @param words      word ids of the same best path (id 0 skipped).
+   * @param spans      one entry per word of `words`, in order.
+   *
+   * @return false, with `spans` empty, if word_boundary.int is missing or
+   *         the phones of the alignment do not match the words.  The last
+   *         word of a partial alignment ends where the alignment ends.
+   */
+  bool WordSpans(const std::vector<int32_t> &alignment,
+                 const std::vector<int32_t> &words,
+                 std::vector<WordSpan> *spans) const;
+
   // Run `fn` with the lazy HCLr o Gr traversal lock held (no lock for
   // HCLG).  Every operation that traverses Graph() runs inside it.
   template <typename Fn>
@@ -118,7 +148,16 @@ class KaldiDecoder {
   std::string Decode(const float *log_probs, int32_t num_rows, int32_t num_pdfs,
                      const KaldiDecodeOptions &opts) const;
 
+  // As above; also fills `spans` with WordSpans() of the best path (left
+  // empty if the words cannot be placed).
+  std::string Decode(const float *log_probs, int32_t num_rows, int32_t num_pdfs,
+                     const KaldiDecodeOptions &opts,
+                     std::vector<WordSpan> *spans) const;
+
  private:
+  // graph/phones/word_boundary.int, if present
+  void LoadWordBoundary(const std::string &graph_dir);
+
   // graph/: HCLG.fst, or the lgraph trio (kept lazy)
   void LoadGraph(const std::string &graph_dir);
 
@@ -153,6 +192,18 @@ class KaldiDecoder {
 
   std::unique_ptr<khg::TransitionModel> trans_model_;
   std::unique_ptr<fst::SymbolTable> word_syms_;  // graph; else words.txt
+
+  // Indexed by phone id: its kind in graph/phones/word_boundary.int.
+  // Empty if the file is missing.
+  enum class PhoneKind : int8_t {
+    kUnknown,
+    kNonword,
+    kBegin,
+    kEnd,
+    kInternal,
+    kSingleton
+  };
+  std::vector<PhoneKind> word_boundary_;
 };
 
 }  // namespace sherpa_onnx

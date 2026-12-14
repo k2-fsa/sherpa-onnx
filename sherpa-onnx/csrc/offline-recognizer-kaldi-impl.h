@@ -71,7 +71,19 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
     if (T > 0) {
       khg::FloatVector ivector = ComputeIvector(feats, T, feat_dim);
       Ort::Value log_probs = RunAm(feats, ivector, T, feat_dim);
-      result.text = DecodeLogProbs(std::move(log_probs), T, s);
+      std::vector<KaldiDecoder::WordSpan> spans;
+      result.text = DecodeLogProbs(std::move(log_probs), T, s, &spans);
+      // One token per word, with its start and duration in seconds.  Left
+      // empty if the model has no graph/phones/word_boundary.int.
+      const KaldiModelMetaData &meta = model_->Meta();
+      float row_seconds =
+          meta.frame_subsampling_factor * meta.feat.frame_shift_ms / 1000.0f;
+      for (const auto &span : spans) {
+        result.tokens.push_back(span.word);
+        result.timestamps.push_back(span.first_row * row_seconds);
+        result.durations.push_back((span.end_row - span.first_row) *
+                                   row_seconds);
+      }
       // Per-stream option "remove_cjk_space": use 1 or 0. 0 disables
       // removing spaces between CJK characters; default is enabled.
       if (s->GetOptionInt("remove_cjk_space", 1) != 0) {
@@ -131,7 +143,8 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
 
   // crop the kept rows: [pad_left/factor, +ceil(T/factor))
   std::string DecodeLogProbs(Ort::Value log_probs, int32_t T,
-                             const OfflineStream *s) const {
+                             const OfflineStream *s,
+                             std::vector<KaldiDecoder::WordSpan> *spans) const {
     const KaldiModelMetaData &meta = model_->Meta();
     int32_t factor = meta.frame_subsampling_factor;
     int32_t first_row = meta.NumLeftPadFrames() / factor;
@@ -153,7 +166,7 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
         log_probs.GetTensorData<float>() + first_row * meta.num_pdfs;
 
     KaldiDecodeOptions opts = ResolveKaldiDecodeOptions(s, meta);
-    return decoder_.Decode(rows, n_rows, meta.num_pdfs, opts);
+    return decoder_.Decode(rows, n_rows, meta.num_pdfs, opts, spans);
   }
 
   // shared, read-only at decode time; held by pointer so the

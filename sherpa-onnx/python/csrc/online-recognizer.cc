@@ -152,6 +152,9 @@ static void PybindOnlineRecognizerResult(py::module *m) {
           "timestamps",
           [](PyClass &self) -> std::vector<float> { return self.timestamps; })
       .def_property_readonly(
+          "durations",
+          [](PyClass &self) -> std::vector<float> { return self.durations; })
+      .def_property_readonly(
           "ys_probs",
           [](PyClass &self) -> std::vector<float> { return self.ys_probs; })
       .def_property_readonly(
