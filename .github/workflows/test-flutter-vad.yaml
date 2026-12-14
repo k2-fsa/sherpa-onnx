@@ -764,4 +764,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web
-          path: flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}.zip
+          path: flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip

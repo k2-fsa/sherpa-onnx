@@ -7,6 +7,7 @@
 
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
@@ -374,7 +375,7 @@ class VadManager {
           final sampleRate = message.sampleRate;
           final samples = message.samples;
           final numSamples = samples.length;
-          final numIter = numSamples ~/ windowSize;
+          final numIter = (numSamples + windowSize - 1) ~/ windowSize;
           final audioDuration = numSamples / sampleRate;
 
           final segments = <VadSegment>[];
@@ -386,7 +387,7 @@ class VadManager {
             final chunk = Float32List.sublistView(
               samples,
               start,
-              start + windowSize,
+              math.min(start + windowSize, numSamples),
             );
             vad!.acceptWaveform(chunk);
 

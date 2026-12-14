@@ -216,7 +216,7 @@ self.onmessage = async function(e) {
           ? (savedConfig.tenVad.windowSize || 256)
           : isFireRedVad ? 1600 : (savedConfig.sileroVad.windowSize || 512);
       const numSamples = samples.length;
-      const numIter = Math.floor(numSamples / windowSize);
+      const numIter = Math.ceil(numSamples / windowSize);
       const audioDuration = numSamples / sampleRate;
 
       const segments = [];
@@ -225,7 +225,7 @@ self.onmessage = async function(e) {
         if (_cancelled) break;
 
         const start = i * windowSize;
-        const chunk = samples.slice(start, start + windowSize);
+        const chunk = samples.slice(start, Math.min(start + windowSize, numSamples));
 
         // Accept waveform chunk.
         const pointer = Module._malloc(chunk.length * 4);
