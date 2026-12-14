@@ -179,9 +179,7 @@ export class OnlineRecognizer {
   }
 
   /**
-   * Decode a stream off the main thread. Rejects if another decodeAsync() is
-   * already in flight on the same stream; concurrent decodeAsync() calls on
-   * different streams of this recognizer are serialized natively.
+   * Decode a stream asynchronously off the main thread.
    */
   async decodeAsync(stream: OnlineStream): Promise<void> {
     await decodeOnlineStreamAsync(this.handle, stream.handle);

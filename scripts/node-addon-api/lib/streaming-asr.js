@@ -48,11 +48,7 @@ class OnlineStream {
   }
 
   /**
-   * Accept waveform data synchronously on the JavaScript thread.
-   * Samples are copied into the stream's native feature buffer before this
-   * method returns, so callers may reuse or mutate `obj.samples` immediately
-   * afterward. Throws if an async decode is currently in flight for this
-   * stream.
+   * Accept waveform data.
    * @param {Waveform} obj - { samples: Float32Array, sampleRate: number }
    */
   acceptWaveform(obj) {
@@ -168,16 +164,10 @@ class OnlineRecognizer {
   }
 
   /**
-   * Decode a stream asynchronously off the main thread.
+   * Decode a stream asynchronously (non-blocking).
    *
-   * Only one operation may be in flight per OnlineStream at a time: calling
-   * decodeAsync() again or invoking stream methods (acceptWaveform,
-   * inputFinished, setOption, getOption, hasOption, isReady, isEndpoint,
-   * getResult, reset, decode, decodeStreams) on the same stream while a
-   * decodeAsync() call is pending fails with an Error. Overlapping
-   * decodeAsync() calls on different streams of the same recognizer are
-   * serialized natively.
-   *
+   * Callers should await completion before calling other methods on the same
+   * stream.
    * @param {OnlineStream} stream
    * @returns {Promise<void>}
    */
