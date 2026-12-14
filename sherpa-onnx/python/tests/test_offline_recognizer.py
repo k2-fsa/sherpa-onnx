@@ -113,6 +113,11 @@ class TestOfflineRecognizer(unittest.TestCase):
         recognizer.decode_streams(streams)
         defaults = [create_stream(samples, None) for samples, _, _ in cases]
         recognizer.decode_streams(defaults)
+        # Cases 0 and 4 use identical audio with limits of 3 and 8.
+        self.assertEqual(
+            len(streams[0].result.hypotheses),
+            min(3, len(streams[4].result.hypotheses)),
+        )
         self.assertTrue(
             any(
                 len(streams[i].result.hypotheses) > 1

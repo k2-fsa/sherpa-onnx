@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/python/csrc/offline-stream.h"
 
+#include <string>
 #include <vector>
 
 #include "sherpa-onnx/csrc/offline-stream.h"
@@ -81,6 +82,14 @@ Return:
   does not exist.
 )doc";
 
+static py::str DecodeText(const std::string &text) {
+  PyObject *decoded = PyUnicode_DecodeUTF8(text.data(), text.size(), "ignore");
+  if (!decoded) {
+    throw py::error_already_set();
+  }
+  return py::reinterpret_steal<py::str>(decoded);
+}
+
 static void PybindOfflineRecognitionHypothesis(py::module *m) {  // NOLINT
   using PyClass = OfflineRecognitionHypothesis;
   py::class_<PyClass>(*m, "OfflineRecognitionHypothesis",
@@ -88,8 +97,7 @@ static void PybindOfflineRecognitionHypothesis(py::module *m) {  // NOLINT
       .def_property_readonly(
           "text",
           [](const PyClass &self) -> py::str {
-            return py::str(PyUnicode_DecodeUTF8(self.text.c_str(),
-                                                self.text.size(), "ignore"));
+            return DecodeText(self.text);
           })
       .def_property_readonly("tokens",
         [](const PyClass &self) { return self.tokens; })
@@ -111,8 +119,7 @@ static void PybindOfflineRecognitionResult(py::module *m) {  // NOLINT
       .def_property_readonly(
           "text",
           [](const PyClass &self) -> py::str {
-            return py::str(PyUnicode_DecodeUTF8(self.text.c_str(),
-                                                self.text.size(), "ignore"));
+            return DecodeText(self.text);
           })
       .def_property_readonly("lang",
          [](const PyClass &self) { return self.lang; })

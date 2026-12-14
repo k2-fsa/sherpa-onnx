@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "sherpa-onnx/csrc/hypothesis.h"
 
 namespace sherpa_onnx {
 namespace {
@@ -29,6 +30,20 @@ std::string Decode(const std::vector<int64_t> &tokens, bool remove_cjk_space) {
   OfflineTransducerDecoderResult decoded;
   decoded.tokens = tokens;
   return Convert(decoded, symbols, 10, 4, remove_cjk_space).text;
+}
+
+TEST(OfflineTransducerNBest, PreservesFirstOnNormalizedScoreTies) {
+  Hypotheses hyps;
+  hyps.Add(Hypothesis({1}, -1.0));
+  hyps.Add(Hypothesis({2, 3}, -2.0));
+  hyps.Add(Hypothesis({4, 5, 6}, -3.0));
+
+  const auto best = hyps.GetMostProbable(true);
+  for (int32_t k = 1; k <= hyps.Size(); ++k) {
+    const auto top = hyps.GetTopK(k, true);
+    ASSERT_EQ(top.size(), static_cast<size_t>(k));
+    EXPECT_EQ(top.front().ys, best.ys);
+  }
 }
 
 TEST(OfflineTransducerConvert, RemoveCjkSpaceEnabled) {
