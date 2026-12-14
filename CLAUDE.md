@@ -33,6 +33,14 @@ per-language examples. Follow nearby code and keep changes within the task.
   Keep property names consistent and document filesystem/resource-manager limits.
 - WASM JavaScript manually packs C structs: update allocation sizes, offsets,
   cleanup, and size assertions when changing shared C configurations.
+- When adding or changing a JavaScript wrapper under `wasm/`, update the Flutter
+  Web package when it consumes that wrapper: add its asset to
+  `flutter/sherpa_onnx_web/pubspec.yaml`, create its asset link in
+  `build-flutter-web-wasm.sh`, load it in
+  `flutter/sherpa_onnx_web/lib/sherpa_onnx_web.dart` in dependency order, and
+  update custom Flutter Web workers that load wrappers directly. Check whether
+  the wrapper depends on shared scripts such as
+  `wasm/nodejs/sherpa-onnx-online-stream.js` and bundle/load those as well.
 - New shared Kotlin files need symlinks in every affected Android app/AAR
   and example source set; update explicit Kotlin compilation lists too.
 

@@ -72,6 +72,10 @@ self.onmessage = async function(e) {
 
       self.eval('if (typeof module === "undefined") { var module = {}; }');
 
+      if (msg.onlineStreamJsSource) {
+        self.eval(msg.onlineStreamJsSource);
+      }
+
       if (msg.vadJsSource) {
         self.eval(msg.vadJsSource);
       }
@@ -107,6 +111,13 @@ self.onmessage = async function(e) {
           minSpeechDuration: 0.25,
           windowSize: 256,
           maxSpeechDuration: 5.0,
+        },
+        fireRedVad: config.fireRedVad || {
+          model: '',
+          threshold: 0.5,
+          minSilenceDuration: 0.25,
+          minSpeechDuration: 0.25,
+          maxSpeechDuration: 20.0,
         },
         sampleRate: config.sampleRate || 16000,
         numThreads: config.numThreads || 1,

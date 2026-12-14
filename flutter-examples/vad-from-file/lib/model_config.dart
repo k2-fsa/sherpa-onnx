@@ -2,22 +2,34 @@
 // Model configuration for VAD.
 import 'package:sherpa_onnx/sherpa_onnx.dart';
 
-/// Select which VAD model to use (0-1).
-const int selectedModelIndex = 0;
+/// Select which VAD model to use (0-2).
+const int selectedModelIndex = int.fromEnvironment(
+  'VAD_MODEL_INDEX',
+  defaultValue: 0,
+);
 
 /// Model info for each selection.
 const List<Map<String, String>> modelInfo = [
   {
     'name': 'Silero VAD v4',
     'file': 'silero_vad.onnx',
-    'url': 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx',
+    'url':
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx',
     'doc': 'https://k2-fsa.github.io/sherpa/onnx/vad/silero-vad.html',
   },
   {
     'name': 'Ten VAD',
     'file': 'ten-vad.onnx',
-    'url': 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx',
+    'url':
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx',
     'doc': 'https://k2-fsa.github.io/sherpa/onnx/vad/ten-vad.html',
+  },
+  {
+    'name': 'FireRed VAD',
+    'file': 'fire_red_vad.onnx',
+    'url':
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx',
+    'doc': 'https://k2-fsa.github.io/sherpa/onnx/vad/firered-vad.html',
   },
 ];
 
@@ -35,6 +47,20 @@ String get modelName => modelInfo[selectedModelIndex]['name']!;
 
 /// Default VAD config for the selected model.
 VadModelConfig get defaultVadConfig {
+  if (selectedModelIndex == 2) {
+    return VadModelConfig(
+      fireRedVad: FireRedVadModelConfig(
+        model: modelFile,
+        threshold: 0.5,
+        minSilenceDuration: 0.25,
+        minSpeechDuration: 0.25,
+        maxSpeechDuration: 20.0,
+      ),
+      sampleRate: 16000,
+      numThreads: 1,
+      debug: false,
+    );
+  }
   if (selectedModelIndex == 1) {
     // Ten VAD
     return VadModelConfig(
@@ -55,7 +81,7 @@ VadModelConfig get defaultVadConfig {
   return VadModelConfig(
     sileroVad: SileroVadModelConfig(
       model: modelFile,
-      threshold: 0.1,
+      threshold: 0.5,
       minSilenceDuration: 0.5,
       minSpeechDuration: 0.25,
       windowSize: 512,

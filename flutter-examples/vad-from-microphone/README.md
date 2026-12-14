@@ -5,6 +5,7 @@ This example demonstrates how to use Voice Activity Detection (VAD) from a micro
 It supports the following VAD models:
   - [Silero VAD v4](https://k2-fsa.github.io/sherpa/onnx/vad/silero-vad.html)
   - [Ten VAD](https://k2-fsa.github.io/sherpa/onnx/vad/ten-vad.html)
+  - [FireRed VAD](https://k2-fsa.github.io/sherpa/onnx/vad/firered-vad.html)
 
 It works on the following platforms:
 
@@ -20,7 +21,7 @@ It works on the following platforms:
 - Configurable VAD parameters (threshold, min silence, min speech, max speech)
 - Real-time speech detection with circle indicator (black = silent, red = speech)
 - Segment counter
-- Support for both Silero VAD and Ten VAD models
+- Support for Silero VAD, TEN VAD, and FireRed VAD models
 
 ## How to build
 
@@ -30,7 +31,7 @@ For Silero VAD:
 
 ```bash
 cd flutter-examples/vad-from-microphone/assets
-wget https://github.com/k2-fsa/sherpa-onnx/releases/download/vad-models/silero_vad.onnx
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 cd ..
 ```
 
@@ -38,7 +39,15 @@ For Ten VAD:
 
 ```bash
 cd flutter-examples/vad-from-microphone/assets
-wget https://github.com/k2-fsa/sherpa-onnx/releases/download/vad-models/ten-vad.onnx
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
+cd ..
+```
+
+For FireRed VAD:
+
+```bash
+cd flutter-examples/vad-from-microphone/assets
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
 cd ..
 ```
 
@@ -50,9 +59,11 @@ Then generate the asset list:
 
 ### 2. Select the model
 
-Edit `lib/model_config.dart` and set `selectedModelIndex`:
+Pass a Dart define when building:
+
 - `0` = Silero VAD v4 (default)
-- `1` = Ten VAD
+- `1` = Ten VAD (`--dart-define=VAD_MODEL_INDEX=1`)
+- `2` = FireRed VAD (`--dart-define=VAD_MODEL_INDEX=2`)
 
 ### 3. Build the APP
 

@@ -7,6 +7,10 @@ on:
     paths:
       - '.github/workflows/test-flutter-vad.yaml'
       - 'flutter-examples/**'
+      - 'flutter/sherpa_onnx_web/**'
+      - 'build-flutter-web-wasm.sh'
+      - 'wasm/vad/**'
+      - 'wasm/nodejs/sherpa-onnx-online-stream.js'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
 
@@ -18,12 +22,22 @@ concurrency:
 
 jobs:
   macos:
-    name: macOS (${{ matrix.demo }})
+    name: macOS (${{ matrix.demo }}, ${{ matrix.vad.name }})
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
         demo: [vad-from-file, vad-from-microphone]
+        vad:
+          - name: silero-vad
+            index: 0
+            file: silero_vad.onnx
+          - name: ten-vad
+            index: 1
+            file: ten-vad.onnx
+          - name: fire-red-vad
+            index: 2
+            file: fire_red_vad.onnx
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,7 +117,7 @@ jobs:
         run: |
           cd flutter-examples/${{ matrix.demo }}/assets
           rm -fv .gitkeep
-          curl -sSL -o silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+          curl -fSL -o ${{ matrix.vad.file }} https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${{ matrix.vad.file }}
           ls -lh
           cd ..
           ./generate-asset-list.py
@@ -124,7 +138,7 @@ jobs:
             sed -i.bak 's/CODE_SIGN_IDENTITY = "-";/CODE_SIGN_IDENTITY = "-";\n\t\t\t\tCODE_SIGNING_ALLOWED = NO;/' macos/Runner.xcodeproj/project.pbxproj
             rm -f macos/Runner.xcodeproj/project.pbxproj.bak
           fi
-          flutter build macos
+          flutter build macos --dart-define=VAD_MODEL_INDEX=${{ matrix.vad.index }}
 
           ls -lh build/macos/Build/Products/Release/
 
@@ -146,34 +160,53 @@ jobs:
           cd flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/
           app_name=$(echo ${{ matrix.demo }} | tr '-' '_')
           # Rename the bundle so the extracted app carries the demo name.
-          mv ${app_name}.app ${{ matrix.demo }}.app
-          zip -r -y flutter-${{ matrix.demo }}-macos.zip ${{ matrix.demo }}.app/
-          ls -lh flutter-${{ matrix.demo }}-macos.zip
+          mv ${app_name}.app ${{ matrix.demo }}-${{ matrix.vad.name }}.app
+          zip -r -y flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip ${{ matrix.demo }}-${{ matrix.vad.name }}.app/
+          ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
 
-      - name: Release 
+      - name: Release
         if: github.repository_owner == 'csukuangfj'
         uses: svenstaro/upload-release-action@v2
         with:
           file_glob: true
           overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-macos.zip
+          file: ./flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
           tag: flutter
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: flutter-${{ matrix.demo }}-macos
-          path: flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-macos.zip
+          name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos
+          path: flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
 
   linux:
-    name: Linux (${{ matrix.demo }})
+    name: Linux (${{ matrix.demo }}, ${{ matrix.vad.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         demo: [vad-from-file, vad-from-microphone]
+        vad:
+          - name: silero-vad
+            index: 0
+            file: silero_vad.onnx
+          - name: ten-vad
+            index: 1
+            file: ten-vad.onnx
+          - name: fire-red-vad
+            index: 2
+            file: fire_red_vad.onnx
     steps:
       - uses: actions/checkout@v4
         with:
@@ -200,7 +233,7 @@ jobs:
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Display flutter info
         shell: bash
@@ -258,7 +291,7 @@ jobs:
         run: |
           cd flutter-examples/${{ matrix.demo }}/assets
           rm -fv .gitkeep
-          curl -sSL -o silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+          curl -fSL -o ${{ matrix.vad.file }} https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${{ matrix.vad.file }}
           ls -lh
           cd ..
           ./generate-asset-list.py
@@ -278,7 +311,7 @@ jobs:
           rm -f pubspec.yaml.bak
 
           flutter pub get
-          flutter build linux
+          flutter build linux --dart-define=VAD_MODEL_INDEX=${{ matrix.vad.index }}
 
           ls -lh build/linux/*/release/bundle/
 
@@ -287,9 +320,9 @@ jobs:
         run: |
           cd flutter-examples/${{ matrix.demo }}/build/linux/*/release/
           # Rename the bundle dir so the extracted folder carries the demo name.
-          mv bundle ${{ matrix.demo }}
-          zip -r -y flutter-${{ matrix.demo }}-linux-x64.zip ${{ matrix.demo }}/
-          ls -lh flutter-${{ matrix.demo }}-linux-x64.zip
+          mv bundle ${{ matrix.demo }}-${{ matrix.vad.name }}
+          zip -r -y flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip ${{ matrix.demo }}-${{ matrix.vad.name }}/
+          ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
 
       - name: Release
         if: github.repository_owner == 'csukuangfj'
@@ -297,24 +330,43 @@ jobs:
         with:
           file_glob: true
           overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-linux-x64.zip
+          file: ./flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
           tag: flutter
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: flutter-${{ matrix.demo }}-linux-x64
-          path: flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-linux-x64.zip
+          name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64
+          path: flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
 
   windows:
-    name: Windows (${{ matrix.demo }})
+    name: Windows (${{ matrix.demo }}, ${{ matrix.vad.name }})
     runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
         demo: [vad-from-file, vad-from-microphone]
+        vad:
+          - name: silero-vad
+            index: 0
+            file: silero_vad.onnx
+          - name: ten-vad
+            index: 1
+            file: ten-vad.onnx
+          - name: fire-red-vad
+            index: 2
+            file: fire_red_vad.onnx
     steps:
       - uses: actions/checkout@v4
         with:
@@ -326,11 +378,15 @@ jobs:
           ./new-release.sh
           git diff .
 
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Display flutter info
         shell: bash
@@ -381,7 +437,7 @@ jobs:
         run: |
           cd flutter-examples/${{ matrix.demo }}/assets
           rm -fv .gitkeep
-          curl -sSL -o silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+          curl -fSL -o ${{ matrix.vad.file }} https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${{ matrix.vad.file }}
           ls -lh
           cd ..
           ./generate-asset-list.py
@@ -395,7 +451,7 @@ jobs:
           rm -f pubspec.yaml.bak
 
           flutter pub get
-          flutter build windows
+          flutter build windows --dart-define=VAD_MODEL_INDEX=${{ matrix.vad.index }}
 
           ls -lh build/windows/x64/runner/Release/
 
@@ -404,9 +460,9 @@ jobs:
         run: |
           cd flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/
           # Rename the folder so the extracted app carries the demo name.
-          mv Release ${{ matrix.demo }}
-          powershell -Command "Compress-Archive -Path ${{ matrix.demo }} -DestinationPath flutter-${{ matrix.demo }}-win-x64.zip"
-          ls -lh flutter-${{ matrix.demo }}-win-x64.zip
+          mv Release ${{ matrix.demo }}-${{ matrix.vad.name }}
+          powershell -Command "Compress-Archive -Path ${{ matrix.demo }}-${{ matrix.vad.name }} -DestinationPath flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip"
+          ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
 
       - name: Release
         if: github.repository_owner == 'csukuangfj'
@@ -414,24 +470,43 @@ jobs:
         with:
           file_glob: true
           overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-win-x64.zip
+          file: ./flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
           tag: flutter
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: flutter-${{ matrix.demo }}-win-x64
-          path: flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-win-x64.zip
+          name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64
+          path: flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
 
   android:
-    name: Android (${{ matrix.demo }}, ${{ matrix.abi }})
+    name: Android (${{ matrix.demo }}, ${{ matrix.vad.name }}, ${{ matrix.abi }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         demo: [vad-from-file, vad-from-microphone]
+        vad:
+          - name: silero-vad
+            index: 0
+            file: silero_vad.onnx
+          - name: ten-vad
+            index: 1
+            file: ten-vad.onnx
+          - name: fire-red-vad
+            index: 2
+            file: fire_red_vad.onnx
         abi: [arm64-v8a, armeabi-v7a, x86_64]
         include:
           - abi: arm64-v8a
@@ -472,7 +547,7 @@ jobs:
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -518,7 +593,7 @@ jobs:
         run: |
           cd flutter-examples/${{ matrix.demo }}/assets
           rm -fv .gitkeep
-          curl -sSL -o silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+          curl -fSL -o ${{ matrix.vad.file }} https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${{ matrix.vad.file }}
           ls -lh
           cd ..
           ./generate-asset-list.py
@@ -532,7 +607,7 @@ jobs:
           rm -f pubspec.yaml.bak
 
           flutter pub get
-          flutter build apk --split-per-abi --target-platform ${{ matrix.target_platform }}
+          flutter build apk --split-per-abi --target-platform ${{ matrix.target_platform }} --dart-define=VAD_MODEL_INDEX=${{ matrix.vad.index }}
 
           ls -lh build/app/outputs/flutter-apk/
 
@@ -540,7 +615,7 @@ jobs:
         shell: bash
         run: |
           cd flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/
-          mv app-*-release.apk flutter-${{ matrix.demo }}-${{ matrix.abi }}.apk
+          mv app-*-release.apk flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
           ls -lh *.apk
 
       - name: Release
@@ -549,24 +624,43 @@ jobs:
         with:
           file_glob: true
           overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.abi }}.apk
+          file: ./flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
           tag: flutter
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: flutter-${{ matrix.demo }}-android-${{ matrix.abi }}
-          path: flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.abi }}.apk
+          name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}
+          path: flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
 
   web:
-    name: Web (${{ matrix.demo }})
+    name: Web (${{ matrix.demo }}, ${{ matrix.vad.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         demo: [vad-from-file, vad-from-microphone]
+        vad:
+          - name: silero-vad
+            index: 0
+            file: silero_vad.onnx
+          - name: ten-vad
+            index: 1
+            file: ten-vad.onnx
+          - name: fire-red-vad
+            index: 2
+            file: fire_red_vad.onnx
     steps:
       - uses: actions/checkout@v4
         with:
@@ -587,7 +681,7 @@ jobs:
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Display flutter info
         shell: bash
@@ -613,7 +707,7 @@ jobs:
         run: |
           cd flutter-examples/${{ matrix.demo }}/assets
           rm -fv .gitkeep
-          curl -sSL -o silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+          curl -fSL -o ${{ matrix.vad.file }} https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${{ matrix.vad.file }}
           ls -lh
           cd ..
           ./generate-asset-list.py
@@ -634,7 +728,7 @@ jobs:
           rm -f pubspec.yaml.bak
 
           flutter pub get
-          flutter build web
+          flutter build web --dart-define=VAD_MODEL_INDEX=${{ matrix.vad.index }}
 
           ls -lh build/web/
 
@@ -642,9 +736,9 @@ jobs:
         shell: bash
         run: |
           cd flutter-examples/${{ matrix.demo }}/build/
-          mv web flutter-${{ matrix.demo }}-web
-          zip -r -y flutter-${{ matrix.demo }}-web.zip flutter-${{ matrix.demo }}-web/
-          ls -lh flutter-${{ matrix.demo }}-web.zip
+          mv web flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web
+          zip -r -y flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web/
+          ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
 
       - name: Release
         if: github.repository_owner == 'csukuangfj'
@@ -652,13 +746,22 @@ jobs:
         with:
           file_glob: true
           overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-web.zip
+          file: ./flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
           tag: flutter
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: flutter-${{ matrix.demo }}-web
-          path: flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}.zip
+          name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web
+          path: flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip

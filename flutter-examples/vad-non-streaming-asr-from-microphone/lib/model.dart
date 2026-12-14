@@ -34,6 +34,13 @@ Future<sherpa_onnx.VadModelConfig> prepareModelConfig() async {
       windowSize: cfg.tenVad.windowSize,
       maxSpeechDuration: cfg.tenVad.maxSpeechDuration,
     ),
+    fireRedVad: sherpa_onnx.FireRedVadModelConfig(
+      model: _abs(d, cfg.fireRedVad.model),
+      threshold: cfg.fireRedVad.threshold,
+      minSilenceDuration: cfg.fireRedVad.minSilenceDuration,
+      minSpeechDuration: cfg.fireRedVad.minSpeechDuration,
+      maxSpeechDuration: cfg.fireRedVad.maxSpeechDuration,
+    ),
     sampleRate: cfg.sampleRate,
     numThreads: cfg.numThreads,
     provider: cfg.provider,
@@ -59,8 +66,9 @@ Future<ModelDirs> prepareModelDirs() async {
 // ── Asset copy helpers ───────────────────────────────────────────────────
 
 Future<void> _copyAllAssetFiles() async {
-  final AssetManifest assetManifest =
-      await AssetManifest.loadFromAssetBundle(rootBundle);
+  final AssetManifest assetManifest = await AssetManifest.loadFromAssetBundle(
+    rootBundle,
+  );
   final List<String> assets = assetManifest.listAssets();
   for (final src in assets) {
     final dst = _stripLeadingDirectory(src);
@@ -79,8 +87,10 @@ Future<String> _copyAssetFile(String src, [String? dst]) async {
   bool exists = await File(target).exists();
   final data = await rootBundle.load(src);
   if (!exists || File(target).lengthSync() != data.lengthInBytes) {
-    final List<int> bytes =
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    final List<int> bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
     await (await File(target).create(recursive: true)).writeAsBytes(bytes);
   }
   return target;

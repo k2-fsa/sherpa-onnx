@@ -43,9 +43,9 @@ class _VadAsrScreenState extends State<VadAsrScreen> {
   final List<VadAsrSegment> _segments = [];
   final Set<int> _editingIndices = {};
 
-  // Sample buffer for feeding exact window-size chunks to VAD.
+  // Sample buffer for feeding 0.1-second chunks to VAD.
   final List<double> _sampleBuffer = [];
-  int _windowSize = 512;
+  static const int _windowSize = 1600;
 
   // Microphone selection.
   List<InputDevice> _devices = [];
@@ -139,7 +139,6 @@ class _VadAsrScreenState extends State<VadAsrScreen> {
           minSpeechDuration: minSpeechDuration,
           maxSpeechDuration: maxSpeechDuration,
         );
-        _windowSize = cfg.defaultVadConfig.sileroVad.windowSize;
       } catch (e) {
         if (mounted) setState(() => _logController.text = 'Init error: $e');
         _manager?.dispose();
