@@ -344,6 +344,7 @@ void RemoveLeadingPunct(OnlineRecognizerResult *r) {
     };
 
     erase(&r->timestamps);
+    erase(&r->durations);
     erase(&r->ys_probs);
     erase(&r->lm_probs);
     erase(&r->context_scores);

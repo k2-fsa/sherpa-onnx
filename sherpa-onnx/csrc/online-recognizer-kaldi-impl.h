@@ -83,14 +83,15 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
     KaldiStreamState *state = s->GetKaldiStreamState().get();
     std::vector<KaldiDecoder::WordSpan> spans;
     r.text = GetText(state, &spans);
-    // One token per word, with its start and duration in seconds from
-    // the start of the stream (as for the other models).  Left empty if
-    // the model has no graph/phones/word_boundary.int.
+    // One token per word, with its start and duration in seconds.  As for
+    // the other models, starts are relative to the segment: add
+    // r.start_time for the time from the start of the stream.  Left empty
+    // if the model has no graph/phones/word_boundary.int.
     float row_seconds =
         state->factor * model_->Meta().feat.frame_shift_ms / 1000.0f;
     for (const auto &span : spans) {
       r.tokens.push_back(span.word);
-      r.timestamps.push_back(r.start_time + span.first_row * row_seconds);
+      r.timestamps.push_back(span.first_row * row_seconds);
       r.durations.push_back((span.end_row - span.first_row) * row_seconds);
     }
     // Per-stream option "remove_cjk_space": use 1 or 0. 0 disables

@@ -83,6 +83,7 @@ struct OnlineRecognizerResult {
    *     "text": "The recognition result",
    *     "tokens": [x, x, x],
    *     "timestamps": [x, x, x],
+   *     "durations": [x, x, x],
    *     "ys_probs": [x, x, x],
    *     "lm_probs": [x, x, x],
    *     "context_scores": [x, x, x],
@@ -93,6 +94,9 @@ struct OnlineRecognizerResult {
    *     "is_final": true|false
    *     "is_eof": true|false
    *   }
+   *
+   * "durations" is present only if durations is not empty, i.e., for
+   * models that know where a token ends.
    */
   std::string AsJsonString() const;
 };

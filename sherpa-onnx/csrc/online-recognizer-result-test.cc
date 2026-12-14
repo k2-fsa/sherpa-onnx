@@ -25,6 +25,20 @@ TEST(OnlineRecognizerResult, RemoveLeadingPunctDropsPunctToken) {
   EXPECT_EQ(r.ys_probs, (std::vector<float>{-0.2, -0.3}));
 }
 
+TEST(OnlineRecognizerResult, RemoveLeadingPunctDropsTheTokenDuration) {
+  OnlineRecognizerResult r;
+  r.text = ". Hello";
+  r.tokens = {".", " Hello"};
+  r.timestamps = {0.1, 0.5};
+  r.durations = {0.1, 0.3};
+
+  RemoveLeadingPunct(&r);
+
+  EXPECT_EQ(r.tokens, (std::vector<std::string>{" Hello"}));
+  EXPECT_EQ(r.timestamps, (std::vector<float>{0.5}));
+  EXPECT_EQ(r.durations, (std::vector<float>{0.3}));
+}
+
 TEST(OnlineRecognizerResult, RemoveLeadingPunctTrimsTokenWithText) {
   OnlineRecognizerResult r;
   r.text = ",Hello world";
