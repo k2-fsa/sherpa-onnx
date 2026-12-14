@@ -38,6 +38,8 @@ class SileroVadModelRknn : public VadModel {
   // For silero vad V4, it is WindowShift().
   int32_t WindowSize() const override;
 
+  int32_t SampleRate() const override;
+
   // 512
   int32_t WindowShift() const override;
 

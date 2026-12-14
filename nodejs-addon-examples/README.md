@@ -81,6 +81,12 @@ the model's output sample rate and stem count.
 alive independently of the separator and other channels. Set it to `false`
 for runtimes such as Electron that require JavaScript-owned buffers.
 
+To disable external buffers across the Node.js API, call
+`sherpaOnnx.setExternalBufferEnabled(false)` once after requiring the package.
+This setting applies to all supported APIs and defaults to `true`. Electron
+automatically uses copied buffers and warns once if external buffers are
+requested.
+
 For `UVR-MDX-NET-Voc_FT.onnx` in macOS Electron 43.4.1, also disable the ONNX
 Runtime CPU memory arena to avoid a native allocator trap. Create a provider
 configuration file, e.g., `cpu.config`, containing:
@@ -122,7 +128,9 @@ use `enableExternalBuffer: false` when processing audio.
 
 |File| Description|
 |---|---|
-|[./test_vad_microphone.js](./test_vad_microphone.js)| VAD with a microphone. It uses [silero-vad](https://github.com/snakers4/silero-vad)|
+|[./test_vad_microphone.js](./test_vad_microphone.js)| Silero VAD with a microphone using the per-input stream API|
+|[./test_vad_models.js](./test_vad_models.js)| Smoke test for Silero, TEN, and FireRed VAD stream creation|
+|[./test_vad_with_non_streaming_asr_sense_voice.js](./test_vad_with_non_streaming_asr_sense_voice.js)| File-based VAD + SenseVoice recognition using the stream API|
 
 ## Speaker identification
 
@@ -318,13 +326,33 @@ node ./test_online_speech_enhancement_voxlock_with_voice_sample.js
 
 ```bash
 wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
 
 
 # To run the test with a microphone, you need to install the package node-cpal
 npm install node-cpal
 
 node ./test_vad_microphone.js
+node ./test_vad_models.js
 ```
+
+VAD input is accepted with `vad.createStream()` and `stream.acceptWaveform({samples, sampleRate})`. The returned stream is the same `OnlineStream` wrapper used by online ASR. Pass it to detector operations such as `vad.isReady(stream)`, `vad.process(stream)`, `vad.isDetected(stream)`, `vad.isEmpty(stream)`, and `vad.front(stream)`. The detector methods also retain their legacy no-stream forms for backward compatibility. The stream handles input resampling and model windowing; use `vad.sampleRate()` for segment audio and timestamps. Choose exactly one model field in the config: `sileroVad`, `tenVad`, or `fireRedVad`.
+
+`vad.front(stream, enableExternalBuffer)` and
+`vad.currentSegment(stream, enableExternalBuffer)` default to external buffers
+(`true`), matching legacy `vad.front()`. Set the argument to `false` to copy
+samples into JavaScript-owned memory. The wrapper detects Electron, warns once
+if `true` is requested, and uses the copy path. Other runtimes that reject
+external buffers also fall back to a copy.
+
+Check speech state and drain completed segments immediately after each
+`vad.process(stream)` call, inside the same readiness loop, before processing
+the next window. Follow the C/C++/Python examples; processing all ready windows
+first can miss speech transitions and accumulate segments in the finite VAD
+audio buffer. After `vad.flush(stream)`, also drain finalized segments when
+`vad.isReady(stream)` is false. See the
+[Node addon API processing example](../scripts/node-addon-api/README.md#vad-stream-processing).
 
 ### Audio tagging with zipformer
 
@@ -501,6 +529,28 @@ node ./test_asr_non_streaming_moonshine.js
 npm install node-cpal
 node ./test_vad_asr_non_streaming_moonshine_microphone.js
 ```
+
+The file-based VAD + ASR examples for Moonshine, Whisper, and SenseVoice
+support Silero VAD, TEN VAD, and FireRed VAD. Like the C API examples,
+they select the first model file found in the current directory, in this order:
+`silero_vad.onnx`, `ten-vad.onnx`, then `fire_red_vad.onnx`. Download the
+model you want from the
+[asr-models release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models)
+and keep only that VAD model file in the example directory. For example:
+
+```bash
+# Keep only TEN VAD in the current directory.
+rm -f silero_vad.onnx fire_red_vad.onnx
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
+node ./test_vad_with_non_streaming_asr_whisper.js
+```
+
+CI runs each of these three ASR examples with each of the three VAD models
+in a separate job. Each shard removes all three VAD model files before
+downloading its intended model, ensuring only one is present. This matches
+the nine combinations tested by the WASM examples on the `js-vad` branch. Each example feeds 0.2-second chunks, including the
+last partial chunk, drains segments after every processing step, then flushes
+and drains the remaining audio at EOF, following the C/C++ examples.
 
 ### Non-streaming speech recognition with Moonshine + VAD
 

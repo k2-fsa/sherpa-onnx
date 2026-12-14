@@ -20,7 +20,7 @@ class LinearResample;
 namespace sherpa_onnx {
 
 struct SpeechSegment {
-  // Start of this segment in the input stream, in samples.
+  // Start of this segment on the VAD model-rate timeline, in samples.
   //
   // It is an absolute position and keeps increasing during the lifetime of
   // the detector, so it is 64-bit. 2^63 samples is about 18 million years
@@ -45,11 +45,17 @@ struct SpeechSegment {
 // processed from different threads as well.
 class VadStreamState {
  public:
-  VadStreamState(const VadModelConfig& config, float buffer_size_in_seconds);
+  VadStreamState(const VadModelConfig &config, int32_t sample_rate,
+                 float buffer_size_in_seconds,
+                 std::shared_ptr<const void> owner = nullptr);
   ~VadStreamState();
 
+  bool IsOwnedBy(const std::shared_ptr<const void> &owner) const {
+    return owner_ == owner;
+  }
+
   // The VAD sample rate the accepted samples are converted to.
-  int32_t ExpectedSampleRate() const { return config_.sample_rate; }
+  int32_t ExpectedSampleRate() const { return sample_rate_; }
 
   // Resample `waveform` to the VAD sample rate if needed and buffer it.
   //
@@ -59,64 +65,75 @@ class VadStreamState {
   // @param waveform Pointer to a 1-D array of size n. It must be
   //                 normalized to the range [-1, 1].
   // @param n Number of entries in waveform
-  void AcceptWaveform(int32_t sampling_rate, const float* waveform, int32_t n);
+  void AcceptWaveform(int32_t sampling_rate, const float *waveform, int32_t n);
+
+  // Flush the resampler once, making its last samples available to Process().
+  // After this call, samples are ignored with a warning until Reset().
+  void InputFinished();
 
   // Return true if the number of samples in the stream is >= the model's
   // window size. Return false otherwise.
-  bool IsReady(const VadModel* model) const;
+  bool IsReady(const VadModel *model) const;
 
   // Process one window of samples with `model`. If IsReady() returns
   // false, do nothing.
-  void Process(VadModel* model);
+  void Process(VadModel *model);
 
   // The raw speech probability of one window, computed through this
   // stream's state like Process() computes it.
-  float Compute(VadModel* model, const float* samples, int32_t n);
+  float Compute(VadModel *model, const float *samples, int32_t n);
 
   // Process any remaining windows and save the speech segment that is
   // still open, if any.
-  void Flush(VadModel* model);
+  void Flush(VadModel *model);
 
   // Drop the buffered samples, the model state, and the segments, so
   // the stream can be used as a fresh one.
   void Reset();
 
   bool Empty() const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     return segments_.empty();
   }
 
+  // Do nothing if the queue is empty.
   void Pop() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    segments_.pop();
+    std::scoped_lock lock(mutex_);
+    if (!segments_.empty()) {
+      segments_.pop();
+    }
   }
 
   void Clear() {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     std::queue<SpeechSegment>().swap(segments_);
   }
 
-  // It is an error to call Front() if Empty() returns true.
+  // Return an empty segment (start == -1) if the queue is empty.
   //
   // The returned reference is valid until the next call to any methods
   // of this class.
-  const SpeechSegment& Front() const;
+  const SpeechSegment &Front() const;
 
   bool IsSpeechDetected() const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::scoped_lock lock(mutex_);
     return start_ != -1;
   }
 
   // It is empty if IsSpeechDetected() returns false
-  SpeechSegment CurrentSpeechSegment() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return cur_segment_;
-  }
+  SpeechSegment CurrentSpeechSegment() const;
 
  private:
+  friend class VadStreamStateTestPeer;
+
   bool IsReadyLocked(const VadModel *model) const;
 
   void ProcessLocked(VadModel *model);
+
+  void FlushResamplerLocked();
+
+  const std::shared_ptr<const void> owner_;
+  bool input_finished_ = false;
 
   // The samples received so far and not processed yet. The consumed
   // prefix before read_pos_ is erased in bulk once it reaches half of
@@ -131,12 +148,11 @@ class VadStreamState {
 
   std::queue<SpeechSegment> segments_;
 
-  // it is empty if no speech is detected
-  SpeechSegment cur_segment_;
-
   CircularBuffer buffer_;
 
   VadModelConfig config_;
+
+  int32_t sample_rate_;
 
   int32_t max_utterance_length_ = -1;  // in samples
 

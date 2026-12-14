@@ -4,9 +4,6 @@
 
 #include "sherpa-onnx/csrc/rknn/silero-vad-model-rknn.h"
 
-#include <memory>
-#include <string>
-#include <utility>
 #include <vector>
 
 #if __ANDROID_API__ >= 9
@@ -18,8 +15,8 @@
 #include "rawfile/raw_file_manager.h"
 #endif
 
-#include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/rknn/macros.h"
 #include "sherpa-onnx/csrc/rknn/utils.h"
 #include "sherpa-onnx/csrc/text-utils.h"
@@ -36,17 +33,11 @@ class SileroVadModelRknn::Impl {
   }
 
   explicit Impl(const VadModelConfig &config)
-      : config_(config), sample_rate_(config.sample_rate) {
+      : config_(config), sample_rate_(16000) {
     auto buf = ReadFile(config.silero_vad.model);
     Init(buf.data(), buf.size());
 
     SetCoreMask(ctx_, config_.num_threads);
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
 
     min_silence_samples_ =
         sample_rate_ * config_.silero_vad.min_silence_duration;
@@ -56,17 +47,11 @@ class SileroVadModelRknn::Impl {
 
   template <typename Manager>
   Impl(Manager *mgr, const VadModelConfig &config)
-      : config_(config), sample_rate_(config.sample_rate) {
+      : config_(config), sample_rate_(16000) {
     auto buf = ReadFile(mgr, config.silero_vad.model);
     Init(buf.data(), buf.size());
 
     SetCoreMask(ctx_, config_.num_threads);
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      exit(-1);
-    }
 
     min_silence_samples_ =
         sample_rate_ * config_.silero_vad.min_silence_duration;
@@ -102,8 +87,7 @@ class SileroVadModelRknn::Impl {
     }
 
     if (prob > threshold && state->temp_start != 0 && !state->triggered) {
-      if (state->current_sample - state->temp_start <
-          min_speech_samples_) {
+      if (state->current_sample - state->temp_start < min_speech_samples_) {
         return false;
       }
 
@@ -137,8 +121,7 @@ class SileroVadModelRknn::Impl {
         state->temp_end = state->current_sample;
       }
 
-      if (state->current_sample - state->temp_end <
-          min_silence_samples_) {
+      if (state->current_sample - state->temp_end < min_silence_samples_) {
         // continue speaking
         return true;
       }
@@ -157,6 +140,8 @@ class SileroVadModelRknn::Impl {
   int32_t WindowSize() const {
     return config_.silero_vad.window_size + window_overlap_;
   }
+
+  int32_t SampleRate() const { return sample_rate_; }
 
   int32_t MinSilenceDurationSamples() const { return min_silence_samples_; }
 
@@ -197,8 +182,7 @@ class SileroVadModelRknn::Impl {
         input.buf = reinterpret_cast<void *>(const_cast<float *>(samples));
         input.size = n * sizeof(float);
       } else {
-        input.buf =
-            reinterpret_cast<void *>(state->states[i - 1].data());
+        input.buf = reinterpret_cast<void *>(state->states[i - 1].data());
         input.size = state->states[i - 1].size() * sizeof(float);
       }
     }
@@ -281,18 +265,17 @@ class SileroVadModelRknn::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
-    if (meta.count("sample_rate") == 0) {
-      SHERPA_ONNX_LOGE("No sample_rate found in '%s'",
-                       config_.silero_vad.model.c_str());
+    auto sample_rate_meta = meta.find("sample_rate");
+    int32_t sample_rate = ToIntOrDefault(
+        sample_rate_meta == meta.end() ? "" : sample_rate_meta->second, 16000);
+    if (sample_rate <= 0) {
+      SHERPA_ONNX_LOGE(
+          "Invalid sample rate in '%s': '%s'", config_.silero_vad.model.c_str(),
+          sample_rate_meta == meta.end() ? ""
+                                         : sample_rate_meta->second.c_str());
       SHERPA_ONNX_EXIT(-1);
     }
-
-    if (meta.at("sample_rate") != "16000") {
-      SHERPA_ONNX_LOGE("Expect sample rate 16000 in '%s', given: '%s'",
-                       config_.silero_vad.model.c_str(),
-                       meta.at("sample_rate").c_str());
-      SHERPA_ONNX_EXIT(-1);
-    }
+    sample_rate_ = sample_rate;
 
     if (meta.count("version") == 0) {
       SHERPA_ONNX_LOGE("No version found in '%s'",
@@ -381,6 +364,8 @@ bool SileroVadModelRknn::IsSpeech(const float *samples, int32_t n,
 }
 
 int32_t SileroVadModelRknn::WindowSize() const { return impl_->WindowSize(); }
+
+int32_t SileroVadModelRknn::SampleRate() const { return impl_->SampleRate(); }
 
 int32_t SileroVadModelRknn::WindowShift() const { return impl_->WindowShift(); }
 

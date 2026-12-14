@@ -26,7 +26,7 @@ Feed audio samples to the VAD.
 Args:
   samples:
     A 1-D float32 array of audio samples. The sample rate must match
-    the one configured in ``VadModelConfig``.
+    the loaded model rate returned by ``sample_rate``.
 )doc";
 
 static constexpr const char *kIsSpeechDetectedDoc = R"doc(
@@ -38,15 +38,16 @@ Return True if there are no queued speech segments.
 )doc";
 
 static constexpr const char *kFrontDoc = R"doc(
-Return the first queued speech segment.
+Return an owned copy of the first queued speech segment.
 
-It is an error to access this property when ``empty()`` returns True.
+Logs a warning and returns a segment with start == -1 and empty samples
+if the queue is empty.
 )doc";
 
 static constexpr const char *kPopDoc = R"doc(
 Remove the first queued speech segment.
 
-It is an error to call this when ``empty()`` returns True.
+Does nothing if the queue is empty.
 )doc";
 
 static constexpr const char *kClearDoc = R"doc(
@@ -69,10 +70,10 @@ Each stream keeps its own VAD state. Feed it with
 ``is_ready(stream)`` and ``process(stream)``, and read its segments with
 ``empty(stream)``, ``front_of(stream)`` and ``pop(stream)``.
 
-Note:
-  A detector processes either the samples of its own
-  ``accept_waveform()`` or the streams it has created; do not mix the
-  two for one detector.
+At the end of input, call ``flush(stream)`` to finish input, process remaining
+windows, and finalize the last speech segment.
+Only pass a stream to the detector that created it; passing None, an ASR
+stream, or another detector's stream raises ValueError.
 )doc";
 
 static constexpr const char *kIsReadyDoc = R"doc(
@@ -103,7 +104,7 @@ Args:
 static constexpr const char *kPopStreamDoc = R"doc(
 Remove the first queued speech segment of the stream.
 
-It is an error to call this when ``empty(stream)`` returns True.
+Does nothing if the queue is empty.
 
 Args:
   stream:
@@ -127,11 +128,12 @@ Args:
 )doc";
 
 static constexpr const char *kFrontOfDoc = R"doc(
-Return the first queued speech segment of the stream.
+Return an owned copy of the first queued speech segment of the stream.
 
-It is an error to call this when ``empty(stream)`` returns True. The
-returned reference is valid until the next call of any methods of this
-class.
+Logs a warning and returns a segment with start == -1 and empty samples
+if the queue is empty.
+The copy
+remains valid after popping, clearing, resetting, or destroying the stream.
 
 Args:
   stream:
@@ -157,7 +159,10 @@ Args:
 )doc";
 
 static constexpr const char *kFlushStreamDoc = R"doc(
-Flush the stream so that the last speech segment is finalized.
+Finish input, process remaining windows, and finalize the last speech segment.
+
+Calls ``stream.input_finished()`` internally. Further audio is ignored with a
+warning until ``reset(stream)`` is called. Drain the queued segments afterward.
 
 Args:
   stream:
@@ -169,9 +174,10 @@ void PybindVoiceActivityDetector(py::module *m) {
   using PyClass = VoiceActivityDetector;
   py::class_<PyClass>(*m, "VoiceActivityDetector",
                       R"(
-1. It is an error to call the front property when the method empty() returns True
-2. The property front returns a reference, which is valid until the next call of any
-   methods of this class
+1. The front property returns a segment with start == -1 and empty samples
+   when the queue is empty. Calling pop() on an empty queue does nothing.
+2. Segment accessors return owned copies. Their samples remain valid after
+   popping, clearing, resetting, or destroying the detector or stream
 3. When speech is detected, the method is_speech_detected() return True, you can
    use the property current_segment to get the speech samples since
    is_speech_detected() returns true
@@ -181,8 +187,11 @@ void PybindVoiceActivityDetector(py::module *m) {
    its own state. Feed a stream with stream.accept_waveform(sample_rate, samples),
    drive it with is_ready(stream)/process(stream), and read its segments with
    empty(stream)/front_of(stream)/pop(stream). Streams of one detector can be
-   processed from different threads. A detector processes either the samples of
-   its own accept_waveform() or the streams it created; do not mix the two.
+   processed from different threads. Each stream must be passed to the detector
+   that created it. Call flush(stream) at the end of input, then drain queued
+   segments. Further audio is ignored with a warning until reset(stream).
+6. sample_rate returns the rate read from the VAD model metadata, or 16000 Hz
+   when the metadata does not include a sample_rate entry.
       )")
       .def(py::init<const VadModelConfig &, float>(), py::arg("config"),
            py::arg("buffer_size_in_seconds") = 60,
@@ -195,84 +204,75 @@ void PybindVoiceActivityDetector(py::module *m) {
           py::arg("samples"), kAcceptWaveformDoc,
           py::call_guard<py::gil_scoped_release>())
       .def_property_readonly("config", &PyClass::GetConfig)
+      .def_property_readonly("sample_rate", &PyClass::SampleRate,
+                             "Sample rate used internally by the VAD model.")
       .def("create_stream", &PyClass::CreateStream, kCreateStreamDoc,
            py::call_guard<py::gil_scoped_release>())
       .def("is_ready", &PyClass::IsReady, py::arg("stream"), kIsReadyDoc,
            py::call_guard<py::gil_scoped_release>())
       .def("process", &PyClass::Process, py::arg("stream"), kProcessDoc,
            py::call_guard<py::gil_scoped_release>())
+      .def("empty", static_cast<bool (PyClass::*)() const>(&PyClass::Empty),
+           kEmptyDoc, py::call_guard<py::gil_scoped_release>())
       .def("empty",
-           static_cast<bool (PyClass::*)() const>(&PyClass::Empty), kEmptyDoc,
+           static_cast<bool (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Empty),
+           py::arg("stream"), kEmptyStreamDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "empty",
-          static_cast<bool (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Empty),
-          py::arg("stream"), kEmptyStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
       .def("pop", static_cast<void (PyClass::*)()>(&PyClass::Pop), kPopDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "pop",
-          static_cast<void (PyClass::*)(const OnlineStream *)>(&PyClass::Pop),
-          py::arg("stream"), kPopStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("pop",
+           static_cast<void (PyClass::*)(const OnlineStream *)>(&PyClass::Pop),
+           py::arg("stream"), kPopStreamDoc,
+           py::call_guard<py::gil_scoped_release>())
       .def("clear", static_cast<void (PyClass::*)()>(&PyClass::Clear),
            kClearDoc, py::call_guard<py::gil_scoped_release>())
-      .def(
-          "clear",
-          static_cast<void (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Clear),
-          py::arg("stream"), kClearStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("clear",
+           static_cast<void (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Clear),
+           py::arg("stream"), kClearStreamDoc,
+           py::call_guard<py::gil_scoped_release>())
       .def("is_speech_detected",
            static_cast<bool (PyClass::*)() const>(&PyClass::IsSpeechDetected),
            kIsSpeechDetectedDoc, py::call_guard<py::gil_scoped_release>())
-      .def(
-          "is_speech_detected",
-          static_cast<bool (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::IsSpeechDetected),
-          py::arg("stream"), kIsSpeechDetectedStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("is_speech_detected",
+           static_cast<bool (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::IsSpeechDetected),
+           py::arg("stream"), kIsSpeechDetectedStreamDoc,
+           py::call_guard<py::gil_scoped_release>())
+      .def("reset", static_cast<void (PyClass::*)() const>(&PyClass::Reset),
+           kResetDoc, py::call_guard<py::gil_scoped_release>())
       .def("reset",
-           static_cast<void (PyClass::*)() const>(&PyClass::Reset), kResetDoc,
+           static_cast<void (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Reset),
+           py::arg("stream"), kResetStreamDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "reset",
-          static_cast<void (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Reset),
-          py::arg("stream"), kResetStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
+      .def("flush", static_cast<void (PyClass::*)() const>(&PyClass::Flush),
+           kFlushDoc, py::call_guard<py::gil_scoped_release>())
       .def("flush",
-           static_cast<void (PyClass::*)() const>(&PyClass::Flush), kFlushDoc,
+           static_cast<void (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::Flush),
+           py::arg("stream"), kFlushStreamDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def(
-          "flush",
-          static_cast<void (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::Flush),
-          py::arg("stream"), kFlushStreamDoc,
-          py::call_guard<py::gil_scoped_release>())
       .def_property_readonly(
           "front",
-          static_cast<const SpeechSegment &(PyClass::*)() const>(
-              &PyClass::Front),
+          [](const PyClass &self) -> SpeechSegment { return self.Front(); },
           kFrontDoc)
       .def(
           "front_of",
-          static_cast<const SpeechSegment &(PyClass::*)(const OnlineStream *)
-                           const>(&PyClass::Front),
+          [](const PyClass &self, const OnlineStream *stream) -> SpeechSegment {
+            return self.Front(stream);
+          },
           py::arg("stream"), kFrontOfDoc,
           py::call_guard<py::gil_scoped_release>())
-      .def_property_readonly(
-          "current_segment",
-          static_cast<SpeechSegment (PyClass::*)() const>(
-              &PyClass::CurrentSpeechSegment))
-      .def(
-          "current_segment_of",
-          static_cast<SpeechSegment (PyClass::*)(const OnlineStream *) const>(
-              &PyClass::CurrentSpeechSegment),
-          py::arg("stream"), kCurrentSegmentOfDoc,
-          py::call_guard<py::gil_scoped_release>());
+      .def_property_readonly("current_segment",
+                             static_cast<SpeechSegment (PyClass::*)() const>(
+                                 &PyClass::CurrentSpeechSegment))
+      .def("current_segment_of",
+           static_cast<SpeechSegment (PyClass::*)(const OnlineStream *) const>(
+               &PyClass::CurrentSpeechSegment),
+           py::arg("stream"), kCurrentSegmentOfDoc,
+           py::call_guard<py::gil_scoped_release>());
 }
 
 }  // namespace sherpa_onnx

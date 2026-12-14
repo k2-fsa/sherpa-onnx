@@ -134,6 +134,28 @@ Model package: `sherpa-onnx-streaming-t-one-russian-2025-09-08`
 
 Example source: [streaming-t-one-ctc-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-t-one-ctc-c-api.c)
 
+@section online_asr_nemo_ctc NeMo CTC
+
+NeMo CTC is an NVIDIA NeMo streaming CTC model (Fast Conformer). Set
+`config.model_config.nemo_ctc.model` to the model file; no `model_type`
+string is needed.
+
+@code
+config.model_config.nemo_ctc.model =
+    "./sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8/"
+    "model.int8.onnx";
+config.model_config.tokens =
+    "./sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8/"
+    "tokens.txt";
+config.model_config.provider = "cpu";
+config.model_config.num_threads = 1;
+config.decoding_method = "greedy_search";
+@endcode
+
+Model package: `sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8`
+
+Example source: [streaming-nemo-ctc-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-nemo-ctc-c-api.c)
+
 @section online_asr_kaldi Kaldi nnet3 (Vosk ONNX)
 
 Use a Vosk model exported to ONNX with `scripts/vosk`. Set

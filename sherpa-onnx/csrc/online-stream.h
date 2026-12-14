@@ -46,6 +46,11 @@ class OnlineStream {
    * more waveform.  This will help flush out the last frame or two
    * of features, in the case where snip-edges == false; it also
    * affects the return value of IsLastFrame().
+   *
+   * For a VAD stream, this releases the resampler tail without computing
+   * ASR features. Further audio is ignored with a warning until reset.
+   * VoiceActivityDetector::Flush(stream) calls this internally and also
+   * processes remaining windows and finalizes the last speech segment.
    */
   void InputFinished() const;
 

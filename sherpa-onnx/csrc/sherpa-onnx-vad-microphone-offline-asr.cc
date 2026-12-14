@@ -15,6 +15,7 @@
 #include "portaudio.h"  // NOLINT
 #include "sherpa-onnx/csrc/circular-buffer.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/microphone.h"
 #include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/resample.h"
@@ -22,7 +23,40 @@
 
 bool stop = false;
 std::mutex mutex;
-sherpa_onnx::CircularBuffer buffer(16000 * 60);
+std::unique_ptr<sherpa_onnx::CircularBuffer> buffer;
+
+static void DecodeVadSegments(
+    sherpa_onnx::VoiceActivityDetector *vad,
+    const sherpa_onnx::OnlineStream *vad_stream,
+    sherpa_onnx::OfflineRecognizer *recognizer, int32_t vad_sample_rate,
+    int32_t asr_sample_rate, int32_t *index) {
+  while (!vad->Empty(vad_stream)) {
+    const auto &segment = vad->Front(vad_stream);
+    auto stream = recognizer->CreateStream();
+    if (vad_sample_rate == asr_sample_rate) {
+      stream->AcceptWaveform(asr_sample_rate, segment.samples.data(),
+                             segment.samples.size());
+    } else {
+      const float min_freq =
+          std::min<int32_t>(vad_sample_rate, asr_sample_rate);
+      const float lowpass_cutoff = 0.99 * 0.5 * min_freq;
+      sherpa_onnx::LinearResample resampler(vad_sample_rate, asr_sample_rate,
+                                             lowpass_cutoff, 6);
+      std::vector<float> asr_samples;
+      resampler.Resample(segment.samples.data(), segment.samples.size(), true,
+                         &asr_samples);
+      stream->AcceptWaveform(asr_sample_rate, asr_samples.data(),
+                             asr_samples.size());
+    }
+    recognizer->DecodeStream(stream.get());
+    const auto &result = stream->GetResult();
+    if (!result.text.empty()) {
+      fprintf(stderr, "%2d: %s\n", *index, result.text.c_str());
+      ++*index;
+    }
+    vad->Pop(vad_stream);
+  }
+}
 
 static int32_t RecordCallback(const void *input_buffer,
                               void * /*output_buffer*/,
@@ -31,7 +65,8 @@ static int32_t RecordCallback(const void *input_buffer,
                               PaStreamCallbackFlags /*status_flags*/,
                               void * /*user_data*/) {
   std::scoped_lock lock(mutex);
-  buffer.Push(reinterpret_cast<const float *>(input_buffer), frames_per_buffer);
+  buffer->Push(reinterpret_cast<const float *>(input_buffer),
+               frames_per_buffer);
 
   return stop ? paComplete : paContinue;
 }
@@ -140,64 +175,65 @@ to download models for offline ASR.
     fprintf(stderr, "Use sample rate %f for mic\n", mic_sample_rate);
   }
 
+  buffer = std::make_unique<sherpa_onnx::CircularBuffer>(
+      static_cast<int32_t>(mic_sample_rate * 60));
+
   if (!mic.OpenDevice(device_index, mic_sample_rate, 1, RecordCallback,
                       nullptr)) {
     fprintf(stderr, "Failed to open device %d\n", device_index);
     SHERPA_ONNX_EXIT(EXIT_FAILURE);
   }
 
-  float sample_rate = 16000;
-  std::unique_ptr<sherpa_onnx::LinearResample> resampler;
-  if (mic_sample_rate != sample_rate) {
-    float min_freq = std::min(mic_sample_rate, sample_rate);
-    float lowpass_cutoff = 0.99 * 0.5 * min_freq;
-
-    int32_t lowpass_filter_width = 6;
-    resampler = std::make_unique<sherpa_onnx::LinearResample>(
-        mic_sample_rate, sample_rate, lowpass_cutoff, lowpass_filter_width);
-  }
-
+  const int32_t asr_sample_rate = 16000;
+  const int32_t input_sample_rate = static_cast<int32_t>(mic_sample_rate);
+  // The stream accepts arbitrary chunk sizes and handles model windows.
+  float chunk_duration_seconds = 0.1f;
+  int32_t chunk_size = std::max<int32_t>(
+      1, input_sample_rate * chunk_duration_seconds);
   auto vad = std::make_unique<sherpa_onnx::VoiceActivityDetector>(vad_config);
+  const int32_t vad_sample_rate = vad->SampleRate();
+  auto vad_stream = vad->CreateStream();
 
   fprintf(stderr, "Started. Please speak\n");
 
-  int32_t window_size = vad_config.silero_vad.window_size;
   int32_t index = 0;
 
   while (!stop) {
     {
       std::scoped_lock lock(mutex);
 
-      while (buffer.Size() >= window_size) {
-        std::vector<float> samples = buffer.Get(buffer.Head(), window_size);
-        buffer.Pop(window_size);
-
-        if (resampler) {
-          std::vector<float> tmp;
-          resampler->Resample(samples.data(), samples.size(), true, &tmp);
-          samples = std::move(tmp);
+      while (buffer->Size() >= chunk_size) {
+        std::vector<float> samples = buffer->Get(buffer->Head(), chunk_size);
+        buffer->Pop(chunk_size);
+        vad_stream->AcceptWaveform(input_sample_rate, samples.data(),
+                                   samples.size());
+        while (vad->IsReady(vad_stream.get())) {
+          vad->Process(vad_stream.get());
         }
-
-        vad->AcceptWaveform(samples.data(), samples.size());
       }
     }
 
-    while (!vad->Empty()) {
-      const auto &segment = vad->Front();
-      auto s = recognizer.CreateStream();
-      s->AcceptWaveform(sample_rate, segment.samples.data(),
-                        segment.samples.size());
-      recognizer.DecodeStream(s.get());
-      const auto &result = s->GetResult();
-      if (!result.text.empty()) {
-        fprintf(stderr, "%2d: %s\n", index, result.text.c_str());
-        ++index;
-      }
-      vad->Pop();
-    }
+    DecodeVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate,
+                      asr_sample_rate, &index);
 
     Pa_Sleep(100);  // sleep for 100ms
   }
+
+  {
+    std::scoped_lock lock(mutex);
+    if (buffer->Size() > 0) {
+      std::vector<float> samples = buffer->Get(buffer->Head(), buffer->Size());
+      buffer->Pop(buffer->Size());
+      vad_stream->AcceptWaveform(input_sample_rate, samples.data(),
+                                 samples.size());
+      while (vad->IsReady(vad_stream.get())) {
+        vad->Process(vad_stream.get());
+      }
+    }
+  }
+  vad->Flush(vad_stream.get());
+  DecodeVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate,
+                    asr_sample_rate, &index);
 
   return 0;
 }
