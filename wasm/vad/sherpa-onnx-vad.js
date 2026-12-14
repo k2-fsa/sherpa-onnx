@@ -1,3 +1,12 @@
+// This file and the ASR wrapper are loaded as classic browser scripts. Their
+// top-level lexical declarations share one global scope, so using the same
+// `OnlineStreamClass` const in both files causes a duplicate-declaration
+// SyntaxError and prevents this wrapper's browser exports from being created.
+// Keep the VAD binding distinct from the ASR wrapper's binding.
+const VadOnlineStreamClass = typeof require == 'function' ?
+    require('./sherpa-onnx-online-stream.js').OnlineStream :
+    globalThis.SherpaOnnxOnlineStream;
+
 function freeConfig(config, Module) {
   if ('buffer' in config) {
     Module._free(config.buffer);
@@ -9,6 +18,10 @@ function freeConfig(config, Module) {
 
   if ('tenVad' in config) {
     freeConfig(config.tenVad, Module)
+  }
+
+  if ('fireRedVad' in config) {
+    freeConfig(config.fireRedVad, Module)
   }
 
 
@@ -32,19 +45,19 @@ function initSherpaOnnxSileroVadModelConfig(config, Module) {
   Module.setValue(ptr, buffer, 'i8*');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.threshold || 0.5, 'float');
+  Module.setValue(ptr + offset, config.threshold || 0, 'float');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.minSilenceDuration || 0.5, 'float');
+  Module.setValue(ptr + offset, config.minSilenceDuration || 0, 'float');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.minSpeechDuration || 0.25, 'float');
+  Module.setValue(ptr + offset, config.minSpeechDuration || 0, 'float');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.windowSize || 512, 'i32');
+  Module.setValue(ptr + offset, config.windowSize || 0, 'i32');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.maxSpeechDuration || 20, 'float');
+  Module.setValue(ptr + offset, config.maxSpeechDuration || 0, 'float');
   offset += 4;
 
   return {
@@ -70,19 +83,19 @@ function initSherpaOnnxTenVadModelConfig(config, Module) {
   Module.setValue(ptr, buffer, 'i8*');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.threshold || 0.5, 'float');
+  Module.setValue(ptr + offset, config.threshold || 0, 'float');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.minSilenceDuration || 0.5, 'float');
+  Module.setValue(ptr + offset, config.minSilenceDuration || 0, 'float');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.minSpeechDuration || 0.25, 'float');
+  Module.setValue(ptr + offset, config.minSpeechDuration || 0, 'float');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.windowSize || 256, 'i32');
+  Module.setValue(ptr + offset, config.windowSize || 0, 'i32');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.maxSpeechDuration || 20, 'float');
+  Module.setValue(ptr + offset, config.maxSpeechDuration || 0, 'float');
   offset += 4;
 
   return {
@@ -92,26 +105,48 @@ function initSherpaOnnxTenVadModelConfig(config, Module) {
   };
 }
 
+function initSherpaOnnxFireRedVadModelConfig(config, Module) {
+  const modelLen = Module.lengthBytesUTF8(config.model || '') + 1;
+  const buffer = Module._malloc(modelLen);
+  const len = 5 * 4;
+  const ptr = Module._malloc(len);
+
+  Module.stringToUTF8(config.model || '', buffer, modelLen);
+
+  let offset = 0;
+  Module.setValue(ptr + offset, buffer, 'i8*');
+  offset += 4;
+
+  Module.setValue(ptr + offset, config.threshold || 0, 'float');
+  offset += 4;
+
+  Module.setValue(ptr + offset, config.minSilenceDuration || 0, 'float');
+  offset += 4;
+
+  Module.setValue(ptr + offset, config.minSpeechDuration || 0, 'float');
+  offset += 4;
+
+  Module.setValue(ptr + offset, config.maxSpeechDuration || 0, 'float');
+
+  return {buffer, ptr, len};
+}
+
 function initSherpaOnnxVadModelConfig(config, Module) {
   if (!('sileroVad' in config)) {
     config.sileroVad = {
       model: '',
-      threshold: 0.50,
-      minSilenceDuration: 0.50,
-      minSpeechDuration: 0.25,
-      windowSize: 512,
-      maxSpeechDuration: 20,
     };
   }
 
   if (!('tenVad' in config)) {
     config.tenVad = {
       model: '',
-      threshold: 0.50,
-      minSilenceDuration: 0.50,
-      minSpeechDuration: 0.25,
-      windowSize: 256,
-      maxSpeechDuration: 20,
+    };
+  }
+
+  if (!('fireRedVad' in config)) {
+    config.fireRedVad = {
+      model: '',
     };
   }
 
@@ -119,22 +154,24 @@ function initSherpaOnnxVadModelConfig(config, Module) {
       initSherpaOnnxSileroVadModelConfig(config.sileroVad, Module);
 
   const tenVad = initSherpaOnnxTenVadModelConfig(config.tenVad, Module);
+  const fireRedVad =
+      initSherpaOnnxFireRedVadModelConfig(config.fireRedVad, Module);
 
-  const len = sileroVad.len + 4 * 4 + tenVad.len;
+  const len = sileroVad.len + 4 * 4 + tenVad.len + fireRedVad.len;
   const ptr = Module._malloc(len);
 
-  const providerLen = Module.lengthBytesUTF8(config.provider || 'cpu') + 1;
+  const providerLen = Module.lengthBytesUTF8(config.provider || '') + 1;
   const buffer = Module._malloc(providerLen);
-  Module.stringToUTF8(config.provider || 'cpu', buffer, providerLen);
+  Module.stringToUTF8(config.provider || '', buffer, providerLen);
 
   let offset = 0;
   Module._CopyHeap(sileroVad.ptr, sileroVad.len, ptr + offset);
   offset += sileroVad.len;
 
-  Module.setValue(ptr + offset, config.sampleRate || 16000, 'i32');
+  Module.setValue(ptr + offset, config.sampleRate || 0, 'i32');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.numThreads || 1, 'i32');
+  Module.setValue(ptr + offset, config.numThreads || 0, 'i32');
   offset += 4;
 
   Module.setValue(ptr + offset, buffer, 'i8*');  // provider
@@ -146,41 +183,39 @@ function initSherpaOnnxVadModelConfig(config, Module) {
   Module._CopyHeap(tenVad.ptr, tenVad.len, ptr + offset);
   offset += tenVad.len;
 
+  Module._CopyHeap(fireRedVad.ptr, fireRedVad.len, ptr + offset);
+  offset += fireRedVad.len;
+
   return {
     buffer: buffer,
     ptr: ptr,
     len: len,
     sileroVad: sileroVad,
-    tenVad: tenVad
+    tenVad: tenVad,
+    fireRedVad: fireRedVad,
   };
 }
 
 function createVad(Module, myConfig) {
   const sileroVad = {
     model: './silero_vad.onnx',
-    threshold: 0.50,
-    minSilenceDuration: 0.50,
-    minSpeechDuration: 0.25,
-    maxSpeechDuration: 20,
-    windowSize: 512,
   };
 
   const tenVad = {
     model: '',
-    threshold: 0.50,
-    minSilenceDuration: 0.50,
-    minSpeechDuration: 0.25,
-    maxSpeechDuration: 20,
-    windowSize: 256,
+  };
+
+  const fireRedVad = {
+    model: '',
   };
 
   let config = {
     sileroVad: sileroVad,
     tenVad: tenVad,
-    sampleRate: 16000,
+    fireRedVad: fireRedVad,
     numThreads: 1,
     provider: 'cpu',
-    debug: 1,
+    debug: 0,
     bufferSizeInSeconds: 30,
   };
 
@@ -269,35 +304,86 @@ class Vad {
   }
 
   free() {
-    this.Module._SherpaOnnxDestroyVoiceActivityDetector(this.handle);
-    this.handle = 0
+    if (this.handle) {
+      this.Module._SherpaOnnxDestroyVoiceActivityDetector(this.handle);
+      this.handle = 0;
+    }
   }
 
-  // samples is a float32 array
-  acceptWaveform(samples) {
-    const pointer =
-        this.Module._malloc(samples.length * samples.BYTES_PER_ELEMENT);
-    this.Module.HEAPF32.set(samples, pointer / samples.BYTES_PER_ELEMENT);
+  getSampleRate() {
+    return this.Module._SherpaOnnxVoiceActivityDetectorSampleRate(this.handle);
+  }
+
+  createStream() {
+    const handle =
+        this.Module._SherpaOnnxVoiceActivityDetectorCreateStream(this.handle);
+    if (!handle) throw new Error('Failed to create VAD stream');
+    return new VadOnlineStreamClass(handle, this.Module);
+  }
+
+  // Deprecated detector-wide API. Prefer createStream() and pass the stream
+  // to the detector methods below.
+  acceptWaveform(sampleRate, samples) {
+    // sampleRate was accepted by the old JavaScript API but was not used by
+    // the detector-wide native API. Keep accepting it for compatibility.
+    if (samples === undefined) {
+      samples = sampleRate;
+    }
+    const pointer = this.Module._malloc(samples.length * 4);
+    this.Module.HEAPF32.set(samples, pointer / 4);
     this.Module._SherpaOnnxVoiceActivityDetectorAcceptWaveform(
         this.handle, pointer, samples.length);
     this.Module._free(pointer);
   }
 
-  isEmpty() {
-    return this.Module._SherpaOnnxVoiceActivityDetectorEmpty(this.handle) == 1;
+  // Call process() for every ready window. isDetected(), front(), and the
+  // segment queue are updated by process(), so query them inside this loop.
+  isReady(stream) {
+    if (!stream) throw new Error('isReady() requires a VAD stream');
+    return this.Module._SherpaOnnxVoiceActivityDetectorIsReady(
+               this.handle, stream.handle) == 1;
   }
 
-  isDetected() {
-    return this.Module._SherpaOnnxVoiceActivityDetectorDetected(this.handle) ==
-        1;
+  process(stream) {
+    if (!stream) throw new Error('process() requires a VAD stream');
+    this.Module._SherpaOnnxVoiceActivityDetectorProcess(
+        this.handle, stream.handle);
   }
 
-  pop() {
-    this.Module._SherpaOnnxVoiceActivityDetectorPop(this.handle);
+  isEmpty(stream) {
+    if (!stream) {
+      return this.Module._SherpaOnnxVoiceActivityDetectorEmpty(this.handle) ==
+          1;
+    }
+    return this.Module._SherpaOnnxVoiceActivityDetectorEmptyWithStream(
+               this.handle, stream.handle) == 1;
   }
 
-  clear() {
-    this.Module._SherpaOnnxVoiceActivityDetectorClear(this.handle);
+  isDetected(stream) {
+    if (!stream) {
+      return this.Module._SherpaOnnxVoiceActivityDetectorDetected(
+                 this.handle) == 1;
+    }
+    return this.Module._SherpaOnnxVoiceActivityDetectorDetectedWithStream(
+               this.handle, stream.handle) == 1;
+  }
+
+  pop(stream) {
+    if (!stream) {
+      this.Module._SherpaOnnxVoiceActivityDetectorPop(this.handle);
+      return;
+    }
+    this.Module._SherpaOnnxVoiceActivityDetectorPopWithStream(
+        this.handle, stream.handle);
+  }
+
+  clear(stream) {
+    if (!stream) {
+      this.Module._SherpaOnnxVoiceActivityDetectorClear(this.handle);
+      return;
+    }
+    this.Module._SherpaOnnxVoiceActivityDetectorClearWithStream(
+        this.handle, stream.handle);
   }
 
   /*
@@ -306,8 +392,14 @@ class Vad {
   start: a number (int64 sample index; exact up to 2^53)
 }
    */
-  front() {
-    const h = this.Module._SherpaOnnxVoiceActivityDetectorFront(this.handle);
+  front(stream) {
+    const h = stream ?
+        this.Module._SherpaOnnxVoiceActivityDetectorFrontWithStream(
+            this.handle, stream.handle) :
+        this.Module._SherpaOnnxVoiceActivityDetectorFront(this.handle);
+    if (!h) {
+      return {samples: new Float32Array(0), start: -1};
+    }
 
     // SherpaOnnxSpeechSegment layout (wasm32):
     //   int64_t start  at byte 0   (HEAP32 words 0 and 1)
@@ -334,14 +426,56 @@ class Vad {
     return {samples: samples, start: start};
   }
 
-  reset() {
-    this.Module._SherpaOnnxVoiceActivityDetectorReset(this.handle);
+  currentSegment(stream) {
+    if (!stream) throw new Error('currentSegment() requires a VAD stream');
+    const h =
+        this.Module._SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(
+            this.handle, stream.handle);
+    if (!h) {
+      return {samples: new Float32Array(0), start: -1};
+    }
+
+    const startLo = this.Module.HEAP32[h / 4] >>> 0;
+    const startHi = this.Module.HEAP32[h / 4 + 1];
+    const start = startHi * 4294967296 /* 2^32 */ + startLo;
+    const samplesPtr = this.Module.HEAP32[h / 4 + 2] / 4;
+    const numSamples = this.Module.HEAP32[h / 4 + 3];
+    const samples = new Float32Array(numSamples);
+    for (let i = 0; i < numSamples; i++) {
+      samples[i] = this.Module.HEAPF32[samplesPtr + i];
+    }
+
+    this.Module._SherpaOnnxDestroySpeechSegment(h);
+    return {samples: samples, start: start};
   }
 
-  flush() {
-    this.Module._SherpaOnnxVoiceActivityDetectorFlush(this.handle);
+  reset(stream) {
+    if (!stream) {
+      this.Module._SherpaOnnxVoiceActivityDetectorReset(this.handle);
+      return;
+    }
+    this.Module._SherpaOnnxVoiceActivityDetectorResetWithStream(
+        this.handle, stream.handle);
+  }
+
+  flush(stream) {
+    if (!stream) {
+      this.Module._SherpaOnnxVoiceActivityDetectorFlush(this.handle);
+      return;
+    }
+    this.Module._SherpaOnnxVoiceActivityDetectorFlushWithStream(
+        this.handle, stream.handle);
   }
 };
+
+if (typeof globalThis == 'object') {
+  globalThis[Symbol.for('sherpaOnnx.createVad')] = createVad;
+  globalThis.SherpaOnnx = globalThis.SherpaOnnx || {};
+  globalThis.SherpaOnnx.createVad = createVad;
+  globalThis.createVad = createVad;
+  globalThis.SherpaOnnxCreateVad = createVad;
+  globalThis.CircularBuffer = CircularBuffer;
+}
 
 if (typeof process == 'object' && typeof process.versions == 'object' &&
     typeof process.versions.node == 'string') {
