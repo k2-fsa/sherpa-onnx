@@ -185,10 +185,19 @@ class VoiceActivityDetector {
 
     c.ref.debug = config.debug ? 1 : 0;
 
+    final fireRedVadModelPtr = config.fireRedVad.model.toNativeUtf8();
+    c.ref.fireRedVad.model = fireRedVadModelPtr;
+
+    c.ref.fireRedVad.threshold = config.fireRedVad.threshold;
+    c.ref.fireRedVad.minSilenceDuration = config.fireRedVad.minSilenceDuration;
+    c.ref.fireRedVad.minSpeechDuration = config.fireRedVad.minSpeechDuration;
+    c.ref.fireRedVad.maxSpeechDuration = config.fireRedVad.maxSpeechDuration;
+
     final ptr = SherpaOnnxBindings.createVoiceActivityDetector
             ?.call(c, bufferSizeInSeconds) ??
         nullptr;
 
+    calloc.free(fireRedVadModelPtr);
     calloc.free(providerPtr);
     calloc.free(tenVadModelPtr);
     calloc.free(sileroVadModelPtr);

@@ -23,7 +23,8 @@ struct SileroVadModelConfig {
 
   float min_speech_duration = 0.25;  // in seconds
 
-  // 512, 1024, 1536 samples for 16000 Hz
+  // Common window sizes are 512, 1024, or 1536 at 16 kHz, and 256, 512, or
+  // 768 at 8 kHz.
   int32_t window_size = 512;  // in samples
 
   // If a speech segment is longer than this value, then we increase
@@ -43,6 +44,12 @@ struct SileroVadModelConfig {
   void Register(ParseOptions *po);
 
   bool Validate() const;
+
+  // Like Validate(), for a model file given by a resource manager (Android
+  // asset manager / OHOS native resource manager): `model` is a path
+  // relative to the resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
 
   std::string ToString() const;
 };

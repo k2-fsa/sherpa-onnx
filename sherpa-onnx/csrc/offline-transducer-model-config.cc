@@ -53,12 +53,17 @@ void OfflineTransducerModelConfig::Register(ParseOptions *po) {
   qnn_config.Register(&p);
 }
 
-bool OfflineTransducerModelConfig::Validate() const {
-  bool uses_qnn = IsQnnTransducerArtifact(*this);
+// 'exists' resolves a path either against the file system or against a
+// resource manager. 'validate_qnn' validates the QNN config.
+template <typename Exists, typename ValidateQnn>
+static bool ValidateOfflineTransducerModelConfig(
+    const OfflineTransducerModelConfig &config, const Exists &exists,
+    const ValidateQnn &validate_qnn) {
+  bool uses_qnn = IsQnnTransducerArtifact(config);
 
   if (uses_qnn) {
     std::vector<std::string> context_binaries;
-    if (!ValidateQnnContextBinaries(qnn_config.context_binary,
+    if (!ValidateQnnContextBinaries(config.qnn_config.context_binary,
                                     context_binaries)) {
       return false;
     }
@@ -72,33 +77,33 @@ bool OfflineTransducerModelConfig::Validate() const {
     }
 
     if (need_model_libs) {
-      if (!EndsWith(encoder_filename, ".so") ||
-          !EndsWith(decoder_filename, ".so") ||
-          !EndsWith(joiner_filename, ".so")) {
+      if (!EndsWith(config.encoder_filename, ".so") ||
+          !EndsWith(config.decoder_filename, ".so") ||
+          !EndsWith(config.joiner_filename, ".so")) {
         SHERPA_ONNX_LOGE(
             "For offline transducer with QNN, encoder/decoder/joiner should be "
             "*.so when context binaries are missing. Given encoder: '%s', "
             "decoder: '%s', joiner: '%s'",
-            encoder_filename.c_str(), decoder_filename.c_str(),
-            joiner_filename.c_str());
+            config.encoder_filename.c_str(), config.decoder_filename.c_str(),
+            config.joiner_filename.c_str());
         return false;
       }
 
-      if (!FileExists(encoder_filename)) {
+      if (!FileExists(config.encoder_filename)) {
         SHERPA_ONNX_LOGE("transducer encoder: '%s' does not exist",
-                         encoder_filename.c_str());
+                         config.encoder_filename.c_str());
         return false;
       }
 
-      if (!FileExists(decoder_filename)) {
+      if (!FileExists(config.decoder_filename)) {
         SHERPA_ONNX_LOGE("transducer decoder: '%s' does not exist",
-                         decoder_filename.c_str());
+                         config.decoder_filename.c_str());
         return false;
       }
 
-      if (!FileExists(joiner_filename)) {
+      if (!FileExists(config.joiner_filename)) {
         SHERPA_ONNX_LOGE("transducer joiner: '%s' does not exist",
-                         joiner_filename.c_str());
+                         config.joiner_filename.c_str());
         return false;
       }
     }
@@ -111,29 +116,54 @@ bool OfflineTransducerModelConfig::Validate() const {
       }
     }
 
-    return qnn_config.Validate();
+    return validate_qnn();
   }
 
-  if (!FileExists(encoder_filename)) {
+  if (!exists(config.encoder_filename)) {
     SHERPA_ONNX_LOGE("transducer encoder: '%s' does not exist",
-                     encoder_filename.c_str());
+                     config.encoder_filename.c_str());
     return false;
   }
 
-  if (!FileExists(decoder_filename)) {
+  if (!exists(config.decoder_filename)) {
     SHERPA_ONNX_LOGE("transducer decoder: '%s' does not exist",
-                     decoder_filename.c_str());
+                     config.decoder_filename.c_str());
     return false;
   }
 
-  if (!FileExists(joiner_filename)) {
+  if (!exists(config.joiner_filename)) {
     SHERPA_ONNX_LOGE("transducer joiner: '%s' does not exist",
-                     joiner_filename.c_str());
+                     config.joiner_filename.c_str());
     return false;
   }
 
   return true;
 }
+
+bool OfflineTransducerModelConfig::Validate() const {
+  return ValidateOfflineTransducerModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); },
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+template <typename Manager>
+bool OfflineTransducerModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineTransducerModelConfig(
+      *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
+      // QNN models are not supported from a resource manager: their files
+      // are always read from the file system, so the QNN config is checked
+      // against the file system in both cases.
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineTransducerModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineTransducerModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineTransducerModelConfig::ToString() const {
   std::ostringstream os;

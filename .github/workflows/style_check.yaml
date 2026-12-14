@@ -21,12 +21,14 @@ on:
     branches:
       - master
     paths:
-      - 'sherpa-onnx/csrc/**'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
   pull_request:
     branches:
       - master
     paths:
-      - 'sherpa-onnx/csrc/**'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
 
   workflow_dispatch:
 

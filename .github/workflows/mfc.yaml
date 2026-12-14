@@ -10,8 +10,10 @@ on:
       - '.github/workflows/mfc.yaml'
       - 'cmake/**'
       - 'mfc-examples/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 
@@ -127,7 +129,7 @@ jobs:
           file: ./mfc-examples/${{ matrix.arch }}/Release/sherpa-onnx-streaming-*.exe
           # repo_name: k2-fsa/sherpa-onnx
           # repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          # tag: v2.0.1
+          # tag: ${{ env.SHERPA_ONNX_VERSION }}
 
       - name: Release pre-compiled binaries and libs for Windows ${{ matrix.arch }}
         if: (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa') && github.event_name == 'push' && contains(github.ref, 'refs/tags/')
@@ -138,7 +140,7 @@ jobs:
           file: ./mfc-examples/${{ matrix.arch }}/Release/sherpa-onnx-non-streaming-*.exe
           # repo_name: k2-fsa/sherpa-onnx
           # repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          # tag: v2.0.1
+          # tag: ${{ env.SHERPA_ONNX_VERSION }}
 
       - name: Release pre-compiled binaries and libs for Windows ${{ matrix.arch }}
         if: (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa') && github.event_name == 'push' && contains(github.ref, 'refs/tags/')
@@ -149,4 +151,4 @@ jobs:
           file: ./mfc-examples/${{ matrix.arch }}/sherpa-onnx-non-streaming-*.exe
           # repo_name: k2-fsa/sherpa-onnx
           # repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          # tag: v2.0.1
+          # tag: ${{ env.SHERPA_ONNX_VERSION }}

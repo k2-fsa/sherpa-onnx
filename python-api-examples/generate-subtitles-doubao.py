@@ -79,7 +79,6 @@ import uuid
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
@@ -201,6 +200,15 @@ def assert_file_exists(filename: str):
     )
 
 
+def format_timestamp(seconds: float) -> str:
+    """Format seconds as an SRT timestamp, i.e., HH:MM:SS,mmm"""
+    ms = round(seconds * 1000)
+    hours, ms = divmod(ms, 3600 * 1000)
+    minutes, ms = divmod(ms, 60 * 1000)
+    seconds, ms = divmod(ms, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{ms:03d}"
+
+
 @dataclass
 class Segment:
     start: float
@@ -212,19 +220,18 @@ class Segment:
         return self.start + self.duration
 
     def __str__(self):
-        s = f"{timedelta(seconds=self.start)}"[:-3]
+        s = format_timestamp(self.start)
         s += " --> "
-        s += f"{timedelta(seconds=self.end)}"[:-3]
-        s = s.replace(".", ",")
+        s += format_timestamp(self.end)
         s += "  "
         s += self.text
         return s
 
     def to_srt_time(self) -> str:
-        s = f"{timedelta(seconds=self.start)}"[:-3]
+        s = format_timestamp(self.start)
         s += " --> "
-        s += f"{timedelta(seconds=self.end)}"[:-3]
-        return s.replace(".", ",")
+        s += format_timestamp(self.end)
+        return s
 
 
 def samples_to_wav(samples, sample_rate: int) -> bytes:
@@ -380,7 +387,7 @@ class DoubaoAsrClient:
         return "".join(u.get("text") or "" for u in utterances).strip()
 
 
-def create_vad(args) -> tuple[sherpa_onnx.VoiceActivityDetector, int]:
+def create_vad(args) -> sherpa_onnx.VoiceActivityDetector:
     config = sherpa_onnx.VadModelConfig()
     if args.silero_vad_model:
         config.silero_vad.model = args.silero_vad_model
@@ -392,9 +399,7 @@ def create_vad(args) -> tuple[sherpa_onnx.VoiceActivityDetector, int]:
         # the threshold to 0.9 internally. After detecting this segment,
         # it resets the threshold to its original value.
         config.silero_vad.max_speech_duration = 15  # seconds
-        config.sample_rate = args.sample_rate
 
-        window_size = config.silero_vad.window_size
         print("use silero-vad")
     else:
         config.ten_vad.model = args.ten_vad_model
@@ -406,13 +411,11 @@ def create_vad(args) -> tuple[sherpa_onnx.VoiceActivityDetector, int]:
         # the threshold to 0.9 internally. After detecting this segment,
         # it resets the threshold to its original value.
         config.ten_vad.max_speech_duration = 5  # seconds
-        config.sample_rate = args.sample_rate
 
-        window_size = config.ten_vad.window_size
         print("use ten-vad")
 
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=100)
-    return vad, window_size
+    return vad
 
 
 def main():
@@ -496,9 +499,9 @@ def main():
 
     frames_per_read = int(args.sample_rate * 100)  # 100 second
 
-    vad, window_size = create_vad(args)
+    vad = create_vad(args)
+    vad_stream = vad.create_stream()
 
-    buffer = []
     segment_list = []
 
     print("Started!")
@@ -509,16 +512,12 @@ def main():
     pending = []
     executor = ThreadPoolExecutor(max_workers=args.num_workers)
 
-    def submit_segment(samples: np.ndarray) -> "concurrent.futures.Future[str]":
-        wav_bytes = samples_to_wav(samples, args.sample_rate)
-        return executor.submit(client.recognize, wav_bytes)
-
     is_eof = False
     while not is_eof:
         # *2 because int16_t has two bytes
         data = process.stdout.read(frames_per_read * 2)
         if not data:
-            vad.flush()
+            vad.flush(vad_stream)
             is_eof = True
         else:
             samples = np.frombuffer(data, dtype=np.int16)
@@ -526,18 +525,22 @@ def main():
 
             num_processed_samples += samples.shape[0]
 
-            buffer = np.concatenate([buffer, samples])
-            while len(buffer) > window_size:
-                vad.accept_waveform(buffer[:window_size])
-                buffer = buffer[window_size:]
+            vad_stream.accept_waveform(args.sample_rate, samples)
 
-        while not vad.empty():
-            segment = Segment(
-                start=vad.front.start / args.sample_rate,
-                duration=len(vad.front.samples) / args.sample_rate,
-            )
-            pending.append((segment, submit_segment(vad.front.samples)))
-            vad.pop()
+        while vad.is_ready(vad_stream) or not vad.empty(vad_stream):
+            if vad.is_ready(vad_stream):
+                vad.process(vad_stream)
+
+            while not vad.empty(vad_stream):
+                speech = vad.front_of(vad_stream)
+                vad.pop(vad_stream)
+                segment = Segment(
+                    start=speech.start / vad.sample_rate,
+                    duration=len(speech.samples) / vad.sample_rate,
+                )
+                wav_bytes = samples_to_wav(speech.samples, vad.sample_rate)
+                future = executor.submit(client.recognize, wav_bytes)
+                pending.append((segment, future))
 
     print(f"VAD done! Got {len(pending)} segments. Waiting for the ASR results...")
 

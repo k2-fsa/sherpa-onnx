@@ -245,7 +245,11 @@ class OnlineRecognizerTransducerNeMoImpl : public OnlineRecognizerImpl {
 
     s->SetResult({});
 
-    s->SetStates(model_->GetEncoderInitStates());
+    // Per-stream option "keep_encoder_states": use 1 or 0. Non-zero keeps the
+    // encoder states, 0 (default) resets them. The decoder is always reset.
+    if (!s->GetOptionInt("keep_encoder_states", 0)) {
+      s->SetStates(model_->GetEncoderInitStates());
+    }
 
     s->SetNeMoDecoderStates(model_->GetDecoderInitStates());
     s->SetNeMoDecoderOut(Ort::Value{nullptr});
@@ -508,6 +512,7 @@ class OnlineRecognizerTransducerNeMoImpl : public OnlineRecognizerImpl {
     config_.feat_config.remove_dc_offset = false;
     config_.feat_config.window_type = "hann";
     config_.feat_config.dither = 0;
+    config_.feat_config.use_nemo_log_guard = true;
     config_.feat_config.nemo_normalize_type =
         model_->FeatureNormalizationMethod();
 

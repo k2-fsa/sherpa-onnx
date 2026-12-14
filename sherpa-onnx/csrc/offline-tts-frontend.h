@@ -8,6 +8,7 @@
 #include <istream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -68,12 +69,21 @@ std::vector<int64_t> PiperPhonemesToIdsVits(
 std::vector<std::vector<int64_t>> PiperPhonemesToIdsMatcha(
     const std::unordered_map<char32_t, int32_t> &token2id,
     const std::vector<char32_t> &phonemes, bool use_eos_bos,
-    int32_t max_token_len = 400);
+    bool debug = false, int32_t max_token_len = 400);
 
 std::vector<std::vector<int64_t>> PiperPhonemesToIdsKitten(
     const std::unordered_map<char32_t, int32_t> &token2id,
     const std::vector<char32_t> &phonemes,
     const OfflineTtsKittenModelMetaData &meta_data);
+
+// Splits a padded Kokoro token sequence [pad, t_0, ..., t_{n-1}, pad] so that
+// every returned chunk has at most |max_inner_len| inner tokens (excluding the
+// leading and trailing pad tokens). Prefers splitting right after the last
+// token in |break_ids| within each window and falls back to a hard cut at
+// |max_inner_len| when none is present.
+std::vector<std::vector<int64_t>> SplitKokoroTokenIds(
+    const std::vector<int64_t> &ids, int32_t max_inner_len,
+    const std::unordered_set<int64_t> &break_ids = {});
 
 std::vector<int64_t> CoquiPhonemesToIds(
     const std::unordered_map<char32_t, int32_t> &token2id,

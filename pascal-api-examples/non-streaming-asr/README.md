@@ -15,3 +15,4 @@ APIs with non-streaming models for speech recognition.
 |[run-whisper.sh](./run-whisper.sh)|Use a Whisper model for speech recognition|
 |[run-qwen3-asr.sh](./run-qwen3-asr.sh)|Use a non-streaming Qwen3 ASR model for speech recognition|
 |[run-zipformer-transducer.sh](./run-zipformer-transducer.sh)|Use a non-streaming Zipformer transducer model for speech recognition|
+|[run-vosk.sh](./run-vosk.sh)|Use a non-streaming Vosk model for speech recognition|

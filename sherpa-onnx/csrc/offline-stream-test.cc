@@ -1,5 +1,6 @@
 // sherpa-onnx/csrc/offline-stream-test.cc
 //
+// Copyright (c)  2026  Javier Martinez
 // Copyright (c)  2026  mitsu-h
 
 #include "sherpa-onnx/csrc/offline-stream.h"
@@ -71,6 +72,24 @@ TEST(OfflineRecognitionResult, EscapesNBestTextAndTokens) {
   EXPECT_EQ(json["hypotheses"][0]["text"].get<std::string>(), text);
   EXPECT_EQ(json["hypotheses"][0]["tokens"].get<std::vector<std::string>>(),
             hypothesis.tokens);
+}
+
+TEST(OfflineStream, SpeakerDiarizationKeepsSamples) {
+  std::vector<float> samples = {0.1, -0.2, 0.3, -0.4, 0.5};
+
+  OfflineStream stream(SpeakerDiarizationTag{});
+  stream.AcceptWaveform(16000, samples.data(), samples.size());
+
+  EXPECT_EQ(stream.GetFrames(), samples);
+}
+
+TEST(OfflineStream, SpeakerDiarizationResamples) {
+  std::vector<float> samples(8000, 0.1);
+
+  OfflineStream stream(SpeakerDiarizationTag{});
+  stream.AcceptWaveform(8000, samples.data(), samples.size());
+
+  EXPECT_NEAR(stream.GetFrames().size(), 16000, 10);
 }
 
 }  // namespace sherpa_onnx

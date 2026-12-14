@@ -126,6 +126,20 @@ inline float ReadFloatOrHalfBitsValue(const float *data_f32,
 
 }  // namespace
 
+std::string BuildQwen3SystemPromptText(
+    const std::string &hotwords, const std::string &default_control_tokens) {
+  if (default_control_tokens.empty()) {
+    return hotwords;
+  }
+
+  if (hotwords.find("<digits>") != std::string::npos ||
+      hotwords.find("<nodigits>") != std::string::npos) {
+    return hotwords;
+  }
+
+  return default_control_tokens + hotwords;
+}
+
 Ort::Value TrimAudioFeatures(Ort::Value audio_features, OrtAllocator *allocator,
                              bool *all_silent) {
   auto info = audio_features.GetTensorTypeAndShapeInfo();
@@ -454,14 +468,25 @@ void OfflineRecognizerQwen3ASRImpl::InitPromptTemplateIds() {
     SHERPA_ONNX_LOGE("Failed to locate <asr_text> token id for qwen3-asr");
     SHERPA_ONNX_EXIT(-1);
   }
+
+  // Rumble-2-Flash (Reson8 Qwen3-ASR variant) expects <digits><nofiller><verbatim>
+  // in the system prompt by default; without them, auto-language detection fails
+  // to emit <asr_text> reliably on non-English speech.
+  if (tokenizer_->GetTokenId("<digits>") >= 0 &&
+      tokenizer_->GetTokenId("<nofiller>") >= 0 &&
+      tokenizer_->GetTokenId("<verbatim>") >= 0) {
+    default_system_control_tokens_ = "<digits><nofiller><verbatim>";
+  }
 }
 
 std::vector<int64_t> OfflineRecognizerQwen3ASRImpl::BuildSourceIds(
     const std::string &hotwords, const std::string &language,
     int32_t audio_token_len, int32_t *before_len,
     int32_t *fake_audio_token_len) const {
+  const std::string system_text =
+      BuildQwen3SystemPromptText(hotwords, default_system_control_tokens_);
   const std::string before_utf8 = std::string(kQwen3SystemPromptPrefix) +
-                                  hotwords + kQwen3SystemPromptSuffix;
+                                  system_text + kQwen3SystemPromptSuffix;
   std::vector<int64_t> prompt_ids_before = tokenizer_->Encode(before_utf8);
 
   if (before_len) {
@@ -848,7 +873,8 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
 
   if (!hotwords.empty()) {
     const std::string scaffold_no_hw =
-        std::string(kQwen3SystemPromptPrefix) + kQwen3SystemPromptSuffix;
+        std::string(kQwen3SystemPromptPrefix) + default_system_control_tokens_ +
+        kQwen3SystemPromptSuffix;
     const std::vector<int64_t> base_ids = tokenizer_->Encode(scaffold_no_hw);
     const int32_t base_before = static_cast<int32_t>(base_ids.size());
     const int32_t hotword_tokens = std::max(0, before_len - base_before);
@@ -966,6 +992,15 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
 
   const int64_t eos_id = tokenizer_->GetEosTokenId();
 
+  // The model also ends a transcript with <|endoftext|>: its
+  // generation_config.json lists both ("eos_token_id": [151643, 151645]).
+  // Decoding past it returns the token as text, followed by made-up words or
+  // a repetition loop until max_new_tokens. See k2-fsa/sherpa-onnx#4294.
+  const int64_t end_of_text_id = tokenizer_->GetTokenId("<|endoftext|>");
+  auto is_end = [eos_id, end_of_text_id](int64_t id) {
+    return id == eos_id || (end_of_text_id >= 0 && id == end_of_text_id);
+  };
+
   auto log_shape = logits.GetTensorTypeAndShapeInfo().GetShape();
   if (log_shape.size() < 3) {
     result.text = "";
@@ -987,13 +1022,13 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
 
   int64_t next_id = SampleTokenFromLogits(logits, last_idx, temperature, top_p);
 
-  if (next_id == eos_id) {
+  if (is_end(next_id)) {
     if (config_.model_config.debug) {
       float abs_max = TensorAbsMax(logits, 1LL << 20);
       SHERPA_ONNX_LOGE(
-          "qwen3-asr: first token is EOS (eos_id=%d). logits_abs_max=%f "
+          "qwen3-asr: first token is EOS (id=%d). logits_abs_max=%f "
           "context_len=%d max_total_len=%d",
-          static_cast<int32_t>(eos_id), abs_max, context_len, max_seq_len);
+          static_cast<int32_t>(next_id), abs_max, context_len, max_seq_len);
     }
 
     const int32_t vocab_size = static_cast<int32_t>(log_shape[2]);
@@ -1014,9 +1049,9 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
                       reinterpret_cast<const float *>(base) + offset);
 
     next_id = SampleTokenWithTemperatureAndTopP(row, is_fp16, vocab_size,
-                                                temperature, top_p, eos_id);
+                                                temperature, top_p, next_id);
 
-    if (next_id == eos_id) {
+    if (is_end(next_id)) {
       result.text = "";
       return result;
     }
@@ -1079,7 +1114,7 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
 
     next_id = SampleTokenFromLogits(logits, time_dim2 - 1, temperature, top_p);
 
-    if (next_id == eos_id) {
+    if (is_end(next_id)) {
       break;
     }
 

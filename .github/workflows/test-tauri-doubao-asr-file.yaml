@@ -5,6 +5,10 @@ on:
     branches:
       - master
       - tauri-doubao-asr-gui
+    paths:
+      - '.github/workflows/test-tauri-doubao-asr-file.yaml'
+      - 'tauri-examples/doubao-asr-file/**'
+      - 'rust-api/**'
   workflow_dispatch:
 
 concurrency:

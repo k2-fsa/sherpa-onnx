@@ -24,6 +24,7 @@
 #include "sherpa-onnx/csrc/fst-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/online-recognizer-ctc-impl.h"
+#include "sherpa-onnx/csrc/online-recognizer-kaldi-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-paraformer-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-transducer-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-transducer-nemo-impl.h"
@@ -107,9 +108,7 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
   if (!config.model_config.transducer.encoder.empty()) {
     Ort::Env env = ORT_LOGGING_LEVEL_ERROR;
 
-    Ort::SessionOptions sess_opts;
-    sess_opts.SetIntraOpNumThreads(1);
-    sess_opts.SetInterOpNumThreads(1);
+    Ort::SessionOptions sess_opts = GetProbeSessionOptions();
 
     auto sess = std::make_unique<Ort::Session>(
         env, SHERPA_ONNX_TO_ORT_PATH(config.model_config.transducer.decoder),
@@ -127,6 +126,10 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
     } else {
       return std::make_unique<OnlineRecognizerTransducerNeMoImpl>(config);
     }
+  }
+
+  if (!config.model_config.kaldi.model_dir.empty()) {
+    return std::make_unique<OnlineRecognizerKaldiImpl>(config);
   }
 
   if (!config.model_config.paraformer.encoder.empty()) {
@@ -197,9 +200,7 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
   if (!config.model_config.transducer.encoder.empty()) {
     Ort::Env env = ORT_LOGGING_LEVEL_ERROR;
 
-    Ort::SessionOptions sess_opts;
-    sess_opts.SetIntraOpNumThreads(1);
-    sess_opts.SetInterOpNumThreads(1);
+    Ort::SessionOptions sess_opts = GetProbeSessionOptions();
 
     auto decoder_model = ReadFile(mgr, config.model_config.transducer.decoder);
     auto sess = std::make_unique<Ort::Session>(env, decoder_model.data(),
@@ -217,6 +218,15 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
     } else {
       return std::make_unique<OnlineRecognizerTransducerNeMoImpl>(mgr, config);
     }
+  }
+
+  if (!config.model_config.kaldi.model_dir.empty()) {
+    SHERPA_ONNX_LOGE(
+        "Kaldi models are read from a directory on the file system and "
+        "cannot be loaded through an asset manager. Please copy the model "
+        "directory to the file system and pass its path without an asset "
+        "manager.");
+    return nullptr;
   }
 
   if (!config.model_config.paraformer.encoder.empty()) {

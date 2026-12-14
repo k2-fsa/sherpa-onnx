@@ -88,31 +88,45 @@ OnlineRecognizer OnlineRecognizer::Create(
 
   c.model_config.transducer.encoder =
       config.model_config.transducer.encoder.c_str();
+
   c.model_config.transducer.decoder =
       config.model_config.transducer.decoder.c_str();
+
   c.model_config.transducer.joiner =
       config.model_config.transducer.joiner.c_str();
 
   c.model_config.paraformer.encoder =
       config.model_config.paraformer.encoder.c_str();
+
   c.model_config.paraformer.decoder =
       config.model_config.paraformer.decoder.c_str();
 
   c.model_config.zipformer2_ctc.model =
       config.model_config.zipformer2_ctc.model.c_str();
 
+  c.model_config.tokens = config.model_config.tokens.c_str();
+
+  c.model_config.num_threads = config.model_config.num_threads;
+
+  c.model_config.provider = config.model_config.provider.c_str();
+
+  c.model_config.debug = config.model_config.debug;
+
+  c.model_config.model_type = config.model_config.model_type.c_str();
+
+  c.model_config.modeling_unit = config.model_config.modeling_unit.c_str();
+
+  c.model_config.bpe_vocab = config.model_config.bpe_vocab.c_str();
+
+  c.model_config.tokens_buf = config.model_config.tokens_buf.c_str();
+
+  c.model_config.tokens_buf_size = config.model_config.tokens_buf.size();
+
   c.model_config.nemo_ctc.model = config.model_config.nemo_ctc.model.c_str();
+
   c.model_config.t_one_ctc.model = config.model_config.t_one_ctc.model.c_str();
 
-  c.model_config.tokens = config.model_config.tokens.c_str();
-  c.model_config.num_threads = config.model_config.num_threads;
-  c.model_config.provider = config.model_config.provider.c_str();
-  c.model_config.debug = config.model_config.debug;
-  c.model_config.model_type = config.model_config.model_type.c_str();
-  c.model_config.modeling_unit = config.model_config.modeling_unit.c_str();
-  c.model_config.bpe_vocab = config.model_config.bpe_vocab.c_str();
-  c.model_config.tokens_buf = config.model_config.tokens_buf.c_str();
-  c.model_config.tokens_buf_size = config.model_config.tokens_buf.size();
+  c.model_config.kaldi.model_dir = config.model_config.kaldi.model_dir.c_str();
 
   c.decoding_method = config.decoding_method.c_str();
   c.max_active_paths = config.max_active_paths;
@@ -252,8 +266,10 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
   c.feat_config.feature_dim = config.feat_config.feature_dim;
   c.model_config.transducer.encoder =
       config.model_config.transducer.encoder.c_str();
+
   c.model_config.transducer.decoder =
       config.model_config.transducer.decoder.c_str();
+
   c.model_config.transducer.joiner =
       config.model_config.transducer.joiner.c_str();
 
@@ -263,47 +279,67 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
   c.model_config.nemo_ctc.model = config.model_config.nemo_ctc.model.c_str();
 
   c.model_config.whisper.encoder = config.model_config.whisper.encoder.c_str();
+
   c.model_config.whisper.decoder = config.model_config.whisper.decoder.c_str();
+
   c.model_config.whisper.language =
       config.model_config.whisper.language.c_str();
+
   c.model_config.whisper.task = config.model_config.whisper.task.c_str();
+
   c.model_config.whisper.tail_paddings =
       config.model_config.whisper.tail_paddings;
+
   c.model_config.whisper.enable_token_timestamps =
       config.model_config.whisper.enable_token_timestamps;
+
   c.model_config.whisper.enable_segment_timestamps =
       config.model_config.whisper.enable_segment_timestamps;
 
   c.model_config.tdnn.model = config.model_config.tdnn.model.c_str();
 
   c.model_config.tokens = config.model_config.tokens.c_str();
+
   c.model_config.num_threads = config.model_config.num_threads;
+
   c.model_config.debug = config.model_config.debug;
+
   c.model_config.provider = config.model_config.provider.c_str();
+
   c.model_config.model_type = config.model_config.model_type.c_str();
+
   c.model_config.modeling_unit = config.model_config.modeling_unit.c_str();
+
   c.model_config.bpe_vocab = config.model_config.bpe_vocab.c_str();
+
   c.model_config.telespeech_ctc = config.model_config.telespeech_ctc.c_str();
 
   c.model_config.sense_voice.model =
       config.model_config.sense_voice.model.c_str();
+
   c.model_config.sense_voice.language =
       config.model_config.sense_voice.language.c_str();
+
   c.model_config.sense_voice.use_itn = config.model_config.sense_voice.use_itn;
 
   c.model_config.moonshine.preprocessor =
       config.model_config.moonshine.preprocessor.c_str();
+
   c.model_config.moonshine.encoder =
       config.model_config.moonshine.encoder.c_str();
+
   c.model_config.moonshine.uncached_decoder =
       config.model_config.moonshine.uncached_decoder.c_str();
+
   c.model_config.moonshine.cached_decoder =
       config.model_config.moonshine.cached_decoder.c_str();
+
   c.model_config.moonshine.merged_decoder =
       config.model_config.moonshine.merged_decoder.c_str();
 
   c.model_config.fire_red_asr.encoder =
       config.model_config.fire_red_asr.encoder.c_str();
+
   c.model_config.fire_red_asr.decoder =
       config.model_config.fire_red_asr.decoder.c_str();
 
@@ -313,73 +349,107 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
       config.model_config.zipformer_ctc.model.c_str();
 
   c.model_config.canary.encoder = config.model_config.canary.encoder.c_str();
-  c.model_config.canary.decoder = config.model_config.canary.decoder.c_str();
-  c.model_config.canary.src_lang = config.model_config.canary.src_lang.c_str();
-  c.model_config.canary.tgt_lang = config.model_config.canary.tgt_lang.c_str();
-  c.model_config.canary.use_pnc = config.model_config.canary.use_pnc;
 
-  c.model_config.cohere_transcribe.encoder =
-      config.model_config.cohere_transcribe.encoder.c_str();
-  c.model_config.cohere_transcribe.decoder =
-      config.model_config.cohere_transcribe.decoder.c_str();
-  c.model_config.cohere_transcribe.language =
-      config.model_config.cohere_transcribe.language.c_str();
-  c.model_config.cohere_transcribe.use_punct =
-      config.model_config.cohere_transcribe.use_punct;
-  c.model_config.cohere_transcribe.use_itn =
-      config.model_config.cohere_transcribe.use_itn;
+  c.model_config.canary.decoder = config.model_config.canary.decoder.c_str();
+
+  c.model_config.canary.src_lang = config.model_config.canary.src_lang.c_str();
+
+  c.model_config.canary.tgt_lang = config.model_config.canary.tgt_lang.c_str();
+
+  c.model_config.canary.use_pnc = config.model_config.canary.use_pnc;
 
   c.model_config.wenet_ctc.model = config.model_config.wenet_ctc.model.c_str();
 
   c.model_config.omnilingual.model =
       config.model_config.omnilingual.model.c_str();
 
+  c.model_config.medasr.model = config.model_config.medasr.model.c_str();
+
   c.model_config.funasr_nano.encoder_adaptor =
       config.model_config.funasr_nano.encoder_adaptor.c_str();
+
   c.model_config.funasr_nano.llm = config.model_config.funasr_nano.llm.c_str();
+
   c.model_config.funasr_nano.embedding =
       config.model_config.funasr_nano.embedding.c_str();
+
   c.model_config.funasr_nano.tokenizer =
       config.model_config.funasr_nano.tokenizer.c_str();
+
   c.model_config.funasr_nano.system_prompt =
       config.model_config.funasr_nano.system_prompt.c_str();
+
   c.model_config.funasr_nano.user_prompt =
       config.model_config.funasr_nano.user_prompt.c_str();
+
   c.model_config.funasr_nano.max_new_tokens =
       config.model_config.funasr_nano.max_new_tokens;
+
   c.model_config.funasr_nano.temperature =
       config.model_config.funasr_nano.temperature;
+
   c.model_config.funasr_nano.top_p = config.model_config.funasr_nano.top_p;
+
   c.model_config.funasr_nano.seed = config.model_config.funasr_nano.seed;
+
   c.model_config.funasr_nano.language =
       config.model_config.funasr_nano.language.c_str();
+
   c.model_config.funasr_nano.itn = config.model_config.funasr_nano.itn ? 1 : 0;
+
   c.model_config.funasr_nano.hotwords =
       config.model_config.funasr_nano.hotwords.c_str();
 
-  c.model_config.qwen3_asr.conv_frontend =
-      config.model_config.qwen3_asr.conv_frontend.c_str();
-  c.model_config.qwen3_asr.encoder =
-      config.model_config.qwen3_asr.encoder.c_str();
-  c.model_config.qwen3_asr.decoder =
-      config.model_config.qwen3_asr.decoder.c_str();
-  c.model_config.qwen3_asr.tokenizer =
-      config.model_config.qwen3_asr.tokenizer.c_str();
-  c.model_config.qwen3_asr.hotwords =
-      config.model_config.qwen3_asr.hotwords.c_str();
-  c.model_config.qwen3_asr.max_total_len =
-      config.model_config.qwen3_asr.max_total_len;
-  c.model_config.qwen3_asr.max_new_tokens =
-      config.model_config.qwen3_asr.max_new_tokens;
-  c.model_config.qwen3_asr.temperature =
-      config.model_config.qwen3_asr.temperature;
-  c.model_config.qwen3_asr.top_p = config.model_config.qwen3_asr.top_p;
-  c.model_config.qwen3_asr.seed = config.model_config.qwen3_asr.seed;
-
-  c.model_config.medasr.model = config.model_config.medasr.model.c_str();
-
   c.model_config.fire_red_asr_ctc.model =
       config.model_config.fire_red_asr_ctc.model.c_str();
+
+  c.model_config.qwen3_asr.conv_frontend =
+      config.model_config.qwen3_asr.conv_frontend.c_str();
+
+  c.model_config.qwen3_asr.encoder =
+      config.model_config.qwen3_asr.encoder.c_str();
+
+  c.model_config.qwen3_asr.decoder =
+      config.model_config.qwen3_asr.decoder.c_str();
+
+  c.model_config.qwen3_asr.tokenizer =
+      config.model_config.qwen3_asr.tokenizer.c_str();
+
+  c.model_config.qwen3_asr.max_total_len =
+      config.model_config.qwen3_asr.max_total_len;
+
+  c.model_config.qwen3_asr.max_new_tokens =
+      config.model_config.qwen3_asr.max_new_tokens;
+
+  c.model_config.qwen3_asr.temperature =
+      config.model_config.qwen3_asr.temperature;
+
+  c.model_config.qwen3_asr.top_p = config.model_config.qwen3_asr.top_p;
+
+  c.model_config.qwen3_asr.seed = config.model_config.qwen3_asr.seed;
+
+  c.model_config.qwen3_asr.hotwords =
+      config.model_config.qwen3_asr.hotwords.c_str();
+
+  c.model_config.cohere_transcribe.encoder =
+      config.model_config.cohere_transcribe.encoder.c_str();
+
+  c.model_config.cohere_transcribe.decoder =
+      config.model_config.cohere_transcribe.decoder.c_str();
+
+  c.model_config.cohere_transcribe.language =
+      config.model_config.cohere_transcribe.language.c_str();
+
+  c.model_config.cohere_transcribe.use_punct =
+      config.model_config.cohere_transcribe.use_punct;
+
+  c.model_config.cohere_transcribe.use_itn =
+      config.model_config.cohere_transcribe.use_itn;
+
+  c.model_config.w2v_bert_ctc.model =
+      config.model_config.w2v_bert_ctc.model.c_str();
+
+  c.model_config.kaldi.model_dir = config.model_config.kaldi.model_dir.c_str();
 
   c.lm_config.model = config.lm_config.model.c_str();
   c.lm_config.scale = config.lm_config.scale;
@@ -1011,7 +1081,13 @@ VoiceActivityDetector VoiceActivityDetector::Create(
   c.ten_vad.window_size = config.ten_vad.window_size;
   c.ten_vad.max_speech_duration = config.ten_vad.max_speech_duration;
 
-  c.sample_rate = config.sample_rate;
+  c.fire_red_vad.model = config.fire_red_vad.model.c_str();
+  c.fire_red_vad.threshold = config.fire_red_vad.threshold;
+  c.fire_red_vad.min_silence_duration =
+      config.fire_red_vad.min_silence_duration;
+  c.fire_red_vad.min_speech_duration = config.fire_red_vad.min_speech_duration;
+  c.fire_red_vad.max_speech_duration = config.fire_red_vad.max_speech_duration;
+
   c.num_threads = config.num_threads;
   c.provider = config.provider.c_str();
   c.debug = config.debug;
@@ -1024,11 +1100,77 @@ VoiceActivityDetector::VoiceActivityDetector(
     const SherpaOnnxVoiceActivityDetector *p)
     : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(p) {}
 
+int32_t VoiceActivityDetector::SampleRate() const {
+  return SherpaOnnxVoiceActivityDetectorSampleRate(p_);
+}
+
+OnlineStream VoiceActivityDetector::CreateStream() const {
+  return OnlineStream{SherpaOnnxVoiceActivityDetectorCreateStream(p_)};
+}
+
+bool VoiceActivityDetector::IsReady(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorIsReady(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Process(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorProcess(p_, stream->Get());
+}
+
+bool VoiceActivityDetector::IsEmpty(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorEmptyWithStream(p_, stream->Get());
+}
+
+bool VoiceActivityDetector::IsDetected(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorDetectedWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Pop(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorPopWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Clear(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorClearWithStream(p_, stream->Get());
+}
+
+static SpeechSegment GetSpeechSegment(const SherpaOnnxSpeechSegment *segment) {
+  SpeechSegment ans;
+  if (segment) {
+    ans.start = segment->start;
+    ans.samples.assign(segment->samples, segment->samples + segment->n);
+    SherpaOnnxDestroySpeechSegment(segment);
+  }
+  return ans;
+}
+
+SpeechSegment VoiceActivityDetector::Front(const OnlineStream *stream) const {
+  return GetSpeechSegment(
+      SherpaOnnxVoiceActivityDetectorFrontWithStream(p_, stream->Get()));
+}
+
+SpeechSegment VoiceActivityDetector::CurrentSegment(
+    const OnlineStream *stream) const {
+  return GetSpeechSegment(
+      SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(p_,
+                                                              stream->Get()));
+}
+
+void VoiceActivityDetector::Reset(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorResetWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Flush(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorFlushWithStream(p_, stream->Get());
+}
+
 void VoiceActivityDetector::Destroy(
     const SherpaOnnxVoiceActivityDetector *p) const {
   SherpaOnnxDestroyVoiceActivityDetector(p);
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 void VoiceActivityDetector::AcceptWaveform(const float *samples,
                                            int32_t n) const {
   SherpaOnnxVoiceActivityDetectorAcceptWaveform(p_, samples, n);
@@ -1038,7 +1180,7 @@ bool VoiceActivityDetector::IsEmpty() const {
   return SherpaOnnxVoiceActivityDetectorEmpty(p_);
 }
 
-bool VoiceActivityDetector ::IsDetected() const {
+bool VoiceActivityDetector::IsDetected() const {
   return SherpaOnnxVoiceActivityDetectorDetected(p_);
 }
 
@@ -1075,6 +1217,9 @@ void VoiceActivityDetector::Reset() const {
 void VoiceActivityDetector::Flush() const {
   SherpaOnnxVoiceActivityDetectorFlush(p_);
 }
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 LinearResampler LinearResampler::Create(int32_t samp_rate_in_hz,
                                         int32_t samp_rate_out_hz,
@@ -1286,11 +1431,8 @@ OfflineSourceSeparation::OfflineSourceSeparation(
     const SherpaOnnxOfflineSourceSeparation *p)
     : MoveOnly<OfflineSourceSeparation, SherpaOnnxOfflineSourceSeparation>(p) {}
 
-SourceSeparationOutput OfflineSourceSeparation::Process(
-    const float *const *samples, int32_t num_channels, int32_t num_samples,
-    int32_t sample_rate) const {
-  auto output = SherpaOnnxOfflineSourceSeparationProcess(
-      p_, samples, num_channels, num_samples, sample_rate);
+static SourceSeparationOutput CollectStems(
+    const SherpaOnnxSourceSeparationOutput *output) {
   if (output == nullptr) {
     return {};
   }
@@ -1309,6 +1451,34 @@ SourceSeparationOutput OfflineSourceSeparation::Process(
 
   SherpaOnnxDestroySourceSeparationOutput(output);
   return ans;
+}
+
+static int32_t SourceSeparationProgressCallback(int32_t num_processed_chunks,
+                                                int32_t num_total_chunks,
+                                                void *arg) {
+  auto *cb = static_cast<OfflineSourceSeparationProgressCallback *>(arg);
+  (*cb)(num_processed_chunks, num_total_chunks);
+  return 0;
+}
+
+SourceSeparationOutput OfflineSourceSeparation::Process(
+    const float *const *samples, int32_t num_channels, int32_t num_samples,
+    int32_t sample_rate) const {
+  return CollectStems(SherpaOnnxOfflineSourceSeparationProcess(
+      p_, samples, num_channels, num_samples, sample_rate));
+}
+
+SourceSeparationOutput OfflineSourceSeparation::Process(
+    const float *const *samples, int32_t num_channels, int32_t num_samples,
+    int32_t sample_rate,
+    const OfflineSourceSeparationProgressCallback &callback) const {
+  if (!callback) {
+    return Process(samples, num_channels, num_samples, sample_rate);
+  }
+  OfflineSourceSeparationProgressCallback cb = callback;
+  return CollectStems(SherpaOnnxOfflineSourceSeparationProcessWithCallback(
+      p_, samples, num_channels, num_samples, sample_rate,
+      SourceSeparationProgressCallback, &cb));
 }
 
 int32_t OfflineSourceSeparation::GetOutputSampleRate() const {
@@ -1387,8 +1557,8 @@ SpeakerEmbeddingExtractor SpeakerEmbeddingExtractor::Create(
 
 SpeakerEmbeddingExtractor::SpeakerEmbeddingExtractor(
     const SherpaOnnxSpeakerEmbeddingExtractor *p)
-    : MoveOnly<SpeakerEmbeddingExtractor,
-               SherpaOnnxSpeakerEmbeddingExtractor>(p) {}
+    : MoveOnly<SpeakerEmbeddingExtractor, SherpaOnnxSpeakerEmbeddingExtractor>(
+          p) {}
 
 void SpeakerEmbeddingExtractor::Destroy(
     const SherpaOnnxSpeakerEmbeddingExtractor *p) const {
@@ -1462,8 +1632,7 @@ bool SpeakerEmbeddingManager::Remove(const std::string &name) const {
 
 std::string SpeakerEmbeddingManager::Search(const float *v,
                                             float threshold) const {
-  const char *name =
-      SherpaOnnxSpeakerEmbeddingManagerSearch(p_, v, threshold);
+  const char *name = SherpaOnnxSpeakerEmbeddingManagerSearch(p_, v, threshold);
   if (!name) return {};
   std::string ans(name);
   SherpaOnnxSpeakerEmbeddingManagerFreeSearch(name);
@@ -1547,8 +1716,7 @@ OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(
     const OfflineSpeakerDiarizationConfig &config) {
   struct SherpaOnnxOfflineSpeakerDiarizationConfig c;
   memset(&c, 0, sizeof(c));
-  c.segmentation.pyannote.model =
-      config.segmentation.pyannote.model.c_str();
+  c.segmentation.pyannote.model = config.segmentation.pyannote.model.c_str();
   c.segmentation.pyannote.window_shift_ratio =
       config.segmentation.pyannote.window_shift_ratio;
   c.segmentation.num_threads = config.segmentation.num_threads;
@@ -1560,7 +1728,8 @@ OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(
   c.embedding.provider = config.embedding.provider.c_str();
   c.clustering.num_clusters = config.clustering.num_clusters;
   c.clustering.threshold = config.clustering.threshold;
-  c.clustering.compute_confidence = config.clustering.compute_confidence ? 1 : 0;
+  c.clustering.compute_confidence =
+      config.clustering.compute_confidence ? 1 : 0;
   c.min_duration_on = config.min_duration_on;
   c.min_duration_off = config.min_duration_off;
 
@@ -1571,8 +1740,8 @@ OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(
 
 OfflineSpeakerDiarization::OfflineSpeakerDiarization(
     const SherpaOnnxOfflineSpeakerDiarization *p)
-    : MoveOnly<OfflineSpeakerDiarization,
-               SherpaOnnxOfflineSpeakerDiarization>(p) {}
+    : MoveOnly<OfflineSpeakerDiarization, SherpaOnnxOfflineSpeakerDiarization>(
+          p) {}
 
 void OfflineSpeakerDiarization::Destroy(
     const SherpaOnnxOfflineSpeakerDiarization *p) const {
@@ -1589,7 +1758,8 @@ void OfflineSpeakerDiarization::SetConfig(
   memset(&c, 0, sizeof(c));
   c.clustering.num_clusters = config.clustering.num_clusters;
   c.clustering.threshold = config.clustering.threshold;
-  c.clustering.compute_confidence = config.clustering.compute_confidence ? 1 : 0;
+  c.clustering.compute_confidence =
+      config.clustering.compute_confidence ? 1 : 0;
   SherpaOnnxOfflineSpeakerDiarizationSetConfig(p_, &c);
 }
 
@@ -1662,18 +1832,86 @@ OfflineDiacritization OfflineDiacritization::Create(
   return OfflineDiacritization(diacrt);
 }
 
-OfflineDiacritization::OfflineDiacritization(const SherpaOnnxOfflineDiacritization *diacrt)
-    : MoveOnly<OfflineDiacritization, SherpaOnnxOfflineDiacritization>(diacrt) {}
+OfflineDiacritization::OfflineDiacritization(
+    const SherpaOnnxOfflineDiacritization *diacrt)
+    : MoveOnly<OfflineDiacritization, SherpaOnnxOfflineDiacritization>(diacrt) {
+}
 
-void OfflineDiacritization::Destroy(const SherpaOnnxOfflineDiacritization *diacrt) const {
+void OfflineDiacritization::Destroy(
+    const SherpaOnnxOfflineDiacritization *diacrt) const {
   SherpaOnnxDestroyOfflineDiacritization(diacrt);
 }
 
-std::string OfflineDiacritization::AddDiacritics(const std::string &text) const {
-  const char *result = SherpaOfflineDiacritizationAddDiacritics(p_, text.c_str());
+std::string OfflineDiacritization::AddDiacritics(
+    const std::string &text) const {
+  const char *result =
+      SherpaOfflineDiacritizationAddDiacritics(p_, text.c_str());
   if (!result) return {};
   std::string ans(result);
   SherpaOfflineDiacritizationFreeText(result);
+  return ans;
+}
+
+// ============================================================
+// For forced alignment
+// ============================================================
+ForcedAligner ForcedAligner::Create(const ForcedAlignerConfig &config) {
+  struct SherpaOnnxForcedAlignerConfig c;
+  memset(&c, 0, sizeof(c));
+  c.model_dir = config.model_dir.c_str();
+  c.lexicon = config.lexicon.c_str();
+  c.options.beam = config.options.beam;
+  c.options.retry_beam = config.options.retry_beam;
+  c.options.transition_scale = config.options.transition_scale;
+  c.options.self_loop_scale = config.options.self_loop_scale;
+  c.options.acoustic_scale = config.options.acoustic_scale;
+  c.debug = config.debug;
+
+  return ForcedAligner(SherpaOnnxCreateForcedAligner(&c));
+}
+
+ForcedAligner::ForcedAligner(const SherpaOnnxForcedAligner *p)
+    : MoveOnly<ForcedAligner, SherpaOnnxForcedAligner>(p) {}
+
+void ForcedAligner::Destroy(const SherpaOnnxForcedAligner *p) const {
+  SherpaOnnxDestroyForcedAligner(p);
+}
+
+OfflineStream ForcedAligner::CreateStream() const {
+  return OfflineStream(SherpaOnnxForcedAlignerCreateStream(p_));
+}
+
+ForcedAlignmentResult ForcedAligner::Compute(const OfflineStream &stream,
+                                             const std::string &text) const {
+  const SherpaOnnxForcedAlignmentResult *r =
+      SherpaOnnxForcedAlignerCompute(p_, stream.Get(), text.c_str());
+
+  ForcedAlignmentResult ans;
+  if (!r) {
+    return ans;
+  }
+
+  ans.duration = r->duration;
+  ans.textgrid = r->textgrid ? r->textgrid : "";
+
+  for (int32_t i = 0; i != r->num_tiers; ++i) {
+    const SherpaOnnxForcedAlignmentTier &t = r->tiers[i];
+
+    ForcedAlignmentTier tier;
+    tier.name = t.name ? t.name : "";
+
+    for (int32_t k = 0; k != t.num_intervals; ++k) {
+      ForcedAlignmentInterval interval;
+      interval.start = t.intervals[k].start;
+      interval.end = t.intervals[k].end;
+      interval.text = t.intervals[k].text ? t.intervals[k].text : "";
+      tier.intervals.push_back(std::move(interval));
+    }
+
+    ans.tiers.push_back(std::move(tier));
+  }
+
+  SherpaOnnxDestroyForcedAlignmentResult(r);
   return ans;
 }
 

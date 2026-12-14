@@ -1,5 +1,8 @@
 import {
   acceptWaveformOnline,
+  onlineStreamSetOption,
+  onlineStreamGetOption,
+  onlineStreamHasOption,
   createOnlineRecognizer,
   createOnlineStream,
   decodeOnlineStream,
@@ -10,7 +13,7 @@ import {
   reset,
 } from 'libsherpa_onnx.so';
 
-import { FeatureConfig, HomophoneReplacerConfig, Samples } from './NonStreamingAsr';
+import { FeatureConfig, HomophoneReplacerConfig, KaldiModelConfig, Samples } from './NonStreamingAsr';
 
 export class OnlineStream {
   public handle: object;
@@ -24,6 +27,32 @@ export class OnlineStream {
   // sampleRate is a number
   acceptWaveform(obj: Samples) {
     acceptWaveformOnline(this.handle, obj)
+  }
+
+  /**
+   * Set a per-stream option; it overrides the config for this stream only.
+   * For example multilingual streaming Nemotron models read the option
+   * 'language' (e.g. 'en', 'de') from each stream on every decode call;
+   * leaving it unset selects automatic language detection.
+   */
+  setOption(key: string, value: string): void {
+    onlineStreamSetOption(this.handle, key, value);
+  }
+
+  /**
+   * Get a string option of this stream. Returns an empty string if the
+   * option has not been set; use hasOption() to distinguish an unset
+   * option from an empty value.
+   */
+  getOption(key: string): string {
+    return onlineStreamGetOption(this.handle, key);
+  }
+
+  /**
+   * Check whether an option has been set on this stream.
+   */
+  hasOption(key: string): boolean {
+    return onlineStreamHasOption(this.handle, key);
   }
 
   inputFinished() {
@@ -70,6 +99,7 @@ export class OnlineModelConfig {
   // Raw string data mirrored from the native OHOS binding; size is the string length.
   public tokensBuf: string = '';
   public tokensBufSize: number = 0;
+  public kaldi: KaldiModelConfig = new KaldiModelConfig();
 }
 
 export class OnlineCtcFstDecoderConfig {

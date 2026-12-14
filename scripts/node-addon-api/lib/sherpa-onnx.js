@@ -1,5 +1,3 @@
-/** @typedef {import('./types').WaveObject} WaveObject */
-/** @typedef {import('./types').MultiChannelWaveObject} MultiChannelWaveObject */
 /**
  * @typedef {import('./types').OnlineRecognizerResult} OnlineRecognizerResult
  */
@@ -8,6 +6,7 @@
  */
 
 const addon = require('./addon.js')
+const wave = require('./wave.js');
 const streaming_asr = require('./streaming-asr.js');
 const non_streaming_asr = require('./non-streaming-asr.js');
 const non_streaming_tts = require('./non-streaming-tts.js');
@@ -16,22 +15,25 @@ const slid = require('./spoken-language-identification.js');
 const sid = require('./speaker-identification.js');
 const at = require('./audio-tagg.js');
 const punct = require('./punctuation.js');
+const fa = require('./forced-alignment.js');
 const kws = require('./keyword-spotter.js');
 const sd = require('./non-streaming-speaker-diarization.js');
 const speech_denoiser = require('./non-streaming-speech-denoiser.js');
 const online_speech_denoiser = require('./online-speech-denoiser.js');
 const resampler = require('./resampler.js');
 const source_separation = require('./offline-source-separation.js');
+const externalBuffer = require('./external-buffer.js');
 
 module.exports = {
   OnlineRecognizer : streaming_asr.OnlineRecognizer,
   OfflineRecognizer : non_streaming_asr.OfflineRecognizer,
   OfflineTts : non_streaming_tts.OfflineTts,
   GenerationConfig : non_streaming_tts.GenerationConfig,
-  readWave : addon.readWave,
-  writeWave : addon.writeWave,
-  readWaveMultiChannel : addon.readWaveMultiChannel,
-  writeWaveMultiChannel : addon.writeWaveMultiChannel,
+  readWave : wave.readWave,
+  readWaveFromBinary : wave.readWaveFromBinary,
+  writeWave : wave.writeWave,
+  readWaveMultiChannel : wave.readWaveMultiChannel,
+  writeWaveMultiChannel : wave.writeWaveMultiChannel,
   Display : streaming_asr.Display,
   Vad : vad.Vad,
   CircularBuffer : vad.CircularBuffer,
@@ -40,6 +42,7 @@ module.exports = {
   SpeakerEmbeddingManager : sid.SpeakerEmbeddingManager,
   AudioTagging : at.AudioTagging,
   OfflinePunctuation : punct.OfflinePunctuation,
+  ForcedAligner : fa.ForcedAligner,
   OnlinePunctuation : punct.OnlinePunctuation,
   KeywordSpotter : kws.KeywordSpotter,
   OfflineSpeakerDiarization : sd.OfflineSpeakerDiarization,
@@ -51,4 +54,5 @@ module.exports = {
   gitSha1 : addon.gitSha1,
   gitDate : addon.gitDate,
   onnxruntimeVersion : addon.onnxruntimeVersion,
+  setExternalBufferEnabled : externalBuffer.setExternalBufferEnabled,
 }

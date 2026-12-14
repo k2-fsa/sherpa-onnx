@@ -13,6 +13,7 @@ on:
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
@@ -25,8 +26,10 @@ on:
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
   pull_request:
     branches:
       - master
@@ -37,6 +40,7 @@ on:
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
@@ -49,8 +53,10 @@ on:
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 
@@ -107,11 +113,22 @@ jobs:
 
           cmake \
             -DSHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
+            -DSHERPA_ONNX_ENABLE_TESTS=ON \
             -D BUILD_SHARED_LIBS=$BUILD_SHARED_LIBS \
             -D CMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             -D CMAKE_OSX_ARCHITECTURES="$arch" \
             -D CMAKE_INSTALL_PREFIX=./install \
             ..
+
+      - name: Download VAD unit test models
+        shell: bash
+        run: |
+          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+          for model in silero_vad.onnx silero_vad_v5.onnx \
+            ten-vad.onnx ten-vad.int8.onnx \
+            fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            curl -fSL --retry 3 "$url/$model" -o "/tmp/$model"
+          done
 
       - name: Build sherpa-onnx for macos
         shell: bash
@@ -127,6 +144,24 @@ jobs:
 
           file ./bin/sherpa-onnx
           rm -rfv ./install/lib/pkgconfig
+
+      - name: Run long-running VAD unit tests
+        shell: bash
+        run: ctest --test-dir build --verbose --no-tests=error -R '^vad-model-test$'
+
+      - name: Run remaining unit tests
+        shell: bash
+        run: ctest --test-dir build --output-on-failure --no-tests=error -E '^vad-model-test$'
+
+      - name: Remove downloaded VAD unit test models
+        if: always()
+        shell: bash
+        run: |
+          for model in silero_vad.onnx silero_vad_v5.onnx \
+            ten-vad.onnx ten-vad.int8.onnx \
+            fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            rm -f "/tmp/$model"
+          done
 
       - name: Display dependencies of sherpa-onnx for macos
         shell: bash
@@ -220,6 +255,12 @@ jobs:
             tar cjvf ${arch_lib_dst}.tar.bz2 ${arch_lib_dst}
           done
 
+      - name: Get sherpa-onnx version
+        shell: bash
+        run: |
+          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d '"' -f 2)
+          echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
+          echo "SHERPA_ONNX_VERSION: $SHERPA_ONNX_VERSION"
       - name: Release pre-compiled binaries and libs for macOS
         if: github.repository_owner == 'csukuangfj' && github.event_name == 'push' && contains(github.ref, 'refs/tags/') && matrix.build_type == 'Release'
         uses: svenstaro/upload-release-action@v2
@@ -229,7 +270,7 @@ jobs:
           file: sherpa-onnx-*.tar.bz2
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: v2.0.1
+          tag: ${{ env.SHERPA_ONNX_VERSION }}
 
       - name: Release pre-compiled binaries and libs for macOS
         if: github.repository_owner == 'k2-fsa' && github.event_name == 'push' && contains(github.ref, 'refs/tags/') && matrix.build_type == 'Release'
@@ -247,12 +288,67 @@ jobs:
 
           .github/scripts/test-fa.sh
 
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-offline.sh
+
+      - name: Test kaldi online (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-online.sh
+
+      - name: Show fa result zh-aishell3-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-aishell3-pinyin.TextGrid
+
+      - name: Show fa result zh-biaobei-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-biaobei-pinyin.TextGrid
+
+      - name: Show fa result zh-large-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-large-pinyin.TextGrid
+
+      - name: Show fa result english-mfa-v2.2.1
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v2.2.1.TextGrid
+
+      - name: Show fa result english-mfa-v3.0.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v3.0.0.TextGrid
+
+      - name: Show fa result english-mfa-v3.1.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v3.1.0.TextGrid
+
       - uses: actions/upload-artifact@v4
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
           name: fa-textgrids-${{ matrix.build_type }}-${{ matrix.lib_type }}-tts-${{ matrix.with_tts }}-${{ matrix.os }}-${{ matrix.arch }}
-          path: ./*.TextGrid
+          path: |
+            ./*.TextGrid
+            ./*.wav
 
+      - name: Clean up fa files
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          rm -rf zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin
+          rm -rf english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0
+          rm -f ./*.TextGrid ./zh.wav ./en.wav
       - name: Test offline Cohere Transcribe
         if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
         shell: bash
@@ -261,6 +357,7 @@ jobs:
           export EXE=sherpa-onnx-offline
 
           .github/scripts/test-offline-cohere-transcribe.sh
+          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
 
       - name: Test offline FireRedASR
         if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
@@ -270,6 +367,15 @@ jobs:
           export EXE=sherpa-onnx-offline
 
           .github/scripts/test-offline-fire-red-asr.sh
+
+      - name: Test offline w2v-BERT CTC
+        if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-w2v-bert-ctc.sh
 
       - name: Test offline CTC
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

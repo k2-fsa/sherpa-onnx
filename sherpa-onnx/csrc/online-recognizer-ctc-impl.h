@@ -195,7 +195,7 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
 
     // TODO(fangjun): Remember to change these constants if needed
     int32_t frame_shift_ms = 10;
-    int32_t subsampling_factor = 4;
+    int32_t subsampling_factor = model_->SubsamplingFactor();
     if (!config_.model_config.t_one_ctc.model.empty()) {
       // each input frame is of 300ms long, which produces 10 output frames.
       // so frame_shift_ms is 300/10 = 30ms
@@ -227,7 +227,7 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
     int32_t num_processed_frames = s->GetNumProcessedFrames();
 
     float frame_shift_in_seconds = 0.01;
-    int32_t subsampling_factor = 4;
+    int32_t subsampling_factor = model_->SubsamplingFactor();
     if (!config_.model_config.t_one_ctc.model.empty()) {
       frame_shift_in_seconds = 0.03;
       subsampling_factor = 1;
@@ -263,7 +263,11 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
     // states here in the middle of the audio, the first words of the next
     // segment are decoded badly, e.g., spaces between words are lost. So we
     // keep the states for T-one and only clear the decoding result.
-    if (config_.model_config.t_one_ctc.model.empty()) {
+    //
+    // Per-stream option "keep_encoder_states": use 1 or 0. Non-zero keeps the
+    // states of the other CTC models as well. 0 (default) resets them.
+    if (config_.model_config.t_one_ctc.model.empty() &&
+        !s->GetOptionInt("keep_encoder_states", 0)) {
       s->SetStates(model_->GetInitStates());
     }
 
@@ -288,6 +292,7 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
       config_.feat_config.is_librosa = true;
       config_.feat_config.remove_dc_offset = false;
       config_.feat_config.window_type = "hann";
+      config_.feat_config.use_nemo_log_guard = true;
     }
 
     if (!config_.model_config.t_one_ctc.model.empty()) {

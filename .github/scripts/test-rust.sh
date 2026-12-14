@@ -9,6 +9,52 @@ trap 'bash ../.github/scripts/show-rust-binary-info.sh --all || true' EXIT
 
 bash ./run-version.sh
 
+bash ./run-offline-vosk.sh
+bash ./run-streaming-vosk.sh
+cleanup_model_files
+
+bash ./run-forced-alignment-english.sh
+grep -q 'name = "phones"' en.TextGrid
+grep -q 'name = "words"' en.TextGrid
+cat en.TextGrid
+
+bash ./run-forced-alignment-chinese.sh
+grep -q 'name = "phones"' zh.TextGrid
+grep -q 'name = "words"' zh.TextGrid
+cat zh.TextGrid
+
+mkdir -p test-forced-alignment-english test-forced-alignment-chinese
+cp english-mfa-v3.1.0/en.wav test-forced-alignment-english/
+mv en.TextGrid test-forced-alignment-english/
+cp zh-aishell3-pinyin/zh.wav test-forced-alignment-chinese/
+mv zh.TextGrid test-forced-alignment-chinese/
+
+# The word clips need Python; skip them where it is missing (e.g. Termux).
+# The helper itself skips when soundfile is not installed. Termux calls the
+# interpreter `python`, most other platforms `python3`.
+if command -v python3 >/dev/null 2>&1; then
+  py=python3
+elif command -v python >/dev/null 2>&1; then
+  py=python
+else
+  py=
+fi
+
+if [ -n "$py" ]; then
+  $py ../python-api-examples/textgrid-to-word-wavs.py \
+    --wav test-forced-alignment-english/en.wav \
+    --textgrid test-forced-alignment-english/en.TextGrid \
+    --out-dir test-forced-alignment-english/word-clips-en
+  $py ../python-api-examples/textgrid-to-word-wavs.py \
+    --wav test-forced-alignment-chinese/zh.wav \
+    --textgrid test-forced-alignment-chinese/zh.TextGrid \
+    --out-dir test-forced-alignment-chinese/word-clips-zh
+else
+  echo "Python is not available; skipping the word clips"
+fi
+
+rm -rf english-mfa-v3.1.0 zh-aishell3-pinyin
+
 bash ./run-offline-speech-enhancement-voxlock.sh
 bash ./run-offline-speech-enhancement-voxlock-with-voice-sample.sh
 bash ./run-streaming-speech-enhancement-voxlock.sh
@@ -18,6 +64,10 @@ bash ./run-vits-en-lexicon.sh
 bash ./run-vits-en-phonemize.sh
 rm -rf vits-piper-en_US-amy-low
 rm -f lexicon-en-us.txt
+
+bash ./run-vits-vi-lexicon.sh
+rm -rf vits-piper-vi_VN-vais1000-medium vietnamese-tn
+rm -f lexicon-vi.txt
 
 bash ./run-vits-de-phonemize.sh
 rm -rf vits-piper-de_DE-glados-high
@@ -92,14 +142,28 @@ bash ./run-moonshine-v2.sh
 
 bash ./run-fire-red-asr-ctc.sh
 
+bash ./run-w2v-bert-ctc.sh
+rm -rf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20
+
 bash ./run-paraformer.sh
 rm -rf sherpa-onnx-paraformer-zh-small-2024-03-09
+
+bash ./run-medasr-ctc.sh
+rm -rf sherpa-onnx-medasr-ctc-en-int8-2025-12-25
+
+bash ./run-telespeech-ctc.sh
+rm -rf sherpa-onnx-telespeech-ctc-int8-zh-2024-06-04
+
+bash ./run-omnilingual-asr-ctc.sh
+rm -rf sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12
 
 bash ./run-silero-vad-remove-silence.sh
 
 bash ./run-ten-vad-remove-silence.sh
 
 bash ./run-nemo-parakeet-en.sh
+bash ./run-nemo-canary.sh
+rm -rf sherpa-onnx-nemo-canary-*
 bash ./run-zipformer-vi.sh
 bash ./run-zipformer-zh-en.sh
 bash ./run-zipformer-en.sh

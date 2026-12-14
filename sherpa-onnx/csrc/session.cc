@@ -5,13 +5,17 @@
 #include "sherpa-onnx/csrc/session.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>  // NOLINT
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "sherpa-onnx/csrc/cpu-limit.h"
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/provider.h"
@@ -21,8 +25,16 @@
 #include "coreml_provider_factory.h"  // NOLINT
 #endif
 
-#if __ANDROID_API__ >= 27
+#if defined(__ANDROID__)
+#include <android/api-level.h>
+
+// The static onnxruntime packages for Android ship no nnapi_provider_factory.h
+#if defined(__has_include)
+#if __has_include("nnapi_provider_factory.h")
 #include "nnapi_provider_factory.h"  // NOLINT
+#define SHERPA_ONNX_HAS_NNAPI_FACTORY 1
+#endif
+#endif
 #endif
 
 #if defined(_WIN32) && SHERPA_ONNX_ENABLE_DIRECTML == 1
@@ -63,6 +75,18 @@ static void ParseConfigFile(
   //   gpu_mem_limit=2147483648
   //   arena_extend_strategy=kSameAsRequested
   //   do_copy_in_default_stream=1
+  // and for coreml (see
+  // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html):
+  //   ModelFormat=MLProgram
+  //   MLComputeUnits=ALL
+  //   ModelCacheDirectory=/path/to/coreml-cache
+  // and for nnapi (flags of nnapi_provider_factory.h, 1 sets a flag; see
+  // https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html):
+  //   NNAPI_FLAG_USE_FP16=1
+  //   NNAPI_FLAG_CPU_DISABLED=1
+  // and for xnnpack (see
+  // https://onnxruntime.ai/docs/execution-providers/Xnnpack-ExecutionProvider.html):
+  //   intra_op_num_threads=2
   // # is treated as comment. Empty lines are ignored. The legacy key:value
   // format is still supported for backward compatibility.
   // additionally, DEBUG=1 can be set to print all configs read from the file.
@@ -166,8 +190,164 @@ std::unordered_map<std::string, std::string> BuildCudaProviderOptions(
   return config;
 }
 
+bool GetCudaDeviceId(
+    const std::unordered_map<std::string, std::string> &options,
+    int32_t *device_id) {
+  auto it = options.find("device_id");
+  int32_t parsed_device_id = 0;
+  if (it == options.end() ||
+      it->second.find('\0') != std::string::npos ||
+      !ConvertStringToInteger(it->second, &parsed_device_id) ||
+      parsed_device_id < 0) {
+    return false;
+  }
+  *device_id = parsed_device_id;
+  return true;
+}
+
+std::unordered_map<std::string, std::string> BuildCoreMLProviderOptions(
+    std::unordered_map<std::string, std::string> config) {
+  config.erase("DEBUG");
+  return config;
+}
+
+bool BuildNnapiFlags(const std::unordered_map<std::string, std::string> &config,
+                     uint32_t *flags) {
+  // Values of NNAPI_FLAG_* in nnapi_provider_factory.h, which is not available
+  // on every platform.
+  static constexpr uint32_t kUseFp16 = 0x001;
+  static constexpr uint32_t kUseNchw = 0x002;
+  static constexpr uint32_t kCpuDisabled = 0x004;
+  static constexpr uint32_t kCpuOnly = 0x008;
+#if defined(SHERPA_ONNX_HAS_NNAPI_FACTORY)
+  static_assert(kUseFp16 == NNAPI_FLAG_USE_FP16, "");
+  static_assert(kUseNchw == NNAPI_FLAG_USE_NCHW, "");
+  static_assert(kCpuDisabled == NNAPI_FLAG_CPU_DISABLED, "");
+  static_assert(kCpuOnly == NNAPI_FLAG_CPU_ONLY, "");
+#endif
+
+  uint32_t result = 0;
+  for (const auto &kv : config) {
+    if (kv.first == "DEBUG") {
+      continue;
+    }
+
+    uint32_t bit = 0;
+    if (kv.first == "NNAPI_FLAG_USE_FP16") {
+      bit = kUseFp16;
+    } else if (kv.first == "NNAPI_FLAG_USE_NCHW") {
+      bit = kUseNchw;
+    } else if (kv.first == "NNAPI_FLAG_CPU_DISABLED") {
+      bit = kCpuDisabled;
+    } else if (kv.first == "NNAPI_FLAG_CPU_ONLY") {
+      bit = kCpuOnly;
+    } else {
+      SHERPA_ONNX_LOGE("Unknown NNAPI option: %s", kv.first.c_str());
+      return false;
+    }
+
+    if (kv.second == "1" || kv.second == "true") {
+      result |= bit;
+    } else if (kv.second != "0" && kv.second != "false") {
+      SHERPA_ONNX_LOGE("Invalid value '%s' for NNAPI option %s. Use 0, 1, "
+                       "true or false",
+                       kv.second.c_str(), kv.first.c_str());
+      return false;
+    }
+  }
+
+  // onnxruntime rejects this combination only when the session is created
+  if ((result & kCpuDisabled) && (result & kCpuOnly)) {
+    SHERPA_ONNX_LOGE(
+        "NNAPI_FLAG_CPU_DISABLED and NNAPI_FLAG_CPU_ONLY cannot both be set");
+    return false;
+  }
+
+  *flags = result;
+  return true;
+}
+
+bool BuildXnnpackProviderOptions(
+    const std::unordered_map<std::string, std::string> &config,
+    std::unordered_map<std::string, std::string> *options) {
+  std::unordered_map<std::string, std::string> result;
+  for (const auto &kv : config) {
+    if (kv.first == "DEBUG") {
+      continue;
+    }
+
+    if (kv.first != "intra_op_num_threads") {
+      SHERPA_ONNX_LOGE("Unknown XNNPACK option: %s", kv.first.c_str());
+      return false;
+    }
+
+    // onnxruntime reads the value with std::stoi, which also accepts "2abc"
+    // and negative numbers. At most 9 digits, so that it fits in an int.
+    const std::string &value = kv.second;
+    if (value.empty() || value.size() > 9 ||
+        value.find_first_not_of("0123456789") != std::string::npos) {
+      SHERPA_ONNX_LOGE(
+          "Invalid value '%s' for XNNPACK option %s. Use a number >= 0",
+          value.c_str(), kv.first.c_str());
+      return false;
+    }
+
+    result[kv.first] = value;
+  }
+
+  *options = std::move(result);
+  return true;
+}
+
+#if defined(__APPLE__) && (ORT_API_VERSION >= 15) && \
+    !defined(SHERPA_ONNX_DISABLE_COREML)
+// Appends the CoreML EP. On failure the session runs on cpu.
+static void AppendCoreMLProvider(
+    Ort::SessionOptions *sess_opts,
+    const std::unordered_map<std::string, std::string> &provider_options,
+    const std::string &available_providers) {
+#if ORT_API_VERSION >= 21
+  if (!provider_options.empty()) {
+    // Remaining keys from the config file are forwarded verbatim to the
+    // CoreML EP, e.g., ModelFormat, MLComputeUnits, ModelCacheDirectory. See
+    // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html
+    // An unknown key or value makes onnxruntime throw.
+    try {
+      sess_opts->AppendExecutionProvider("CoreML", provider_options);
+      return;
+    } catch (const Ort::Exception &e) {
+      SHERPA_ONNX_LOGE(
+          "Failed to enable CoreML: %s. Available providers: %s. Fallback to "
+          "cpu",
+          e.what(), available_providers.c_str());
+      return;
+    }
+  }
+#else
+  if (!provider_options.empty()) {
+    SHERPA_ONNX_LOGE(
+        "CoreML provider options require onnxruntime >= 1.21. Current API "
+        "version: %d. Use the default CoreML options",
+        static_cast<int32_t>(ORT_API_VERSION));
+  }
+#endif
+
+  uint32_t coreml_flags = 0;
+  OrtStatus *status =
+      OrtSessionOptionsAppendExecutionProvider_CoreML(*sess_opts, coreml_flags);
+  if (status) {
+    const auto &api = Ort::GetApi();
+    const char *msg = api.GetErrorMessage(status);
+    SHERPA_ONNX_LOGE(
+        "Failed to enable CoreML: %s. Available providers: %s. Fallback to cpu",
+        msg, available_providers.c_str());
+    api.ReleaseStatus(status);
+  }
+}
+#endif
+
 #if ORT_API_VERSION >= 12
-static void AppendCudaProviderV2(
+static bool AppendCudaProviderV2(
     Ort::SessionOptions *sess_opts,
     const std::unordered_map<std::string, std::string> &provider_options,
     const std::string &available_providers) {
@@ -193,6 +373,7 @@ static void AppendCudaProviderV2(
                                                                cuda_options);
   }
 
+  const bool success = status == nullptr;
   if (status != nullptr) {
     const char *msg = api.GetErrorMessage(status);
     SHERPA_ONNX_LOGE(
@@ -203,18 +384,60 @@ static void AppendCudaProviderV2(
   if (cuda_options != nullptr) {
     api.ReleaseCUDAProviderOptions(cuda_options);
   }
+  return success;
 }
 #endif
+
+int32_t CapNumThreads(int32_t num_threads) {
+  int32_t cpu_limit = GetCpuLimit();
+  int32_t host_cpus = static_cast<int32_t>(std::thread::hardware_concurrency());
+  int32_t capped = CapThreadsToCpuLimit(num_threads, cpu_limit, host_cpus);
+  if (cpu_limit <= 0 || num_threads <= 0 || num_threads <= cpu_limit) {
+    return capped;
+  }
+
+  // Log once per distinct (num_threads, cpu_limit) pair.
+  static std::atomic<int64_t> last_logged{-1};
+  int64_t key = (static_cast<int64_t>(num_threads) << 32) |
+                static_cast<uint32_t>(cpu_limit);
+  if (last_logged.exchange(key) != key) {
+    SHERPA_ONNX_LOGE(
+        "num_threads %d is larger than the %d CPU(s) this process may use "
+        "(CPU affinity / cgroup quota). Use %d instead.",
+        num_threads, cpu_limit, cpu_limit);
+  }
+  return capped;
+}
+
+Ort::SessionOptions GetProbeSessionOptions() {
+  Ort::SessionOptions sess_opts;
+  sess_opts.SetIntraOpNumThreads(1);
+  sess_opts.SetInterOpNumThreads(1);
+  return sess_opts;
+}
 
 Ort::SessionOptions GetSessionOptionsImpl(
     int32_t num_threads, const std::string &provider_str,
     const ProviderConfig *provider_config /*= nullptr*/) {
+  return GetSessionOptionsImpl(num_threads, provider_str, provider_config,
+                               nullptr);
+}
+
+Ort::SessionOptions GetSessionOptionsImpl(
+    int32_t num_threads, const std::string &provider_str,
+    const ProviderConfig *provider_config,
+    CudaProviderInfo *cuda_provider_info) {
+  if (cuda_provider_info != nullptr) {
+    *cuda_provider_info = {};
+  }
   std::unordered_map<std::string, std::string> config;
   std::string new_provider_str;
 
   SplitProviderAndConfig(provider_str, new_provider_str, config);
 
   Provider p = StringToProvider(new_provider_str);
+
+  num_threads = CapNumThreads(num_threads);
 
   Ort::SessionOptions sess_opts;
   sess_opts.SetIntraOpNumThreads(num_threads);
@@ -311,7 +534,22 @@ Ort::SessionOptions GetSessionOptionsImpl(
 #if ORT_API_VERSION >= 12
       if (std::find(available_providers.begin(), available_providers.end(),
                     "XnnpackExecutionProvider") != available_providers.end()) {
-        sess_opts.AppendExecutionProvider("XNNPACK");
+        // See
+        // https://onnxruntime.ai/docs/execution-providers/Xnnpack-ExecutionProvider.html
+        std::unordered_map<std::string, std::string> xnnpack_options;
+        if (!BuildXnnpackProviderOptions(config, &xnnpack_options)) {
+          SHERPA_ONNX_LOGE("Invalid XNNPACK options. Fallback to cpu!");
+          break;
+        }
+
+        try {
+          sess_opts.AppendExecutionProvider("XNNPACK", xnnpack_options);
+        } catch (const Ort::Exception &e) {
+          SHERPA_ONNX_LOGE(
+              "Failed to enable XNNPACK: %s. Available providers: %s. "
+              "Fallback to cpu",
+              e.what(), os.str().c_str());
+        }
       } else {
         SHERPA_ONNX_LOGE("Available providers: %s. Fallback to cpu!",
                          os.str().c_str());
@@ -420,17 +658,24 @@ Ort::SessionOptions GetSessionOptionsImpl(
         // are meant for TensorRT; forwarding them would make ORT reject
         // unknown options and lose the GPU fallback entirely.
         const std::unordered_map<std::string, std::string> kNoConfig;
-        AppendCudaProviderV2(
-            &sess_opts,
-            BuildCudaProviderOptions(p == Provider::kCUDA ? config : kNoConfig,
-                                     device_id, algo_search),
-            os.str());
+        auto cuda_options = BuildCudaProviderOptions(
+            p == Provider::kCUDA ? config : kNoConfig, device_id, algo_search);
+        if (!GetCudaDeviceId(cuda_options, &device_id)) {
+          SHERPA_ONNX_LOGE("Invalid CUDA device_id. CUDA provider is disabled");
+          break;
+        }
+        if (!AppendCudaProviderV2(&sess_opts, cuda_options, os.str())) {
+          break;
+        }
 #else
         OrtCUDAProviderOptions options;
         options.device_id = device_id;
         options.cudnn_conv_algo_search = algo_search;
         sess_opts.AppendExecutionProvider_CUDA(options);
 #endif
+        if (cuda_provider_info != nullptr) {
+          *cuda_provider_info = {true, device_id};
+        }
       } else {
         SHERPA_ONNX_LOGE(
             "Please compile with -DSHERPA_ONNX_ENABLE_GPU=ON. Available "
@@ -460,9 +705,8 @@ Ort::SessionOptions GetSessionOptionsImpl(
     case Provider::kCoreML: {
 #if defined(__APPLE__) && (ORT_API_VERSION >= 15) && \
     !defined(SHERPA_ONNX_DISABLE_COREML)
-      uint32_t coreml_flags = 0;
-      (void)OrtSessionOptionsAppendExecutionProvider_CoreML(sess_opts,
-                                                            coreml_flags);
+      AppendCoreMLProvider(&sess_opts, BuildCoreMLProviderOptions(config),
+                           os.str());
 #else
       SHERPA_ONNX_LOGE(
           "CoreML is for Apple only since onnxruntime>=1.15. Fallback to cpu!");
@@ -470,15 +714,37 @@ Ort::SessionOptions GetSessionOptionsImpl(
       break;
     }
     case Provider::kNNAPI: {
-#if __ANDROID_API__ >= 27
-      SHERPA_ONNX_LOGE("Current API level %d ", (int32_t)__ANDROID_API__);
+#if defined(__ANDROID__) && defined(SHERPA_ONNX_HAS_NNAPI_FACTORY)
+      const int32_t api_level = android_get_device_api_level();
+      if (api_level < 27) {
+        SHERPA_ONNX_LOGE(
+            "Android NNAPI requires API level >= 27. Current API level %d. "
+            "Fallback to cpu!",
+            api_level);
+        break;
+      }
+
+      if (std::find(available_providers.begin(), available_providers.end(),
+                    "NnapiExecutionProvider") == available_providers.end()) {
+        SHERPA_ONNX_LOGE(
+            "NNAPI is not available. Available providers: %s. Fallback to "
+            "cpu!",
+            os.str().c_str());
+        break;
+      }
+
+      SHERPA_ONNX_LOGE("Current API level %d ", api_level);
 
       // Please see
       // https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html#usage
       // to enable different flags
+      // The flags come from the NNAPI_FLAG_* keys of the config file.
       uint32_t nnapi_flags = 0;
-      // nnapi_flags |= NNAPI_FLAG_USE_FP16;
-      // nnapi_flags |= NNAPI_FLAG_CPU_DISABLED;
+      if (!BuildNnapiFlags(config, &nnapi_flags)) {
+        SHERPA_ONNX_LOGE("Invalid NNAPI options. Fallback to cpu!");
+        break;
+      }
+
       OrtStatus *status = OrtSessionOptionsAppendExecutionProvider_Nnapi(
           sess_opts, nnapi_flags);
 
@@ -493,11 +759,9 @@ Ort::SessionOptions GetSessionOptionsImpl(
       } else {
         SHERPA_ONNX_LOGE("Use nnapi");
       }
-#elif defined(__ANDROID_API__)
+#elif defined(__ANDROID__)
       SHERPA_ONNX_LOGE(
-          "Android NNAPI requires API level >= 27. Current API level %d "
-          "Fallback to cpu!",
-          (int32_t)__ANDROID_API__);
+          "This onnxruntime has no NNAPI support. Fallback to cpu!");
 #else
       SHERPA_ONNX_LOGE("NNAPI is for Android only. Fallback to cpu");
 #endif

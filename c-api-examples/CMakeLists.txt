@@ -73,6 +73,9 @@ if(SHERPA_ONNX_ENABLE_TTS)
 
   add_executable(zipvoice-tts-zh-en-c-api zipvoice-tts-zh-en-c-api.c)
   target_link_libraries(zipvoice-tts-zh-en-c-api sherpa-onnx-c-api)
+
+  add_executable(offline-tts-piper-vi-c-api offline-tts-piper-vi-c-api.c)
+  target_link_libraries(offline-tts-piper-vi-c-api sherpa-onnx-c-api)
 endif()
 
 if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
@@ -122,6 +125,9 @@ target_link_libraries(nemo-giga-am-v2-c-api sherpa-onnx-c-api)
 add_executable(nemo-ctc-c-api nemo-ctc-c-api.c)
 target_link_libraries(nemo-ctc-c-api sherpa-onnx-c-api)
 
+add_executable(streaming-nemo-ctc-c-api streaming-nemo-ctc-c-api.c)
+target_link_libraries(streaming-nemo-ctc-c-api sherpa-onnx-c-api)
+
 add_executable(sense-voice-c-api sense-voice-c-api.c)
 target_link_libraries(sense-voice-c-api sherpa-onnx-c-api)
 
@@ -160,6 +166,9 @@ target_link_libraries(medasr-ctc-c-api sherpa-onnx-c-api)
 
 add_executable(fire-red-asr-ctc-c-api fire-red-asr-ctc-c-api.c)
 target_link_libraries(fire-red-asr-ctc-c-api sherpa-onnx-c-api)
+
+add_executable(w2v-bert-ctc-c-api w2v-bert-ctc-c-api.c)
+target_link_libraries(w2v-bert-ctc-c-api sherpa-onnx-c-api)
 
 add_executable(streaming-zipformer-c-api streaming-zipformer-c-api.c)
 target_link_libraries(streaming-zipformer-c-api sherpa-onnx-c-api)
@@ -204,8 +213,20 @@ add_executable(keywords-spotter-buffered-tokens-keywords-c-api
                keywords-spotter-buffered-tokens-keywords-c-api.c)
 target_link_libraries(keywords-spotter-buffered-tokens-keywords-c-api sherpa-onnx-c-api)
 
+add_executable(forced-alignment-en-c-api forced-alignment-en-c-api.c)
+target_link_libraries(forced-alignment-en-c-api sherpa-onnx-c-api)
+
+add_executable(forced-alignment-zh-c-api forced-alignment-zh-c-api.c)
+target_link_libraries(forced-alignment-zh-c-api sherpa-onnx-c-api)
+
 if(SHERPA_ONNX_HAS_ALSA)
   add_subdirectory(./asr-microphone-example)
 elseif((UNIX AND NOT APPLE) OR LINUX)
   message(WARNING "Not include ./asr-microphone-example since alsa is not available")
 endif()
+
+add_executable(vosk-c-api vosk-c-api.c)
+target_link_libraries(vosk-c-api sherpa-onnx-c-api)
+
+add_executable(streaming-vosk-c-api streaming-vosk-c-api.c)
+target_link_libraries(streaming-vosk-c-api sherpa-onnx-c-api)

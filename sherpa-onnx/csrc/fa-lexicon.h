@@ -19,7 +19,7 @@ namespace sherpa_onnx {
 //
 // Lexicon lines are written as "key [probability columns ...] phones", where
 // the phones of a multi-character key are split into one group per character
-// with " || " (e.g. "研究 i n ɛ n || tɕ i o u"). Single-character keys and
+// with " || " (e.g. "研究 || i n ɛ n || tɕ i o u"). Single-character keys and
 // plain (group-less) dictionaries have exactly one group.
 struct FaPronunciation {
   // One phone group per character of the key.
@@ -52,6 +52,9 @@ struct FaLexicon {
   // per-character phone groups. Throws std::runtime_error if the file cannot
   // be read or contains no valid entry.
   static FaLexicon Load(const std::string &filename);
+
+  // Parses a lexicon from its contents, e.g. one read from Android assets.
+  static FaLexicon LoadFromString(const std::string &contents);
 };
 
 // Tokenization for ForcedAligner::Compute() (no tokenize parameter):

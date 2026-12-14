@@ -5,7 +5,6 @@
 #include "sherpa-onnx/csrc/ten-vad-model.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -40,7 +39,7 @@ class TenVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.ten_vad.model), sess_opts_);
     Init(nullptr, 0);
@@ -53,28 +52,30 @@ class TenVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     auto buf = ReadFile(mgr, config.ten_vad.model);
     Init(buf.data(), buf.size());
   }
 
-  float Run(const float *samples, int32_t n) {
-    ComputeFeatures(samples, n);
+  float Run(const float *samples, int32_t n, float *last_sample,
+            std::vector<float> *last_features,
+            std::vector<Ort::Value> *states) {
+    ComputeFeatures(samples, n, last_sample, last_features);
 
     auto memory_info =
         Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
     std::array<int64_t, 3> x_shape = {1, 3, 41};
 
-    Ort::Value x = Ort::Value::CreateTensor(memory_info, last_features_.data(),
-                                            last_features_.size(),
+    Ort::Value x = Ort::Value::CreateTensor(memory_info, last_features->data(),
+                                            last_features->size(),
                                             x_shape.data(), x_shape.size());
 
     std::vector<Ort::Value> inputs;
     inputs.reserve(input_names_.size());
 
     inputs.push_back(std::move(x));
-    for (auto &s : states_) {
+    for (auto &s : *states) {
       inputs.push_back(std::move(s));
     }
 
@@ -83,94 +84,100 @@ class TenVadModel::Impl {
                    output_names_ptr_.data(), output_names_ptr_.size());
 
     for (int32_t i = 1; i != static_cast<int32_t>(output_names_.size()); ++i) {
-      states_[i - 1] = std::move(out[i]);
+      (*states)[i - 1] = std::move(out[i]);
     }
 
     float prob = out[0].GetTensorData<float>()[0];
 
     return prob;
   }
-  void Reset() {
-    triggered_ = false;
-    current_sample_ = 0;
-    temp_start_ = 0;
-    temp_end_ = 0;
+  float Compute(const float *samples, int32_t n, VadModelState *state) {
+    if (state->last_features.empty()) {
+      // (3, 41), row major
+      state->last_features.resize(3 * 41);
+      std::fill(state->last_features.begin(), state->last_features.end(), 0.0f);
+    }
 
-    last_sample_ = 0;
+    std::vector<Ort::Value> states;
+    if (state->states.empty()) {
+      InitStates(&states);
+    } else {
+      CopyFromModelState(*state, &states, allocator_);
+    }
 
-    last_features_.resize(3 * 41);
-    std::fill(last_features_.begin(), last_features_.end(), 0.0f);
-    tmp_samples_.resize(1024);
-
-    ResetStates();
+    float prob =
+        Run(samples, n, &state->last_sample, &state->last_features, &states);
+    CopyToModelState(states, state);
+    return prob;
   }
 
-  bool IsSpeech(const float *samples, int32_t n) {
+  bool IsSpeech(const float *samples, int32_t n, VadModelState *state) {
     if (n != WindowSize()) {
       SHERPA_ONNX_LOGE("n: %d != window_size: %d", n, WindowSize());
       SHERPA_ONNX_EXIT(-1);
     }
 
-    float prob = Run(samples, n);
+    float prob = Compute(samples, n, state);
 
     float threshold = config_.ten_vad.threshold;
 
-    current_sample_ += config_.ten_vad.window_size;
+    state->current_sample += config_.ten_vad.window_size;
 
-    if (prob > threshold && temp_end_ != 0) {
-      temp_end_ = 0;
+    if (prob > threshold && state->temp_end != 0) {
+      state->temp_end = 0;
     }
 
-    if (prob > threshold && temp_start_ == 0) {
+    if (prob > threshold && state->temp_start == 0) {
       // start speaking, but we require that it must satisfy
       // min_speech_duration
-      temp_start_ = current_sample_;
+      state->temp_start = state->current_sample;
       return false;
     }
 
-    if (prob > threshold && temp_start_ != 0 && !triggered_) {
-      if (current_sample_ - temp_start_ < min_speech_samples_) {
+    if (prob > threshold && state->temp_start != 0 && !state->triggered) {
+      if (state->current_sample - state->temp_start < min_speech_samples_) {
         return false;
       }
 
-      triggered_ = true;
+      state->triggered = true;
 
       return true;
     }
 
-    if ((prob < threshold) && !triggered_) {
+    if ((prob < threshold) && !state->triggered) {
       // silence
-      temp_start_ = 0;
-      temp_end_ = 0;
+      state->temp_start = 0;
+      state->temp_end = 0;
       return false;
     }
 
-    if ((prob > threshold - 0.15) && triggered_) {
+    if ((prob > threshold - 0.15) && state->triggered) {
       // speaking
+      state->temp_end = 0;
       return true;
     }
 
-    if ((prob > threshold) && !triggered_) {
+    if ((prob > threshold) && !state->triggered) {
       // start speaking
-      triggered_ = true;
+      state->triggered = true;
 
       return true;
     }
 
-    if ((prob < threshold) && triggered_) {
+    if ((prob < threshold) && state->triggered) {
       // stop to speak
-      if (temp_end_ == 0) {
-        temp_end_ = current_sample_;
+      if (state->temp_end == 0) {
+        state->temp_end = state->current_sample;
       }
 
-      if (current_sample_ - temp_end_ < min_silence_samples_) {
+      if (state->current_sample - state->temp_end < min_silence_samples_) {
         // continue speaking
         return true;
       }
       // stopped speaking
-      temp_start_ = 0;
-      temp_end_ = 0;
-      triggered_ = false;
+      state->temp_start = 0;
+      state->temp_end = 0;
+      state->triggered = false;
       return false;
     }
 
@@ -180,6 +187,8 @@ class TenVadModel::Impl {
   int32_t WindowShift() const { return config_.ten_vad.window_size; }
 
   int32_t WindowSize() const { return config_.ten_vad.window_size; }
+
+  int32_t SampleRate() const { return sample_rate_; }
 
   int32_t MinSilenceDurationSamples() const { return min_silence_samples_; }
 
@@ -193,21 +202,11 @@ class TenVadModel::Impl {
 
  private:
   void Init(void *model_data, size_t model_data_length) {
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config_.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
-
     if (config_.ten_vad.window_size > 768) {
       SHERPA_ONNX_LOGE("Windows size %d for ten-vad is too large",
                        config_.ten_vad.window_size);
       SHERPA_ONNX_EXIT(-1);
     }
-
-    min_silence_samples_ = sample_rate_ * config_.ten_vad.min_silence_duration;
-
-    min_speech_samples_ = sample_rate_ * config_.ten_vad.min_speech_duration;
 
     if (model_data) {
       sess_ = std::make_unique<Ort::Session>(env_, model_data,
@@ -219,6 +218,17 @@ class TenVadModel::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
+    Ort::ModelMetadata meta_data = sess_->GetModelMetadata();
+    Ort::AllocatorWithDefaultOptions allocator;
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(sample_rate_, "sample_rate", 16000);
+    if (sample_rate_ <= 0) {
+      SHERPA_ONNX_LOGE("Invalid VAD model sample rate: %d",
+                       static_cast<int32_t>(sample_rate_));
+      SHERPA_ONNX_EXIT(-1);
+    }
+    min_silence_samples_ = sample_rate_ * config_.ten_vad.min_silence_duration;
+    min_speech_samples_ = sample_rate_ * config_.ten_vad.min_speech_duration;
+
     GetInputNames(sess_.get(), &input_names_, &input_names_ptr_);
     GetOutputNames(sess_.get(), &output_names_, &output_names_ptr_);
 
@@ -226,28 +236,31 @@ class TenVadModel::Impl {
 
     Check();
 
-    Reset();
+    tmp_samples_.resize(1024);
   }
 
-  void ResetStates() {
+  // The state tensors a fresh stream starts from: four zeroed
+  // (1, 64) tensors.
+  void InitStates(std::vector<Ort::Value> *states) {
     std::array<int64_t, 2> shape{1, 64};
 
-    states_.clear();
-    states_.reserve(4);
+    states->clear();
+    states->reserve(4);
     for (int32_t i = 0; i != 4; ++i) {
       Ort::Value s = Ort::Value::CreateTensor<float>(allocator_, shape.data(),
                                                      shape.size());
 
       Fill<float>(&s, 0);
-      states_.push_back(std::move(s));
+      states->push_back(std::move(s));
     }
   }
 
   void InitMelBanks() {
     knf::FrameExtractionOptions frame_opts;
 
-    // 16 kHz, so num_fft is 16000*64/1000 = 1024
-    frame_opts.frame_length_ms = 64;
+    // Keep the FFT size at 1024 samples at the model sample rate.
+    frame_opts.samp_freq = sample_rate_;
+    frame_opts.frame_length_ms = 1024.0f * 1000 / sample_rate_;
 
     knf::MelBanksOptions mel_opts;
     mel_opts.is_librosa = true;
@@ -255,7 +268,7 @@ class TenVadModel::Impl {
     mel_opts.use_slaney_mel_scale = true;
     mel_opts.floor_to_int_bin = true;
     mel_opts.low_freq = 0;
-    mel_opts.high_freq = 8000;
+    mel_opts.high_freq = sample_rate_ / 2.0f;
     mel_opts.num_bins = 40;
 
     mel_banks_ = std::make_unique<knf::MelBanks>(mel_opts, frame_opts, 1.0f);
@@ -329,16 +342,17 @@ class TenVadModel::Impl {
     output = input * kScale;
   }
 
-  void Preemphasis(const float *samples, int32_t n, float *out) {
+  static void Preemphasis(const float *samples, int32_t n, float *out,
+                          float *last_sample) {
     float t = samples[n - 1];
 
     for (int32_t i = n - 1; i > 0; --i) {
       out[i] = samples[i] - 0.97 * samples[i - 1];
     }
 
-    out[0] = samples[0] - 0.97 * last_sample_;
+    out[0] = samples[0] - 0.97 * (*last_sample);
 
-    last_sample_ = t;
+    *last_sample = t;
   }
 
   static void ApplyWindow(const float *samples, const float *window, int32_t n,
@@ -379,12 +393,13 @@ class TenVadModel::Impl {
     output = (input - mean_vec) * inv_stddev_vec;
   }
 
-  void ComputeFeatures(const float *samples, int32_t n) {
+  void ComputeFeatures(const float *samples, int32_t n, float *last_sample,
+                       std::vector<float> *last_features) {
     std::fill(tmp_samples_.begin() + n, tmp_samples_.end(), 0.0f);
 
     Scale(samples, n, tmp_samples_.data());
 
-    Preemphasis(tmp_samples_.data(), n, tmp_samples_.data());
+    Preemphasis(tmp_samples_.data(), n, tmp_samples_.data(), last_sample);
     ApplyWindow(tmp_samples_.data(), window_.data(), n, tmp_samples_.data());
 
     rfft_.Compute(tmp_samples_.data());
@@ -404,11 +419,11 @@ class TenVadModel::Impl {
 
     ApplyNormalization(features_.data(), features_.data());
 
-    std::memmove(last_features_.data(),
-                 last_features_.data() + features_.size(),
+    std::memmove(last_features->data(),
+                 last_features->data() + features_.size(),
                  2 * features_.size() * sizeof(float));
     std::copy(features_.begin(), features_.end(),
-              last_features_.begin() + 2 * features_.size());
+              last_features->begin() + 2 * features_.size());
   }
 
  private:
@@ -428,25 +443,16 @@ class TenVadModel::Impl {
   std::vector<std::string> output_names_;
   std::vector<const char *> output_names_ptr_;
 
-  std::vector<Ort::Value> states_;
   int64_t sample_rate_;
   int32_t min_silence_samples_ = 0;
   int32_t min_speech_samples_ = 0;
-
-  bool triggered_ = false;
-  int32_t current_sample_ = 0;
-  int32_t temp_start_ = 0;
-  int32_t temp_end_ = 0;
-
-  float last_sample_ = 0;
 
   std::vector<float> mean_;
   std::vector<float> inv_stddev_;
   std::vector<float> window_;
 
   std::vector<float> features_;
-  std::vector<float> last_features_;  // (3, 41), row major
-  std::vector<float> tmp_samples_;    // (1024,)
+  std::vector<float> tmp_samples_;  // (1024,)
 };
 
 TenVadModel::TenVadModel(const VadModelConfig &config)
@@ -458,13 +464,14 @@ TenVadModel::TenVadModel(Manager *mgr, const VadModelConfig &config)
 
 TenVadModel::~TenVadModel() = default;
 
-void TenVadModel::Reset() { return impl_->Reset(); }
-
-bool TenVadModel::IsSpeech(const float *samples, int32_t n) {
-  return impl_->IsSpeech(samples, n);
+bool TenVadModel::IsSpeech(const float *samples, int32_t n,
+                           VadModelState *state) {
+  return impl_->IsSpeech(samples, n, state);
 }
 
 int32_t TenVadModel::WindowSize() const { return impl_->WindowSize(); }
+
+int32_t TenVadModel::SampleRate() const { return impl_->SampleRate(); }
 
 int32_t TenVadModel::WindowShift() const { return impl_->WindowShift(); }
 
@@ -484,8 +491,9 @@ void TenVadModel::SetThreshold(float threshold) {
   impl_->SetThreshold(threshold);
 }
 
-float TenVadModel::Compute(const float *samples, int32_t n) {
-  return impl_->Run(samples, n);
+float TenVadModel::Compute(const float *samples, int32_t n,
+                           VadModelState *state) {
+  return impl_->Compute(samples, n, state);
 }
 
 #if __ANDROID_API__ >= 9

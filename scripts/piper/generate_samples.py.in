@@ -1,12 +1,15 @@
 import sherpa_onnx
 import soundfile as sf
 
+{% if not lexicon %}
+from piper_phonemize import phonemize_espeak
+
+{% endif %}
 config = sherpa_onnx.OfflineTtsConfig(
     model=sherpa_onnx.OfflineTtsModelConfig(
         vits=sherpa_onnx.OfflineTtsVitsModelConfig(
             model="{{ model }}",
             lexicon="{{ lexicon }}",
-            data_dir="{{ data_dir }}",
             tokens="{{ tokens }}",
         ),
         num_threads=1,
@@ -18,6 +21,22 @@ if not config.validate():
     raise ValueError("Please check your config")
 
 tts = sherpa_onnx.OfflineTts(config)
+{% if lexicon %}
 audio = tts.generate(text="{{text}}", sid={{sid}}, speed=1.0)
+{% else %}
+# Use the espeak-ng voice stored in the model metadata.
+lang = tts.lang
+if not lang:
+    print("Warning: the model has no language information. Falling back to en-us.")
+    lang = "en-us"
+print("Phonemizer language:", lang)
+
+sentences = phonemize_espeak("{{text}}", lang)
+gen_config = sherpa_onnx.GenerationConfig()
+gen_config.sid = {{sid}}
+gen_config.speed = 1.0
+gen_config.phoneme_codepoints = [[ord(c) for c in sentence] for sentence in sentences]
+audio = tts.generate("", gen_config)
+{% endif %}
 
 sf.write("{{ output_filename }}", audio.samples, samplerate=audio.sample_rate)

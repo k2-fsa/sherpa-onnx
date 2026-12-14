@@ -10,11 +10,14 @@ on:
     paths:
       - 'build-macos.sh'
       - '.github/workflows/swift.yaml'
+      - '.github/workflows/swift-platform.yaml'
       - 'cmake/**'
       - 'swift-api-examples/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/**'
-      - '.github/scripts/test-swift.sh'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
+      - '.github/scripts/swift/**'
 
   pull_request:
     branches:
@@ -22,11 +25,14 @@ on:
     paths:
       - 'build-macos.sh'
       - '.github/workflows/swift.yaml'
+      - '.github/workflows/swift-platform.yaml'
       - 'cmake/**'
       - 'swift-api-examples/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/**'
-      - '.github/scripts/test-swift.sh'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
+      - '.github/scripts/swift/**'
 
   workflow_dispatch:
 
@@ -35,77 +41,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  swift:
-    runs-on: ${{ matrix.os }}
+  platform:
+    name: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15-intel]
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Update version
-        shell: bash
-        run: |
-          ./new-release.sh
-          git diff .
-
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: ${{ matrix.os }}-swift
-
-      - name: Build
-        shell: bash
-        run: |
-          sudo mkdir -p /Users/fangjun/Desktop
-          sudo chmod a=rwx /Users/fangjun/Desktop
-          ls -lhd /Users/fangjun/Desktop
-          ls -lh /Users/fangjun/Desktop
-
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          cmake --version
-
-          ./build-macos.sh
-
-      - name: test
-        shell: bash
-        run: |
-          .github/scripts/test-swift.sh
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tts-waves-${{ matrix.os }}
-          path: |
-            swift-api-examples/test-*-lexicon.wav
-            swift-api-examples/generated-*.wav
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: speech-enhancement-voxlock-${{ matrix.os }}
-          # each run-*.sh keeps the input and output wavs in wav/<example>
-          path: swift-api-examples/wav/speech-enhancement-voxlock
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
-          path: swift-api-examples/wav/speech-enhancement-voxlock-with-voice-sample
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: online-speech-enhancement-voxlock-${{ matrix.os }}
-          path: swift-api-examples/wav/online-speech-enhancement-voxlock
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: online-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
-          path: swift-api-examples/wav/online-speech-enhancement-voxlock-with-voice-sample
-          if-no-files-found: warn
+    uses: ./.github/workflows/swift-platform.yaml
+    with:
+      os: ${{ matrix.os }}

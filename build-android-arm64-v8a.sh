@@ -191,8 +191,6 @@ cmake -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" 
     # By default, it links to libc++_static.a
     # -DANDROID_STL=c++_shared \
 
-# Please use -DANDROID_PLATFORM=android-27 if you want to use Android NNAPI
-
 # make VERBOSE=1 -j4
 make -j4
 make install/strip

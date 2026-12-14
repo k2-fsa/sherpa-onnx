@@ -21,15 +21,41 @@ void OfflineFireRedAsrCtcModelConfig::Register(ParseOptions *po) {
       "for available FireRedASR CTC models");
 }
 
-bool OfflineFireRedAsrCtcModelConfig::Validate() const {
-  if (!FileExists(model)) {
+// 'exists' resolves a path either against the file system or against a
+// resource manager.
+template <typename Exists>
+static bool ValidateOfflineFireRedAsrCtcModelConfig(
+    const OfflineFireRedAsrCtcModelConfig &config, const Exists &exists) {
+  if (!exists(config.model)) {
     SHERPA_ONNX_LOGE("FireRedASR CTC model: '%s' does not exist",
-                     model.c_str());
+                     config.model.c_str());
     return false;
   }
 
   return true;
 }
+
+bool OfflineFireRedAsrCtcModelConfig::Validate() const {
+  return ValidateOfflineFireRedAsrCtcModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); });
+}
+
+template <typename Manager>
+bool OfflineFireRedAsrCtcModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineFireRedAsrCtcModelConfig(
+      *this,
+      [mgr](const std::string &p) -> bool { return FileExists(mgr, p); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineFireRedAsrCtcModelConfig::Validate(
+    AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineFireRedAsrCtcModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineFireRedAsrCtcModelConfig::ToString() const {
   std::ostringstream os;

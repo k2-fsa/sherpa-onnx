@@ -140,6 +140,12 @@ class OfflinePunctuation {
 
     freeConfig(config, Module);
 
+    if (!handle) {
+      throw new Error(
+          'Failed to create OfflinePunctuation. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
+
     this.handle = handle;
     this.Module = Module;
   }
@@ -169,6 +175,12 @@ class OnlinePunctuation {
     const handle = Module._SherpaOnnxCreateOnlinePunctuation(config.ptr);
 
     freeConfig(config, Module);
+
+    if (!handle) {
+      throw new Error(
+          'Failed to create OnlinePunctuation. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
 
     this.handle = handle;
     this.Module = Module;

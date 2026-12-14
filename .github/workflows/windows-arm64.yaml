@@ -8,16 +8,25 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/windows-arm64.yaml'
+      - 'CMakeLists.txt'
+      - '.github/scripts/test-rust-windows-arm64-static.sh'
+      - 'sherpa-onnx/rust/sherpa-onnx-sys/Cargo.toml'
+      - 'sherpa-onnx/rust/sherpa-onnx-sys/build.rs'
+      - 'sherpa-onnx/rust/sherpa-onnx-sys/src/*.rs'
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       # - '.github/scripts/test-offline-diacritization.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-online-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 
@@ -49,8 +58,37 @@ jobs:
           ./new-release.sh
           git diff .
 
+      - name: Free disk space
+        shell: bash
+        run: |
+          # The Debug/RelWithDebInfo matrix jobs ran out of disk while
+          # linking (LNK1180/LNK1116 error 112). The .pdb/.ilk debug info
+          # is large; drop the debugging/development toolchains this job
+          # never uses to make room for it.
+          rm -rf /c/Android "/c/Program Files/Android" "/c/Program Files (x86)/Android"
+          rm -rf /c/ghcup /c/mingw64 /c/Miniconda /c/Strawberry /c/R
+          rm -rf "/c/Program Files/LLVM" "/c/Program Files/MongoDB"
+          rm -rf "/c/Program Files/MySQL" "/c/Program Files/dotnet"
+          df -h .
+
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64_arm64
+          # Keep static release archives linkable by VS 2022 consumers (#4428).
+          # CMake's generator/toolset below must select the same baseline.
+          # Let vswhere select the installed VS 2026 instance. The runner
+          # image includes the older 14.44 toolset needed for Rust consumers.
+          toolset: '14.44'
+
+      - name: Check MSVC compatibility baseline
+        shell: pwsh
+        run: |
+          if (-not $env:VCToolsVersion.StartsWith('14.44.')) {
+            throw "Expected MSVC 14.44, got $env:VCToolsVersion"
+          }
+          Write-Host "Building with MSVC $env:VCToolsVersion"
+          Get-Command cl.exe, link.exe | Select-Object Source
 
       - name: find dumpbin
         shell: bash
@@ -66,6 +104,8 @@ jobs:
 
           cd build
           cmake \
+            -G "Visual Studio 18 2026" \
+            -T "v143,host=x64,version=14.44" \
             -A ARM64 \
             -DSHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
             -DSHERPA_ONNX_USE_STATIC_CRT=${{ matrix.use_static_crt }} \
@@ -228,6 +268,18 @@ jobs:
           echo "Freed PDB files. Disk now:"
           df -h .
 
+      - name: Set up Rust for static archive compatibility test
+        if: matrix.shared_lib == 'OFF' && matrix.with_tts == 'ON' && matrix.use_static_crt == 'ON' && matrix.build_type == 'Release'
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          target: aarch64-pc-windows-msvc
+
+      - name: Test packaged static libraries with Rust and MSVC 14.44
+        if: matrix.shared_lib == 'OFF' && matrix.with_tts == 'ON' && matrix.use_static_crt == 'ON' && matrix.build_type == 'Release'
+        shell: bash
+        run: .github/scripts/test-rust-windows-arm64-static.sh
+
       # https://huggingface.co/docs/hub/spaces-github-actions
       - name: Publish to huggingface
         if: (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -262,6 +314,12 @@ jobs:
 
             git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/sherpa-onnx-libs main
 
+      - name: Get sherpa-onnx version
+        shell: bash
+        run: |
+          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d '"' -f 2)
+          echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
+          echo "SHERPA_ONNX_VERSION: $SHERPA_ONNX_VERSION"
       - name: Release pre-compiled binaries and libs for Windows arm64
         if: github.repository_owner == 'csukuangfj' && github.event_name == 'push' && contains(github.ref, 'refs/tags/')
         uses: svenstaro/upload-release-action@v2
@@ -271,7 +329,7 @@ jobs:
           file: sherpa-onnx-*-win-arm64*.tar.bz2
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: v2.0.1
+          tag: ${{ env.SHERPA_ONNX_VERSION }}
 
       - name: Release pre-compiled binaries and libs for Windows arm64
         if: github.repository_owner == 'k2-fsa'&& github.event_name == 'push' && contains(github.ref, 'refs/tags/')
@@ -311,12 +369,67 @@ jobs:
 
           .github/scripts/test-fa.sh
 
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+
+          .github/scripts/test-kaldi-offline.sh
+
+      - name: Test kaldi online (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+
+          .github/scripts/test-kaldi-online.sh
+
+      - name: Show fa result zh-aishell3-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-aishell3-pinyin.TextGrid
+
+      - name: Show fa result zh-biaobei-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-biaobei-pinyin.TextGrid
+
+      - name: Show fa result zh-large-pinyin
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat zh-large-pinyin.TextGrid
+
+      - name: Show fa result english-mfa-v2.2.1
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v2.2.1.TextGrid
+
+      - name: Show fa result english-mfa-v3.0.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v3.0.0.TextGrid
+
+      - name: Show fa result english-mfa-v3.1.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: cat english-mfa-v3.1.0.TextGrid
+
       - uses: actions/upload-artifact@v4
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
           name: fa-textgrids-shared-${{ matrix.shared_lib }}-tts-${{ matrix.with_tts }}-static-crt-${{ matrix.use_static_crt }}-${{ matrix.build_type }}
-          path: ./*.TextGrid
+          path: |
+            ./*.TextGrid
+            ./*.wav
 
+      - name: Clean up fa files
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          rm -rf zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin
+          rm -rf english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0
+          rm -f ./*.TextGrid ./zh.wav ./en.wav
       - name: Test offline Cohere Transcribe for windows arm64
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         shell: bash
@@ -325,6 +438,7 @@ jobs:
           export EXE=sherpa-onnx-offline.exe
 
           .github/scripts/test-offline-cohere-transcribe.sh
+          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
 
       - name: Test offline Moonshine for windows arm64
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

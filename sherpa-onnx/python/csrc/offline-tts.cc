@@ -39,7 +39,12 @@ static void PybindGenerationConfig(py::module *m) {
       .def_readwrite("reference_text", &PyClass::reference_text)
       .def_readwrite("num_steps", &PyClass::num_steps)
       .def_readwrite("extra", &PyClass::extra)
-      .def_readwrite("phoneme_codepoints", &PyClass::phoneme_codepoints)
+      .def_readwrite(
+          "phoneme_codepoints", &PyClass::phoneme_codepoints,
+          "Pre-phonemized Unicode codepoints, one sequence per sentence. "
+          "Kokoro splits long sentences around 400 tokens, preferring word or "
+          "punctuation boundaries. It skips unknown codepoints and logs them "
+          "only when debug is enabled.")
       .def_readwrite("tokens", &PyClass::tokens)
       .def("__str__", &PyClass::ToString);
 }
@@ -60,7 +65,8 @@ static void PybindOfflineTtsConfig(py::module *m) {
       .def_readwrite("rule_fars", &PyClass::rule_fars)
       .def_readwrite("max_num_sentences", &PyClass::max_num_sentences)
       .def_readwrite("silence_scale", &PyClass::silence_scale)
-      .def("validate", &PyClass::Validate)
+      .def("validate",
+           static_cast<bool (PyClass::*)() const>(&PyClass::Validate))
       .def("__str__", &PyClass::ToString);
 }
 

@@ -39,7 +39,8 @@ TEST(FaLexiconTest, ParseMultiPronunciation) {
                     "行 x a ŋ\n"
                     "行 h a ŋ\n"
                     "行 x a ŋ\n"  // duplicate pronunciation, deduplicated
-                    "研究 i n ɛ n || tɕ i o u\n"  // per-character phone groups
+                    // " || " separates per-character phone groups
+                    "研究 || i n ɛ n || tɕ i o u\n"
                     "儿 ɚ\n");
   FaLexicon lexicon = FaLexicon::Load(path);
   EXPECT_TRUE(lexicon.Contains("行"));
@@ -65,16 +66,43 @@ TEST(FaLexiconTest, ParseMultiPronunciation) {
   EXPECT_EQ(unk[0].phones, (std::vector<std::string>{"spn"}));
 }
 
+TEST(FaLexiconTest, ParseNumericKeys) {
+  // A word that parses as a number ("2000", "nan", "inf") is the key, not
+  // a probability column: only numeric tokens after the key are dropped.
+  std::string path = WriteTempFile(
+      "fa-lexicon-numeric.dict",
+      "2000 t uː\n"
+      "nan n a n\n"
+      "inf ɪ n f\n"
+      "42 0.5 f ɔː\n");
+  FaLexicon lexicon = FaLexicon::Load(path);
+  EXPECT_TRUE(lexicon.Contains("2000"));
+  EXPECT_TRUE(lexicon.Contains("nan"));
+  EXPECT_TRUE(lexicon.Contains("inf"));
+  EXPECT_TRUE(lexicon.Contains("42"));
+  EXPECT_FALSE(lexicon.Contains("t"));
+  EXPECT_FALSE(lexicon.Contains("n"));
+
+  const auto &p = lexicon.Get("2000");
+  ASSERT_EQ(p.size(), 1u);
+  EXPECT_EQ(p[0].phones, (std::vector<std::string>{"t", "uː"}));
+
+  // The probability column after a numeric key is still dropped.
+  const auto &q = lexicon.Get("42");
+  ASSERT_EQ(q.size(), 1u);
+  EXPECT_EQ(q[0].phones, (std::vector<std::string>{"f", "ɔː"}));
+}
+
 TEST(FaLexiconTest, ParseGroupsAndDeduplication) {
   std::string path = WriteTempFile(
       "fa-lexicon-parse2.dict",
       "字 i\n"
-      "字 i ||\n"  // same phones, same single group -> deduplicated
-      "词 t s || ɻ\n"
+      "字 || i ||\n"  // same phones, same single group -> deduplicated
+      "词 || t s || ɻ\n"
       "词 t s ɻ\n"      // same phones, different grouping -> deduplicated
       "甲乙 a b\n"
-      "甲乙 a || b\n"  // grouped form wins when it comes second
-      "句 tɕ y ||\n");  // trailing empty group is dropped
+      "甲乙 || a || b\n"  // grouped form wins when it comes second
+      "句 || tɕ y ||\n");  // trailing empty group is dropped
   FaLexicon lexicon = FaLexicon::Load(path);
 
   const auto &zi = lexicon.Get("字");

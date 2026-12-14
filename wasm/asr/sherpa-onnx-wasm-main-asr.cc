@@ -22,7 +22,8 @@ static_assert(sizeof(SherpaOnnxOnlineModelConfig) ==
                       sizeof(SherpaOnnxOnlineParaformerModelConfig) +
                       sizeof(SherpaOnnxOnlineZipformer2CtcModelConfig) + 9 * 4 +
                       sizeof(SherpaOnnxOnlineNemoCtcModelConfig) +
-                      sizeof(SherpaOnnxOnlineToneCtcModelConfig),
+                      sizeof(SherpaOnnxOnlineToneCtcModelConfig) +
+                      sizeof(SherpaOnnxKaldiModelConfig),
               "");
 static_assert(sizeof(SherpaOnnxFeatureConfig) == 2 * 4, "");
 static_assert(sizeof(SherpaOnnxOnlineCtcFstDecoderConfig) == 2 * 4, "");

@@ -37,6 +37,37 @@ function testVersion() {
   java -Djava.library.path=../build/lib -jar $out_filename
 }
 
+function testVoskAsr() {
+  if [ ! -f vosk-model-small-en-us-0.15-onnx-int8/am/final.int8.onnx ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+    unzip -o vosk-model-small-en-us-0.15-onnx-int8.zip
+    rm vosk-model-small-en-us-0.15-onnx-int8.zip
+  fi
+
+  for mode in offline online; do
+    out_filename=test_${mode}_vosk.jar
+    if [[ "$mode" == "offline" ]]; then
+      recognizer=OfflineRecognizer.kt
+      stream=OfflineStream.kt
+    else
+      recognizer=OnlineRecognizer.kt
+      stream=OnlineStream.kt
+    fi
+    kotlinc-jvm -include-runtime -d "$out_filename" \
+      "test_${mode}_vosk.kt" \
+      "$recognizer" "$stream" \
+      KaldiModelConfig.kt \
+      FeatureConfig.kt \
+      HomophoneReplacerConfig.kt \
+      QnnConfig.kt \
+      WaveReader.kt \
+      faked-asset-manager.kt \
+      faked-log.kt
+
+    java -Djava.library.path=../build/lib -jar "$out_filename"
+  done
+}
+
 function testPocketTts() {
   if [ ! -f ./sherpa-onnx-pocket-tts-int8-2026-01-26/encoder.onnx ]; then
     curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2
@@ -171,6 +202,7 @@ function testOnlineAsr() {
     HomophoneReplacerConfig.kt \
     QnnConfig.kt \
     OnlineRecognizer.kt \
+    KaldiModelConfig.kt \
     OnlineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt \
@@ -185,7 +217,7 @@ function setupPhonemize() {
   # Download the piper-phonemize JVM jar and the native jar for this platform.
   # The espeak-ng-data used by the phonemizer is embedded in those jars; it
   # only feeds piper-phonemize, not sherpa-onnx.
-  PIPER_PHONEMIZE_VERSION=v1.5.9
+  PIPER_PHONEMIZE_VERSION=v1.6.1
   PIPER_BASE_URL=https://jitpack.io/com/github/csukuangfj/piper-phonemize
 
   # The native jar must match the JVM's architecture, not the shell's: Git
@@ -291,6 +323,41 @@ function testTtsLexicon() {
   ls -lh $out_filename
 
   java -Djava.library.path=../build/lib -jar $out_filename
+}
+
+function testTtsPiperViLexicon() {
+  if [ ! -f ./vits-piper-vi_VN-vais1000-medium/tokens.txt ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+    tar xf vits-piper-vi_VN-vais1000-medium.tar.bz2
+    rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+  fi
+
+  if [ ! -f ./lexicon-vi.txt ]; then
+    (
+      tmp_lexicon=$(mktemp ./lexicon-vi.txt.XXXXXX)
+      trap 'rm -f "$tmp_lexicon"' EXIT
+      curl -fSL -o "$tmp_lexicon" https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+      mv "$tmp_lexicon" ./lexicon-vi.txt
+    )
+  fi
+
+  if [ ! -f ./vietnamese-tn/vietnamese_tn.fst ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+    tar xf vietnamese-tn.tar.bz2
+    rm vietnamese-tn.tar.bz2
+  fi
+
+  out_filename=test_tts_piper_vi_lexicon.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    test_tts_piper_vi_lexicon.kt \
+    Tts.kt \
+    faked-asset-manager.kt \
+    faked-log.kt
+
+  ls -lh $out_filename
+
+  java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+    -Djava.library.path=../build/lib -jar $out_filename
 }
 
 function testTtsPhonemize() {
@@ -448,6 +515,7 @@ function testOfflineAsr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -478,6 +546,7 @@ function testInverseTextNormalizationOfflineAsr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -508,6 +577,7 @@ function testInverseTextNormalizationOnlineAsr() {
     HomophoneReplacerConfig.kt \
     QnnConfig.kt \
     OnlineRecognizer.kt \
+    KaldiModelConfig.kt \
     OnlineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -701,6 +771,7 @@ function testOfflineSenseVoiceWithHr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -723,6 +794,7 @@ function testOfflineNeMoCanary() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -746,6 +818,7 @@ function testOfflineOmnilingualAsrCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -768,6 +841,7 @@ function testOfflineMedAsrCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -790,6 +864,7 @@ function testOfflineMoonshineAsrV2() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -812,6 +887,7 @@ function testOfflineFireRedAsrCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -834,6 +910,7 @@ function testOfflineFunAsrNano() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -856,6 +933,7 @@ function testOfflineQwen3Asr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -878,6 +956,30 @@ function testOfflineCohereTranscribe() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
+    OfflineStream.kt \
+    WaveReader.kt \
+    faked-asset-manager.kt
+
+  ls -lh $out_filename
+  java -Djava.library.path=../build/lib -jar $out_filename
+}
+
+function testOfflineW2vBertCtc() {
+  if [ ! -f ./sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20/tokens.txt ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+    tar xvf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+    rm sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+  fi
+
+  out_filename=test_offline_w2v_bert_ctc.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    test_offline_w2v_bert_ctc.kt \
+    FeatureConfig.kt \
+    QnnConfig.kt \
+    HomophoneReplacerConfig.kt \
+    OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -900,6 +1002,7 @@ function testOfflineWenetCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -922,6 +1025,7 @@ function testOfflineZipformerCtcHlg() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -1032,7 +1136,72 @@ function testOnlineSpeechDenoiserVoxLockWithVoiceSample() {
   cp sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav test_online_speech_denoiser_voxlock_with_voice_sample/
 }
 
+function testForcedAlignmentEnglish() {
+  if [ ! -d ./english-mfa-v3.1.0 ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
+    tar xvf english-mfa-v3.1.0.tar.bz2
+    rm english-mfa-v3.1.0.tar.bz2
+  fi
+
+  out_filename=test_forced_alignment_english.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    ForcedAlignmentEnglish.kt \
+    AlignmentInterval.kt \
+    AlignmentTier.kt \
+    ForcedAligner.kt \
+    ForcedAlignerConfig.kt \
+    ForcedAlignmentOptions.kt \
+    ForcedAlignmentResult.kt \
+    OfflineStream.kt \
+    WaveReader.kt \
+    faked-asset-manager.kt \
+    faked-log.kt
+
+  ls -lh $out_filename
+
+  java -Djava.library.path=../build/lib -Dstdout.encoding=UTF-8 \
+    -Dstderr.encoding=UTF-8 -jar $out_filename
+
+  mkdir -p test_forced_alignment_english
+  mv en.TextGrid test_forced_alignment_english/
+  cp english-mfa-v3.1.0/en.wav test_forced_alignment_english/
+}
+
+function testForcedAlignmentChinese() {
+  if [ ! -d ./zh-aishell3-pinyin ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-aishell3-pinyin.tar.bz2
+    tar xvf zh-aishell3-pinyin.tar.bz2
+    rm zh-aishell3-pinyin.tar.bz2
+  fi
+
+  out_filename=test_forced_alignment_chinese.jar
+  kotlinc-jvm -include-runtime -d $out_filename \
+    ForcedAlignmentChinese.kt \
+    AlignmentInterval.kt \
+    AlignmentTier.kt \
+    ForcedAligner.kt \
+    ForcedAlignerConfig.kt \
+    ForcedAlignmentOptions.kt \
+    ForcedAlignmentResult.kt \
+    OfflineStream.kt \
+    WaveReader.kt \
+    faked-asset-manager.kt \
+    faked-log.kt
+
+  ls -lh $out_filename
+
+  java -Djava.library.path=../build/lib -Dstdout.encoding=UTF-8 \
+    -Dstderr.encoding=UTF-8 -jar $out_filename
+
+  mkdir -p test_forced_alignment_chinese
+  mv zh.TextGrid test_forced_alignment_chinese/
+  cp zh-aishell3-pinyin/zh.wav test_forced_alignment_chinese/
+}
+
 testVersion
+testVoskAsr
+testForcedAlignmentEnglish
+testForcedAlignmentChinese
 testOfflineSpeechDenoiserVoxLock
 testOfflineSpeechDenoiserVoxLockWithVoiceSample
 testOnlineSpeechDenoiserVoxLock
@@ -1041,9 +1210,11 @@ testPocketTts
 testZipVoiceTtsLexicon
 testSupertonicTts
 testTtsLexicon
+testTtsPiperViLexicon
 testTtsPhonemize
 testOfflineSpeakerDiarization
 testOfflineCohereTranscribe
+testOfflineW2vBertCtc
 testOfflineQwen3Asr
 testOfflineMoonshineAsrV2
 testOfflineFireRedAsrCtc
