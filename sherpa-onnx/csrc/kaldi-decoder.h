@@ -53,6 +53,29 @@ KaldiDecodeOptions ResolveKaldiDecodeOptions(const Stream *stream,
   return opts;
 }
 
+// The kind of a phone in graph/phones/word_boundary.int.
+enum class WordBoundaryKind : int8_t {
+  kUnknown,  // not in the file
+  kNonword,  // silence, noise: outside every word
+  kBegin,
+  kEnd,
+  kInternal,
+  kSingleton  // a one-phone word
+};
+
+/** Group the phones of a best path into words.
+ *
+ * @param phones  in order, the kind and the number of rows of each phone.
+ * @param rows    one [first_row, end_row) per word, in order.
+ *
+ * @return false if the kinds do not make words (e.g. an "end" phone with
+ *         no "begin" before it).  A word still open after the last phone
+ *         (a partial alignment while streaming) ends at the last row.
+ */
+bool GroupPhonesIntoWords(
+    const std::vector<std::pair<WordBoundaryKind, int32_t>> &phones,
+    std::vector<std::pair<int32_t, int32_t>> *rows);
+
 // The decoding resources of a model dir: the graph (HCLG, or the raw
 // HCLr + Gr + disambig list for a lazy composition), the
 // TransitionModel and the word symbols.  Shared across streams;
@@ -195,15 +218,7 @@ class KaldiDecoder {
 
   // Indexed by phone id: its kind in graph/phones/word_boundary.int.
   // Empty if the file is missing.
-  enum class PhoneKind : int8_t {
-    kUnknown,
-    kNonword,
-    kBegin,
-    kEnd,
-    kInternal,
-    kSingleton
-  };
-  std::vector<PhoneKind> word_boundary_;
+  std::vector<WordBoundaryKind> word_boundary_;
 };
 
 }  // namespace sherpa_onnx
