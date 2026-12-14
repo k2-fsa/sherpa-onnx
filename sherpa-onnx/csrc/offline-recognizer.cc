@@ -144,15 +144,22 @@ static bool ValidateOfflineRecognizerConfig(
   return validate_model();
 }
 
-// bpe_vocab is only read by the transducer recognizers with
-// modified_beam_search, to encode hotwords. Clearing modeling_unit for the
-// other models and decoding methods skips that check and keeps every other
-// check of the model config.
+// bpe_vocab is only read by the transducer recognizers (including the QNN
+// ones) with modified_beam_search, to encode hotwords. Clearing modeling_unit
+// for the other models and decoding methods skips that check and keeps every
+// other check of the model config.
 static OfflineModelConfig ModelConfigToValidate(
     const OfflineRecognizerConfig &config) {
+  const auto &transducer = config.model_config.transducer;
+  // Same rule OfflineModelConfig uses to decide whether to validate the
+  // transducer. It also covers QNN transducers given only by context binaries.
+  bool is_transducer = !transducer.encoder_filename.empty() ||
+                       !transducer.decoder_filename.empty() ||
+                       !transducer.joiner_filename.empty() ||
+                       !transducer.qnn_config.context_binary.empty();
+
   OfflineModelConfig ans = config.model_config;
-  if (config.model_config.transducer.encoder_filename.empty() ||
-      config.decoding_method != "modified_beam_search") {
+  if (!is_transducer || config.decoding_method != "modified_beam_search") {
     ans.modeling_unit.clear();
   }
   return ans;
