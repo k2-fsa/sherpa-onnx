@@ -7,6 +7,10 @@ on:
     paths:
       - '.github/workflows/test-flutter-vad.yaml'
       - 'flutter-examples/**'
+      - 'flutter/sherpa_onnx_web/**'
+      - 'build-flutter-web-wasm.sh'
+      - 'wasm/vad/**'
+      - 'wasm/nodejs/sherpa-onnx-online-stream.js'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
 
@@ -229,7 +233,7 @@ jobs:
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Display flutter info
         shell: bash
@@ -374,11 +378,15 @@ jobs:
           ./new-release.sh
           git diff .
 
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Display flutter info
         shell: bash
@@ -539,7 +547,7 @@ jobs:
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -673,7 +681,7 @@ jobs:
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          version: latest
+          version: 3.44.8
 
       - name: Display flutter info
         shell: bash

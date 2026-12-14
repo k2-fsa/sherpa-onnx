@@ -23,6 +23,7 @@ cp build-wasm-simd-web/install/bin/wasm/web/sherpa-onnx-wasm-web.wasm \
 
 # Create symlinks for JS wrappers (avoid code duplication)
 cd flutter/sherpa_onnx_web/assets
+ln -sf ../../../wasm/nodejs/sherpa-onnx-online-stream.js .
 ln -sf ../../../wasm/asr/sherpa-onnx-asr.js .
 ln -sf ../../../wasm/tts/sherpa-onnx-tts.js .
 ln -sf ../../../wasm/vad/sherpa-onnx-vad.js .
@@ -30,6 +31,7 @@ ln -sf ../../../wasm/kws/sherpa-onnx-kws.js .
 ln -sf ../../../wasm/nodejs/sherpa-onnx-punctuation.js .
 ln -sf ../../../wasm/speaker-diarization/sherpa-onnx-speaker-diarization.js .
 ln -sf ../../../wasm/speech-enhancement/sherpa-onnx-speech-enhancement.js .
+ln -sf ../../../wasm/nodejs/sherpa-onnx-forced-aligner.js .
 cd "$SCRIPT_DIR"
 
 echo ""

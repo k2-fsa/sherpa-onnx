@@ -81,7 +81,7 @@ VadModelConfig get defaultVadConfig {
   return VadModelConfig(
     sileroVad: SileroVadModelConfig(
       model: modelFile,
-      threshold: 0.1,
+      threshold: 0.5,
       minSilenceDuration: 0.5,
       minSpeechDuration: 0.25,
       windowSize: 512,

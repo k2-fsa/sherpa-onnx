@@ -87,12 +87,17 @@ self.onmessage = async function(e) {
       // 2. Define module stub (Node.js pattern used by JS wrappers).
       self.eval('if (typeof module === "undefined") { var module = {}; }');
 
-      // 3. Load VAD JS helpers.
+      // 3. Load the shared stream helper before the VAD wrapper.
+      if (msg.onlineStreamJsSource) {
+        self.eval(msg.onlineStreamJsSource);
+      }
+
+      // 4. Load VAD JS helpers.
       if (msg.vadJsSource) {
         self.eval(msg.vadJsSource);
       }
 
-      // 4. Compile WASM module.
+      // 5. Compile WASM module.
       const wasmBytes = new Uint8Array(msg.wasmBinary);
       Module = await SherpaOnnx({
         wasmBinary: wasmBytes,
@@ -100,7 +105,7 @@ self.onmessage = async function(e) {
         printErr: (text) => self.postMessage({ type: 'log', message: '[stderr] ' + text }),
       });
 
-      // 5. Write model files to WASM FS.
+      // 6. Write model files to WASM FS.
       const modelFiles = msg.modelFiles;
       for (const [path, bytes] of Object.entries(modelFiles)) {
         const dir = path.substring(0, path.lastIndexOf('/'));
@@ -110,7 +115,7 @@ self.onmessage = async function(e) {
         self.postMessage({ type: 'log', message: 'Wrote ' + path + ' (' + arr.length + ' bytes)' });
       }
 
-      // 6. Create VAD instance.
+      // 7. Create VAD instance.
       const config = msg.config;
       savedConfig = config;
       const bufferSizeInSeconds = 30;

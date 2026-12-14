@@ -72,6 +72,10 @@ self.onmessage = async function(e) {
 
       self.eval('if (typeof module === "undefined") { var module = {}; }');
 
+      if (msg.onlineStreamJsSource) {
+        self.eval(msg.onlineStreamJsSource);
+      }
+
       if (msg.vadJsSource) {
         self.eval(msg.vadJsSource);
       }

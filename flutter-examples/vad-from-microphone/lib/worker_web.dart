@@ -61,6 +61,9 @@ class VadWorker {
     final vadJsSource = await _loadAssetAsString(
       'packages/sherpa_onnx_web/assets/sherpa-onnx-vad.js',
     );
+    final onlineStreamJsSource = await _loadAssetAsString(
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-online-stream.js',
+    );
     final wasmData = await _loadAssetBytes(
       'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.wasm',
     );
@@ -102,6 +105,7 @@ class VadWorker {
     initMsg['type'] = 'init'.toJS;
     initMsg['jsGlueSource'] = jsGlueSource.toJS;
     initMsg['vadJsSource'] = vadJsSource.toJS;
+    initMsg['onlineStreamJsSource'] = onlineStreamJsSource.toJS;
     initMsg['wasmBinary'] = wasmData.buffer.toJS;
     initMsg['modelFiles'] = jsModelFiles;
     initMsg['config'] = jsConfig;
