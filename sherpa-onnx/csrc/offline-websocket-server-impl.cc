@@ -13,6 +13,7 @@
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/websocket-server-listen.h"
 
 namespace sherpa_onnx {
 
@@ -283,9 +284,10 @@ void OfflineWebsocketServer::Close(connection_hdl hdl,
   server_.get_alog().write(websocketpp::log::alevel::app, os.str());
 }
 
-void OfflineWebsocketServer::Run(uint16_t port) {
-  server_.set_reuse_addr(true);
-  server_.listen(asio::ip::tcp::v4(), port);
+void OfflineWebsocketServer::Run(const std::string &host, uint16_t port,
+                                 bool reject_browser_connections) {
+  if (reject_browser_connections) RejectBrowserHandshakes(&server_);
+  ListenOnHost(&server_, host, port);
   server_.start_accept();
 }
 
