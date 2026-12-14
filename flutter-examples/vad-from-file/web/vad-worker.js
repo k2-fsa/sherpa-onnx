@@ -133,6 +133,13 @@ self.onmessage = async function(e) {
           windowSize: 256,
           maxSpeechDuration: 5.0,
         },
+        fireRedVad: config.fireRedVad || {
+          model: '',
+          threshold: 0.5,
+          minSilenceDuration: 0.25,
+          minSpeechDuration: 0.25,
+          maxSpeechDuration: 20.0,
+        },
         sampleRate: config.sampleRate || 16000,
         numThreads: config.numThreads || 1,
         provider: config.provider || 'cpu',
@@ -163,6 +170,7 @@ self.onmessage = async function(e) {
 
       // Determine which model is active.
       const isTenVad = savedConfig.tenVad && savedConfig.tenVad.model;
+      const isFireRedVad = savedConfig.fireRedVad && savedConfig.fireRedVad.model;
       const userParams = {
         threshold: msg.threshold || 0.5,
         minSilenceDuration: msg.minSilenceDuration || 0.5,
@@ -171,7 +179,7 @@ self.onmessage = async function(e) {
       };
 
       const runConfig = {
-        sileroVad: isTenVad
+        sileroVad: isTenVad || isFireRedVad
             ? (savedConfig.sileroVad || { model: '' })
             : {
                 model: savedConfig.sileroVad.model,
@@ -185,6 +193,9 @@ self.onmessage = async function(e) {
                 windowSize: savedConfig.tenVad.windowSize || 256,
               }
             : (savedConfig.tenVad || { model: '' }),
+        fireRedVad: isFireRedVad
+            ? { model: savedConfig.fireRedVad.model, ...userParams }
+            : (savedConfig.fireRedVad || { model: '' }),
         sampleRate: savedConfig.sampleRate || 16000,
         numThreads: savedConfig.numThreads || 1,
         provider: savedConfig.provider || 'cpu',
@@ -198,7 +209,7 @@ self.onmessage = async function(e) {
       const sampleRate = msg.sampleRate || 16000;
       const windowSize = isTenVad
           ? (savedConfig.tenVad.windowSize || 256)
-          : (savedConfig.sileroVad.windowSize || 512);
+          : isFireRedVad ? 1600 : (savedConfig.sileroVad.windowSize || 512);
       const numSamples = samples.length;
       const numIter = Math.floor(numSamples / windowSize);
       const audioDuration = numSamples / sampleRate;

@@ -201,11 +201,15 @@ export class Vad {
     voiceActivityDetectorClear(this.handle);
   }
 
+  // Stream segments use external buffers by default, matching front() without
+  // a stream. Pass false for a JavaScript-owned copy, such as in Electron.
   front(
-    streamOrEnableExternalBuffer: OnlineStream | boolean = true): SpeechSegment {
+    streamOrEnableExternalBuffer: OnlineStream | boolean = true,
+    enableExternalBuffer: boolean = true): SpeechSegment {
     if (streamOrEnableExternalBuffer instanceof OnlineStream) {
       return voiceActivityDetectorStreamOp(
-        this.handle, streamOrEnableExternalBuffer.handle, 'front') as SpeechSegment;
+        this.handle, streamOrEnableExternalBuffer.handle, 'front',
+        enableExternalBuffer) as SpeechSegment;
     }
     if (typeof streamOrEnableExternalBuffer !== 'boolean') {
       throw new TypeError('front() expects a VAD stream or a boolean');
@@ -213,9 +217,12 @@ export class Vad {
     return voiceActivityDetectorFront(this.handle, streamOrEnableExternalBuffer);
   }
 
-  currentSegment(stream: OnlineStream): SpeechSegment {
+  // enableExternalBuffer defaults to true, matching front().
+  currentSegment(
+    stream: OnlineStream,
+    enableExternalBuffer: boolean = true): SpeechSegment {
     return voiceActivityDetectorStreamOp(
-      this.handle, stream.handle, 'current') as SpeechSegment;
+      this.handle, stream.handle, 'current', enableExternalBuffer) as SpeechSegment;
   }
 
   reset(stream?: OnlineStream): void {

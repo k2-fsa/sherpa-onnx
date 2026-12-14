@@ -59,31 +59,59 @@ https://github.com/k2-fsa/sherpa-onnx/releases/tag/flutter
 
 ### VAD from file
 
-VAD model: [Silero VAD](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx)
+Each build includes one VAD model. The model is identified in the APK or ZIP filename and in the extracted ZIP folder.
 
-| Platform | File |
-|---|---|
-| Android (arm64-v8a) | [flutter-vad-from-file-arm64-v8a.apk](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-arm64-v8a.apk) |
-| Android (armeabi-v7a) | [flutter-vad-from-file-armeabi-v7a.apk](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-armeabi-v7a.apk) |
-| Android (x86_64) | [flutter-vad-from-file-x86_64.apk](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-x86_64.apk) |
-| Linux (x64) | [flutter-vad-from-file-linux-x64.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-linux-x64.zip) |
-| macOS | [flutter-vad-from-file-macos.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-macos.zip) |
-| Windows (x64) | [flutter-vad-from-file-win-x64.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-win-x64.zip) |
-| Web | [flutter-vad-from-file-web.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-web.zip) |
+| VAD model | Model file | Platform | App package |
+|---|---|---|---|
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Android (arm64-v8a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-silero-vad-android-arm64-v8a.apk) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Android (armeabi-v7a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-silero-vad-android-armeabi-v7a.apk) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Android (x86_64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-silero-vad-android-x86_64.apk) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Linux (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-silero-vad-linux-x64.zip) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | macOS | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-silero-vad-macos.zip) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Windows (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-silero-vad-win-x64.zip) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Web | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-silero-vad-web.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Android (arm64-v8a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-ten-vad-android-arm64-v8a.apk) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Android (armeabi-v7a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-ten-vad-android-armeabi-v7a.apk) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Android (x86_64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-ten-vad-android-x86_64.apk) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Linux (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-ten-vad-linux-x64.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | macOS | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-ten-vad-macos.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Windows (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-ten-vad-win-x64.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Web | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-ten-vad-web.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Android (arm64-v8a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-fire-red-vad-android-arm64-v8a.apk) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Android (armeabi-v7a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-fire-red-vad-android-armeabi-v7a.apk) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Android (x86_64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-fire-red-vad-android-x86_64.apk) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Linux (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-fire-red-vad-linux-x64.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | macOS | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-fire-red-vad-macos.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Windows (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-fire-red-vad-win-x64.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Web | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-file-fire-red-vad-web.zip) |
 
 ### VAD from microphone
 
-VAD model: [Silero VAD](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx)
+Each build includes one VAD model. The model is identified in the APK or ZIP filename and in the extracted ZIP folder.
 
-| Platform | File |
-|---|---|
-| Android (arm64-v8a) | [flutter-vad-from-microphone-arm64-v8a.apk](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-arm64-v8a.apk) |
-| Android (armeabi-v7a) | [flutter-vad-from-microphone-armeabi-v7a.apk](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-armeabi-v7a.apk) |
-| Android (x86_64) | [flutter-vad-from-microphone-x86_64.apk](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-x86_64.apk) |
-| Linux (x64) | [flutter-vad-from-microphone-linux-x64.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-linux-x64.zip) |
-| macOS | [flutter-vad-from-microphone-macos.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-macos.zip) |
-| Windows (x64) | [flutter-vad-from-microphone-win-x64.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-win-x64.zip) |
-| Web | [flutter-vad-from-microphone-web.zip](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-web.zip) |
+| VAD model | Model file | Platform | App package |
+|---|---|---|---|
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Android (arm64-v8a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-silero-vad-android-arm64-v8a.apk) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Android (armeabi-v7a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-silero-vad-android-armeabi-v7a.apk) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Android (x86_64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-silero-vad-android-x86_64.apk) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Linux (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-silero-vad-linux-x64.zip) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | macOS | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-silero-vad-macos.zip) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Windows (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-silero-vad-win-x64.zip) |
+| Silero VAD | [`silero_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) | Web | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-silero-vad-web.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Android (arm64-v8a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-ten-vad-android-arm64-v8a.apk) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Android (armeabi-v7a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-ten-vad-android-armeabi-v7a.apk) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Android (x86_64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-ten-vad-android-x86_64.apk) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Linux (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-ten-vad-linux-x64.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | macOS | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-ten-vad-macos.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Windows (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-ten-vad-win-x64.zip) |
+| TEN VAD | [`ten-vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) | Web | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-ten-vad-web.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Android (arm64-v8a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-fire-red-vad-android-arm64-v8a.apk) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Android (armeabi-v7a) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-fire-red-vad-android-armeabi-v7a.apk) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Android (x86_64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-fire-red-vad-android-x86_64.apk) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Linux (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-fire-red-vad-linux-x64.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | macOS | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-fire-red-vad-macos.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Windows (x64) | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-fire-red-vad-win-x64.zip) |
+| FireRed VAD | [`fire_red_vad.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) | Web | [Download](https://github.com/k2-fsa/sherpa-onnx/releases/download/flutter/flutter-vad-from-microphone-fire-red-vad-web.zip) |
 
 ### VAD + ASR from file
 

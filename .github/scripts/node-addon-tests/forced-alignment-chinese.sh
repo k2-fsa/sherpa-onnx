@@ -26,6 +26,7 @@ cat zh-async.TextGrid
 mkdir -p test_forced_alignment_chinese
 mv zh.TextGrid zh-async.TextGrid test_forced_alignment_chinese/
 cp zh-aishell3-pinyin/zh.wav test_forced_alignment_chinese/
+python3 -m pip install soundfile
 python3 ../python-api-examples/textgrid-to-word-wavs.py \
   --wav zh-aishell3-pinyin/zh.wav \
   --textgrid test_forced_alignment_chinese/zh.TextGrid \

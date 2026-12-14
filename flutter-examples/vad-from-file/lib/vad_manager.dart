@@ -13,7 +13,8 @@ import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
 
 import './model.dart' if (dart.library.js_interop) './model_web.dart' as m;
-import './worker_web.dart' if (dart.library.io) './worker_stub.dart'
+import './worker_web.dart'
+    if (dart.library.io) './worker_stub.dart'
     as worker_lib;
 
 /// State of the VAD engine.
@@ -163,14 +164,16 @@ class VadManager {
         maxSpeechDuration: maxSpeechDuration,
       );
     } else {
-      _sendPort!.send(_RunVadRequest(
-        samples: samples,
-        sampleRate: sampleRate,
-        threshold: threshold,
-        minSilenceDuration: minSilenceDuration,
-        minSpeechDuration: minSpeechDuration,
-        maxSpeechDuration: maxSpeechDuration,
-      ));
+      _sendPort!.send(
+        _RunVadRequest(
+          samples: samples,
+          sampleRate: sampleRate,
+          threshold: threshold,
+          minSilenceDuration: minSilenceDuration,
+          minSpeechDuration: minSpeechDuration,
+          maxSpeechDuration: maxSpeechDuration,
+        ),
+      );
     }
   }
 
@@ -216,11 +219,13 @@ class VadManager {
           _progressController.add(progress);
         },
         onResult: (segments, elapsed, audioDuration) {
-          _resultController.add(VadResult(
-            segments: segments,
-            elapsed: elapsed,
-            audioDuration: audioDuration,
-          ));
+          _resultController.add(
+            VadResult(
+              segments: segments,
+              elapsed: elapsed,
+              audioDuration: audioDuration,
+            ),
+          );
         },
         onError: (msg) {
           _state = VadState.uninitialized;
@@ -263,11 +268,13 @@ class VadManager {
         } else if (message is _ProgressUpdate) {
           _progressController.add(message.progress);
         } else if (message is _VadDone) {
-          _resultController.add(VadResult(
-            segments: message.segments,
-            elapsed: message.elapsed,
-            audioDuration: message.audioDuration,
-          ));
+          _resultController.add(
+            VadResult(
+              segments: message.segments,
+              elapsed: message.elapsed,
+              audioDuration: message.audioDuration,
+            ),
+          );
         } else if (message is _WorkerError) {
           _state = VadState.uninitialized;
           _logController.add('Error: ${message.message}');
@@ -299,7 +306,9 @@ class VadManager {
           sherpa_onnx.initBindings();
           vadConfig = message;
           vad = sherpa_onnx.VoiceActivityDetector(
-              config: message, bufferSizeInSeconds: 30);
+            config: message,
+            bufferSizeInSeconds: 30,
+          );
           mainSendPort.send(_Ready());
         } catch (e) {
           mainSendPort.send(_WorkerError('$e'));
@@ -315,8 +324,9 @@ class VadManager {
 
           // Determine which model is active and apply user parameters.
           final isTenVad = vadConfig!.tenVad.model.isNotEmpty;
+          final isFireRedVad = vadConfig!.fireRedVad.model.isNotEmpty;
           final runConfig = sherpa_onnx.VadModelConfig(
-            sileroVad: isTenVad
+            sileroVad: isTenVad || isFireRedVad
                 ? vadConfig!.sileroVad
                 : sherpa_onnx.SileroVadModelConfig(
                     model: vadConfig!.sileroVad.model,
@@ -336,17 +346,30 @@ class VadManager {
                     maxSpeechDuration: message.maxSpeechDuration,
                   )
                 : vadConfig!.tenVad,
+            fireRedVad: isFireRedVad
+                ? sherpa_onnx.FireRedVadModelConfig(
+                    model: vadConfig!.fireRedVad.model,
+                    threshold: message.threshold,
+                    minSilenceDuration: message.minSilenceDuration,
+                    minSpeechDuration: message.minSpeechDuration,
+                    maxSpeechDuration: message.maxSpeechDuration,
+                  )
+                : vadConfig!.fireRedVad,
             sampleRate: vadConfig!.sampleRate,
             numThreads: vadConfig!.numThreads,
             provider: vadConfig!.provider,
             debug: vadConfig!.debug,
           );
           vad = sherpa_onnx.VoiceActivityDetector(
-              config: runConfig, bufferSizeInSeconds: 30);
+            config: runConfig,
+            bufferSizeInSeconds: 30,
+          );
 
           final stopwatch = Stopwatch()..start();
           final windowSize = isTenVad
               ? vadConfig!.tenVad.windowSize
+              : isFireRedVad
+              ? 1600
               : vadConfig!.sileroVad.windowSize;
           final sampleRate = message.sampleRate;
           final samples = message.samples;
@@ -360,7 +383,11 @@ class VadManager {
             if (cancelled) break;
 
             final start = i * windowSize;
-            final chunk = Float32List.sublistView(samples, start, start + windowSize);
+            final chunk = Float32List.sublistView(
+              samples,
+              start,
+              start + windowSize,
+            );
             vad!.acceptWaveform(chunk);
 
             if (vad!.isDetected()) {
@@ -368,11 +395,13 @@ class VadManager {
                 final seg = vad!.front();
                 final segStart = seg.start / sampleRate;
                 final segEnd = segStart + seg.samples.length / sampleRate;
-                segments.add(VadSegment(
-                  start: segStart,
-                  end: segEnd,
-                  samples: seg.samples,
-                ));
+                segments.add(
+                  VadSegment(
+                    start: segStart,
+                    end: segEnd,
+                    samples: seg.samples,
+                  ),
+                );
                 vad!.pop();
               }
             }
@@ -387,11 +416,9 @@ class VadManager {
             final seg = vad!.front();
             final segStart = seg.start / sampleRate;
             final segEnd = segStart + seg.samples.length / sampleRate;
-            segments.add(VadSegment(
-              start: segStart,
-              end: segEnd,
-              samples: seg.samples,
-            ));
+            segments.add(
+              VadSegment(start: segStart, end: segEnd, samples: seg.samples),
+            );
             vad!.pop();
           }
 

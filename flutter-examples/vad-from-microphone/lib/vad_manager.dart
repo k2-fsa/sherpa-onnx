@@ -13,7 +13,8 @@ import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
 
 import './model.dart' if (dart.library.js_interop) './model_web.dart' as m;
-import './worker_web.dart' if (dart.library.io) './worker_stub.dart'
+import './worker_web.dart'
+    if (dart.library.io) './worker_stub.dart'
     as worker_lib;
 
 /// State of the VAD engine.
@@ -254,8 +255,9 @@ class VadMicManager {
 
       // Apply user-configured parameters based on which model is active.
       final isTenVad = baseConfig.tenVad.model.isNotEmpty;
+      final isFireRedVad = baseConfig.fireRedVad.model.isNotEmpty;
       final config = sherpa_onnx.VadModelConfig(
-        sileroVad: isTenVad
+        sileroVad: isTenVad || isFireRedVad
             ? baseConfig.sileroVad
             : sherpa_onnx.SileroVadModelConfig(
                 model: baseConfig.sileroVad.model,
@@ -275,6 +277,15 @@ class VadMicManager {
                 maxSpeechDuration: maxSpeechDuration,
               )
             : baseConfig.tenVad,
+        fireRedVad: isFireRedVad
+            ? sherpa_onnx.FireRedVadModelConfig(
+                model: baseConfig.fireRedVad.model,
+                threshold: threshold,
+                minSilenceDuration: minSilenceDuration,
+                minSpeechDuration: minSpeechDuration,
+                maxSpeechDuration: maxSpeechDuration,
+              )
+            : baseConfig.fireRedVad,
         sampleRate: baseConfig.sampleRate,
         numThreads: baseConfig.numThreads,
         provider: baseConfig.provider,
@@ -303,11 +314,13 @@ class VadMicManager {
           _segmentCount = message.count;
           _segmentCountController.add(message.count);
         } else if (message is _SegmentDetected) {
-          _segmentsController.add(VadSegment(
-            start: message.start,
-            end: message.end,
-            samples: message.samples,
-          ));
+          _segmentsController.add(
+            VadSegment(
+              start: message.start,
+              end: message.end,
+              samples: message.samples,
+            ),
+          );
         } else if (message is _WorkerError) {
           _state = VadState.uninitialized;
           _logController.add('Error: ${message.message}');
@@ -338,7 +351,9 @@ class VadMicManager {
         try {
           sherpa_onnx.initBindings();
           vad = sherpa_onnx.VoiceActivityDetector(
-              config: message, bufferSizeInSeconds: 30);
+            config: message,
+            bufferSizeInSeconds: 30,
+          );
           mainSendPort.send(_Ready());
         } catch (e) {
           mainSendPort.send(_WorkerError('$e'));
