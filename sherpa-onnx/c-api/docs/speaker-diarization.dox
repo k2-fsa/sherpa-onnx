@@ -45,9 +45,10 @@ SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
 @endcode
 
 With a live diarizer and waveform, create a stream and use
-@ref SherpaOnnxOfflineStreamSetOption(). The example below clusters all
-embeddings by setting `min_active_ratio` to 0. See
-@ref SherpaOnnxOfflineSpeakerDiarizationProcessStream() for the other options.
+@ref SherpaOnnxOfflineStreamSetOption(). With `config.clustering.num_clusters`
+set to -1, the following example uses two thresholds on the same waveform.
+The second call reuses the segmentation and embeddings. See
+@ref SherpaOnnxOfflineSpeakerDiarizationProcessStream() for the stream options.
 
 @code
 const SherpaOnnxOfflineStream *stream =
@@ -55,10 +56,16 @@ const SherpaOnnxOfflineStream *stream =
 SherpaOnnxAcceptWaveformOffline(stream, wave->sample_rate, wave->samples,
                                wave->num_samples);
 SherpaOnnxOfflineStreamSetOption(stream, "min_active_ratio", "0");
+SherpaOnnxOfflineStreamSetOption(stream, "cluster_threshold", "0.90");
 const SherpaOnnxOfflineSpeakerDiarizationResult *result =
     SherpaOnnxOfflineSpeakerDiarizationProcessStream(sd, stream);
 
-// Read segments as above, then release the result and stream.
+// Read segments as above.
+SherpaOnnxOfflineSpeakerDiarizationDestroyResult(result);
+
+SherpaOnnxOfflineStreamSetOption(stream, "cluster_threshold", "0.80");
+result = SherpaOnnxOfflineSpeakerDiarizationProcessStream(sd, stream);
+// Read the new segments.
 SherpaOnnxOfflineSpeakerDiarizationDestroyResult(result);
 SherpaOnnxDestroyOfflineStream(stream);
 @endcode

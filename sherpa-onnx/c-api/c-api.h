@@ -4838,6 +4838,9 @@ SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
  * @brief Run offline speaker diarization on the stream's waveform.
  *
  * Use SherpaOnnxOfflineStreamSetOption() to set Pyannote options per stream:
+ * - `cluster_threshold`: Cosine distance threshold in [0, 2]. Defaults to
+ *   the diarizer's clustering threshold. Ignored when `num_clusters` is
+ *   greater than 0.
  * - `min_active_ratio`: Minimum fraction of a window with clean speech for
  *   an embedding to be clustered directly. Range [0, 1], default 0.2. Set
  *   to 0 to cluster all embeddings.
@@ -4847,6 +4850,15 @@ SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
  *   Defaults to the diarizer's configuration.
  *
  * Invalid values fall back to the corresponding defaults.
+ *
+ * The stream retains segmentation and embeddings until it is destroyed.
+ * Reprocessing with the same audio and effective non-clustering options
+ * reuses them and reruns clustering and segment reconstruction. Adding
+ * nonempty audio or changing the effective value of a non-clustering option
+ * forces recomputation. With Pyannote 3.0 and 192-dimensional embeddings,
+ * the cache retains up to about 33 MiB of matrices per hour of audio at the
+ * default window_shift_ratio of 0.1 (about 7 MiB at 0.5), plus clean sample
+ * ranges and allocator overhead.
  *
  * @param sd The diarizer that created @p stream.
  * @param stream A pointer returned by
@@ -4864,6 +4876,9 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStream(
  * @brief Run SherpaOnnxOfflineSpeakerDiarizationProcessStream() with a
  * synchronous progress callback.
  *
+ * When reusing segmentation and embeddings, reports (1, 1) once after
+ * segment reconstruction.
+ *
  * @param sd The diarizer that created @p stream.
  * @param stream A diarization stream owned by the caller.
  * @param callback Progress callback, or NULL to omit progress reporting.
@@ -4880,6 +4895,9 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
 /**
  * @brief Run SherpaOnnxOfflineSpeakerDiarizationProcessStream() with a
  * synchronous progress callback that has no user pointer.
+ *
+ * When reusing segmentation and embeddings, reports (1, 1) once after
+ * segment reconstruction.
  *
  * @param sd The diarizer that created @p stream.
  * @param stream A diarization stream owned by the caller.

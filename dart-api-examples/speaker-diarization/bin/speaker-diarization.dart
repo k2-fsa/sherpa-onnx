@@ -84,11 +84,15 @@ void main(List<String> arguments) async {
   // final segments = sd.process(samples: waveData.samples);
 
   // For per-stream options, replace the callback call below with this block.
+  // Set numClusters to -1 above to use the per-stream threshold.
   // final stream = sd.createStream();
   // stream.setOption(key: 'min_active_ratio', value: '0');
+  // stream.setOption(key: 'cluster_threshold', value: '0.90');
   // stream.acceptWaveform(
   //     samples: waveData.samples, sampleRate: waveData.sampleRate);
-  // final segments = sd.processStream(stream: stream);
+  // final initialSegments = sd.processStream(stream: stream);
+  // stream.setOption(key: 'cluster_threshold', value: '0.80');
+  // final segments = sd.processStream(stream: stream); // Reuse model outputs.
   // stream.free();
 
   final segments = sd.processWithCallback(

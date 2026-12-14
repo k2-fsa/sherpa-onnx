@@ -189,12 +189,16 @@ class OfflineSpeakerDiarization {
   /// Process [stream] from this diarizer. The caller owns the stream.
   ///
   /// Set Pyannote options with [OfflineStream.setOption].
+  /// - `cluster_threshold` is a cosine distance in [0, 2] and defaults to the
+  ///   diarizer's threshold. It is ignored when `numClusters` is positive.
   /// - `min_active_ratio` is in [0, 1] and defaults to 0.2. Use 0 to cluster
   ///   all embeddings.
   /// - `min_duration_on` and `min_duration_off` are nonnegative seconds.
   /// - `window_shift_ratio` is in (0, 1].
   ///
   /// The duration and shift options default to the diarizer's configuration.
+  /// Reprocessing with the same waveform and effective non-clustering options
+  /// reuses the segmentation and embeddings. Free the stream to release them.
   List<OfflineSpeakerDiarizationSegment> processStream({
     required OfflineStream stream,
   }) {
@@ -222,6 +226,9 @@ class OfflineSpeakerDiarization {
   }
 
   /// Run [processStream] with a progress callback.
+  ///
+  /// A call that reuses segmentation and embeddings reports (1, 1) once
+  /// after reconstructing the segments.
   List<OfflineSpeakerDiarizationSegment> processStreamWithCallback({
     required OfflineStream stream,
     required int Function(int numProcessedChunks, int numTotalChunks) callback,

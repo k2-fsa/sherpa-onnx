@@ -62,6 +62,34 @@ struct SilhouetteInterval {
   float silhouette;
 };
 
+struct OfflineStream::DiarizationCache {
+  struct Options {
+    float min_active_ratio = 0;
+    float min_duration_on = 0;
+    float min_duration_off = 0;
+    int32_t window_shift = 0;
+    FastClusteringConfig clustering;
+
+    bool CanReuse(const Options &other) const {
+      // Clustering and reconstruction always use the current call's options.
+      return min_active_ratio == other.min_active_ratio &&
+             min_duration_on == other.min_duration_on &&
+             min_duration_off == other.min_duration_off &&
+             window_shift == other.window_shift;
+    }
+  };
+
+  struct Owner {};
+  std::weak_ptr<const Owner> owner;
+  Options options;
+  std::vector<Matrix2DInt32> labels;
+  Int32RowVector speakers_per_frame;
+  Matrix2D embeddings;
+  std::vector<Int32Pair> chunk_speakers;
+  std::vector<std::vector<Int32Pair>> sample_indexes;
+  int32_t num_samples = 0;
+};
+
 class OfflineSpeakerDiarizationPyannoteImpl
     : public OfflineSpeakerDiarizationImpl {
  public:
@@ -71,8 +99,7 @@ class OfflineSpeakerDiarizationPyannoteImpl
       const OfflineSpeakerDiarizationConfig &config)
       : config_(config),
         segmentation_model_(config_.segmentation),
-        embedding_extractor_(config_.embedding),
-        clustering_(std::make_unique<FastClustering>(config_.clustering)) {
+        embedding_extractor_(config_.embedding) {
     Init();
   }
 
@@ -81,8 +108,7 @@ class OfflineSpeakerDiarizationPyannoteImpl
       Manager *mgr, const OfflineSpeakerDiarizationConfig &config)
       : config_(config),
         segmentation_model_(mgr, config_.segmentation),
-        embedding_extractor_(mgr, config_.embedding),
-        clustering_(std::make_unique<FastClustering>(config_.clustering)) {
+        embedding_extractor_(mgr, config_.embedding) {
     Init();
   }
 
@@ -97,7 +123,6 @@ class OfflineSpeakerDiarizationPyannoteImpl
       SHERPA_ONNX_LOGE("Invalid clustering config. Skip it");
       return;
     }
-    clustering_ = std::make_unique<FastClustering>(config.clustering);
     config_.clustering = config.clustering;
   }
 
@@ -105,45 +130,77 @@ class OfflineSpeakerDiarizationPyannoteImpl
       const float *audio, int32_t n,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const override {
-    return ProcessImpl(audio, n, DefaultOptions(), std::move(callback),
-                       callback_arg);
+    Timer total_timer(config_.segmentation.debug);
+    Options opts = DefaultOptions();
+    auto prepared = Prepare(audio, n, opts, callback, callback_arg);
+    auto result =
+        ClusterAndReconstruct(prepared, std::move(prepared.embeddings), opts);
+    if (config_.segmentation.debug && n > 0) {
+      LogTotal(static_cast<float>(total_timer.Elapsed()), n);
+    }
+    return result;
   }
 
   OfflineSpeakerDiarizationResult Process(
       const OfflineStream *stream,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const override {
+    Timer total_timer(config_.segmentation.debug);
     Options opts = GetOptions(*stream);
-    std::vector<float> samples = stream->GetFrames();
-    return ProcessImpl(samples.data(), static_cast<int32_t>(samples.size()),
-                       opts, std::move(callback), callback_arg);
+    auto prepared = stream->GetDiarizationCache();
+    bool reused = prepared && prepared->owner.lock() == cache_owner_ &&
+                  prepared->options.CanReuse(opts);
+    if (!reused) {
+      prepared.reset();
+      stream->SetDiarizationCache({});
+      auto revision = stream->GetWaveformRevision();
+      std::vector<float> samples = stream->GetFrames();
+      auto fresh = std::make_shared<DiarizationCache>(
+          Prepare(samples.data(), static_cast<int32_t>(samples.size()), opts,
+                  callback, callback_arg));
+      fresh->owner = cache_owner_;
+      // A progress callback may have appended audio to the stream.
+      prepared = std::move(fresh);
+      if (revision == stream->GetWaveformRevision()) {
+        stream->SetDiarizationCache(prepared);
+      }
+    }
+
+    // Clustering normalizes embeddings in-place. Keep the originals for reuse.
+    auto result = ClusterAndReconstruct(*prepared, prepared->embeddings, opts);
+    if (reused && callback) {
+      callback(1, 1, callback_arg);
+    }
+    if (config_.segmentation.debug && prepared->num_samples > 0) {
+      LogTotal(static_cast<float>(total_timer.Elapsed()),
+               prepared->num_samples);
+    }
+    return result;
   }
 
  private:
-  struct Options {
-    float min_active_ratio = 0;
-    float min_duration_on = 0;
-    float min_duration_off = 0;
-    int32_t window_shift = 0;
-  };
+  using DiarizationCache = OfflineStream::DiarizationCache;
+  using Options = DiarizationCache::Options;
 
-  OfflineSpeakerDiarizationResult ProcessImpl(
+  DiarizationCache Prepare(
       const float *audio, int32_t n, const Options &opts,
-      OfflineSpeakerDiarizationProgressCallback callback,
+      const OfflineSpeakerDiarizationProgressCallback &callback,
       void *callback_arg) const {
-    Timer total_timer(config_.segmentation.debug);
+    DiarizationCache prepared;
+    prepared.num_samples = n;
+    prepared.options = opts;
+
     Timer segmentation_timer(config_.segmentation.debug);
     std::vector<Matrix2D> segmentations =
         RunSpeakerSegmentationModel(audio, n, opts.window_shift);
     // segmentations[i] is for chunk_i
     // Each matrix is of shape (num_frames, num_powerset_classes)
     if (segmentations.empty()) {
-      // Timings are intentionally not logged since n can be non-positive.
-      return {};
+      return prepared;
     }
     segmentation_timer.Log("OfflineSpeakerDiarization: segmentation");
 
-    std::vector<Matrix2DInt32> labels;
+    auto &labels = prepared.labels;
     labels.reserve(segmentations.size());
 
     for (const auto &m : segmentations) {
@@ -157,28 +214,17 @@ class OfflineSpeakerDiarizationPyannoteImpl
         callback(1, 1, callback_arg);
       }
 
-      OfflineSpeakerDiarizationResult result =
-          HandleOneChunkSpecialCase(labels[0], n, opts);
-
-      if (config_.segmentation.debug) {
-        LogTotal(static_cast<float>(total_timer.Elapsed()), n);
-      }
-
-      return result;
+      return prepared;
     }
 
     // labels[i] is a 0-1 matrix of shape (num_frames, num_speakers)
 
     // speaker count per frame
-    Int32RowVector speakers_per_frame =
+    prepared.speakers_per_frame =
         ComputeSpeakersPerFrame(labels, opts.window_shift);
 
-    if (speakers_per_frame.maxCoeff() == 0) {
-      if (config_.segmentation.debug) {
-        LogTotal(static_cast<float>(total_timer.Elapsed()), n);
-      }
-      SHERPA_ONNX_LOGE("No speakers found in the audio samples");
-      return {};
+    if (prepared.speakers_per_frame.maxCoeff() == 0) {
+      return prepared;
     }
 
     auto chunk_speaker_samples_list_pair =
@@ -191,9 +237,9 @@ class OfflineSpeakerDiarizationPyannoteImpl
     valid_indexes.reserve(chunk_speaker_samples_list_pair.second.size());
 
     Timer embedding_timer(config_.segmentation.debug);
-    Matrix2D embeddings =
+    prepared.embeddings =
         ComputeEmbeddings(audio, n, chunk_speaker_samples_list_pair.second,
-                          &valid_indexes, std::move(callback), callback_arg);
+                          &valid_indexes, callback, callback_arg);
     embedding_timer.Log("OfflineSpeakerDiarization: embedding");
 
     if (valid_indexes.size() != chunk_speaker_samples_list_pair.second.size()) {
@@ -219,18 +265,36 @@ class OfflineSpeakerDiarizationPyannoteImpl
       chunk_speaker_samples_list_pair.second = std::move(sample_indexes);
     }
 
+    prepared.chunk_speakers = std::move(chunk_speaker_samples_list_pair.first);
+    prepared.sample_indexes = std::move(chunk_speaker_samples_list_pair.second);
+    return prepared;
+  }
+
+  OfflineSpeakerDiarizationResult ClusterAndReconstruct(
+      const DiarizationCache &prepared, Matrix2D embeddings,
+      const Options &opts) const {
+    if (prepared.labels.empty()) {
+      return {};
+    }
+
+    int32_t n = prepared.num_samples;
+    if (prepared.labels.size() == 1) {
+      return HandleOneChunkSpecialCase(prepared.labels[0], n, opts);
+    }
+
+    if (prepared.speakers_per_frame.maxCoeff() == 0) {
+      SHERPA_ONNX_LOGE("No speakers found in the audio samples");
+      return {};
+    }
+
     Timer clustering_timer(config_.segmentation.debug);
     std::vector<float> silhouettes;
     std::vector<int32_t> cluster_labels = ClusterEmbeddings(
-        &embeddings, chunk_speaker_samples_list_pair.second, n,
-        opts.min_active_ratio,
-        config_.clustering.compute_confidence ? &silhouettes : nullptr);
+        &embeddings, prepared.sample_indexes, n, opts,
+        opts.clustering.compute_confidence ? &silhouettes : nullptr);
     clustering_timer.Log("OfflineSpeakerDiarization: clustering");
 
     if (cluster_labels.empty()) {
-      if (config_.segmentation.debug) {
-        LogTotal(static_cast<float>(total_timer.Elapsed()), n);
-      }
       SHERPA_ONNX_LOGE("No speakers found in the audio samples");
       return {};
     }
@@ -238,17 +302,17 @@ class OfflineSpeakerDiarizationPyannoteImpl
     int32_t max_cluster_index =
         *std::max_element(cluster_labels.begin(), cluster_labels.end());
 
-    auto chunk_speaker_to_cluster = ConvertChunkSpeakerToCluster(
-        chunk_speaker_samples_list_pair.first, cluster_labels);
+    auto chunk_speaker_to_cluster =
+        ConvertChunkSpeakerToCluster(prepared.chunk_speakers, cluster_labels);
 
     auto new_labels =
-        ReLabel(labels, max_cluster_index, chunk_speaker_to_cluster);
+        ReLabel(prepared.labels, max_cluster_index, chunk_speaker_to_cluster);
 
     Matrix2DInt32 speaker_count =
         ComputeSpeakerCount(new_labels, n, opts.window_shift);
 
     Matrix2DInt32 final_labels =
-        FinalizeLabels(speaker_count, speakers_per_frame);
+        FinalizeLabels(speaker_count, prepared.speakers_per_frame);
 
     // For each cluster, we keep the list of sample intervals with their
     // embedding's silhouette value. When we assign the segments, we calculate
@@ -256,17 +320,11 @@ class OfflineSpeakerDiarizationPyannoteImpl
     std::unordered_map<int32_t, std::vector<SilhouetteInterval>>
         cluster_intervals;
     if (!silhouettes.empty() && silhouettes.size() == cluster_labels.size()) {
-      cluster_intervals = BuildClusterIntervals(
-          chunk_speaker_samples_list_pair.second, cluster_labels, silhouettes);
+      cluster_intervals = BuildClusterIntervals(prepared.sample_indexes,
+                                                cluster_labels, silhouettes);
     }
 
-    auto result = ComputeResult(final_labels, opts, cluster_intervals);
-
-    if (config_.segmentation.debug) {
-      LogTotal(static_cast<float>(total_timer.Elapsed()), n);
-    }
-
-    return result;
+    return ComputeResult(final_labels, opts, cluster_intervals);
   }
 
   Options DefaultOptions() const {
@@ -275,6 +333,7 @@ class OfflineSpeakerDiarizationPyannoteImpl
     opts.min_duration_on = config_.min_duration_on;
     opts.min_duration_off = config_.min_duration_off;
     opts.window_shift = segmentation_model_.GetModelMetaData().window_shift;
+    opts.clustering = config_.clustering;
     return opts;
   }
 
@@ -282,6 +341,17 @@ class OfflineSpeakerDiarizationPyannoteImpl
   // rejected too
   Options GetOptions(const OfflineStream &stream) const {
     Options opts = DefaultOptions();
+
+    if (stream.HasOption("cluster_threshold")) {
+      float v =
+          stream.GetOptionFloat("cluster_threshold", opts.clustering.threshold);
+      if (v >= 0 && v <= 2) {
+        opts.clustering.threshold = v;
+      } else {
+        SHERPA_ONNX_LOGE("cluster_threshold %f is not in [0, 2]. Use %.3f", v,
+                         opts.clustering.threshold);
+      }
+    }
 
     if (stream.HasOption("min_active_ratio")) {
       float v =
@@ -627,7 +697,7 @@ class OfflineSpeakerDiarizationPyannoteImpl
       const float *audio, int32_t n,
       const std::vector<std::vector<Int32Pair>> &sample_indexes,
       std::vector<int32_t> *valid_indexes,
-      OfflineSpeakerDiarizationProgressCallback callback,
+      const OfflineSpeakerDiarizationProgressCallback &callback,
       void *callback_arg) const {
     const auto &meta_data = segmentation_model_.GetModelMetaData();
     int32_t sample_rate = meta_data.sample_rate;
@@ -697,9 +767,9 @@ class OfflineSpeakerDiarizationPyannoteImpl
   std::vector<int32_t> ClusterEmbeddings(
       Matrix2D *embeddings,
       const std::vector<std::vector<Int32Pair>> &sample_indexes, int32_t n,
-      float min_active_ratio, std::vector<float> *silhouettes) const {
+      const Options &opts, std::vector<float> *silhouettes) const {
     const auto &meta_data = segmentation_model_.GetModelMetaData();
-    int32_t min_samples = min_active_ratio * meta_data.window_size;
+    int32_t min_samples = opts.min_active_ratio * meta_data.window_size;
     int32_t num_rows = embeddings->rows();
 
     std::vector<int32_t> keep;
@@ -714,11 +784,12 @@ class OfflineSpeakerDiarizationPyannoteImpl
       }
     }
 
+    FastClustering clustering(opts.clustering);
     int32_t num_keep = keep.size();
     if (num_keep == num_rows ||
-        num_keep <= std::max(2, config_.clustering.num_clusters)) {
-      return clustering_->Cluster(embeddings->data(), num_rows,
-                                  embeddings->cols(), silhouettes);
+        num_keep <= std::max(2, opts.clustering.num_clusters)) {
+      return clustering.Cluster(embeddings->data(), num_rows,
+                                embeddings->cols(), silhouettes);
     }
 
     embeddings->rowwise().normalize();
@@ -730,8 +801,8 @@ class OfflineSpeakerDiarizationPyannoteImpl
 
     std::vector<float> kept_silhouettes;
     std::vector<int32_t> kept_labels =
-        clustering_->Cluster(kept.data(), kept.rows(), kept.cols(),
-                             silhouettes ? &kept_silhouettes : nullptr);
+        clustering.Cluster(kept.data(), kept.rows(), kept.cols(),
+                           silhouettes ? &kept_silhouettes : nullptr);
 
     int32_t num_clusters =
         *std::max_element(kept_labels.begin(), kept_labels.end()) + 1;
@@ -1068,7 +1139,8 @@ class OfflineSpeakerDiarizationPyannoteImpl
   OfflineSpeakerDiarizationConfig config_;
   OfflineSpeakerSegmentationPyannoteModel segmentation_model_;
   SpeakerEmbeddingExtractor embedding_extractor_;
-  std::unique_ptr<FastClustering> clustering_;
+  std::shared_ptr<const DiarizationCache::Owner> cache_owner_ =
+      std::make_shared<DiarizationCache::Owner>();
   Matrix2DInt32 powerset_mapping_;
 };
 
