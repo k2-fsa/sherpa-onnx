@@ -156,6 +156,18 @@ static int CheckStreamProcessing(
 
   SherpaOnnxAcceptWaveformOffline(stream, wave->sample_rate, wave->samples,
                                   wave->num_samples);
+
+  // By default, changing the threshold still runs both models.
+  const SherpaOnnxOfflineSpeakerDiarizationResult *first =
+      SherpaOnnxOfflineSpeakerDiarizationProcessStream(sd, stream);
+  SherpaOnnxOfflineStreamSetOption(stream, "cluster_threshold", "0.80");
+  StreamProgress uncached_progress = {0};
+  const SherpaOnnxOfflineSpeakerDiarizationResult *uncached =
+      SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
+          sd, stream, RecordProgress, &uncached_progress);
+
+  SherpaOnnxOfflineStreamSetOption(stream, "enable_cache", "1");
+  SherpaOnnxOfflineStreamSetOption(stream, "cluster_threshold", "0.90");
   StreamProgress initial_progress = {0};
   const SherpaOnnxOfflineSpeakerDiarizationResult *initial =
       SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
@@ -169,6 +181,7 @@ static int CheckStreamProcessing(
 
   config.clustering.threshold = 0.8f;
   SherpaOnnxOfflineSpeakerDiarizationSetConfig(sd, &config);
+  int uncached_matches = MatchesFreshStream(sd, wave, uncached, NULL, NULL, 0);
   int reuse_matches = MatchesFreshStream(sd, wave, reused, NULL, NULL, 0);
   SherpaOnnxOfflineStreamSetOption(stream, "cluster_threshold", "nan");
   const SherpaOnnxOfflineSpeakerDiarizationResult *fallback =
@@ -215,7 +228,8 @@ static int CheckStreamProcessing(
   int append_matches =
       MatchesFreshStream(sd, wave, appended, "0.5", "0.8", append_samples);
 
-  int ok = initial && IsFullProgress(initial_progress) && reuse_matches &&
+  int ok = first && IsFullProgress(uncached_progress) && uncached_matches &&
+           initial && IsFullProgress(initial_progress) && reuse_matches &&
            IsReuseProgress(reuse_progress) && SameSegments(fallback, reused) &&
            fixed_matches && IsReuseProgress(fixed_progress) &&
            shifted_matches && IsFullProgress(shifted_progress) &&
@@ -224,6 +238,8 @@ static int CheckStreamProcessing(
   fprintf(stderr, "Diarization stream re-clustering: %s\n",
           ok ? "passed" : "failed");
 
+  SherpaOnnxOfflineSpeakerDiarizationDestroyResult(first);
+  SherpaOnnxOfflineSpeakerDiarizationDestroyResult(uncached);
   SherpaOnnxOfflineSpeakerDiarizationDestroyResult(initial);
   SherpaOnnxOfflineSpeakerDiarizationDestroyResult(reused);
   SherpaOnnxOfflineSpeakerDiarizationDestroyResult(fallback);

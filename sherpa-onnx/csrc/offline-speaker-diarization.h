@@ -85,6 +85,8 @@ class OfflineSpeakerDiarization {
   std::unique_ptr<OfflineStream> CreateStream() const;
 
   // Options can be set with stream->SetOption(key, value). Supported keys:
+  //  - enable_cache: "1" caches segmentation and embeddings. All other
+  //    values disable caching (default "0").
   //  - cluster_threshold: overrides clustering.threshold, in [0, 2].
   //    It is ignored when clustering.num_clusters > 0.
   //  - min_active_ratio: only the embeddings with at least this ratio of the
@@ -95,8 +97,9 @@ class OfflineSpeakerDiarization {
   //  - window_shift_ratio: overrides segmentation.pyannote.window_shift_ratio
   //    in the config. It must be in (0, 1].
   //
-  // The stream retains segmentation and embeddings for reuse. New audio or
-  // changes to the effective non-clustering options force recomputation.
+  // Each call with caching disabled discards any cache and reruns both
+  // models. With caching enabled, reuse requires the same diarizer, waveform
+  // and effective non-clustering options.
   // A cache hit calls callback(1, 1, callback_arg) once after reconstruction.
   OfflineSpeakerDiarizationResult Process(
       const OfflineStream *stream,

@@ -4838,6 +4838,8 @@ SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
  * @brief Run offline speaker diarization on the stream's waveform.
  *
  * Use SherpaOnnxOfflineStreamSetOption() to set Pyannote options per stream:
+ * - `enable_cache`: Set to `1` to cache segmentation and embeddings.
+ *   All other values disable caching (default `0`).
  * - `cluster_threshold`: Cosine distance threshold in [0, 2]. Defaults to
  *   the diarizer's clustering threshold. Ignored when `num_clusters` is
  *   greater than 0.
@@ -4851,14 +4853,15 @@ SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
  *
  * Invalid values fall back to the corresponding defaults.
  *
- * The stream retains segmentation and embeddings until it is destroyed.
- * Reprocessing with the same audio and effective non-clustering options
- * reuses them and reruns clustering and segment reconstruction. Adding
- * nonempty audio or changing the effective value of a non-clustering option
- * forces recomputation. With Pyannote 3.0 and 192-dimensional embeddings,
- * the cache retains up to about 33 MiB of matrices per hour of audio at the
- * default window_shift_ratio of 0.1 (about 7 MiB at 0.5), plus clean sample
- * ranges and allocator overhead.
+ * With caching disabled, each call discards any previous cache and runs
+ * both models again. With caching enabled, a call reuses cached outputs
+ * only for the same diarizer, waveform and effective non-clustering options.
+ * Clustering and segment reconstruction always use the current options.
+ *
+ * When enabled, the cache retains up to about 33 MiB of matrices per hour
+ * of audio with Pyannote 3.0, 192-dimensional embeddings and the default
+ * window_shift_ratio of 0.1 (about 7 MiB at 0.5), plus clean sample ranges
+ * and allocator overhead. Destroying the stream releases the cache.
  *
  * @param sd The diarizer that created @p stream.
  * @param stream A pointer returned by

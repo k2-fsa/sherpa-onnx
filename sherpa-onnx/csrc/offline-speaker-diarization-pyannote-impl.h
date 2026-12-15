@@ -130,23 +130,23 @@ class OfflineSpeakerDiarizationPyannoteImpl
       const float *audio, int32_t n,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const override {
-    Timer total_timer(config_.segmentation.debug);
-    Options opts = DefaultOptions();
-    auto prepared = Prepare(audio, n, opts, callback, callback_arg);
-    auto result =
-        ClusterAndReconstruct(prepared, std::move(prepared.embeddings), opts);
-    if (config_.segmentation.debug && n > 0) {
-      LogTotal(static_cast<float>(total_timer.Elapsed()), n);
-    }
-    return result;
+    return ProcessUncached(audio, n, DefaultOptions(), callback, callback_arg);
   }
 
   OfflineSpeakerDiarizationResult Process(
       const OfflineStream *stream,
       OfflineSpeakerDiarizationProgressCallback callback = nullptr,
       void *callback_arg = nullptr) const override {
-    Timer total_timer(config_.segmentation.debug);
     Options opts = GetOptions(*stream);
+    if (stream->GetOption("enable_cache") != "1") {
+      stream->SetDiarizationCache({});
+      std::vector<float> samples = stream->GetFrames();
+      return ProcessUncached(
+          samples.data(), static_cast<int32_t>(samples.size()), opts, callback,
+          callback_arg);
+    }
+
+    Timer total_timer(config_.segmentation.debug);
     auto prepared = stream->GetDiarizationCache();
     bool reused = prepared && prepared->owner.lock() == cache_owner_ &&
                   prepared->options.CanReuse(opts);
@@ -181,6 +181,20 @@ class OfflineSpeakerDiarizationPyannoteImpl
  private:
   using DiarizationCache = OfflineStream::DiarizationCache;
   using Options = DiarizationCache::Options;
+
+  OfflineSpeakerDiarizationResult ProcessUncached(
+      const float *audio, int32_t n, const Options &opts,
+      const OfflineSpeakerDiarizationProgressCallback &callback,
+      void *callback_arg) const {
+    Timer total_timer(config_.segmentation.debug);
+    auto prepared = Prepare(audio, n, opts, callback, callback_arg);
+    auto result =
+        ClusterAndReconstruct(prepared, std::move(prepared.embeddings), opts);
+    if (config_.segmentation.debug && n > 0) {
+      LogTotal(static_cast<float>(total_timer.Elapsed()), n);
+    }
+    return result;
+  }
 
   DiarizationCache Prepare(
       const float *audio, int32_t n, const Options &opts,
