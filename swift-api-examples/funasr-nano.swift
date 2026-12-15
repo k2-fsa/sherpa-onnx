@@ -1,3 +1,5 @@
+import Foundation
+
 func run() {
   let encoderAdaptor =
     "./sherpa-onnx-funasr-nano-int8-2025-12-30/encoder_adaptor.int8.onnx"
@@ -47,4 +49,3 @@ struct App {
     run()
   }
 }
-

@@ -1,3 +1,5 @@
+import Foundation
+
 class MyClass {
   func playSamples(samples: [Float]) {
     print("Play \(samples.count) samples")

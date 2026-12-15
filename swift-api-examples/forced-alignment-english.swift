@@ -5,8 +5,7 @@ func run() {
   let wav = "./english-mfa-v3.1.0/en.wav"
   // The transcript must match the wav.
   let text =
-    "ask not what your country can do for you, " +
-    "ask what you can do for your country."
+    "ask not what your country can do for you, " + "ask what you can do for your country."
 
   var config = ForcedAlignerConfig()
   config.modelDir = modelDir

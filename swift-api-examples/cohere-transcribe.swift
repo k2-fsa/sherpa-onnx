@@ -1,3 +1,5 @@
+import Foundation
+
 func run() {
   let encoder =
     "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx"

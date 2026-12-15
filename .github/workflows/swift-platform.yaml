@@ -24,17 +24,34 @@ jobs:
         with:
           key: ${{ inputs.os }}-swift
 
-      - name: Build
+      - name: Build on macOS
+        if: startsWith(inputs.os, 'macos-')
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
           ./build-macos.sh
 
+      - name: Build on Ubuntu
+        if: startsWith(inputs.os, 'ubuntu-')
+        shell: bash
+        run: |
+          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ./build-linux-swift.sh
+
+      - name: Package installed libraries
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+            tar -cjf swift-install.tar.bz2 -C build-linux-swift install
+          else
+            tar -cjf swift-install.tar.bz2 -C build-macos install
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: swift-build-${{ inputs.os }}
-          path: build-macos/install
+          path: swift-install.tar.bz2
           if-no-files-found: error
 
   test:
@@ -98,7 +115,26 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: swift-build-${{ inputs.os }}
-          path: build-macos/install
+
+      - name: Extract installed libraries
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+            mkdir -p build-linux-swift
+            tar -xjf swift-install.tar.bz2 -C build-linux-swift
+          else
+            mkdir -p build-macos
+            tar -xjf swift-install.tar.bz2 -C build-macos
+          fi
+
+      - uses: swift-actions/setup-swift@v3
+        if: startsWith(inputs.os, 'ubuntu-')
+        with:
+          swift-version: '6.1.2'
+          skip-verify-signature: true
+
+      - name: Check Swift version
+        run: swift --version
 
       - uses: actions/setup-python@v7
         if: startsWith(matrix.shard, 'forced-alignment-')

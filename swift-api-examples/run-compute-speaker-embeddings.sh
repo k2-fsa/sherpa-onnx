@@ -2,10 +2,7 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 if [ ! -f ./wespeaker_zh_cnceleb_resnet34.onnx ]; then
   echo "Please download the pre-trained model for testing."
@@ -31,13 +28,12 @@ if [ ! -f ./leijun-sr-1.wav ]; then
 fi
 
 if [ ! -e ./compute-speaker-embeddings ]; then
-  # Note: We use -lc++ to link against libc++ instead of libstdc++
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    -l "$sherpa_onnx_cxx_library" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
-    ./compute-speaker-embeddings.swift  ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    ./compute-speaker-embeddings.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o compute-speaker-embeddings
@@ -47,5 +43,4 @@ else
   echo "./compute-speaker-embeddings exists - skip building"
 fi
 
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./compute-speaker-embeddings

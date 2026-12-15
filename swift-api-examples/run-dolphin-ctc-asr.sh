@@ -2,10 +2,7 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 if [ ! -f ./sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02/model.int8.onnx ]; then
   echo "Please download the pre-trained model for testing."
@@ -21,14 +18,13 @@ if [ ! -f ./sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02/model.int8.o
   ls -lh sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02
 fi
 
-if [ ! -e ./dolphin-ctc-asr ] || [ ../build-macos/install/lib/libsherpa-onnx-c-api.a -nt ./dolphin-ctc-asr ]; then
-  # Note: We use -lc++ to link against libc++ instead of libstdc++
+if [ ! -e ./dolphin-ctc-asr ] || [ "$sherpa_onnx_library" -nt ./dolphin-ctc-asr ]; then
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    -l "$sherpa_onnx_cxx_library" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
-    ./dolphin-ctc-asr.swift  ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    ./dolphin-ctc-asr.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o dolphin-ctc-asr
@@ -38,5 +34,4 @@ else
   echo "./dolphin-ctc-asr exists - skip building"
 fi
 
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./dolphin-ctc-asr

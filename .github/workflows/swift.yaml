@@ -9,6 +9,7 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - 'build-macos.sh'
+      - 'build-linux-swift.sh'
       - 'Package.swift'
       - '.github/workflows/swift.yaml'
       - '.github/workflows/swift-platform.yaml'
@@ -25,6 +26,7 @@ on:
       - master
     paths:
       - 'build-macos.sh'
+      - 'build-linux-swift.sh'
       - 'Package.swift'
       - '.github/workflows/swift.yaml'
       - '.github/workflows/swift-platform.yaml'
@@ -48,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
     uses: ./.github/workflows/swift-platform.yaml
     with:
       os: ${{ matrix.os }}
