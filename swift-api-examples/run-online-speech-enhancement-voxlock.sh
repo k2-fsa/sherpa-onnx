@@ -12,7 +12,7 @@ fi
 
 if [ ! -e ./online-speech-enhancement-voxlock ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./online-speech-enhancement-voxlock.swift ./SherpaOnnx.swift \
@@ -20,8 +20,6 @@ if [ ! -e ./online-speech-enhancement-voxlock ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o online-speech-enhancement-voxlock
-
-  strip online-speech-enhancement-voxlock
 else
   echo "./online-speech-enhancement-voxlock  exists - skip building"
 fi

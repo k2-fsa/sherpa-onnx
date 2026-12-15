@@ -27,7 +27,7 @@ if [ ! -e ./vad-asr-sense-voice ] || \
   [ ./SherpaOnnx.swift -nt ./vad-asr-sense-voice ] || \
   [ "$sherpa_onnx_library" -nt ./vad-asr-sense-voice ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./generate-subtitles.swift ./SherpaOnnx.swift \
@@ -36,7 +36,6 @@ if [ ! -e ./vad-asr-sense-voice ] || \
     -l onnxruntime \
     -o vad-asr-sense-voice
 
-  strip vad-asr-sense-voice
 fi
 
 ./vad-asr-sense-voice sense_voice "$audio_file"

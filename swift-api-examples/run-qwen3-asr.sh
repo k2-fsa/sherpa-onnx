@@ -12,7 +12,7 @@ if [ ! -f ./sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/encoder.int8.onnx ]; then
   echo ""
   echo "for help"
 
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2
   tar xvf sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2
   rm sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2
 
@@ -21,7 +21,7 @@ fi
 
 if [ ! -e ./qwen3-asr ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./qwen3-asr.swift ./SherpaOnnx.swift \
@@ -29,8 +29,6 @@ if [ ! -e ./qwen3-asr ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o qwen3-asr
-
-  strip qwen3-asr
 else
   echo "./qwen3-asr exists - skip building"
 fi

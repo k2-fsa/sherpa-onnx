@@ -13,7 +13,7 @@ fi
 
 if [ ! -e ./add-punctuation-online ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./add-punctuation-online.swift ./SherpaOnnx.swift \
@@ -21,11 +21,9 @@ if [ ! -e ./add-punctuation-online ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o ./add-punctuation-online
-
-  strip ./add-punctuation-online
 else
   echo "./add-punctuation-online exists - skip building"
 fi
 
 # Set library path and run the executable
-./add-punctuation-online 
+./add-punctuation-online

@@ -14,7 +14,7 @@ fi
 
 if [ ! -e ./speech-enhancement-gtcrn ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./speech-enhancement-gtcrn.swift ./SherpaOnnx.swift \
@@ -22,8 +22,6 @@ if [ ! -e ./speech-enhancement-gtcrn ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o speech-enhancement-gtcrn
-
-  strip speech-enhancement-gtcrn
 else
   echo "./speech-enhancement-gtcrn  exists - skip building"
 fi

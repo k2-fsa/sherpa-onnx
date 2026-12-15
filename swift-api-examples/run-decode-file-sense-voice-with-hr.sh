@@ -22,7 +22,7 @@ fi
 
 if [ ! -e ./decode-file-sense-voice-with-hr ] || [ "$sherpa_onnx_library" -nt ./decode-file-sense-voice-with-hr ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./decode-file-sense-voice-with-hr.swift ./SherpaOnnx.swift \
@@ -30,8 +30,6 @@ if [ ! -e ./decode-file-sense-voice-with-hr ] || [ "$sherpa_onnx_library" -nt ./
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o decode-file-sense-voice-with-hr
-
-  strip decode-file-sense-voice-with-hr
 else
   echo "./decode-file-sense-voice-with-hr exists - skip building"
 fi

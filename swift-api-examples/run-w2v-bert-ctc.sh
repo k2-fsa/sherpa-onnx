@@ -21,7 +21,7 @@ fi
 
 if [ ! -e ./w2v-bert-ctc ] || [ "$sherpa_onnx_library" -nt ./w2v-bert-ctc ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./w2v-bert-ctc.swift ./SherpaOnnx.swift \
@@ -29,8 +29,6 @@ if [ ! -e ./w2v-bert-ctc ] || [ "$sherpa_onnx_library" -nt ./w2v-bert-ctc ]; the
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o w2v-bert-ctc
-
-  strip w2v-bert-ctc
 else
   echo "./w2v-bert-ctc exists - skip building"
 fi

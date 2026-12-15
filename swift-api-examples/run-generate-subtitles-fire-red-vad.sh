@@ -29,7 +29,7 @@ if [ ! -e ./generate-subtitles-fire-red-vad ] || \
   [ ./SherpaOnnx.swift -nt ./generate-subtitles-fire-red-vad ] || \
   [ "$sherpa_onnx_library" -nt ./generate-subtitles-fire-red-vad ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./generate-subtitles.swift ./SherpaOnnx.swift \
@@ -38,7 +38,6 @@ if [ ! -e ./generate-subtitles-fire-red-vad ] || \
     -l onnxruntime \
     -o generate-subtitles-fire-red-vad
 
-  strip generate-subtitles-fire-red-vad
 fi
 
 ./generate-subtitles-fire-red-vad "$model_type" "$audio_file"

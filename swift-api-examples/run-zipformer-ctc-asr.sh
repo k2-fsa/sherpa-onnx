@@ -21,7 +21,7 @@ fi
 
 if [ ! -e ./zipformer-ctc-asr ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./zipformer-ctc-asr.swift ./SherpaOnnx.swift \
@@ -29,8 +29,6 @@ if [ ! -e ./zipformer-ctc-asr ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o zipformer-ctc-asr
-
-  strip zipformer-ctc-asr
 else
   echo "./zipformer-ctc-asr exists - skip building"
 fi

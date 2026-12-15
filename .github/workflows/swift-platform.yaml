@@ -18,14 +18,26 @@ jobs:
           fetch-depth: 0
 
       - name: Update version
+        shell: bash
         run: ./new-release.sh
 
       - uses: hendrikmuhs/ccache-action@v1.2
+        if: runner.os != 'Windows'
         with:
           key: ${{ inputs.os }}-swift
 
+      - name: Cache installed libraries
+        id: swift-build-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build-macos/install
+            build-linux-swift/install
+            build-windows-swift/install
+          key: swift-install-${{ inputs.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', 'sherpa-onnx/c-api/**', 'build-macos.sh', 'build-linux-swift.sh', 'build-windows-swift.sh') }}
+
       - name: Build on macOS
-        if: startsWith(inputs.os, 'macos-')
+        if: startsWith(inputs.os, 'macos-') && steps.swift-build-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -33,17 +45,24 @@ jobs:
           ./build-macos.sh
 
       - name: Build on Ubuntu
-        if: startsWith(inputs.os, 'ubuntu-')
+        if: startsWith(inputs.os, 'ubuntu-') && steps.swift-build-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           ./build-linux-swift.sh
+
+      - name: Build on Windows
+        if: runner.os == 'Windows' && steps.swift-build-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash ./build-windows-swift.sh
 
       - name: Package installed libraries
         shell: bash
         run: |
           if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
             tar -cjf swift-install.tar.bz2 -C build-linux-swift install
+          elif [[ "${{ inputs.os }}" == windows-* ]]; then
+            tar -cjf swift-install.tar.bz2 -C build-windows-swift install
           else
             tar -cjf swift-install.tar.bz2 -C build-macos install
           fi
@@ -122,6 +141,9 @@ jobs:
           if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
             mkdir -p build-linux-swift
             tar -xjf swift-install.tar.bz2 -C build-linux-swift
+          elif [[ "${{ inputs.os }}" == windows-* ]]; then
+            mkdir -p build-windows-swift
+            tar -xjf swift-install.tar.bz2 -C build-windows-swift
           else
             mkdir -p build-macos
             tar -xjf swift-install.tar.bz2 -C build-macos
@@ -133,13 +155,41 @@ jobs:
           swift-version: '6.1.2'
           skip-verify-signature: true
 
+      - name: Install Swift on Windows
+        if: runner.os == 'Windows'
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.1.2-release
+          swift-build: 6.1.2-RELEASE
+          build_arch: ${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
+          update-sdk-modules: true
+
+      - name: Install unzip on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - name: Check Swift version
         run: swift --version
 
+      - name: Check Windows Swift target
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $target = swiftc -print-target-info | ConvertFrom-Json
+          $expected = if ('${{ runner.arch }}' -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
+          if ($target.target.triple -notlike "$expected-*-windows-*") {
+            throw "Expected $expected Windows Swift, got $($target.target.triple)"
+          }
+
       - uses: actions/setup-python@v7
-        if: startsWith(matrix.shard, 'forced-alignment-')
+        if: startsWith(matrix.shard, 'forced-alignment-') || (runner.os == 'Windows' && matrix.shard == 'tts-kitten')
         with:
           python-version: '3.12'
+
+      - name: Install Kitten dependencies on Windows
+        if: runner.os == 'Windows' && matrix.shard == 'tts-kitten'
+        run: python -m pip install numpy onnx
 
       - name: Install forced alignment dependencies
         if: startsWith(matrix.shard, 'forced-alignment-')

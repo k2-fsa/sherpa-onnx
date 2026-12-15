@@ -20,7 +20,7 @@ fi
 
 if [ ! -e ./fire-red-asr ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./fire-red-asr.swift ./SherpaOnnx.swift \
@@ -28,8 +28,6 @@ if [ ! -e ./fire-red-asr ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o fire-red-asr
-
-  strip fire-red-asr
 else
   echo "./fire-red-asr exists - skip building"
 fi

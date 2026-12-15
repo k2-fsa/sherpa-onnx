@@ -16,7 +16,7 @@ fi
 
 if [ ! -e ./source-separation-spleeter ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./source-separation-spleeter.swift ./SherpaOnnx.swift \
@@ -24,8 +24,6 @@ if [ ! -e ./source-separation-spleeter ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o source-separation-spleeter
-
-  strip source-separation-spleeter
 else
   echo "./source-separation-spleeter exists - skip building"
 fi
