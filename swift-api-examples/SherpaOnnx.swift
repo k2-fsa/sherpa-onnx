@@ -2,8 +2,9 @@
 /// Copyright (c)  2023  Xiaomi Corporation
 
 import Foundation  // For NSString
+
 #if SWIFT_PACKAGE
-import SherpaOnnxC
+  import SherpaOnnxC
 #endif
 
 /// Convert a String from swift to a `const char*` so that we can pass it to
@@ -822,7 +823,9 @@ public class SherpaOnnxOfflineRecognizer {
   ///   - samples: Audio samples normalized to the range [-1, 1]
   ///   - sampleRate: Sample rate of the input audio samples. Must match
   ///                 the one expected by the model.
-  public func decode(samples: [Float], sampleRate: Int = 16_000) -> SherpaOnnxOfflineRecognitionResult {
+  public func decode(samples: [Float], sampleRate: Int = 16_000)
+    -> SherpaOnnxOfflineRecognitionResult
+  {
     let stream = createStream()
     stream.acceptWaveform(samples: samples, sampleRate: sampleRate)
     decode(stream: stream)
@@ -845,7 +848,9 @@ public class SherpaOnnxOfflineRecognizer {
     SherpaOnnxDecodeOfflineStream(recognizer, stream.stream)
   }
 
-  public func getResult(stream: SherpaOnnxOfflineStreamWrapper) -> SherpaOnnxOfflineRecognitionResult {
+  public func getResult(stream: SherpaOnnxOfflineStreamWrapper)
+    -> SherpaOnnxOfflineRecognitionResult
+  {
     guard let resultPtr = SherpaOnnxGetOfflineStreamResult(stream.stream) else {
       fatalError("Failed to get offline recognition result")
     }
@@ -1108,7 +1113,9 @@ public class SherpaOnnxVoiceActivityDetectorWrapper {
 
   // Keep the original detector-wide Swift interface source-compatible while
   // routing it through the stream-scoped C API.
-  @available(*, deprecated, message: "Use acceptWaveform(samples:sampleRate:) on a VAD stream instead.")
+  @available(
+    *, deprecated, message: "Use acceptWaveform(samples:sampleRate:) on a VAD stream instead."
+  )
   public func acceptWaveform(samples: [Float]) {
     let stream = getCompatibilityStream()
     SherpaOnnxOnlineStreamAcceptWaveform(
@@ -1463,7 +1470,11 @@ public typealias TtsProgressCallbackWithArg =
   ) -> Int32
 
 public struct SherpaOnnxGenerationConfigSwift {
-  public init(silenceScale: Float = 0.2, speed: Float = 1.0, sid: Int = 0, referenceAudio: [Float] = [], referenceSampleRate: Int = 0, referenceText: String = "", numSteps: Int = 5, extra: [String: Any] = [:], phonemeCodepoints: [[Int32]] = [], tokens: [[String]] = []) {
+  public init(
+    silenceScale: Float = 0.2, speed: Float = 1.0, sid: Int = 0, referenceAudio: [Float] = [],
+    referenceSampleRate: Int = 0, referenceText: String = "", numSteps: Int = 5,
+    extra: [String: Any] = [:], phonemeCodepoints: [[Int32]] = [], tokens: [[String]] = []
+  ) {
     self.silenceScale = silenceScale
     self.speed = speed
     self.sid = sid
@@ -1654,7 +1665,8 @@ public class SherpaOnnxOfflineTtsWrapper {
   public init(
     config: UnsafePointer<SherpaOnnxOfflineTtsConfig>!
   ) {
-    isSupertonic = config.pointee.model.supertonic.duration_predictor != nil
+    isSupertonic =
+      config.pointee.model.supertonic.duration_predictor != nil
       && config.pointee.model.supertonic.duration_predictor.pointee != 0
     tts = SherpaOnnxCreateOfflineTts(config)
   }
@@ -1665,7 +1677,9 @@ public class SherpaOnnxOfflineTtsWrapper {
     }
   }
 
-  public func generate(text: String, sid: Int = 0, speed: Float = 1.0) -> SherpaOnnxGeneratedAudioWrapper {
+  public func generate(text: String, sid: Int = 0, speed: Float = 1.0)
+    -> SherpaOnnxGeneratedAudioWrapper
+  {
     let config = SherpaOnnxGenerationConfigSwift(speed: speed, sid: sid)
     return generateWithConfig(text: text, config: config, callback: nil, arg: nil)
   }
@@ -2512,7 +2526,9 @@ public struct SourceSeparationConfig {
   public var debug: Bool = false
   public var provider: String = "cpu"
 
-  public func withCConfig<R>(_ body: (UnsafePointer<SherpaOnnxOfflineSourceSeparationConfig>) -> R) -> R {
+  public func withCConfig<R>(_ body: (UnsafePointer<SherpaOnnxOfflineSourceSeparationConfig>) -> R)
+    -> R
+  {
     var cConfig = SherpaOnnxOfflineSourceSeparationConfig()
     cConfig.model.num_threads = Int32(self.numThreads)
     cConfig.model.debug = self.debug ? 1 : 0
@@ -2817,9 +2833,12 @@ public class ForcedAligner {
   /// result (empty text, no features, every word out-of-vocabulary, or
   /// word boundaries cannot be recovered) comes back as a non-nil result
   /// with empty `tiers` and empty `textGrid`.
-  public func compute(stream: SherpaOnnxOfflineStreamWrapper, text: String) -> ForcedAlignmentResult? {
+  public func compute(stream: SherpaOnnxOfflineStreamWrapper, text: String)
+    -> ForcedAlignmentResult?
+  {
     guard let ptr = ptr,
-          let r = SherpaOnnxForcedAlignerCompute(ptr, stream.stream, toCPointer(text)) else {
+      let r = SherpaOnnxForcedAlignerCompute(ptr, stream.stream, toCPointer(text))
+    else {
       return nil
     }
 

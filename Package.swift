@@ -60,6 +60,7 @@ let package = Package(
       path: "swift-api-examples",
       exclude: [
         "SherpaOnnx-Bridging-Header.h",
+        "setup.sh",
         "add-punctuation-online.swift",
         "add-punctuations.swift",
         "cohere-transcribe.swift",

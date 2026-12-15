@@ -2,10 +2,7 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 if [ ! -d ./sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12 ]; then
   curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12.tar.bz2
@@ -14,13 +11,12 @@ if [ ! -d ./sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12 ]; the
 fi
 
 if [ ! -e ./add-punctuations ]; then
-  # Note: We use -lc++ to link against libc++ instead of libstdc++
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    -l "$sherpa_onnx_cxx_library" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
-    ./add-punctuations.swift  ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    ./add-punctuations.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o ./add-punctuations
@@ -30,5 +26,4 @@ else
   echo "./add-punctuations exists - skip building"
 fi
 
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./add-punctuations

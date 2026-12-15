@@ -2,10 +2,7 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 if [ ! -d ./sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20 ]; then
   echo "Please download the pre-trained model for testing."
@@ -26,14 +23,13 @@ if [ ! -d ./sherpa-onnx-streaming-zipformer-ctc-multi-zh-hans-2023-12-13 ]; then
   rm sherpa-onnx-streaming-zipformer-ctc-multi-zh-hans-2023-12-13.tar.bz2
 fi
 
-if [ ! -e ./decode-file ] || [ ../build-macos/install/lib/libsherpa-onnx-c-api.a -nt ./decode-file ]; then
-  # Note: We use -lc++ to link against libc++ instead of libstdc++
+if [ ! -e ./decode-file ] || [ "$sherpa_onnx_library" -nt ./decode-file ]; then
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    -l "$sherpa_onnx_cxx_library" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
-    ./decode-file.swift  ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    ./decode-file.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o decode-file
@@ -43,5 +39,4 @@ else
   echo "./decode-file exists - skip building"
 fi
 
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./decode-file

@@ -1,16 +1,4 @@
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 func run() {
   let filePath =
@@ -45,22 +33,13 @@ func run() {
 
   let recognizer = SherpaOnnxRecognizer(config: &config)
 
-  let fileURL: NSURL = NSURL(fileURLWithPath: filePath)
-  let audioFile = try! AVAudioFile(forReading: fileURL as URL)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: filePath)
 
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
-
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let array: [Float]! = audioFileBuffer?.array()
-  recognizer.acceptWaveform(samples: array, sampleRate: Int(audioFormat.sampleRate))
+  let samples = wave.samples
+  recognizer.acceptWaveform(samples: samples, sampleRate: wave.sampleRate)
 
   let tailPadding = [Float](repeating: 0.0, count: 3200)
-  recognizer.acceptWaveform(samples: tailPadding, sampleRate: Int(audioFormat.sampleRate))
+  recognizer.acceptWaveform(samples: tailPadding, sampleRate: wave.sampleRate)
 
   recognizer.inputFinished()
   while recognizer.isReady() {

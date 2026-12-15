@@ -20,19 +20,7 @@ Please see
 for usages.
 */
 
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 extension TimeInterval {
   var hourMinuteSecondMS: String {
@@ -167,12 +155,9 @@ func run() {
 
   recognizer = SherpaOnnxOfflineRecognizer(config: &config)
 
-  let audioFile = try! AVAudioFile(forReading: filePath.fileURL)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: filePath)
 
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.sampleRate == Double(sampleRate))
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
+  assert(wave.sampleRate == sampleRate)
 
   var sileroVadConfig = sherpaOnnxSileroVadModelConfig()
   var tenVadConfig = sherpaOnnxTenVadModelConfig()
@@ -207,14 +192,10 @@ func run() {
   let vad = SherpaOnnxVoiceActivityDetectorWrapper(
     config: &vadModelConfig, buffer_size_in_seconds: 120)
 
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let array: [Float]! = audioFileBuffer?.array()
+  let samples = wave.samples
   let vadStream = vad.createStream()
-  let inputSampleRate = Int(audioFormat.sampleRate)
-  let chunkSize = max(1, Int(audioFormat.sampleRate * 0.2))
+  let inputSampleRate = wave.sampleRate
+  let chunkSize = max(1, wave.sampleRate / 5)
 
   var segments: [SpeechSegment] = []
 
@@ -234,10 +215,10 @@ func run() {
     }
   }
 
-  for offset in stride(from: 0, to: array.count, by: chunkSize) {
-    let end = min(offset + chunkSize, array.count)
+  for offset in stride(from: 0, to: samples.count, by: chunkSize) {
+    let end = min(offset + chunkSize, samples.count)
     vadStream.acceptWaveform(
-      samples: [Float](array[offset..<end]), sampleRate: inputSampleRate)
+      samples: [Float](samples[offset..<end]), sampleRate: inputSampleRate)
     while vad.isReady(stream: vadStream) {
       vad.process(stream: vadStream)
       if vad.isSpeechDetected(stream: vadStream) {

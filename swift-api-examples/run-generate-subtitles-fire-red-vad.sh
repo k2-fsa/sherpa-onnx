@@ -11,10 +11,7 @@ fi
 model_type="$1"
 audio_file="$2"
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 if [ ! -d ./sherpa-onnx-whisper-tiny.en ]; then
   curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
@@ -30,13 +27,13 @@ fi
 if [ ! -e ./generate-subtitles-fire-red-vad ] || \
   [ ./generate-subtitles.swift -nt ./generate-subtitles-fire-red-vad ] || \
   [ ./SherpaOnnx.swift -nt ./generate-subtitles-fire-red-vad ] || \
-  [ ../build-macos/install/lib/libsherpa-onnx-c-api.a -nt ./generate-subtitles-fire-red-vad ]; then
+  [ "$sherpa_onnx_library" -nt ./generate-subtitles-fire-red-vad ]; then
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    -l "$sherpa_onnx_cxx_library" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./generate-subtitles.swift ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o generate-subtitles-fire-red-vad
@@ -44,5 +41,4 @@ if [ ! -e ./generate-subtitles-fire-red-vad ] || \
   strip generate-subtitles-fire-red-vad
 fi
 
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./generate-subtitles-fire-red-vad "$model_type" "$audio_file"
