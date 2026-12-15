@@ -4022,6 +4022,11 @@ const SherpaOnnxOnlineSpeechDenoiser *SherpaOnnxCreateOnlineSpeechDenoiserOHOS(
 
   auto sd_config = GetOnlineSpeechDenoiserConfig(config);
 
+  if (!sd_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   auto *sd = new SherpaOnnxOnlineSpeechDenoiser;
   try {
     sd->impl =
