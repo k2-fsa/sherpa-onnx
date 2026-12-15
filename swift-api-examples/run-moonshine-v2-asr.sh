@@ -20,7 +20,7 @@ fi
 
 if [ ! -e ./moonshine-v2-asr ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./moonshine-v2-asr.swift ./SherpaOnnx.swift \
@@ -28,8 +28,6 @@ if [ ! -e ./moonshine-v2-asr ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o moonshine-v2-asr
-
-  strip moonshine-v2-asr
 else
   echo "./moonshine-v2-asr exists - skip building"
 fi

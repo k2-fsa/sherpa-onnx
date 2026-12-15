@@ -20,7 +20,7 @@ fi
 
 if [ ! -e ./dolphin-ctc-asr ] || [ "$sherpa_onnx_library" -nt ./dolphin-ctc-asr ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./dolphin-ctc-asr.swift ./SherpaOnnx.swift \
@@ -28,8 +28,6 @@ if [ ! -e ./dolphin-ctc-asr ] || [ "$sherpa_onnx_library" -nt ./dolphin-ctc-asr 
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o dolphin-ctc-asr
-
-  strip dolphin-ctc-asr
 else
   echo "./dolphin-ctc-asr exists - skip building"
 fi

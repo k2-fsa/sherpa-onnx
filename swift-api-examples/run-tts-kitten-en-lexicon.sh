@@ -24,7 +24,11 @@ sys.exit(
 PY
     then
       python3 -m venv .venv
-      . .venv/bin/activate
+      if [ -f .venv/Scripts/activate ]; then
+        . .venv/Scripts/activate
+      else
+        . .venv/bin/activate
+      fi
       python3 -m pip install -q numpy onnx
     fi
 
@@ -35,12 +39,12 @@ PY
 fi
 
 if [ ! -e ./lexicon-en-us.txt ]; then
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
 fi
 
 if [ ! -e ./tts-kitten-en-lexicon ] || [ ./tts-kitten-en-lexicon.swift -nt ./tts-kitten-en-lexicon ] || [ ./SherpaOnnx.swift -nt ./tts-kitten-en-lexicon ] || [ "$sherpa_onnx_library" -nt ./tts-kitten-en-lexicon ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./tts-kitten-en-lexicon.swift ./SherpaOnnx.swift \
@@ -48,8 +52,6 @@ if [ ! -e ./tts-kitten-en-lexicon ] || [ ./tts-kitten-en-lexicon.swift -nt ./tts
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o tts-kitten-en-lexicon
-
-  strip tts-kitten-en-lexicon
 else
   echo "./tts-kitten-en-lexicon exists - skip building"
 fi

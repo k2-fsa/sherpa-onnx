@@ -15,7 +15,7 @@ fi
 
 if [ ! -e ./tts-pocket-en ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./tts-pocket-en.swift ./SherpaOnnx.swift \
@@ -23,8 +23,6 @@ if [ ! -e ./tts-pocket-en ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o tts-pocket-en
-
-  strip tts-pocket-en
 else
   echo "./tts-pocket-en exists - skip building"
 fi

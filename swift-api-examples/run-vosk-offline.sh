@@ -11,7 +11,7 @@ if [ ! -d ./vosk-model-small-en-us-0.15-onnx-int8 ]; then
 fi
 
 swiftc \
-  -l "$sherpa_onnx_cxx_library" \
+  "${sherpa_onnx_link_flags[@]}" \
   -I "$sherpa_onnx_install_dir/include" \
   -import-objc-header ./SherpaOnnx-Bridging-Header.h \
   ./vosk-offline.swift ./SherpaOnnx.swift \
@@ -20,5 +20,4 @@ swiftc \
   -l onnxruntime \
   -o vosk-offline
 
-strip vosk-offline
 ./vosk-offline

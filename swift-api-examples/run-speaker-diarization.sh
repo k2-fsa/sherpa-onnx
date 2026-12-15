@@ -20,7 +20,7 @@ fi
 
 if [ ! -e ./speaker-diarization ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./speaker-diarization.swift ./SherpaOnnx.swift \
@@ -28,8 +28,6 @@ if [ ! -e ./speaker-diarization ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o speaker-diarization
-
-  strip speaker-diarization
 else
   echo "./speaker-diarization exists - skip building"
 fi

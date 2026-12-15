@@ -19,12 +19,12 @@ if [ ! -f ./vocos-22khz-univ.onnx ]; then
 fi
 
 if [ ! -e ./lexicon-en-us.txt ]; then
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
 fi
 
 if [ ! -e ./tts-matcha-en-lexicon ] || [ "$sherpa_onnx_library" -nt ./tts-matcha-en-lexicon ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./tts-matcha-en-lexicon.swift ./SherpaOnnx.swift \
@@ -32,8 +32,6 @@ if [ ! -e ./tts-matcha-en-lexicon ] || [ "$sherpa_onnx_library" -nt ./tts-matcha
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o tts-matcha-en-lexicon
-
-  strip tts-matcha-en-lexicon
 else
   echo "./tts-matcha-en-lexicon exists - skip building"
 fi

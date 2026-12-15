@@ -21,14 +21,14 @@ if [ ! -d ./sherpa-onnx-whisper-tiny.en ]; then
   echo ""
   echo "for help"
 
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
   tar xvf sherpa-onnx-whisper-tiny.en.tar.bz2
   rm sherpa-onnx-whisper-tiny.en.tar.bz2
   ls -lh sherpa-onnx-whisper-tiny.en
 fi
 if [ ! -f ./ten-vad.onnx ]; then
   echo "downloading ten-vad"
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
 fi
 
 if [ ! -e ./generate-subtitles-ten-vad ] || \
@@ -36,7 +36,7 @@ if [ ! -e ./generate-subtitles-ten-vad ] || \
   [ ./SherpaOnnx.swift -nt ./generate-subtitles-ten-vad ] || \
   [ "$sherpa_onnx_library" -nt ./generate-subtitles-ten-vad ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./generate-subtitles.swift ./SherpaOnnx.swift \
@@ -44,8 +44,6 @@ if [ ! -e ./generate-subtitles-ten-vad ] || \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o generate-subtitles-ten-vad
-
-  strip generate-subtitles-ten-vad
 else
   echo "./generate-subtitles-ten-vad exists - skip building"
 fi

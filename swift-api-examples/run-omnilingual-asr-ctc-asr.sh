@@ -12,7 +12,7 @@ fi
 
 if [ ! -e ./omnilingual-asr-ctc ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./omnilingual-asr-ctc.swift ./SherpaOnnx.swift \
@@ -20,8 +20,6 @@ if [ ! -e ./omnilingual-asr-ctc ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o omnilingual-asr-ctc
-
-  strip omnilingual-asr-ctc
 else
   echo "./omnilingual-asr-ctc exists - skip building"
 fi

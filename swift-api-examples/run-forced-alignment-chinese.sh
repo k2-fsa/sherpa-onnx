@@ -15,7 +15,7 @@ fi
 
 if [ ! -e ./forced-alignment-chinese ] || [ "$sherpa_onnx_library" -nt ./forced-alignment-chinese ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./forced-alignment-chinese.swift ./SherpaOnnx.swift \
@@ -23,8 +23,6 @@ if [ ! -e ./forced-alignment-chinese ] || [ "$sherpa_onnx_library" -nt ./forced-
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o ./forced-alignment-chinese
-
-  strip ./forced-alignment-chinese
 else
   echo "./forced-alignment-chinese exists - skip building"
 fi

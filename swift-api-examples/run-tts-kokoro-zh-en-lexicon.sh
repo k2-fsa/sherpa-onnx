@@ -15,7 +15,7 @@ fi
 
 if [ ! -e ./tts-kokoro-zh-en-lexicon ] || [ "$sherpa_onnx_library" -nt ./tts-kokoro-zh-en-lexicon ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./tts-kokoro-zh-en-lexicon.swift ./SherpaOnnx.swift \
@@ -23,8 +23,6 @@ if [ ! -e ./tts-kokoro-zh-en-lexicon ] || [ "$sherpa_onnx_library" -nt ./tts-kok
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o tts-kokoro-zh-en-lexicon
-
-  strip tts-kokoro-zh-en-lexicon
 else
   echo "./tts-kokoro-zh-en-lexicon exists - skip building"
 fi

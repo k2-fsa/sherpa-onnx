@@ -70,6 +70,7 @@ swift-api-examples/k2fsa-*
 run-*.sh
 two-pass-*.sh
 build-*
+!build-windows-swift.sh
 
 ## User settings
 xcuserdata/
