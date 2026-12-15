@@ -4082,6 +4082,12 @@ const SherpaOnnxOnlinePunctuation *SherpaOnnxCreateOnlinePunctuationOHOS(
   }
 
   auto punctuation_config = GetOnlinePunctuationConfig(config);
+
+  if (!punctuation_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   auto *p = new SherpaOnnxOnlinePunctuation;
   try {
     p->impl = std::make_unique<sherpa_onnx::OnlinePunctuation>(
