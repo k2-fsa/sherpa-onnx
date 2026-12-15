@@ -86,6 +86,7 @@ void main(List<String> arguments) async {
   // For per-stream options, replace the callback call below with this block.
   // Set numClusters to -1 above to use the per-stream threshold.
   // final stream = sd.createStream();
+  // stream.setOption(key: 'enable_cache', value: '1');
   // stream.setOption(key: 'min_active_ratio', value: '0');
   // stream.setOption(key: 'cluster_threshold', value: '0.90');
   // stream.acceptWaveform(
