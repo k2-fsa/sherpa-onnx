@@ -4274,6 +4274,11 @@ const SherpaOnnxOfflinePunctuation *SherpaOnnxCreateOfflinePunctuationOHOS(
     return nullptr;
   }
 
+  if (!c.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   auto *punct = new SherpaOnnxOfflinePunctuation;
   try {
     punct->impl = std::make_unique<sherpa_onnx::OfflinePunctuation>(mgr, c);
