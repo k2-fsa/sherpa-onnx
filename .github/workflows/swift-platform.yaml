@@ -85,6 +85,8 @@ jobs:
           - spoken-language-identification
           - subtitles-whisper
           - subtitles-ten-vad
+          - subtitles-fire-red-vad
+          - vad-asr-sense-voice
           - decode-file
           - decode-file-non-streaming
 

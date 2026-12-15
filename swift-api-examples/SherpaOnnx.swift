@@ -1033,6 +1033,7 @@ public class SherpaOnnxSpeechSegmentWrapper {
 public class SherpaOnnxVoiceActivityDetectorWrapper {
   /// A pointer to the underlying counterpart in C
   private let vad: OpaquePointer
+  private var compatibilityStream: OpaquePointer?
 
   public init(config: UnsafePointer<SherpaOnnxVadModelConfig>, buffer_size_in_seconds: Float) {
     guard let vad = SherpaOnnxCreateVoiceActivityDetector(config, buffer_size_in_seconds) else {
@@ -1042,43 +1043,126 @@ public class SherpaOnnxVoiceActivityDetectorWrapper {
   }
 
   deinit {
+    if let compatibilityStream {
+      SherpaOnnxDestroyOnlineStream(compatibilityStream)
+    }
     SherpaOnnxDestroyVoiceActivityDetector(vad)
   }
 
-  public func acceptWaveform(samples: [Float]) {
-    SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, samples, Int32(samples.count))
+  private func getCompatibilityStream() -> OpaquePointer {
+    if let compatibilityStream {
+      return compatibilityStream
+    }
+    guard let stream = SherpaOnnxVoiceActivityDetectorCreateStream(vad) else {
+      fatalError("SherpaOnnxVoiceActivityDetectorCreateStream returned nil")
+    }
+    compatibilityStream = stream
+    return stream
   }
 
-  public func isEmpty() -> Bool {
-    return SherpaOnnxVoiceActivityDetectorEmpty(vad) == 1
+  public func sampleRate() -> Int {
+    return Int(SherpaOnnxVoiceActivityDetectorSampleRate(vad))
   }
 
-  public func isSpeechDetected() -> Bool {
-    return SherpaOnnxVoiceActivityDetectorDetected(vad) == 1
+  public func createStream() -> SherpaOnnxOnlineStreamWrapper {
+    guard let stream = SherpaOnnxVoiceActivityDetectorCreateStream(vad) else {
+      fatalError("SherpaOnnxVoiceActivityDetectorCreateStream returned nil")
+    }
+    return SherpaOnnxOnlineStreamWrapper(impl: stream)
   }
 
-  public func pop() {
-    SherpaOnnxVoiceActivityDetectorPop(vad)
+  public func isReady(stream: SherpaOnnxOnlineStreamWrapper) -> Bool {
+    return SherpaOnnxVoiceActivityDetectorIsReady(vad, stream.impl) == 1
   }
 
-  public func clear() {
-    SherpaOnnxVoiceActivityDetectorClear(vad)
+  public func process(stream: SherpaOnnxOnlineStreamWrapper) {
+    SherpaOnnxVoiceActivityDetectorProcess(vad, stream.impl)
   }
 
-  public func front() -> SherpaOnnxSpeechSegmentWrapper {
-    guard let p = SherpaOnnxVoiceActivityDetectorFront(vad) else {
-      fatalError("SherpaOnnxVoiceActivityDetectorFront returned nil")
+  public func isEmpty(stream: SherpaOnnxOnlineStreamWrapper) -> Bool {
+    return SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream.impl) == 1
+  }
+
+  public func isSpeechDetected(stream: SherpaOnnxOnlineStreamWrapper) -> Bool {
+    return SherpaOnnxVoiceActivityDetectorDetectedWithStream(vad, stream.impl) == 1
+  }
+
+  public func pop(stream: SherpaOnnxOnlineStreamWrapper) {
+    SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream.impl)
+  }
+
+  public func front(stream: SherpaOnnxOnlineStreamWrapper) -> SherpaOnnxSpeechSegmentWrapper {
+    guard let p = SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream.impl) else {
+      fatalError("SherpaOnnxVoiceActivityDetectorFrontWithStream returned nil")
     }
     return SherpaOnnxSpeechSegmentWrapper(p: p)
   }
 
-  public func reset() {
-    SherpaOnnxVoiceActivityDetectorReset(vad)
+  public func reset(stream: SherpaOnnxOnlineStreamWrapper) {
+    SherpaOnnxVoiceActivityDetectorResetWithStream(vad, stream.impl)
   }
 
-  public func flush() {
-    SherpaOnnxVoiceActivityDetectorFlush(vad)
+  public func flush(stream: SherpaOnnxOnlineStreamWrapper) {
+    SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream.impl)
   }
+
+  // Keep the original detector-wide Swift interface source-compatible while
+  // routing it through the stream-scoped C API.
+  @available(*, deprecated, message: "Use acceptWaveform(samples:sampleRate:) on a VAD stream instead.")
+  public func acceptWaveform(samples: [Float]) {
+    let stream = getCompatibilityStream()
+    SherpaOnnxOnlineStreamAcceptWaveform(
+      stream, Int32(sampleRate()), samples, Int32(samples.count))
+    while SherpaOnnxVoiceActivityDetectorIsReady(vad, stream) == 1 {
+      SherpaOnnxVoiceActivityDetectorProcess(vad, stream)
+    }
+  }
+
+  @available(*, deprecated, message: "Use isEmpty(stream:) instead.")
+  public func isEmpty() -> Bool {
+    let stream = getCompatibilityStream()
+    return SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream) == 1
+  }
+
+  @available(*, deprecated, message: "Use isSpeechDetected(stream:) instead.")
+  public func isSpeechDetected() -> Bool {
+    let stream = getCompatibilityStream()
+    return SherpaOnnxVoiceActivityDetectorDetectedWithStream(vad, stream) == 1
+  }
+
+  @available(*, deprecated, message: "Use pop(stream:) instead.")
+  public func pop() {
+    let stream = getCompatibilityStream()
+    SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream)
+  }
+
+  @available(*, deprecated, message: "Use stream-scoped segment management instead.")
+  public func clear() {
+    let stream = getCompatibilityStream()
+    SherpaOnnxVoiceActivityDetectorClearWithStream(vad, stream)
+  }
+
+  @available(*, deprecated, message: "Use front(stream:) instead.")
+  public func front() -> SherpaOnnxSpeechSegmentWrapper {
+    let stream = getCompatibilityStream()
+    guard let p = SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream) else {
+      fatalError("SherpaOnnxVoiceActivityDetectorFrontWithStream returned nil")
+    }
+    return SherpaOnnxSpeechSegmentWrapper(p: p)
+  }
+
+  @available(*, deprecated, message: "Use reset(stream:) instead.")
+  public func reset() {
+    let stream = getCompatibilityStream()
+    SherpaOnnxVoiceActivityDetectorResetWithStream(vad, stream)
+  }
+
+  @available(*, deprecated, message: "Use flush(stream:) instead.")
+  public func flush() {
+    let stream = getCompatibilityStream()
+    SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream)
+  }
+
 }
 
 // offline tts
