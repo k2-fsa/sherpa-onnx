@@ -22,3 +22,27 @@ marks v0.8 models with `version=8`, `end_id=10`, `add_pad_after_end=1`, and
 Use package directories like `kitten-mini-en-v0_8`,
 `kitten-micro-en-v0_8`, `kitten-nano-en-v0_8-fp32`, or
 `kitten-nano-en-v0_8-int8`.
+
+## Kitten TTS 2 Mini
+
+Download `config.json`, `vocab.json`, the `voices_*.npz` files, and the
+desired ONNX graph from
+[Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini)
+into a local directory. Then run from `scripts/kitten-tts`:
+
+```bash
+python3 -m pip install numpy 'onnxruntime>=1.20'
+python3 v2_mini/export.py /path/to/snapshot /path/to/new-output --weights int8
+python3 v2_mini/test.py /path/to/snapshot -v
+```
+
+Use `--weights int4` for the INT4 graph. The test requires both graphs.
+Each package keeps one shared `model.onnx` and the upstream token IDs in
+`tokens.txt`. `manifest.json` maps each language to a binary file with
+little-endian float32 style vectors, stored in speaker order as
+`[speaker, token_length, style_component]`. The style row is
+`min(len(input_ids) - 1, 509)`, including the start, end, and pad tokens.
+
+These assets target a future Kitten TTS 2 Mini runtime. They cannot be used
+with the existing v0.8 runtime. The CPU tests use phoneme input directly;
+text normalization and grapheme-to-phoneme conversion are not included.
