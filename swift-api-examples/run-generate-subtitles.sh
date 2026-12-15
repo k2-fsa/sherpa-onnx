@@ -21,14 +21,14 @@ if [ ! -d ./sherpa-onnx-whisper-tiny.en ]; then
   echo ""
   echo "for help"
 
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
   tar xvf sherpa-onnx-whisper-tiny.en.tar.bz2
   rm sherpa-onnx-whisper-tiny.en.tar.bz2
   ls -lh sherpa-onnx-whisper-tiny.en
 fi
 if [ ! -f ./silero_vad.onnx ]; then
   echo "downloading silero_vad"
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 fi
 
 if [ ! -e ./generate-subtitles ] || \
@@ -36,7 +36,7 @@ if [ ! -e ./generate-subtitles ] || \
   [ ./SherpaOnnx.swift -nt ./generate-subtitles ] || \
   [ "$sherpa_onnx_library" -nt ./generate-subtitles ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./generate-subtitles.swift ./SherpaOnnx.swift \
@@ -44,8 +44,6 @@ if [ ! -e ./generate-subtitles ] || \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o generate-subtitles
-
-  strip generate-subtitles
 else
   echo "./generate-subtitles exists - skip building"
 fi

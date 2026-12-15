@@ -14,7 +14,7 @@ fi
 
 if [ ! -e ./decode-file-t-one-streaming ] || [ "$sherpa_onnx_library" -nt ./decode-file-t-one-streaming ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./decode-file-t-one-streaming.swift ./SherpaOnnx.swift \
@@ -22,8 +22,6 @@ if [ ! -e ./decode-file-t-one-streaming ] || [ "$sherpa_onnx_library" -nt ./deco
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o decode-file-t-one-streaming
-
-  strip decode-file-t-one-streaming
 else
   echo "./decode-file-t-one-streaming exists - skip building"
 fi

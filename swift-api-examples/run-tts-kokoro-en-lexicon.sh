@@ -14,12 +14,12 @@ if [ ! -f ./kokoro-en-v0_19/model.onnx ]; then
 fi
 
 if [ ! -e ./lexicon-en-us.txt ]; then
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
 fi
 
 if [ ! -e ./tts-kokoro-en-lexicon ] || [ "$sherpa_onnx_library" -nt ./tts-kokoro-en-lexicon ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./tts-kokoro-en-lexicon.swift ./SherpaOnnx.swift \
@@ -27,8 +27,6 @@ if [ ! -e ./tts-kokoro-en-lexicon ] || [ "$sherpa_onnx_library" -nt ./tts-kokoro
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o tts-kokoro-en-lexicon
-
-  strip tts-kokoro-en-lexicon
 else
   echo "./tts-kokoro-en-lexicon exists - skip building"
 fi

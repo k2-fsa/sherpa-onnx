@@ -14,7 +14,7 @@ fi
 
 if [ ! -e ./online-speech-enhancement-dpdfnet ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./online-speech-enhancement-dpdfnet.swift ./SherpaOnnx.swift \
@@ -22,8 +22,6 @@ if [ ! -e ./online-speech-enhancement-dpdfnet ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o online-speech-enhancement-dpdfnet
-
-  strip online-speech-enhancement-dpdfnet
 else
   echo "./online-speech-enhancement-dpdfnet exists - skip building"
 fi

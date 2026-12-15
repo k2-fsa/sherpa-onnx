@@ -14,7 +14,7 @@ fi
 
 if [ ! -e ./spoken-language-identification ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./spoken-language-identification.swift ./SherpaOnnx.swift \
@@ -22,8 +22,6 @@ if [ ! -e ./spoken-language-identification ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o spoken-language-identification
-
-  strip spoken-language-identification
 else
   echo "./spoken-language-identification exists - skip building"
 fi

@@ -12,7 +12,7 @@ fi
 
 if [ ! -e ./add-punctuations ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./add-punctuations.swift ./SherpaOnnx.swift \
@@ -20,8 +20,6 @@ if [ ! -e ./add-punctuations ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o ./add-punctuations
-
-  strip ./add-punctuations
 else
   echo "./add-punctuations exists - skip building"
 fi

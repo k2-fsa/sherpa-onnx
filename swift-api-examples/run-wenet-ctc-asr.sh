@@ -12,7 +12,7 @@ fi
 
 if [ ! -e ./wenet-ctc-asr ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./wenet-ctc-asr.swift ./SherpaOnnx.swift \
@@ -20,8 +20,6 @@ if [ ! -e ./wenet-ctc-asr ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o wenet-ctc-asr
-
-  strip wenet-ctc-asr
 else
   echo "./wenet-ctc-asr exists - skip building"
 fi

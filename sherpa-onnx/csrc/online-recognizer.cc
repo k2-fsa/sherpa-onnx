@@ -172,7 +172,9 @@ static bool ValidateOnlineRecognizerConfig(
     return false;
   }
 
-  if (!config.hotwords_file.empty() && !exists(config.hotwords_file)) {
+  // hotwords_buf, if given, is used instead of hotwords_file.
+  if (config.hotwords_buf.empty() && !config.hotwords_file.empty() &&
+      !exists(config.hotwords_file)) {
     SHERPA_ONNX_LOGE("--hotwords-file: '%s' does not exist",
                      config.hotwords_file.c_str());
     return false;
@@ -208,12 +210,25 @@ static bool ValidateOnlineRecognizerConfig(
   return validate_model();
 }
 
+// bpe_vocab is only read by the modified_beam_search decoders, to encode
+// hotwords given in the config or per stream. Clearing modeling_unit for the
+// other decoding methods skips that check and keeps every other check of the
+// model config.
+static OnlineModelConfig ModelConfigToValidate(
+    const OnlineRecognizerConfig &config) {
+  OnlineModelConfig ans = config.model_config;
+  if (config.decoding_method != "modified_beam_search") {
+    ans.modeling_unit.clear();
+  }
+  return ans;
+}
+
 bool OnlineRecognizerConfig::Validate() const {
   return ValidateOnlineRecognizerConfig(
       *this, [](const std::string &p) -> bool { return FileExists(p); },
       [this]() -> bool { return lm_config.Validate(); },
       [this]() -> bool { return hr.Validate(); },
-      [this]() -> bool { return model_config.Validate(); });
+      [this]() -> bool { return ModelConfigToValidate(*this).Validate(); });
 }
 
 template <typename Manager>
@@ -224,7 +239,9 @@ bool OnlineRecognizerConfig::Validate(Manager *mgr) const {
       // (see OnlineRecognizerTransducerImpl), so there is nothing to check.
       []() -> bool { return true; },
       [this, mgr]() -> bool { return hr.Validate(mgr); },
-      [this, mgr]() -> bool { return model_config.Validate(mgr); });
+      [this, mgr]() -> bool {
+        return ModelConfigToValidate(*this).Validate(mgr);
+      });
 }
 
 #if __ANDROID_API__ >= 9

@@ -12,14 +12,14 @@ if [ ! -d ./sherpa-onnx-whisper-tiny.en ]; then
   echo ""
   echo "for help"
 
-  wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
   tar xvf sherpa-onnx-whisper-tiny.en.tar.bz2
   rm sherpa-onnx-whisper-tiny.en.tar.bz2
 fi
 
 if [ ! -e ./decode-file-non-streaming ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./decode-file-non-streaming.swift ./SherpaOnnx.swift \
@@ -27,8 +27,6 @@ if [ ! -e ./decode-file-non-streaming ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o decode-file-non-streaming
-
-  strip decode-file-non-streaming
 else
   echo "./decode-file-non-streaming exists - skip building"
 fi

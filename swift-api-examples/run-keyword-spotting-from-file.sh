@@ -12,7 +12,7 @@ fi
 
 if [ ! -e ./keyword-spotting-from-file ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./keyword-spotting-from-file.swift ./SherpaOnnx.swift \
@@ -20,8 +20,6 @@ if [ ! -e ./keyword-spotting-from-file ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o keyword-spotting-from-file
-
-  strip keyword-spotting-from-file
 else
   echo "./keyword-spotting-from-file exists - skip building"
 fi

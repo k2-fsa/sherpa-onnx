@@ -12,7 +12,7 @@ fi
 
 if [ ! -e ./funasr-nano ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./funasr-nano.swift ./SherpaOnnx.swift \
@@ -20,8 +20,6 @@ if [ ! -e ./funasr-nano ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o funasr-nano
-
-  strip funasr-nano
 else
   echo "./funasr-nano exists - skip building"
 fi

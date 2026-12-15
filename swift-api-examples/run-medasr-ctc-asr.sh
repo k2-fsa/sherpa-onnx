@@ -12,7 +12,7 @@ fi
 
 if [ ! -e ./medasr-ctc ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./medasr-ctc.swift ./SherpaOnnx.swift \
@@ -20,8 +20,6 @@ if [ ! -e ./medasr-ctc ]; then
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o medasr-ctc
-
-  strip medasr-ctc
 else
   echo "./medasr-ctc exists - skip building"
 fi

@@ -6,7 +6,7 @@ source ./setup.sh
 
 if [ ! -e ./test-version ] || [ "$sherpa_onnx_library" -nt ./test-version ]; then
   swiftc \
-    -l "$sherpa_onnx_cxx_library" \
+    "${sherpa_onnx_link_flags[@]}" \
     -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
     ./test-version.swift ./SherpaOnnx.swift \
@@ -14,8 +14,6 @@ if [ ! -e ./test-version ] || [ "$sherpa_onnx_library" -nt ./test-version ]; the
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o ./test-version
-
-  strip ./test-version
 else
   echo "./test-version exists - skip building"
 fi
