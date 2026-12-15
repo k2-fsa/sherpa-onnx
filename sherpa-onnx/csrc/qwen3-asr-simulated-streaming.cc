@@ -381,11 +381,16 @@ Qwen3ASRSimulatedStreamingRecognizer::CreateStream(
     const Qwen3ASRSimulatedStreamingOptions &options) const {
   ValidateOptions(options, engine_->Tokenizer());
   auto engine = engine_;
-  auto decode = [engine, options](const std::vector<float> &pcm,
-                                  const Qwen3ASRContinuationRequest &request) {
+  // Init-capture drops the top-level const so the callback can move its
+  // option strings without copying them.
+  auto decode = [engine, options = options](
+                    const std::vector<float> &pcm,
+                    const Qwen3ASRContinuationRequest &request) {
     auto snapshot = engine->CreateStream();
     snapshot->SetOption("language", options.language);
-    if (options.hotwords) snapshot->SetOption("hotwords", *options.hotwords);
+    if (options.hotwords) {
+      snapshot->SetOption("hotwords", *options.hotwords);
+    }
     snapshot->AcceptWaveform(16000, pcm.data(),
                              static_cast<int32_t>(pcm.size()));
     return engine->DecodeWithPrefix(snapshot.get(), request);
@@ -393,8 +398,8 @@ Qwen3ASRSimulatedStreamingRecognizer::CreateStream(
   // Aliasing shared_ptr preserves the entire engine even after its owner dies.
   auto tokenizer =
       std::shared_ptr<QwenAsrTokenizer>(engine, &engine->Tokenizer());
-  auto state =
-      std::make_unique<Qwen3ASRStreamingState>(config_, tokenizer, decode);
+  auto state = std::make_unique<Qwen3ASRStreamingState>(config_, tokenizer,
+                                                        std::move(decode));
   return std::unique_ptr<Qwen3ASRSimulatedStreamingStream>(
       new Qwen3ASRSimulatedStreamingStream(std::move(state)));
 }
