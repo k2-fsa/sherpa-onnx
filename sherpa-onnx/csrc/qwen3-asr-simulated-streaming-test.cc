@@ -29,7 +29,9 @@ class PrefixTest : public ::testing::Test {
     for (int i = 0; i < 100; ++i) {
       dir_ = std::filesystem::temp_directory_path() /
              ("sherpa-qwen-prefix-" + std::to_string(random()));
-      if (std::filesystem::create_directory(dir_)) break;
+      if (std::filesystem::create_directory(dir_)) {
+        break;
+      }
       dir_.clear();
     }
     ASSERT_FALSE(dir_.empty());
@@ -46,7 +48,9 @@ class PrefixTest : public ::testing::Test {
   }
   void TearDown() override {
     tokenizer_.reset();
-    if (!dir_.empty()) std::filesystem::remove_all(dir_);
+    if (!dir_.empty()) {
+      std::filesystem::remove_all(dir_);
+    }
   }
   void Write(const char *name, const std::string &text) {
     std::ofstream f(dir_ / name);
@@ -72,10 +76,11 @@ TEST_F(PrefixTest, ExactBoundariesAndFinish) {
           r.stop_reason = Reason::kEos;
           r.raw_output_ids = {32, 33, 34, 35, 36, 37, 38};
           r.result.text = "ABCDEFG";
-          if (ends.size() <= 2)
+          if (ends.size() <= 2) {
             EXPECT_TRUE(request.prefix_ids.empty());
-          else
+          } else {
             EXPECT_EQ(request.prefix_ids, (std::vector<int64_t>{32, 33}));
+          }
           return r;
         });
     auto out = state.AcceptWaveform(pcm.data(), n);
@@ -84,15 +89,18 @@ TEST_F(PrefixTest, ExactBoundariesAndFinish) {
     EXPECT_EQ(out.processed_samples, n / 32000 * 32000);
     EXPECT_EQ(ends.size(), n / 32000);
     EXPECT_EQ(out.steps.size(), ends.size());
-    for (size_t j = 0; j < ends.size(); ++j)
+    for (size_t j = 0; j < ends.size(); ++j) {
       EXPECT_EQ(ends[j], (j + 1) * 32000);
+    }
     auto final = state.Finish();
     EXPECT_EQ(final.status, Status::kOk);
     ASSERT_EQ(final.updates.size(), 1);
     EXPECT_TRUE(final.updates[0].is_final);
     EXPECT_EQ(final.processed_samples, n);
     EXPECT_EQ(final.updates[0].audio_end_sample, n);
-    if (n) EXPECT_EQ(ends.back(), n);
+    if (n) {
+      EXPECT_EQ(ends.back(), n);
+    }
     const auto calls = ends.size();
     EXPECT_TRUE(state.Finish().updates.empty());
     EXPECT_EQ(ends.size(), calls);
@@ -110,8 +118,9 @@ TEST_F(PrefixTest, PacketPartitionDoesNotChangeTrace) {
   using Trace = std::vector<std::pair<int, std::vector<int64_t>>>;
   std::vector<Trace> traces;
   std::vector<float> pcm(100800);
-  for (size_t i = 0; i < pcm.size(); ++i)
+  for (size_t i = 0; i < pcm.size(); ++i) {
     pcm[i] = static_cast<float>(i) / pcm.size();
+  }
   for (int mode = 0; mode < 3; ++mode) {
     Trace trace;
     Qwen3ASRStreamingState state(
@@ -225,7 +234,9 @@ TEST_F(PrefixTest, ExceptionsBecomeDecodeFailureAndStreamsStayIndependent) {
   Qwen3ASRStreamingState later(
       {}, tokenizer_,
       [&](const auto &, const auto &) -> Qwen3ASRContinuationResult {
-        if (++calls == 2) throw std::runtime_error("decode");
+        if (++calls == 2) {
+          throw std::runtime_error("decode");
+        }
         Qwen3ASRContinuationResult r;
         r.stop_reason = Reason::kEos;
         r.result.text = "good";
@@ -257,10 +268,18 @@ TEST(StreamingConfiguration, RejectsBeforeLoadingModel) {
   m.model_config.qwen3_asr.tokenizer = "unloaded";
   for (int field = 0; field < 4; ++field) {
     Qwen3ASRSimulatedStreamingConfig c;
-    if (field == 0) c.chunk_size_samples = 0;
-    if (field == 1) c.unfixed_chunk_num = -1;
-    if (field == 2) c.unfixed_token_num = -1;
-    if (field == 3) c.chunk_size_samples = 480001;
+    if (field == 0) {
+      c.chunk_size_samples = 0;
+    }
+    if (field == 1) {
+      c.unfixed_chunk_num = -1;
+    }
+    if (field == 2) {
+      c.unfixed_token_num = -1;
+    }
+    if (field == 3) {
+      c.chunk_size_samples = 480001;
+    }
     EXPECT_THROW(Qwen3ASRSimulatedStreamingRecognizer(m, c),
                  std::invalid_argument);
   }

@@ -54,7 +54,9 @@ class QwenContinuationTest : public ::testing::Test {
  protected:
   void SetUp() override {
     const char *dir = std::getenv("QWEN3_TEST_MODEL_DIR");
-    if (!dir) GTEST_SKIP() << "Run scripts/qwen3-asr/test-continuation.py";
+    if (!dir) {
+      GTEST_SKIP() << "Run scripts/qwen3-asr/test-continuation.py";
+    }
     dir_ = dir;
     config_.model_config.qwen3_asr.conv_frontend = dir_ + "/conv.onnx";
     config_.model_config.qwen3_asr.encoder = dir_ + "/encoder.onnx";
@@ -420,7 +422,9 @@ TEST(QwenRealContinuation, ChineseAndEnglishAllLogits) {
   const char *root = std::getenv("QWEN3_TEST_RESOURCE_ROOT");
   const char *zh = std::getenv("QWEN3_TEST_ZH_WAV");
   const char *en = std::getenv("QWEN3_TEST_EN_WAV");
-  if (!root || !zh || !en) GTEST_SKIP() << "Optional real-model integration";
+  if (!root || !zh || !en) {
+    GTEST_SKIP() << "Optional real-model integration";
+  }
   std::string dir(root);
   const bool int8 = std::getenv("QWEN3_TEST_INT8") != nullptr;
   std::string suffix = int8 ? ".int8.onnx" : ".onnx";

@@ -28,7 +28,9 @@ bool IsValidUtf8(const std::string &bytes) {
     auto n = utf8proc_iterate(
         reinterpret_cast<const utf8proc_uint8_t *>(bytes.data() + i),
         bytes.size() - i, &codepoint);
-    if (n <= 0) return false;
+    if (n <= 0) {
+      return false;
+    }
     i += n;
   }
   return true;
@@ -90,9 +92,13 @@ const std::vector<std::string> &Qwen3Languages() {
 
 bool IsIncompleteLanguageScaffold(const std::string &text) {
   for (const auto &language : Qwen3Languages()) {
-    if (language.empty()) continue;
+    if (language.empty()) {
+      continue;
+    }
     const std::string scaffold = "language " + language + "<asr_text>";
-    if (scaffold.compare(0, text.size(), text) == 0) return true;
+    if (scaffold.compare(0, text.size(), text) == 0) {
+      return true;
+    }
   }
   return false;
 }
@@ -104,7 +110,9 @@ void ValidateOptions(const Qwen3ASRSimulatedStreamingOptions &options,
       languages.end()) {
     throw std::invalid_argument("Invalid Qwen3-ASR language");
   }
-  if (options.hotwords) ValidateHotwords(*options.hotwords, &tokenizer);
+  if (options.hotwords) {
+    ValidateHotwords(*options.hotwords, &tokenizer);
+  }
 }
 
 Qwen3ASRStreamingStatus StatusFor(Qwen3ASRStopReason reason) {
@@ -136,8 +144,9 @@ std::vector<int64_t> MakeQwen3ASRPrefix(const std::vector<int64_t> &raw_ids,
     throw std::invalid_argument("Invalid Qwen3-ASR rollback parameters");
   }
   if (chunk_index < warmup_chunks ||
-      raw_ids.size() <= static_cast<size_t>(rollback_tokens))
+      raw_ids.size() <= static_cast<size_t>(rollback_tokens)) {
     return {};
+  }
   std::vector<int64_t> prefix(raw_ids.begin(), raw_ids.end() - rollback_tokens);
   while (!prefix.empty() && !IsValidUtf8(tokenizer.Decode(prefix))) {
     prefix.pop_back();
@@ -160,7 +169,9 @@ OfflineRecognitionResult FormatQwen3ASRContinuation(
       auto marker = std::find(raw_ids.begin(), raw_ids.end(),
                               tokenizer.GetTokenId("<asr_text>"));
       if (marker == raw_ids.end()) {
-        if (IsIncompleteLanguageScaffold(full)) return result;
+        if (IsIncompleteLanguageScaffold(full)) {
+          return result;
+        }
       } else {
         first = std::distance(raw_ids.begin(), marker) + 1;
         const auto end = full.find("<asr_text>");
@@ -186,7 +197,9 @@ OfflineRecognitionResult FormatQwen3ASRContinuation(
   size_t slot = 0;
   for (size_t i = 0; i < bytes.size();) {
     auto character = NextDisplayCharacter(bytes, &i);
-    while (slot + 1 < ends.size() && ends[slot] < i) ++slot;
+    while (slot + 1 < ends.size() && ends[slot] < i) {
+      ++slot;
+    }
     result.tokens[slot] += character;
     result.text += character;
   }
@@ -292,9 +305,15 @@ bool Qwen3ASRStreamingState::DecodeAt(int32_t end,
 Qwen3ASRStreamingOutcome Qwen3ASRStreamingState::AcceptWaveform(
     const float *samples, int32_t n) {
   using Status = Qwen3ASRStreamingStatus;
-  if (failure_ != Status::kOk) return Outcome(failure_);
-  if (finished_) return Outcome(Status::kInputFinished);
-  if (n < 0 || (n > 0 && !samples)) return Outcome(Status::kInvalidArgument);
+  if (failure_ != Status::kOk) {
+    return Outcome(failure_);
+  }
+  if (finished_) {
+    return Outcome(Status::kInputFinished);
+  }
+  if (n < 0 || (n > 0 && !samples)) {
+    return Outcome(Status::kInvalidArgument);
+  }
   if (static_cast<size_t>(n) > config_.max_utterance_samples - pcm_.size()) {
     return Outcome(Status::kAudioLimit);
   }
@@ -303,7 +322,9 @@ Qwen3ASRStreamingOutcome Qwen3ASRStreamingState::AcceptWaveform(
       return Outcome(Status::kInvalidArgument);
     }
   }
-  if (n == 0) return Outcome(Status::kOk);
+  if (n == 0) {
+    return Outcome(Status::kOk);
+  }
   try {
     pcm_.insert(pcm_.end(), samples, samples + n);
   } catch (const std::exception &) {
@@ -313,7 +334,9 @@ Qwen3ASRStreamingOutcome Qwen3ASRStreamingState::AcceptWaveform(
   auto out = Outcome(Status::kOk);
   while (pcm_.size() - processed_ >=
          static_cast<size_t>(config_.chunk_size_samples)) {
-    if (!DecodeAt(processed_ + config_.chunk_size_samples, &out)) break;
+    if (!DecodeAt(processed_ + config_.chunk_size_samples, &out)) {
+      break;
+    }
   }
   return out;
 }
@@ -321,9 +344,13 @@ Qwen3ASRStreamingOutcome Qwen3ASRStreamingState::AcceptWaveform(
 Qwen3ASRStreamingOutcome Qwen3ASRStreamingState::Finish() {
   using Status = Qwen3ASRStreamingStatus;
   auto out = Outcome(failure_);
-  if (failure_ != Status::kOk || finished_) return out;
+  if (failure_ != Status::kOk || finished_) {
+    return out;
+  }
   if (pcm_.size() > static_cast<size_t>(processed_)) {
-    if (!DecodeAt(static_cast<int32_t>(pcm_.size()), &out)) return out;
+    if (!DecodeAt(static_cast<int32_t>(pcm_.size()), &out)) {
+      return out;
+    }
     result_.is_final = true;
     out.updates.back().is_final = true;
   } else {

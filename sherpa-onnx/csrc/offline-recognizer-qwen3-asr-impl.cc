@@ -1171,7 +1171,9 @@ Qwen3ASRContinuationResult OfflineRecognizerQwen3ASRImpl::GenerateText(
 
     if (IsDegenerateRepetition(generated_ids)) {
       output.stop_reason = Qwen3ASRStopReason::kRepetitionStopped;
-      if (strict) break;
+      if (strict) {
+        break;
+      }
       // The decoder has collapsed into cycling over a couple of token ids;
       // it will not recover under greedy decoding and would only repeat
       // them until max_new_tokens. Stop, and drop the repetition so the
