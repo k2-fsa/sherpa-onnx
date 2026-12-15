@@ -4192,6 +4192,11 @@ const SherpaOnnxKeywordSpotter *SherpaOnnxCreateKeywordSpotterOHOS(
 
   auto spotter_config = GetKeywordSpotterConfig(config);
 
+  if (!spotter_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config!");
+    return nullptr;
+  }
+
   SherpaOnnxKeywordSpotter *spotter = new SherpaOnnxKeywordSpotter;
 
   try {
