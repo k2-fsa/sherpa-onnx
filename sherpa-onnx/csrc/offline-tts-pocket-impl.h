@@ -493,11 +493,13 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
     const float *p_audio = nullptr;
     int32_t num_samples = 0;
     if (gen_config.reference_sample_rate != SampleRate()) {
-      SHERPA_ONNX_LOGE(
-          "Creating a resampler:\n"
-          "   in_sample_rate: %d\n"
-          "   output_sample_rate: %d",
-          gen_config.reference_sample_rate, SampleRate());
+      if (config_.model.debug) {
+        SHERPA_ONNX_LOGE(
+            "Creating a resampler:\n"
+            "   in_sample_rate: %d\n"
+            "   output_sample_rate: %d",
+            gen_config.reference_sample_rate, SampleRate());
+      }
 
       float min_freq =
           std::min<int32_t>(gen_config.reference_sample_rate, SampleRate());

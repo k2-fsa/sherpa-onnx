@@ -153,6 +153,15 @@ class VoiceActivityDetector {
     tenVad['maxSpeechDuration'] = config.tenVad.maxSpeechDuration.toJS;
     jsConfig['tenVad'] = tenVad;
 
+    final fireRedVad = JSObject();
+    fireRedVad['model'] = config.fireRedVad.model.toJS;
+    fireRedVad['threshold'] = config.fireRedVad.threshold.toJS;
+    fireRedVad['minSilenceDuration'] =
+        config.fireRedVad.minSilenceDuration.toJS;
+    fireRedVad['minSpeechDuration'] = config.fireRedVad.minSpeechDuration.toJS;
+    fireRedVad['maxSpeechDuration'] = config.fireRedVad.maxSpeechDuration.toJS;
+    jsConfig['fireRedVad'] = fireRedVad;
+
     jsConfig['sampleRate'] = config.sampleRate.toJS;
     jsConfig['numThreads'] = config.numThreads.toJS;
     jsConfig['provider'] = config.provider.toJS;

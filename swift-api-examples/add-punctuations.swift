@@ -1,3 +1,5 @@
+import Foundation
+
 func run() {
   let model = "./sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12/model.onnx"
   let modelConfig = sherpaOnnxOfflinePunctuationModelConfig(

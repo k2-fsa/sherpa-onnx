@@ -7,6 +7,14 @@ on:
       - pkg-config
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
+    paths:
+      - '.github/workflows/pkg-config.yaml'
+      - 'cmake/**'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
+      - 'cmake/*.pc.in'
 
   workflow_dispatch:
 

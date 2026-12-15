@@ -17,7 +17,7 @@ function testValidation() {
     assert.throws(() => addon.createOfflineSourceSeparation(), TypeError);
     assert.throws(
         () => new sherpa_onnx.OfflineSourceSeparation({ model: {} }),
-        /source separation config/);
+        /Failed to create source separation/);
 
     for (const numThreads of [0, -1, NaN, Infinity, 1.5, 2 ** 31]) {
         assert.throws(

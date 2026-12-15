@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "sherpa-onnx/csrc/offline-model-config.h"
-#include "sherpa-onnx/python/csrc/kaldi-model-config.h"
 #include "sherpa-onnx/python/csrc/offline-canary-model-config.h"
 #include "sherpa-onnx/python/csrc/offline-cohere-transcribe-model-config.h"
 #include "sherpa-onnx/python/csrc/offline-dolphin-model-config.h"
@@ -119,7 +118,6 @@ void PybindOfflineModelConfig(py::module *m) {
   PybindOfflineFireRedAsrCtcModelConfig(m);
   PybindOfflineQwen3ASRModelConfig(m);
   PybindOfflineW2vBertCtcModelConfig(m);
-  PybindKaldiModelConfig(m);
 
   using PyClass = OfflineModelConfig;
   py::class_<PyClass>(*m, "OfflineModelConfig")

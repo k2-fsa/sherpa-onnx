@@ -29,7 +29,7 @@ class VadScreen extends StatefulWidget {
 
 class _VadScreenState extends State<VadScreen> {
   final _logController = TextEditingController();
-  final _thresholdController = TextEditingController(text: '0.1');
+  final _thresholdController = TextEditingController(text: '0.5');
   final _minSilenceController = TextEditingController(text: '0.5');
   final _minSpeechController = TextEditingController(text: '0.25');
   final _maxSpeechController = TextEditingController(text: '12.0');

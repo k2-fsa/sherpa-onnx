@@ -2,6 +2,7 @@
 // Shared config/data classes for offline recognition -- no FFI, works on all platforms.
 
 import './feature_config.dart';
+import './kaldi_model_config.dart';
 import './homophone_replacer_config.dart';
 
 /// Model files for an offline transducer recognizer.
@@ -645,6 +646,7 @@ class OfflineModelConfig {
     this.qwen3Asr = const OfflineQwen3AsrModelConfig(),
     this.cohereTranscribe = const OfflineCohereTranscribeModelConfig(),
     this.w2vBertCtc = const OfflineW2vBertCtcModelConfig(),
+    this.kaldi = const KaldiModelConfig(),
     required this.tokens,
     this.numThreads = 1,
     this.debug = true,
@@ -752,6 +754,9 @@ class OfflineModelConfig {
               json['w2vBertCtc'] as Map<String, dynamic>,
             )
           : const OfflineW2vBertCtcModelConfig(),
+      kaldi: KaldiModelConfig.fromJson(
+        json['kaldi'] as Map<String, dynamic>? ?? const {},
+      ),
       tokens: json['tokens'] as String,
       numThreads: json['numThreads'] as int? ?? 1,
       debug: json['debug'] as bool? ?? true,
@@ -765,7 +770,7 @@ class OfflineModelConfig {
 
   @override
   String toString() {
-    return 'OfflineModelConfig(transducer: $transducer, paraformer: $paraformer, nemoCtc: $nemoCtc, whisper: $whisper, tdnn: $tdnn, senseVoice: $senseVoice, moonshine: $moonshine, fireRedAsr: $fireRedAsr, dolphin: $dolphin, zipformerCtc: $zipformerCtc, canary: $canary, wenetCtc: $wenetCtc, omnilingual: $omnilingual, medasr: $medasr, funasrNano: $funasrNano, fireRedAsrCtc: $fireRedAsrCtc, qwen3Asr: $qwen3Asr, cohereTranscribe: $cohereTranscribe, w2vBertCtc: $w2vBertCtc, tokens: $tokens, numThreads: $numThreads, debug: $debug, provider: $provider, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab, telespeechCtc: $telespeechCtc)';
+    return 'OfflineModelConfig(transducer: $transducer, paraformer: $paraformer, nemoCtc: $nemoCtc, whisper: $whisper, tdnn: $tdnn, senseVoice: $senseVoice, moonshine: $moonshine, fireRedAsr: $fireRedAsr, dolphin: $dolphin, zipformerCtc: $zipformerCtc, canary: $canary, wenetCtc: $wenetCtc, omnilingual: $omnilingual, medasr: $medasr, funasrNano: $funasrNano, fireRedAsrCtc: $fireRedAsrCtc, qwen3Asr: $qwen3Asr, cohereTranscribe: $cohereTranscribe, w2vBertCtc: $w2vBertCtc, kaldi: $kaldi, tokens: $tokens, numThreads: $numThreads, debug: $debug, provider: $provider, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab, telespeechCtc: $telespeechCtc)';
   }
 
   Map<String, dynamic> toJson() => {
@@ -788,6 +793,7 @@ class OfflineModelConfig {
     'qwen3Asr': qwen3Asr.toJson(),
     'cohereTranscribe': cohereTranscribe.toJson(),
     'w2vBertCtc': w2vBertCtc.toJson(),
+    'kaldi': kaldi.toJson(),
     'tokens': tokens,
     'numThreads': numThreads,
     'debug': debug,
@@ -817,6 +823,7 @@ class OfflineModelConfig {
   final OfflineQwen3AsrModelConfig qwen3Asr;
   final OfflineCohereTranscribeModelConfig cohereTranscribe;
   final OfflineW2vBertCtcModelConfig w2vBertCtc;
+  final KaldiModelConfig kaldi;
 
   final String tokens;
   final int numThreads;

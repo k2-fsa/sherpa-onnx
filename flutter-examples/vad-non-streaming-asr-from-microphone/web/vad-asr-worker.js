@@ -133,7 +133,15 @@ self.onmessage = async function(e) {
       // 2. Module stub.
       self.eval('if (typeof module === "undefined") { var module = {}; }');
 
-      // 3. Load VAD and ASR JS helpers.
+      // 3. Load shared stream support before the ASR and VAD wrappers.
+      if (msg.onlineStreamJsSource) {
+        const streamBlob = new Blob([msg.onlineStreamJsSource], { type: 'application/javascript' });
+        const streamUrl = URL.createObjectURL(streamBlob);
+        importScripts(streamUrl);
+        URL.revokeObjectURL(streamUrl);
+      }
+
+      // 4. Load VAD and ASR JS helpers.
       if (msg.vadJsSource) {
         const vadBlob = new Blob([msg.vadJsSource], { type: 'application/javascript' });
         const vadUrl = URL.createObjectURL(vadBlob);
@@ -147,7 +155,7 @@ self.onmessage = async function(e) {
         URL.revokeObjectURL(asrUrl);
       }
 
-      // 4. Compile WASM module.
+      // 5. Compile WASM module.
       const wasmBytes = new Uint8Array(msg.wasmBinary);
       Module = await SherpaOnnx({
         wasmBinary: wasmBytes,
@@ -155,7 +163,7 @@ self.onmessage = async function(e) {
         printErr: (text) => self.postMessage({ type: 'log', message: '[stderr] ' + text }),
       });
 
-      // 5. Write model files to WASM FS.
+      // 6. Write model files to WASM FS.
       for (const [path, bytes] of Object.entries(msg.vadModelFiles || {})) {
         const dir = path.substring(0, path.lastIndexOf('/'));
         if (dir) mkdirTree(dir);
@@ -167,11 +175,12 @@ self.onmessage = async function(e) {
         writeFile(path, new Uint8Array(bytes));
       }
 
-      // 6. Create VAD instance.
+      // 7. Create VAD instance.
       const vadConfig = msg.vadConfig;
       vad = createVad(Module, {
         sileroVad: vadConfig.sileroVad || { model: '', threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, windowSize: 512, maxSpeechDuration: 5.0 },
         tenVad: vadConfig.tenVad || { model: '', threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, windowSize: 256, maxSpeechDuration: 5.0 },
+        fireRedVad: vadConfig.fireRedVad || { model: '', threshold: 0.5, minSilenceDuration: 0.25, minSpeechDuration: 0.25, maxSpeechDuration: 20.0 },
         sampleRate: vadConfig.sampleRate || 16000,
         numThreads: vadConfig.numThreads || 1,
         provider: vadConfig.provider || 'cpu',
@@ -179,7 +188,7 @@ self.onmessage = async function(e) {
         bufferSizeInSeconds: 30,
       });
 
-      // 7. Create ASR recognizer.
+      // 8. Create ASR recognizer.
       recognizer = new OfflineRecognizer(msg.asrConfig, Module);
 
       self.postMessage({ type: 'ready' });

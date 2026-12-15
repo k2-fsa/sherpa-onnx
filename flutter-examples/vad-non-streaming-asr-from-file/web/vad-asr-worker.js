@@ -104,7 +104,15 @@ self.onmessage = async function(e) {
       // 2. Define module stub.
       self.eval('if (typeof module === "undefined") { var module = {}; }');
 
-      // 3. Load VAD and ASR JS helpers via importScripts (Blob URLs).
+      // 3. Load shared stream support before the ASR and VAD wrappers.
+      if (msg.onlineStreamJsSource) {
+        const streamBlob = new Blob([msg.onlineStreamJsSource], { type: 'application/javascript' });
+        const streamUrl = URL.createObjectURL(streamBlob);
+        importScripts(streamUrl);
+        URL.revokeObjectURL(streamUrl);
+      }
+
+      // 4. Load VAD and ASR JS helpers via importScripts (Blob URLs).
       if (msg.vadJsSource) {
         const vadBlob = new Blob([msg.vadJsSource], { type: 'application/javascript' });
         const vadUrl = URL.createObjectURL(vadBlob);
@@ -124,7 +132,7 @@ self.onmessage = async function(e) {
         URL.revokeObjectURL(asrUrl);
       }
 
-      // 4. Compile WASM module.
+      // 5. Compile WASM module.
       const wasmBytes = new Uint8Array(msg.wasmBinary);
       Module = await SherpaOnnx({
         wasmBinary: wasmBytes,
@@ -132,7 +140,7 @@ self.onmessage = async function(e) {
         printErr: (text) => self.postMessage({ type: 'log', message: '[stderr] ' + text }),
       });
 
-      // 5. Write VAD model files to WASM FS.
+      // 6. Write VAD model files to WASM FS.
       for (const [path, bytes] of Object.entries(msg.vadModelFiles || {})) {
         const dir = path.substring(0, path.lastIndexOf('/'));
         if (dir) mkdirTree(dir);
@@ -141,7 +149,7 @@ self.onmessage = async function(e) {
         self.postMessage({ type: 'log', message: 'Wrote VAD: ' + path + ' (' + arr.length + ' bytes)' });
       }
 
-      // 6. Write ASR model files to WASM FS.
+      // 7. Write ASR model files to WASM FS.
       for (const [path, bytes] of Object.entries(msg.asrModelFiles || {})) {
         const dir = path.substring(0, path.lastIndexOf('/'));
         if (dir) mkdirTree(dir);
@@ -150,7 +158,7 @@ self.onmessage = async function(e) {
         self.postMessage({ type: 'log', message: 'Wrote ASR: ' + path + ' (' + arr.length + ' bytes)' });
       }
 
-      // 7. Create VAD instance.
+      // 8. Create VAD instance.
       savedVadConfig = msg.vadConfig;
       const vadConfig = {
         sileroVad: savedVadConfig.sileroVad || {
@@ -161,6 +169,10 @@ self.onmessage = async function(e) {
           model: '', threshold: 0.5, minSilenceDuration: 0.5,
           minSpeechDuration: 0.25, windowSize: 256, maxSpeechDuration: 5.0,
         },
+        fireRedVad: savedVadConfig.fireRedVad || {
+          model: '', threshold: 0.5, minSilenceDuration: 0.25,
+          minSpeechDuration: 0.25, maxSpeechDuration: 20.0,
+        },
         sampleRate: savedVadConfig.sampleRate || 16000,
         numThreads: savedVadConfig.numThreads || 1,
         provider: savedVadConfig.provider || 'cpu',
@@ -169,7 +181,7 @@ self.onmessage = async function(e) {
       };
       vad = createVad(Module, vadConfig);
 
-      // 8. Create ASR OfflineRecognizer instance.
+      // 9. Create ASR OfflineRecognizer instance.
       savedAsrConfig = msg.asrConfig;
       recognizer = new OfflineRecognizer(savedAsrConfig, Module);
 
@@ -192,7 +204,9 @@ self.onmessage = async function(e) {
       // Re-create VAD with the requested parameters.
       if (vad) vad.free();
 
-      const isTenVad = savedVadConfig.tenVad && savedVadConfig.tenVad.model;
+      const activeVadKey = ['sileroVad', 'tenVad', 'fireRedVad'].find(
+          (key) => savedVadConfig[key] && savedVadConfig[key].model);
+      if (!activeVadKey) throw new Error('No VAD model configured');
       const userParams = {
         threshold: msg.threshold || 0.5,
         minSilenceDuration: msg.minSilenceDuration || 0.5,
@@ -201,30 +215,24 @@ self.onmessage = async function(e) {
       };
 
       const runConfig = {
-        sileroVad: isTenVad
-            ? (savedVadConfig.sileroVad || { model: '' })
-            : { model: savedVadConfig.sileroVad.model, ...userParams,
-                windowSize: savedVadConfig.sileroVad.windowSize || 512 },
-        tenVad: isTenVad
-            ? { model: savedVadConfig.tenVad.model, ...userParams,
-                windowSize: savedVadConfig.tenVad.windowSize || 256 }
-            : (savedVadConfig.tenVad || { model: '' }),
+        sileroVad: { ...(savedVadConfig.sileroVad || { model: '' }) },
+        tenVad: { ...(savedVadConfig.tenVad || { model: '' }) },
+        fireRedVad: { ...(savedVadConfig.fireRedVad || { model: '' }) },
         sampleRate: savedVadConfig.sampleRate || 16000,
         numThreads: savedVadConfig.numThreads || 1,
         provider: savedVadConfig.provider || 'cpu',
         debug: savedVadConfig.debug || 1,
         bufferSizeInSeconds: 30,
       };
+      Object.assign(runConfig[activeVadKey], userParams);
       vad = createVad(Module, runConfig);
 
       const startTime = performance.now();
       const samples = new Float32Array(msg.samples);
       const sampleRate = msg.sampleRate || 16000;
-      const windowSize = isTenVad
-          ? (savedVadConfig.tenVad.windowSize || 256)
-          : (savedVadConfig.sileroVad.windowSize || 512);
+      const windowSize = Math.max(1, Math.round(sampleRate * 0.1));
       const numSamples = samples.length;
-      const numIter = Math.floor(numSamples / windowSize);
+      const numIter = Math.ceil(numSamples / windowSize);
       const audioDuration = numSamples / sampleRate;
 
       const segments = [];

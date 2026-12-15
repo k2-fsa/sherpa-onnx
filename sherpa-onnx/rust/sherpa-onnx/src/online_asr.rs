@@ -6,6 +6,7 @@
 //! See:
 //!
 //! - `rust-api-examples/examples/streaming_zipformer.rs`
+//! - `rust-api-examples/examples/streaming_vosk.rs`
 //! - `rust-api-examples/examples/streaming_zipformer_microphone.rs`
 //!
 //! ```no_run
@@ -38,6 +39,7 @@
 //! }
 //! ```
 
+use crate::kaldi::KaldiModelConfig;
 use crate::utils::to_c_ptr;
 use serde::{Deserialize, Serialize};
 use std::ffi::{CStr, CString};
@@ -137,6 +139,7 @@ pub struct OnlineModelConfig {
     pub zipformer2_ctc: OnlineZipformer2CtcModelConfig,
     pub nemo_ctc: OnlineNemoCtcModelConfig,
     pub t_one_ctc: OnlineToneCtcModelConfig,
+    pub kaldi: KaldiModelConfig,
 
     pub tokens: Option<String>,
     pub num_threads: i32,
@@ -159,6 +162,7 @@ impl Default for OnlineModelConfig {
             zipformer2_ctc: Default::default(),
             nemo_ctc: Default::default(),
             t_one_ctc: Default::default(),
+            kaldi: Default::default(),
 
             tokens: None,
             num_threads: 1,
@@ -185,13 +189,6 @@ impl OnlineModelConfig {
             zipformer2_ctc: self
                 .zipformer2_ctc
                 .to_sys(cstrings),
-            nemo_ctc: self
-                .nemo_ctc
-                .to_sys(cstrings),
-            t_one_ctc: self
-                .t_one_ctc
-                .to_sys(cstrings),
-
             tokens: to_c_ptr(&self.tokens, cstrings),
             num_threads: self.num_threads,
             provider: to_c_ptr(&self.provider, cstrings),
@@ -209,6 +206,15 @@ impl OnlineModelConfig {
                 .tokens_buf
                 .as_ref()
                 .map_or(0, |buf| buf.len() as i32),
+            nemo_ctc: self
+                .nemo_ctc
+                .to_sys(cstrings),
+            t_one_ctc: self
+                .t_one_ctc
+                .to_sys(cstrings),
+            kaldi: self
+                .kaldi
+                .to_sys(cstrings),
         }
     }
 }

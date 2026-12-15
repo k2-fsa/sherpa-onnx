@@ -13,7 +13,7 @@ import {
   reset,
 } from 'libsherpa_onnx.so';
 
-import { FeatureConfig, HomophoneReplacerConfig, Samples } from './NonStreamingAsr';
+import { FeatureConfig, HomophoneReplacerConfig, KaldiModelConfig, Samples } from './NonStreamingAsr';
 
 export class OnlineStream {
   public handle: object;
@@ -99,6 +99,7 @@ export class OnlineModelConfig {
   // Raw string data mirrored from the native OHOS binding; size is the string length.
   public tokensBuf: string = '';
   public tokensBufSize: number = 0;
+  public kaldi: KaldiModelConfig = new KaldiModelConfig();
 }
 
 export class OnlineCtcFstDecoderConfig {

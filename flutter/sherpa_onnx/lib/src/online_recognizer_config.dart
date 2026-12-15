@@ -2,6 +2,7 @@
 // Shared config/data classes for online recognition -- no FFI, works on all platforms.
 
 import './feature_config.dart';
+import './kaldi_model_config.dart';
 import './homophone_replacer_config.dart';
 
 /// Model files for a streaming transducer recognizer.
@@ -138,6 +139,7 @@ class OnlineModelConfig {
     this.zipformer2Ctc = const OnlineZipformer2CtcModelConfig(),
     this.nemoCtc = const OnlineNemoCtcModelConfig(),
     this.toneCtc = const OnlineToneCtcModelConfig(),
+    this.kaldi = const KaldiModelConfig(),
     required this.tokens,
     this.numThreads = 1,
     this.provider = 'cpu',
@@ -159,6 +161,8 @@ class OnlineModelConfig {
           json['nemoCtc'] as Map<String, dynamic>? ?? const {}),
       toneCtc: OnlineToneCtcModelConfig.fromJson(
           json['toneCtc'] as Map<String, dynamic>? ?? const {}),
+      kaldi: KaldiModelConfig.fromJson(
+          json['kaldi'] as Map<String, dynamic>? ?? const {}),
       tokens: json['tokens'] as String,
       numThreads: json['numThreads'] as int? ?? 1,
       provider: json['provider'] as String? ?? 'cpu',
@@ -171,7 +175,7 @@ class OnlineModelConfig {
 
   @override
   String toString() {
-    return 'OnlineModelConfig(transducer: $transducer, paraformer: $paraformer, zipformer2Ctc: $zipformer2Ctc, nemoCtc: $nemoCtc, toneCtc: $toneCtc, tokens: $tokens, numThreads: $numThreads, provider: $provider, debug: $debug, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab)';
+    return 'OnlineModelConfig(transducer: $transducer, paraformer: $paraformer, zipformer2Ctc: $zipformer2Ctc, nemoCtc: $nemoCtc, toneCtc: $toneCtc, kaldi: $kaldi, tokens: $tokens, numThreads: $numThreads, provider: $provider, debug: $debug, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab)';
   }
 
   Map<String, dynamic> toJson() => {
@@ -180,6 +184,7 @@ class OnlineModelConfig {
         'zipformer2Ctc': zipformer2Ctc.toJson(),
         'nemoCtc': nemoCtc.toJson(),
         'toneCtc': toneCtc.toJson(),
+        'kaldi': kaldi.toJson(),
         'tokens': tokens,
         'numThreads': numThreads,
         'provider': provider,
@@ -194,6 +199,7 @@ class OnlineModelConfig {
   final OnlineZipformer2CtcModelConfig zipformer2Ctc;
   final OnlineNemoCtcModelConfig nemoCtc;
   final OnlineToneCtcModelConfig toneCtc;
+  final KaldiModelConfig kaldi;
 
   final String tokens;
 

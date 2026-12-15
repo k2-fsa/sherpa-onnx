@@ -269,6 +269,9 @@ target_link_libraries(dolphin-ctc-cxx-api sherpa-onnx-cxx-api)
 add_executable(vad-cxx-api ./vad-cxx-api.cc)
 target_link_libraries(vad-cxx-api sherpa-onnx-cxx-api)
 
+add_executable(vad-sense-voice-cxx-api ./vad-sense-voice-cxx-api.cc)
+target_link_libraries(vad-sense-voice-cxx-api sherpa-onnx-cxx-api)
+
 add_executable(funasr-nano-cxx-api ./funasr-nano-cxx-api.cc)
 target_link_libraries(funasr-nano-cxx-api sherpa-onnx-cxx-api)
 
@@ -312,3 +315,9 @@ target_link_libraries(forced-alignment-en-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(forced-alignment-zh-cxx-api ./forced-alignment-zh-cxx-api.cc)
 target_link_libraries(forced-alignment-zh-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(vosk-cxx-api ./vosk-cxx-api.cc)
+target_link_libraries(vosk-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(streaming-vosk-cxx-api ./streaming-vosk-cxx-api.cc)
+target_link_libraries(streaming-vosk-cxx-api sherpa-onnx-cxx-api)

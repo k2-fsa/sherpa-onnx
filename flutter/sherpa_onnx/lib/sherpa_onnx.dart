@@ -62,6 +62,7 @@ export 'src/forced_aligner_config.dart';
 export 'src/forced_aligner.dart'
     if (dart.library.js_interop) 'src/web/forced_aligner.dart';
 export 'src/homophone_replacer_config.dart';
+export 'src/kaldi_model_config.dart';
 export 'src/keyword_spotter_config.dart';
 export 'src/keyword_spotter.dart'
     if (dart.library.js_interop) 'src/web/keyword_spotter.dart';

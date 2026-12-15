@@ -26,6 +26,7 @@ namespace SherpaOnnx
             TokensBufSize = 0;
             NemoCtc = new OnlineNemoCtcModelConfig();
             ToneCtc = new OnlineToneCtcModelConfig();
+            Kaldi = new KaldiModelConfig();
         }
 
         public OnlineTransducerModelConfig Transducer;
@@ -61,6 +62,7 @@ namespace SherpaOnnx
         public OnlineNemoCtcModelConfig NemoCtc;
 
         public OnlineToneCtcModelConfig ToneCtc;
+        public KaldiModelConfig Kaldi;
     }
 
 }

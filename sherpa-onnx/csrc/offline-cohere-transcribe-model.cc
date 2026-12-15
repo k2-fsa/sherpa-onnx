@@ -154,6 +154,8 @@ class OfflineCohereTranscribeModel::Impl {
 
   int32_t GetMaxSeqLen() const { return max_seq_len_; }
 
+  bool IsV2() const { return is_v2_; }
+
  private:
   void InitEncoder(void *model_data, size_t model_data_length) {
     if (model_data) {
@@ -189,12 +191,16 @@ class OfflineCohereTranscribeModel::Impl {
 
     std::string model_type;
     SHERPA_ONNX_READ_META_DATA_STR_ALLOW_EMPTY(model_type, "model_type");
-    if (!Contains(model_type, "cohere-transcribe")) {
+    if (!Contains(model_type, "cohere-transcribe") &&
+        !Contains(model_type, "cohere_asr_v2")) {
       SHERPA_ONNX_LOGE(
-          "Expect model type 'cohere-transcribe-03-2026'. Given: '%s'",
+          "Expect model type 'cohere-transcribe-03-2026' or "
+          "'cohere-transcribe-2.0'. Given: '%s'",
           model_type.c_str());
       SHERPA_ONNX_EXIT(-1);
     }
+    is_v2_ = Contains(model_type, "cohere-transcribe-2") ||
+             Contains(model_type, "cohere_asr_v2");
 
     auto shape = encoder_sess_->GetOutputTypeInfo(0)
                      .GetTensorTypeAndShapeInfo()
@@ -232,12 +238,17 @@ class OfflineCohereTranscribeModel::Impl {
                       .GetShape()
                       .back();
 
-    auto shape = decoder_sess_->GetOutputTypeInfo(1)
+    // v2 uses GQA, so the self KV cache holds num_kv_heads (4) rather than
+    // num_heads (8) in dim 2 and head_dim (128) cannot be derived from
+    // hidden_size / num_heads. Read it from the cache input shape instead.
+    // For v1 the cache input shape carries the same values as the output
+    // shape used before, so this stays backward compatible.
+    auto shape = decoder_sess_->GetInputTypeInfo(1)
                      .GetTensorTypeAndShapeInfo()
                      .GetShape();
 
     if (shape.size() != 5) {
-      SHERPA_ONNX_LOGE("Expect 5-d for decoder output 1. Given: %d",
+      SHERPA_ONNX_LOGE("Expect 5-d for decoder input 1. Given: %d",
                        static_cast<int32_t>(shape.size()));
       SHERPA_ONNX_EXIT(-1);
     }
@@ -250,7 +261,7 @@ class OfflineCohereTranscribeModel::Impl {
 
     num_heads_ = shape[2];
     max_seq_len_ = shape[3];
-    head_dim_ = hidden_size_ / num_heads_;
+    head_dim_ = shape[4] > 0 ? shape[4] : (hidden_size_ / num_heads_);
 
     if (config_.debug) {
       std::ostringstream os;
@@ -325,6 +336,7 @@ class OfflineCohereTranscribeModel::Impl {
   int32_t hidden_size_ = 0;
   int32_t head_dim_ = 0;
   int32_t vocab_size_ = 0;
+  bool is_v2_ = false;
 
   Ort::Value n_layer_self_k_cache_{nullptr};
   Ort::Value n_layer_self_v_cache_{nullptr};
@@ -371,6 +383,8 @@ OrtAllocator *OfflineCohereTranscribeModel::Allocator() const {
 int32_t OfflineCohereTranscribeModel::GetMaxSeqLen() const {
   return impl_->GetMaxSeqLen();
 }
+
+bool OfflineCohereTranscribeModel::IsV2() const { return impl_->IsV2(); }
 
 #if __ANDROID_API__ >= 9
 template OfflineCohereTranscribeModel::OfflineCohereTranscribeModel(

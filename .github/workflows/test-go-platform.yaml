@@ -1,0 +1,360 @@
+name: test-go-platform
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: Runner label for the build and test jobs
+        required: true
+        type: string
+      arch:
+        description: Architecture for the build and test jobs
+        required: true
+        type: string
+
+jobs:
+  build-libs:
+    name: Build ${{ inputs.os }} ${{ inputs.arch }}
+    runs-on: ${{ inputs.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        shell: bash
+        run: |
+          ./new-release.sh
+          git diff .
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ inputs.os }}-${{ inputs.arch }}-go
+
+      - name: Set up MinGW for x64
+        if: inputs.os == 'windows-2022' && inputs.arch == 'x64'
+        uses: csukuangfj/setup-mingw@v2.2.1
+        with:
+          platform: ${{ inputs.arch }}
+
+      - name: Set up MinGW for x86
+        if: inputs.os == 'windows-2022' && inputs.arch == 'x86'
+        uses: csukuangfj/setup-mingw@v2.2.1
+        with:
+          platform: x86
+          version: '12.2.0'
+
+      - name: Set up MSVC for ARM64
+        if: inputs.os == 'windows-11-arm' && inputs.arch == 'arm64'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: arm64
+
+      - uses: actions/setup-go@v5
+        with:
+          # windows/arm64 needs Go >= 1.27: Go 1.26 cgo passes the MinGW-only
+          # -mthreads flag, which clang rejects when it targets
+          # aarch64-pc-windows-msvc (the ABI used to link the MSVC-built
+          # sherpa-onnx-c-api.dll). Go 1.27 passes -pthread instead.
+          # Other platforms keep the flexible spec.
+          go-version: ${{ inputs.os == 'windows-11-arm' && '1.27.x' || '>=1.17' }}
+
+      - name: Set GOARCH for x86
+        if: inputs.os == 'windows-2022' && inputs.arch == 'x86'
+        shell: bash
+        run: |
+          go env -w GOARCH=386
+          go env -w CGO_ENABLED=1
+
+      - name: Cache built libraries
+        id: cache-libs
+        uses: actions/cache@v4
+        with:
+          path: |
+            scripts/go/_internal/lib
+            to-upload
+          key: go-libs-${{ inputs.os }}-${{ inputs.arch }}-${{ hashFiles('CMakeLists.txt') }}-v9
+
+      - name: Build sherpa-onnx
+        if: steps.cache-libs.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          upload_dir=$PWD/to-upload
+          mkdir -p $upload_dir
+
+          if [[ "${{ inputs.os }}" != "windows-2022" && "${{ inputs.os }}" != "windows-11-arm" ]]; then
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
+          mkdir build
+          cd build
+
+          cmake_extra_args=""
+          if [[ "${{ inputs.os }}" == "windows-2022" && "${{ inputs.arch }}" == "x86" ]]; then
+            cmake_extra_args="-A Win32"
+          elif [[ "${{ inputs.os }}" == "windows-11-arm" ]]; then
+            cmake_extra_args="-A ARM64"
+          fi
+
+          cmake \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF \
+            -DCMAKE_INSTALL_PREFIX=./install \
+            $cmake_extra_args \
+            ..
+
+          if [[ "${{ inputs.os }}" == "windows-2022" || "${{ inputs.os }}" == "windows-11-arm" ]]; then
+            cmake --build . --target install --config Release -- -m:2
+          else
+            make -j2 install
+          fi
+
+          # Determine the Go lib directory for this platform
+          if [[ "${{ inputs.os }}" == macos-latest ]]; then
+            go_lib_dir=../scripts/go/_internal/lib/aarch64-apple-darwin
+          elif [[ "${{ inputs.os }}" == macos-15-intel ]]; then
+            go_lib_dir=../scripts/go/_internal/lib/x86_64-apple-darwin
+          elif [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
+            go_lib_dir=../scripts/go/_internal/lib/x86_64-unknown-linux-gnu
+          elif [[ "${{ inputs.os }}" == ubuntu-22.04-arm ]]; then
+            go_lib_dir=../scripts/go/_internal/lib/aarch64-unknown-linux-gnu
+          elif [[ "${{ inputs.os }}" == windows-2022 && "${{ inputs.arch }}" == "x86" ]]; then
+            go_lib_dir=../scripts/go/_internal/lib/i686-pc-windows-gnu
+          elif [[ "${{ inputs.os }}" == windows-2022 ]]; then
+            go_lib_dir=../scripts/go/_internal/lib/x86_64-pc-windows-gnu
+          elif [[ "${{ inputs.os }}" == windows-11-arm ]]; then
+            go_lib_dir=../scripts/go/_internal/lib/aarch64-pc-windows-gnu
+          fi
+          mkdir -p "$go_lib_dir"
+
+          if [[ "${{ inputs.os }}" == windows-2022 || "${{ inputs.os }}" == windows-11-arm ]]; then
+            cp -v ./install/lib/sherpa-onnx-c-api.dll "$go_lib_dir/"
+            cp -v ./install/lib/onnxruntime.dll "$go_lib_dir/"
+            cp -v ./install/lib/sherpa-onnx-c-api.lib "$go_lib_dir/"
+            cp -v ./install/lib/onnxruntime.lib "$go_lib_dir/"
+            cp -v "$go_lib_dir"/*.dll $upload_dir
+            cp -v "$go_lib_dir"/*.lib $upload_dir
+          else
+            cp -v -f _deps/onnxruntime-src/lib/libonnxruntime* "$go_lib_dir/" 2>/dev/null || true
+            cp -v -f lib/libsherpa-onnx-c-api* "$go_lib_dir/" 2>/dev/null || true
+            cp -v -f _deps/onnxruntime-src/lib/libonnxruntime* $upload_dir/ 2>/dev/null || true
+            cp -v -f lib/lib*.dylib $upload_dir/ 2>/dev/null || cp -v -f lib/lib*.so $upload_dir/ 2>/dev/null || true
+            rm -f ./lib/*.a
+          fi
+
+          cd ../scripts/go/_internal/
+          go mod tidy
+          if [[ "${{ inputs.os }}" == "windows-11-arm" ]]; then
+            CC=clang CXX=clang++ CGO_ENABLED=1 go build
+          else
+            go build
+          fi
+
+      - name: Copy DLLs to example directories (Windows)
+        if: inputs.os == 'windows-2022' || inputs.os == 'windows-11-arm'
+        shell: bash
+        run: |
+          if [[ "${{ inputs.arch }}" == "x86" ]]; then
+            win_lib_dir=i686-pc-windows-gnu
+          elif [[ "${{ inputs.arch }}" == "arm64" ]]; then
+            win_lib_dir=aarch64-pc-windows-gnu
+          else
+            win_lib_dir=x86_64-pc-windows-gnu
+          fi
+          for dir in scripts/go/_internal/*/; do
+            if [ -d "$dir" ] && [ -f "$dir/go.mod" ]; then
+              cp -v scripts/go/_internal/lib/$win_lib_dir/*.dll "$dir" 2>/dev/null || true
+            fi
+          done
+          for dir in go-api-examples/*/; do
+            if [ -d "$dir" ] && [ -f "$dir/go.mod" ]; then
+              cp -v scripts/go/_internal/lib/$win_lib_dir/*.dll "$dir" 2>/dev/null || true
+            fi
+          done
+
+      - name: Remove non-Windows lib dirs before upload
+        if: inputs.os == 'windows-2022' || inputs.os == 'windows-11-arm'
+        shell: bash
+        run: |
+          # On Windows, remove non-Windows lib dirs and broken symlinks.
+          # The upload-artifact action can't stat() broken symlinks.
+          cd scripts/go/_internal/lib
+          for d in *; do
+            if [[ "$d" != "i686-pc-windows-gnu" && "$d" != "x86_64-pc-windows-gnu" && "$d" != "aarch64-pc-windows-gnu" ]]; then
+              echo "Removing: $d"
+              rm -rf "$d"
+            fi
+          done
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-libs-${{ inputs.os }}-${{ inputs.arch }}
+          path: |
+            scripts/go/_internal/lib
+            scripts/go/_internal/*/go.mod
+            scripts/go/_internal/*/go.sum
+            go-api-examples/
+
+  test:
+    needs: build-libs
+    name: "Test group ${{ matrix.index }} (${{ inputs.os }} ${{ inputs.arch }})"
+    runs-on: ${{ inputs.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - index: 0
+            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
+          - index: 1
+            tests: "non-streaming-cohere-transcribe-decode-files non-streaming-qwen3-asr-decode-files supertonic-tts non-streaming-moonshine-v2-decode-files"
+          - index: 2
+            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
+          - index: 3
+            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
+          - index: 4
+            tests: "non-streaming-canary-decode-files speech-enhancement-gtcrn speech-enhancement-dpdfnet streaming-speech-enhancement-gtcrn"
+          - index: 5
+            tests: "streaming-speech-enhancement-dpdfnet audio-tagging keyword-spotting-from-file add-punctuation"
+          - index: 6
+            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
+          - index: 7
+            tests: "non-streaming-speaker-diarization"
+          - index: 8
+            tests: "non-streaming-speaker-diarization"
+          - index: 9
+            tests: "forced-alignment-english forced-alignment-chinese"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          # windows/arm64 needs Go >= 1.27: Go 1.26 cgo passes the MinGW-only
+          # -mthreads flag, which clang rejects when it targets
+          # aarch64-pc-windows-msvc (the ABI used to link the MSVC-built
+          # sherpa-onnx-c-api.dll). Go 1.27 passes -pthread instead.
+          # Other platforms keep the flexible spec.
+          go-version: ${{ inputs.os == 'windows-11-arm' && '1.27.x' || '>=1.17' }}
+
+      - name: Set up MinGW for x86
+        if: inputs.os == 'windows-2022' && inputs.arch == 'x86'
+        uses: csukuangfj/setup-mingw@v2.2.1
+        with:
+          platform: x86
+          version: '12.2.0'
+
+      - name: Set GOARCH for x86
+        if: inputs.os == 'windows-2022' && inputs.arch == 'x86'
+        shell: bash
+        run: |
+          go env -w GOARCH=386
+          go env -w CGO_ENABLED=1
+
+      - name: Set up MSVC for ARM64
+        if: inputs.os == 'windows-11-arm' && inputs.arch == 'arm64'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: arm64
+
+      - name: Download built libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: go-libs-${{ inputs.os }}-${{ inputs.arch }}
+          path: .
+
+      - name: Setup local sherpa-onnx Go package
+        shell: bash
+        run: |
+          # Add replace directives so go-api-examples use the local package
+          for dir in go-api-examples/*/; do
+            if [ -f "$dir/go.mod" ]; then
+              echo 'replace github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx => ../../scripts/go/_internal' >> "$dir/go.mod"
+            fi
+          done
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          python3 -m pip install --upgrade soundfile
+
+      - name: Run tests
+        shell: bash
+        env:
+          CC: ${{ inputs.os == 'windows-11-arm' && 'clang' || '' }}
+          CXX: ${{ inputs.os == 'windows-11-arm' && 'clang++' || '' }}
+        run: |
+          for test in ${{ matrix.tests }}; do
+            if [[ "${{ inputs.arch }}" == "x86" && "$test" == "source-separation" ]]; then
+              continue
+            fi
+            echo "=== Running ${test} ==="
+            chmod +x .github/scripts/go/${test}.sh
+            .github/scripts/go/${test}.sh
+            echo "=== ${test} passed ==="
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'non-streaming-tts') || contains(matrix.tests, 'zero-shot-zipvoice-tts') || contains(matrix.tests, 'zero-shot-pocket-tts') || contains(matrix.tests, 'supertonic-tts')
+        with:
+          name: tts-waves-${{ inputs.os }}-${{ inputs.arch }}-${{ matrix.index }}
+          path: |
+            go-api-examples/non-streaming-tts/*.wav
+            go-api-examples/non-streaming-tts-phonemize/*.wav
+            go-api-examples/offline-tts-play/*.wav
+            go-api-examples/zero-shot-zipvoice-tts/*.wav
+            go-api-examples/zero-shot-zipvoice-tts-play/*.wav
+            go-api-examples/zero-shot-pocket-tts/*.wav
+            go-api-examples/zero-shot-pocket-tts-play/*.wav
+            go-api-examples/supertonic-tts/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.arch }}
+          path: go-api-examples/speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.arch }}
+          path: go-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: streaming-speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.arch }}
+          path: go-api-examples/streaming-speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: contains(matrix.tests, 'voxlock')
+        with:
+          name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.arch }}
+          path: go-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-english-mfa-v3.1.0-go-${{ inputs.os }}-${{ inputs.arch }}
+          # each dir holds the test wav, the TextGrid and the word clips
+          path: test-forced-alignment-english
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fa-zh-aishell3-pinyin-go-${{ inputs.os }}-${{ inputs.arch }}
+          path: test-forced-alignment-chinese
+          if-no-files-found: warn

@@ -16,7 +16,10 @@ set(sources
   cat.cc
   circular-buffer.cc
   context-graph.cc
+  cpu-limit.cc
   endpoint.cc
+  fire-red-vad-model-config.cc
+  fire-red-vad-model.cc
   fa-feature-extractor.cc
   fa-lexicon.cc
   features.cc
@@ -30,6 +33,7 @@ set(sources
   kaldi-ivector.cc
   kaldi-model-config.cc
   kaldi-model.cc
+  kaldi-stream-state.cc
   keyword-spotter-impl.cc
   keyword-spotter.cc
   lfr.cc
@@ -166,6 +170,7 @@ set(sources
   utils.cc
   vad-model-config.cc
   vad-model.cc
+  vad-stream-state.cc
   version.cc
   voice-activity-detector.cc
   wave-reader.cc
@@ -481,7 +486,7 @@ else()
   target_link_libraries(sherpa-onnx-core ${onnxruntime_lib_files})
 endif()
 
-if(NOT WIN32)
+if(NOT WIN32 AND NOT APPLE)
   target_link_libraries(sherpa-onnx-core -lm)
 endif()
 
@@ -843,11 +848,13 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     cat-test.cc
     circular-buffer-test.cc
     context-graph-test.cc
+    cpu-limit-test.cc
     fa-lexicon-test.cc
     forced-aligner-test.cc
     kaldi-decoder-test.cc
     kaldi-ivector-test.cc
     kaldi-model-config-test.cc
+    kaldi-stream-state-test.cc
     lfr-test.cc
     math-test.cc
     offline-ctc-fst-decoder-config-test.cc
@@ -882,11 +889,18 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     unbind-test.cc
     utfcpp-test.cc
     utils-test.cc
+    vad-stream-state-test.cc
     wave-reader-test.cc
   )
+  if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND sherpa_onnx_test_srcs vad-model-test.cc)
+  endif()
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
+      character-lexicon-test.cc
+      melo-tts-lexicon-test.cc
       offline-tts-frontend-test.cc
+      offline-tts-kitten-impl-test.cc
       sentence-piece-tokenizer-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )
