@@ -5,6 +5,7 @@
 #include "sherpa-onnx/csrc/utils.h"
 
 #include <cassert>
+#include <cstddef>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -31,15 +32,25 @@ static bool ContainsUnknownToken(const std::string &line) {
   return false;
 }
 
-// std::stof throws on malformed input, e.g., ":x" or ":1e999". An exception
-// must not escape from here since the C API cannot catch it and the process
-// would abort. Return false instead so that callers can skip the line.
+// Parse the whole of s as a float. Return false if s is empty, has trailing
+// characters, e.g., "1.5x", or is otherwise malformed, e.g., "x" or "1e999".
+//
+// std::stof throws on malformed input. An exception must not escape from
+// here since the C API cannot catch it and the process would abort.
 static bool ParseFloat(const std::string &s, float *value) {
+  std::size_t pos = 0;
+  float f = 0;
   try {
-    *value = std::stof(s);
+    f = std::stof(s, &pos);
   } catch (const std::exception &) {
     return false;
   }
+
+  if (pos != s.size()) {
+    return false;
+  }
+
+  *value = f;
 
   return true;
 }

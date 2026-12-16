@@ -120,20 +120,23 @@ TEST(TEXT2TOKEN, TEST_bpe_unknown_hotword_is_all_or_nothing) {
 
 // A malformed boosting score (":") or threshold ("#") must not let
 // std::stof's exception escape: the C API cannot catch it and the process
-// aborts. Encoding should fail instead so that callers skip the hotwords.
+// aborts. A value with a valid prefix only, e.g., ":1.5x", is malformed too.
+// Encoding should fail instead so that callers skip the hotwords.
 TEST(TEXT2TOKEN, TEST_malformed_score_or_threshold_does_not_throw) {
   std::string tokens = "<unk> 0\na 1\nb 2\n";
   auto sym_table = SymbolTable(tokens, false);
 
-  const char *bad_lines[] = {"#",      "a#",  "#a",   "a #b", "a :x",
-                             "a :1e999", "a:x", "a: x", "a :",  "a ::"};
+  const char *bad_lines[] = {"#",         "a#",       "#a",         "a #b",
+                             "a :x",      "a :1e999", "a:x",        "a: x",
+                             "a :",       "a ::",     "a :1.23abc", "a :1.5x",
+                             "a #0.2abc", "a :1.5:2", "a #0.1#"};
   for (const char *line : bad_lines) {
     std::istringstream iss(line);
     std::vector<std::vector<int32_t>> ids = {{99}};
     std::vector<float> scores = {99};
     bool ok = true;
-    EXPECT_NO_THROW(ok = EncodeHotwords(iss, "cjkchar", sym_table, nullptr,
-                                        &ids, &scores))
+    EXPECT_NO_THROW(
+        ok = EncodeHotwords(iss, "cjkchar", sym_table, nullptr, &ids, &scores))
         << "line: " << line;
     EXPECT_FALSE(ok) << "line: " << line;
     EXPECT_TRUE(ids.empty()) << "line: " << line;
