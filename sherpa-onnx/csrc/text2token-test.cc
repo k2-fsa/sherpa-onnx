@@ -118,6 +118,51 @@ TEST(TEXT2TOKEN, TEST_bpe_unknown_hotword_is_all_or_nothing) {
   EXPECT_TRUE(scores.empty());
 }
 
+// A malformed boosting score (":") or threshold ("#") must not let
+// std::stof's exception escape: the C API cannot catch it and the process
+// aborts. Encoding should fail instead so that callers skip the hotwords.
+TEST(TEXT2TOKEN, TEST_malformed_score_or_threshold_does_not_throw) {
+  std::string tokens = "<unk> 0\na 1\nb 2\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  const char *bad_lines[] = {"#",      "a#",  "#a",   "a #b", "a :x",
+                             "a :1e999", "a:x", "a: x", "a :",  "a ::"};
+  for (const char *line : bad_lines) {
+    std::istringstream iss(line);
+    std::vector<std::vector<int32_t>> ids = {{99}};
+    std::vector<float> scores = {99};
+    bool ok = true;
+    EXPECT_NO_THROW(ok = EncodeHotwords(iss, "cjkchar", sym_table, nullptr,
+                                        &ids, &scores))
+        << "line: " << line;
+    EXPECT_FALSE(ok) << "line: " << line;
+    EXPECT_TRUE(ids.empty()) << "line: " << line;
+    EXPECT_TRUE(scores.empty()) << "line: " << line;
+  }
+
+  // Keywords share the same parser.
+  std::istringstream kiss("a b :x");
+  std::vector<std::vector<int32_t>> keyword_ids;
+  std::vector<std::string> phrases;
+  std::vector<float> scores;
+  std::vector<float> thresholds;
+  bool ok = true;
+  EXPECT_NO_THROW(ok = EncodeKeywords(kiss, sym_table, &keyword_ids, &phrases,
+                                      &scores, &thresholds));
+  EXPECT_FALSE(ok);
+  EXPECT_TRUE(keyword_ids.empty());
+
+  // Well-formed lines are unaffected.
+  std::istringstream good("a b :1.5");
+  std::vector<std::vector<int32_t>> ids;
+  std::vector<float> good_scores;
+  EXPECT_TRUE(
+      EncodeHotwords(good, "cjkchar", sym_table, nullptr, &ids, &good_scores));
+  EXPECT_EQ(ids, std::vector<std::vector<int32_t>>({{1, 2}}));
+  ASSERT_EQ(good_scores.size(), 1);
+  EXPECT_FLOAT_EQ(good_scores[0], 1.5f);
+}
+
 TEST(TEXT2TOKEN, TEST_cjkchar_bpe) {
   std::ostringstream oss;
   oss << dir << "/text2token/tokens_mix.txt";
