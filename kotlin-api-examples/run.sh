@@ -943,10 +943,10 @@ function testOfflineQwen3Asr() {
 }
 
 function testOfflineCohereTranscribe() {
-  if [ ! -f ./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx ]; then
-    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-    tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-    rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+  if [ ! -f ./sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-encoder.int8.onnx ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+    tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+    rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
   fi
 
   out_filename=test_offline_cohere_transcribe.jar

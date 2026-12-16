@@ -284,6 +284,14 @@ piper-phonemize frontend.
 
 ### Example 27: ASR with non-streaming Cohere Transcribe
 
+This example uses Cohere Transcribe v2 Nano. In `run-cohere-transcribe.sh`,
+use `--language auto` for automatic language detection and
+`--transcript-mode clean` to remove fillers and repetitions. The default
+transcript mode is `verbatim`. v1 requires an explicit language code and has
+no transcript mode; its `use_punct` and `use_itn` options are not supported by v2.
+See the [model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for details.
+
 ```bash
 ./run-cohere-transcribe.sh
 ```

@@ -11,6 +11,10 @@ per-language examples. Follow nearby code and keep changes within the task.
   bodies.
 - Follow existing examples; use fixed model/audio paths unless arguments are
   requested. Update existing READMEs rather than adding new ones unnecessarily.
+- Keep model, token, and audio paths as single string literals in examples;
+  do not split a path across adjacent literals. If a long path would be
+  reformatted, surround that small block with `clang-format off` and
+  `clang-format on`.
 - Run new CI tests first after setup/version checks; avoid unrelated job waits.
 - Respect requests to leave testing to CI. Otherwise run focused checks and
   report what was actually tested.

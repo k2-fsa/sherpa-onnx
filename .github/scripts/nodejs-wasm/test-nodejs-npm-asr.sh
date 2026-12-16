@@ -13,6 +13,11 @@ ls -lh node_modules
 echo "---test version---"
 node ./test-version.js
 
+echo "---test Cohere Transcribe v2 Nano---"
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+node ./test-offline-cohere-transcribe.js
+rm -rf sherpa-onnx-cohere-transcribe-2.0-nano-int8
+
 echo "---test FireRedASR CTC---"
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25.tar.bz2
 

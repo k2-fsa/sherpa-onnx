@@ -24,7 +24,7 @@ for wav in "${wavs[@]}"; do
     --tokens="$repo/tokens.txt" \
     --cohere-transcribe-encoder="$repo/cohere-encoder.int8.onnx" \
     --cohere-transcribe-decoder="$repo/cohere-decoder.int8.onnx" \
-    --cohere-transcribe-language=en \
+    --cohere-transcribe-language=auto \
     --num-threads=2 \
     "$wav"
 done

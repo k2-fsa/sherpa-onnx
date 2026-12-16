@@ -270,13 +270,13 @@ jobs:
 
           ls -lh $name
 
-          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-          tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-          rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+          tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+          rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 
           ./$name
 
-          rm -rf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01
+          rm -rf sherpa-onnx-cohere-transcribe-2.0-nano-int8
           rm $name
 
       - name: Test Qwen3 ASR

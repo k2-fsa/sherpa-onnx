@@ -2,14 +2,22 @@
 //
 // Copyright (c)  2026  Xiaomi Corporation
 //
-// This file demonstrates how to use Cohere Transcribe models with
+// This file demonstrates how to use the Cohere Transcribe v2 Nano model with
 // sherpa-onnx's C++ API wrapper.
+//
+// v2 accepts an explicit language such as "en" or "zh", or "auto" for
+// automatic language detection. v1 requires an explicit language.
+// v2 supports the per-stream transcript_mode option: "verbatim" (the
+// default) or "clean". v1 has no transcript mode. The v2 prompt always
+// enables punctuation and does not support use_punct or use_itn options.
+// More details are available at:
+// https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html
 //
 // clang-format off
 //
-// wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-// tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-// rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+// wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+// tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+// rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 //
 // clang-format on
 
@@ -25,13 +33,11 @@ int32_t main() {
   OfflineRecognizerConfig config;
 
   config.model_config.cohere_transcribe.encoder =
-      "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx";
+      "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-encoder.int8.onnx";
   config.model_config.cohere_transcribe.decoder =
-      "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/decoder.int8.onnx";
-  config.model_config.cohere_transcribe.use_punct = true;
-  config.model_config.cohere_transcribe.use_itn = true;
+      "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-decoder.int8.onnx";
   config.model_config.tokens =
-      "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/tokens.txt";
+      "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/tokens.txt";
 
   config.model_config.num_threads = 1;
   config.model_config.provider = "cpu";
@@ -45,7 +51,7 @@ int32_t main() {
   std::cout << "Loading model done\n";
 
   std::string wave_filename =
-      "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/test_wavs/en.wav";
+      "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/test_wavs/en_us-1671__row_000110.wav";
   Wave wave = ReadWave(wave_filename);
   if (wave.samples.empty()) {
     std::cerr << "Failed to read: '" << wave_filename << "'\n";
@@ -57,8 +63,12 @@ int32_t main() {
 
   OfflineStream stream = recognizer.CreateStream();
   stream.SetOption("language", "en");
-  // With v2 models, stream.SetOption("transcript_mode", "clean") removes
-  // fillers and repetitions. The default mode is "verbatim".
+  // For v2, use "auto" instead of "en" to detect the spoken language:
+  // stream.SetOption("language", "auto");
+  // v1 requires an explicit language code such as "en" or "zh".
+  // For v2, uncomment the following line to remove fillers and repetitions.
+  // The default transcript mode is "verbatim".
+  // stream.SetOption("transcript_mode", "clean");
   stream.AcceptWaveform(wave.sample_rate, wave.samples.data(),
                         wave.samples.size());
 
