@@ -44,6 +44,9 @@ Hypothesis Hypotheses::GetMostProbable(bool length_norm) const {
 std::vector<Hypothesis> Hypotheses::GetTopK(int32_t k, bool length_norm) const {
   k = std::max(k, 1);
   k = std::min(k, Size());
+  if (k == 1 && length_norm) {
+    return {GetMostProbable(true)};
+  }
 
   std::vector<Hypothesis> all_hyps = Vec();
 
@@ -53,12 +56,12 @@ std::vector<Hypothesis> Hypotheses::GetTopK(int32_t k, bool length_norm) const {
                         return a.TotalLogProb() > b.TotalLogProb();
                       });
   } else {
-    // for length_norm is true
-    std::partial_sort(all_hyps.begin(), all_hyps.begin() + k, all_hyps.end(),
-                      [](const auto &a, const auto &b) {
-                        return a.TotalLogProb() / a.ys.size() >
-                               b.TotalLogProb() / b.ys.size();
-                      });
+    // Keep the first tied entry, matching GetMostProbable(true) for any k.
+    std::stable_sort(all_hyps.begin(), all_hyps.end(),
+                     [](const auto &a, const auto &b) {
+                       return a.TotalLogProb() / a.ys.size() >
+                              b.TotalLogProb() / b.ys.size();
+                     });
   }
 
   return {all_hyps.begin(), all_hyps.begin() + k};
