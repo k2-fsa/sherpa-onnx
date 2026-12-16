@@ -135,8 +135,15 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
     }
 
     config_.feat_config.feature_dim = 128;
-    config_.feat_config.nemo_normalize_type = "per_feature";
     config_.feat_config.low_freq = 0;
+    config_.feat_config.high_freq = 8000;
+    config_.feat_config.use_nemo_fbank = true;
+    config_.feat_config.nemo_sample_variance = true;
+    config_.feat_config.nemo_normalize_type = "per_feature";
+    // Match the original centered STFT and sample-variance normalization.
+    // Dither is omitted for deterministic inference.
+    config_.feat_config.dither = 0;
+    config_.feat_config.normalize_samples = true;
     config_.feat_config.remove_dc_offset = false;
     config_.feat_config.window_type = "hann";
     config_.feat_config.is_librosa = true;
