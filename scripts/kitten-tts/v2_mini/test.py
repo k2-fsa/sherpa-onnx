@@ -13,6 +13,14 @@ import onnxruntime as ort
 from export import export
 
 
+def sha256_file(path: Path) -> bytes:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.digest()
+
+
 def run(session, ids, style):
     return session.run(
         ["waveform", "durations"],
@@ -60,11 +68,7 @@ class TestExport(unittest.TestCase):
                 (SOURCE / config["vocab"]).read_text(encoding="utf-8")
             )
             self.assertEqual(tokens, upstream_vocab)
-            with original.open("rb") as src, (output / "model.onnx").open("rb") as dst:
-                self.assertEqual(
-                    hashlib.file_digest(src, "sha256").digest(),
-                    hashlib.file_digest(dst, "sha256").digest(),
-                )
+            self.assertEqual(sha256_file(original), sha256_file(output / "model.onnx"))
 
             options = ort.SessionOptions()
             options.intra_op_num_threads = 1
