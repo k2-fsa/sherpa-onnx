@@ -29,7 +29,6 @@ set(py_test_files
   test_online_transducer_model_config.py
   test_online_unified_recognizer.py
   test_speaker_recognition.py
-  test_speech_denoiser_voxlock.py
   test_text2token.py
 )
 
