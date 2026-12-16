@@ -444,6 +444,9 @@ pub struct GenerationConfig {
     /// Pre-phonemized input as Unicode codepoints. Each inner vector is one
     /// sentence. When set, it is used in place of the `text` argument; leave
     /// empty to use `text` with a lexicon. Mutually exclusive with `tokens`.
+    /// Kokoro splits long sentences around 400 tokens, preferring word or
+    /// punctuation boundaries. It skips unknown codepoints and logs them only
+    /// when debug is enabled.
     pub phoneme_codepoints: Option<Vec<Vec<i32>>>,
 
     /// Pre-tokenized input, e.g., Chinese pinyin like "zhong1". Each inner

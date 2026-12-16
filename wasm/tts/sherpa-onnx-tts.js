@@ -946,6 +946,12 @@ class OfflineTts {
 
     freeConfig(config, Module);
 
+    if (!handle) {
+      throw new Error(
+          'Failed to create OfflineTts. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
+
     this.handle = handle;
     this.sampleRate = Module._SherpaOnnxOfflineTtsSampleRate(this.handle);
     this.numSpeakers = Module._SherpaOnnxOfflineTtsNumSpeakers(this.handle);

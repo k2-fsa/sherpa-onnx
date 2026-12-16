@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - master
+      - rust-vosk
+    paths:
+      - '.github/workflows/test-rust.yaml'
+      - 'rust-api-examples/**'
+      - '.github/scripts/test-rust*.sh'
+      - 'sherpa-onnx/rust/**'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
   workflow_dispatch:
 
 concurrency:

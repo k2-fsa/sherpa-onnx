@@ -11,13 +11,15 @@ on:
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       # - '.github/scripts/test-offline-diacritization.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-online-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
 
   workflow_dispatch:
 
@@ -316,6 +318,14 @@ jobs:
 
           .github/scripts/test-kaldi-offline.sh
 
+      - name: Test kaldi online (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+
+          .github/scripts/test-kaldi-online.sh
+
       - name: Show fa result zh-aishell3-pinyin
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         shell: bash
@@ -371,6 +381,7 @@ jobs:
           export EXE=sherpa-onnx-offline.exe
 
           .github/scripts/test-offline-cohere-transcribe.sh
+          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
 
       - name: Test offline Moonshine for windows x64
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

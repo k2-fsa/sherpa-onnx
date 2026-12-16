@@ -9,6 +9,10 @@ trap 'bash ../.github/scripts/show-rust-binary-info.sh --all || true' EXIT
 
 bash ./run-version.sh
 
+bash ./run-offline-vosk.sh
+bash ./run-streaming-vosk.sh
+cleanup_model_files
+
 bash ./run-forced-alignment-english.sh
 grep -q 'name = "phones"' en.TextGrid
 grep -q 'name = "words"' en.TextGrid
@@ -60,6 +64,10 @@ bash ./run-vits-en-lexicon.sh
 bash ./run-vits-en-phonemize.sh
 rm -rf vits-piper-en_US-amy-low
 rm -f lexicon-en-us.txt
+
+bash ./run-vits-vi-lexicon.sh
+rm -rf vits-piper-vi_VN-vais1000-medium vietnamese-tn
+rm -f lexicon-vi.txt
 
 bash ./run-vits-de-phonemize.sh
 rm -rf vits-piper-de_DE-glados-high
@@ -154,6 +162,8 @@ bash ./run-silero-vad-remove-silence.sh
 bash ./run-ten-vad-remove-silence.sh
 
 bash ./run-nemo-parakeet-en.sh
+bash ./run-nemo-canary.sh
+rm -rf sherpa-onnx-nemo-canary-*
 bash ./run-zipformer-vi.sh
 bash ./run-zipformer-zh-en.sh
 bash ./run-zipformer-en.sh

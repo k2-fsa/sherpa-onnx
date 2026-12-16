@@ -87,12 +87,17 @@ self.onmessage = async function(e) {
       // 2. Define module stub (Node.js pattern used by JS wrappers).
       self.eval('if (typeof module === "undefined") { var module = {}; }');
 
-      // 3. Load VAD JS helpers.
+      // 3. Load the shared stream helper before the VAD wrapper.
+      if (msg.onlineStreamJsSource) {
+        self.eval(msg.onlineStreamJsSource);
+      }
+
+      // 4. Load VAD JS helpers.
       if (msg.vadJsSource) {
         self.eval(msg.vadJsSource);
       }
 
-      // 4. Compile WASM module.
+      // 5. Compile WASM module.
       const wasmBytes = new Uint8Array(msg.wasmBinary);
       Module = await SherpaOnnx({
         wasmBinary: wasmBytes,
@@ -100,7 +105,7 @@ self.onmessage = async function(e) {
         printErr: (text) => self.postMessage({ type: 'log', message: '[stderr] ' + text }),
       });
 
-      // 5. Write model files to WASM FS.
+      // 6. Write model files to WASM FS.
       const modelFiles = msg.modelFiles;
       for (const [path, bytes] of Object.entries(modelFiles)) {
         const dir = path.substring(0, path.lastIndexOf('/'));
@@ -110,7 +115,7 @@ self.onmessage = async function(e) {
         self.postMessage({ type: 'log', message: 'Wrote ' + path + ' (' + arr.length + ' bytes)' });
       }
 
-      // 6. Create VAD instance.
+      // 7. Create VAD instance.
       const config = msg.config;
       savedConfig = config;
       const bufferSizeInSeconds = 30;
@@ -132,6 +137,13 @@ self.onmessage = async function(e) {
           minSpeechDuration: 0.25,
           windowSize: 256,
           maxSpeechDuration: 5.0,
+        },
+        fireRedVad: config.fireRedVad || {
+          model: '',
+          threshold: 0.5,
+          minSilenceDuration: 0.25,
+          minSpeechDuration: 0.25,
+          maxSpeechDuration: 20.0,
         },
         sampleRate: config.sampleRate || 16000,
         numThreads: config.numThreads || 1,
@@ -163,6 +175,7 @@ self.onmessage = async function(e) {
 
       // Determine which model is active.
       const isTenVad = savedConfig.tenVad && savedConfig.tenVad.model;
+      const isFireRedVad = savedConfig.fireRedVad && savedConfig.fireRedVad.model;
       const userParams = {
         threshold: msg.threshold || 0.5,
         minSilenceDuration: msg.minSilenceDuration || 0.5,
@@ -171,7 +184,7 @@ self.onmessage = async function(e) {
       };
 
       const runConfig = {
-        sileroVad: isTenVad
+        sileroVad: isTenVad || isFireRedVad
             ? (savedConfig.sileroVad || { model: '' })
             : {
                 model: savedConfig.sileroVad.model,
@@ -185,6 +198,9 @@ self.onmessage = async function(e) {
                 windowSize: savedConfig.tenVad.windowSize || 256,
               }
             : (savedConfig.tenVad || { model: '' }),
+        fireRedVad: isFireRedVad
+            ? { model: savedConfig.fireRedVad.model, ...userParams }
+            : (savedConfig.fireRedVad || { model: '' }),
         sampleRate: savedConfig.sampleRate || 16000,
         numThreads: savedConfig.numThreads || 1,
         provider: savedConfig.provider || 'cpu',
@@ -198,9 +214,9 @@ self.onmessage = async function(e) {
       const sampleRate = msg.sampleRate || 16000;
       const windowSize = isTenVad
           ? (savedConfig.tenVad.windowSize || 256)
-          : (savedConfig.sileroVad.windowSize || 512);
+          : isFireRedVad ? 1600 : (savedConfig.sileroVad.windowSize || 512);
       const numSamples = samples.length;
-      const numIter = Math.floor(numSamples / windowSize);
+      const numIter = Math.ceil(numSamples / windowSize);
       const audioDuration = numSamples / sampleRate;
 
       const segments = [];
@@ -209,7 +225,7 @@ self.onmessage = async function(e) {
         if (_cancelled) break;
 
         const start = i * windowSize;
-        const chunk = samples.slice(start, start + windowSize);
+        const chunk = samples.slice(start, Math.min(start + windowSize, numSamples));
 
         // Accept waveform chunk.
         const pointer = Module._malloc(chunk.length * 4);

@@ -5,7 +5,16 @@ on:
     branches:
       - master
       - dart-api
+      - dart-vosk
       - dart
+    paths:
+      - '.github/workflows/test-dart.yaml'
+      - 'dart-api-examples/**'
+      - 'flutter/**'
+      - 'scripts/dart/**'
+      - '.github/scripts/test-dart.sh'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 

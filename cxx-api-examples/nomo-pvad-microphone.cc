@@ -178,7 +178,6 @@ Run from the directory containing the two ONNX models.
 )");
   sherpa_onnx::VadModelConfig config;
   config.nomo_pvad.model = "nomo-pvad.onnx";
-  config.sample_rate = kSampleRate;
   config.num_threads = 2;
   sherpa_onnx::SpeakerEmbeddingExtractorConfig speaker;
   speaker.model = "3dspeaker_speech_eres2netv2_sv_zh-cn_16k-common.onnx";
@@ -219,6 +218,7 @@ Run from the directory containing the two ONNX models.
   }
 
   auto vad = sherpa_onnx::VadModel::Create(config);
+  sherpa_onnx::VadModelState state;
   const int32_t chunk_size = vad->WindowSize();
   MicrophoneInput input(&mic, chunk_size);
   if (!input.Open(device)) {
@@ -233,12 +233,12 @@ Run from the directory containing the two ONNX models.
     auto samples = input.Read(&overflowed);
     if (overflowed) {
       fprintf(stderr, "Microphone overflow. Restarting detection.\n");
-      vad->Reset();
+      state = sherpa_onnx::VadModelState{};
     }
     if (samples.empty()) {
       continue;
     }
-    const bool detected = vad->IsSpeech(samples.data(), chunk_size);
+    const bool detected = vad->IsSpeech(samples.data(), chunk_size, &state);
     processed += chunk_size;
     if (speaking != detected) {
       speaking = detected;

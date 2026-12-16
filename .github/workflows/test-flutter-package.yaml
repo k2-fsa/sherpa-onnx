@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - master
+    paths:
+      - '.github/workflows/test-flutter-package.yaml'
+      - 'flutter/**'
+      - 'flutter-examples/**'
 
   workflow_dispatch:
 
@@ -294,6 +298,10 @@ jobs:
         run: |
           ./new-release.sh
           git diff .
+
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip -y --no-progress
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4

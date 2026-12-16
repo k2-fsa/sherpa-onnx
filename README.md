@@ -362,6 +362,13 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [Modelship](https://github.com/modelship-ai/modelship)
+
+> Self-hosted OpenAI-compatible inference server (Apache-2.0) that serves LLMs, embeddings, speech and
+> images behind one `/v1` API. It runs sherpa-onnx in-process on CPU for text-to-speech with Kokoro,
+> offline speech-to-text with Parakeet and streaming speech-to-text with Nemotron, and wires them into its
+> realtime voice endpoint (VAD → STT → LLM → TTS).
+
 ### [multi-speaker-agent-demo](https://github.com/nia-teams/multi-speaker-agent-demo)
 
 > A browser audio workbench using `sherpa-onnx-node` with ERes2Net speaker
@@ -752,10 +759,10 @@ speaker embeddings and Kokoro text-to-speech.
 
 ### [Knovum](https://github.com/madebyzan/knovum)
 
-> Local-first desktop knowledge workspace (Tauri 2 + Rust + Vue 3, MIT) where notes, PDFs and
-> recordings sit on one infinite canvas. Offline speaker diarization turns a recording into speaker
-> tracks, and transcript segments stay citable, so a quote keeps pointing at the speaker and the
-> time range it came from even after the note around it is edited.
+> A local-first AI knowledge workspace that connects notes, PDFs and recordings into cited answers
+> and finished content. It uses sherpa-onnx for offline speaker diarization — a recording becomes
+> speaker tracks, transcript segments stay citable, so a quote keeps pointing at the speaker and
+> the time range it came from even after the note around it is edited.
 
 It binds the sherpa-onnx C API from Rust through generated bindings over `sherpa-onnx.h`
 (`SherpaOnnxCreateOfflineSpeakerDiarization` and the `OfflineSpeakerDiarization*` functions),

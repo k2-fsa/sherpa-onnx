@@ -197,9 +197,12 @@ void OnlineZapformerTransducerModel::InitEncoder(void *model_data,
     if (idx >= 0) {
       init = &norm_init_stats;
       key = "norm_init_stats";
-    } else if ((idx = LayerIndex(st.name, "cached_norm_len_")) >= 0) {
-      init = &norm_init_len;
-      key = "norm_init_len";
+    } else {
+      idx = LayerIndex(st.name, "cached_norm_len_");
+      if (idx >= 0) {
+        init = &norm_init_len;
+        key = "norm_init_len";
+      }
     }
     if (init) {
       if (idx >= static_cast<int32_t>(init->size())) {

@@ -12,6 +12,7 @@
 #include "sherpa-onnx/python/csrc/features.h"
 #include "sherpa-onnx/python/csrc/forced-aligner.h"
 #include "sherpa-onnx/python/csrc/homophone-replacer.h"
+#include "sherpa-onnx/python/csrc/kaldi-model-config.h"
 #include "sherpa-onnx/python/csrc/keyword-spotter.h"
 #include "sherpa-onnx/python/csrc/offline-ctc-fst-decoder-config.h"
 #include "sherpa-onnx/python/csrc/offline-diacritization.h"
@@ -63,6 +64,7 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
 
   PybindFeatures(&m);
   PybindOnlineCtcFstDecoderConfig(&m);
+  PybindKaldiModelConfig(&m);
   PybindOnlineModelConfig(&m);
   PybindOnlineLMConfig(&m);
   PybindOnlineStream(&m);
@@ -88,6 +90,8 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   PybindSentencePieceTokenizer(&m);
 #else
   /* Define "empty" TTS symbols */
+  m.attr("GenerationConfig") = py::none();
+  m.attr("OfflineTtsSupertonicModelConfig") = py::none();
   m.attr("OfflineTtsKittenModelConfig") = py::none();
   m.attr("OfflineTtsPocketModelConfig") = py::none();
   m.attr("OfflineTtsKokoroModelConfig") = py::none();

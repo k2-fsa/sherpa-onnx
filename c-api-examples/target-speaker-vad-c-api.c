@@ -113,20 +113,18 @@ int32_t main(int32_t argc, char *argv[]) {
   config.nomo_pvad.min_speech_duration = 0.25f;
   config.nomo_pvad.max_speech_duration = 20.0f;
 
-  config.sample_rate = 16000;
   config.num_threads = 2;
   config.provider = "cpu";
   config.debug = 1;
 
   const SherpaOnnxVoiceActivityDetector *vad =
       SherpaOnnxCreateVoiceActivityDetector(&config, 60);
+  SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding(target);
+  SherpaOnnxDestroySpeakerEmbeddingExtractor(ex);
   if (!vad) {
     fprintf(stderr, "Failed to create the target-speaker VAD\n");
     return -1;
   }
-
-  SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding(target);
-  SherpaOnnxDestroySpeakerEmbeddingExtractor(ex);
 
   // ---------------------------------------------------------------
   // Step 3: feed the audio stream and collect speech segments.
@@ -134,82 +132,48 @@ int32_t main(int32_t argc, char *argv[]) {
   const SherpaOnnxWave *wave = SherpaOnnxReadWave(test_wav);
   if (wave == NULL) {
     fprintf(stderr, "Failed to read %s\n", test_wav);
+    SherpaOnnxDestroyVoiceActivityDetector(vad);
     return -1;
   }
 
-  int32_t sample_rate = wave->sample_rate;
-  int32_t num_samples = wave->num_samples;
-
-  // NOMO-PVAD supports only 16 kHz, which is also what config.sample_rate is
-  // set to above. Resample your audio first if it uses another rate.
-  if (sample_rate != config.sample_rate) {
-    fprintf(stderr, "Expected %d Hz but %s is %d Hz. Please resample it.\n",
-            config.sample_rate, test_wav, sample_rate);
+  const SherpaOnnxOnlineStream *stream =
+      SherpaOnnxVoiceActivityDetectorCreateStream(vad);
+  if (!stream) {
     SherpaOnnxFreeWave(wave);
     SherpaOnnxDestroyVoiceActivityDetector(vad);
     return -1;
   }
 
-  fprintf(stderr, "Processing %s: %.2f seconds at %d Hz\n", test_wav,
-          (float)num_samples / sample_rate, sample_rate);
-
-  // Feed 20 ms at a time, like a microphone would.
-  const int32_t frame_size = sample_rate / 50;
+  // Streams resample the input. Segment positions use the model's rate.
+  int32_t rate = SherpaOnnxVoiceActivityDetectorSampleRate(vad);
+  SherpaOnnxOnlineStreamAcceptWaveform(stream, wave->sample_rate, wave->samples,
+                                       wave->num_samples);
+  while (SherpaOnnxVoiceActivityDetectorIsReady(vad, stream)) {
+    SherpaOnnxVoiceActivityDetectorProcess(vad, stream);
+  }
+  SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, stream);
 
   int32_t num_segments = 0;
-  float total_speech = 0;
-
-  for (int32_t start = 0; start < num_samples; start += frame_size) {
-    int32_t n = frame_size;
-    if (start + n > num_samples) {
-      n = num_samples - start;
-    }
-
-    SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, wave->samples + start,
-                                                  n);
-
-    while (!SherpaOnnxVoiceActivityDetectorEmpty(vad)) {
-      const SherpaOnnxSpeechSegment *segment =
-          SherpaOnnxVoiceActivityDetectorFront(vad);
-
-      float t0 = (float)segment->start / sample_rate;
-      float t1 = (float)(segment->start + segment->n) / sample_rate;
-
+  double total_speech = 0;
+  while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, stream)) {
+    const SherpaOnnxSpeechSegment *segment =
+        SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, stream);
+    if (segment) {
+      double t0 = (double)segment->start / rate;
+      double t1 = (double)(segment->start + segment->n) / rate;
       printf("segment %d: [%.2f, %.2f] s (%.2f s)\n", num_segments, t0, t1,
              t1 - t0);
-
       total_speech += t1 - t0;
       ++num_segments;
-
       SherpaOnnxDestroySpeechSegment(segment);
-      SherpaOnnxVoiceActivityDetectorPop(vad);
     }
-  }
-
-  SherpaOnnxVoiceActivityDetectorFlush(vad);
-
-  while (!SherpaOnnxVoiceActivityDetectorEmpty(vad)) {
-    const SherpaOnnxSpeechSegment *segment =
-        SherpaOnnxVoiceActivityDetectorFront(vad);
-
-    float t0 = (float)segment->start / sample_rate;
-    float t1 = (float)(segment->start + segment->n) / sample_rate;
-
-    printf("segment %d: [%.2f, %.2f] s (%.2f s)\n", num_segments, t0, t1,
-           t1 - t0);
-
-    total_speech += t1 - t0;
-    ++num_segments;
-
-    SherpaOnnxDestroySpeechSegment(segment);
-    SherpaOnnxVoiceActivityDetectorPop(vad);
+    SherpaOnnxVoiceActivityDetectorPopWithStream(vad, stream);
   }
 
   printf("\nDetected %d segment(s), %.2f s of target speech out of %.2f s\n",
-         num_segments, total_speech, (float)num_samples / sample_rate);
-
+         num_segments, total_speech, (double)wave->num_samples / wave->sample_rate);
+  SherpaOnnxDestroyOnlineStream(stream);
   SherpaOnnxFreeWave(wave);
   SherpaOnnxDestroyVoiceActivityDetector(vad);
-
   return 0;
 }

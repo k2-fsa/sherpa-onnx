@@ -180,9 +180,9 @@ MEOF
   <key>CFBundleExecutable</key>
   <string>SherpaOnnxC</string>
   <key>CFBundleVersion</key>
-  <string>20261122</string>
+  <string>20261209</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.0.3</string>
+  <string>2.0.4</string>
   <key>MinimumOSVersion</key>
   <string>13.0</string>
   <key>CFBundleSupportedPlatforms</key>

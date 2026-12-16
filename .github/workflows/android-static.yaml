@@ -10,7 +10,8 @@ on:
     paths:
       - '.github/workflows/android-static.yaml'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/jni/*'
       - 'build-android*.sh'
     tags:

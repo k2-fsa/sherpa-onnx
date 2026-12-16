@@ -153,6 +153,27 @@ class VoiceActivityDetector {
     tenVad['maxSpeechDuration'] = config.tenVad.maxSpeechDuration.toJS;
     jsConfig['tenVad'] = tenVad;
 
+    final fireRedVad = JSObject();
+    fireRedVad['model'] = config.fireRedVad.model.toJS;
+    fireRedVad['threshold'] = config.fireRedVad.threshold.toJS;
+    fireRedVad['minSilenceDuration'] =
+        config.fireRedVad.minSilenceDuration.toJS;
+    fireRedVad['minSpeechDuration'] = config.fireRedVad.minSpeechDuration.toJS;
+    fireRedVad['maxSpeechDuration'] = config.fireRedVad.maxSpeechDuration.toJS;
+    jsConfig['fireRedVad'] = fireRedVad;
+
+    final nomo = config.nomoPvad;
+    final nomoPvad = JSObject();
+    nomoPvad['model'] = nomo.model.toJS;
+    nomoPvad['speakerEmbedding'] = Float32List.fromList(nomo.speakerEmbedding).toJS;
+    nomoPvad['speakerEmbeddingFile'] = nomo.speakerEmbeddingFile.toJS;
+    nomoPvad['threshold'] = nomo.threshold.toJS;
+    nomoPvad['minSilenceDuration'] = nomo.minSilenceDuration.toJS;
+    nomoPvad['minSpeechDuration'] = nomo.minSpeechDuration.toJS;
+    nomoPvad['maxSpeechDuration'] = nomo.maxSpeechDuration.toJS;
+    nomoPvad['negThreshold'] = nomo.negThreshold.toJS;
+    jsConfig['nomoPvad'] = nomoPvad;
+
     jsConfig['sampleRate'] = config.sampleRate.toJS;
     jsConfig['numThreads'] = config.numThreads.toJS;
     jsConfig['provider'] = config.provider.toJS;

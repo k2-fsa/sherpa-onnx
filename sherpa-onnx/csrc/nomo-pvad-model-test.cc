@@ -2,15 +2,14 @@
 //
 // Copyright (c)  2026  Xiaomi Corporation
 
-#include "sherpa-onnx/csrc/nomo-pvad-model-config.h"
-
 #include <fstream>
-#include <iostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/file-utils.h"
+#include "sherpa-onnx/csrc/nomo-pvad-model-config.h"
 #include "sherpa-onnx/csrc/parse-options.h"
 #include "sherpa-onnx/csrc/vad-model-config.h"
 #include "sherpa-onnx/csrc/vad-model.h"
@@ -45,14 +44,6 @@ std::string EmbeddingFileContent() {
     s += "0.5 ";
   }
   return s;
-}
-
-bool HasModel() {
-  if (!FileExists(kModelPath)) {
-    std::cerr << "Skipping: " << kModelPath << " does not exist\n";
-    return false;
-  }
-  return true;
 }
 
 VadModelConfig GetModelConfig() {
@@ -195,11 +186,18 @@ TEST(VadModelConfig, BackwardCompatibleConstructor) {
 
   VadModelConfig config2(silero_vad, ten_vad, nomo_pvad, 8000, 2, "cuda", true);
   EXPECT_EQ(config2.nomo_pvad.model, "nomo-pvad.onnx");
+  EXPECT_TRUE(config2.fire_red_vad.model.empty());
+
+  FireRedVadModelConfig fire;
+  fire.model = "fire_red_vad.onnx";
+  VadModelConfig config3(silero_vad, ten_vad, fire, 16000, 1, "cpu", false);
+  EXPECT_EQ(config3.fire_red_vad.model, fire.model);
+  EXPECT_TRUE(config3.nomo_pvad.model.empty());
 }
 
 TEST(NomoPvadModel, ModelMetaData) {
-  if (!HasModel()) {
-    return;
+  if (!FileExists(kModelPath)) {
+    GTEST_SKIP() << "Missing model: " << kModelPath;
   }
 
   VadModelConfig config = GetModelConfig();
@@ -209,6 +207,7 @@ TEST(NomoPvadModel, ModelMetaData) {
   ASSERT_NE(model, nullptr);
 
   // 160 ms of audio, as documented in the model meta data.
+  EXPECT_EQ(model->SampleRate(), 16000);
   EXPECT_EQ(model->WindowSize(), 2560);
   EXPECT_EQ(model->WindowShift(), 2560);
 
@@ -217,9 +216,68 @@ TEST(NomoPvadModel, ModelMetaData) {
   EXPECT_EQ(model->MinSilenceDurationSamples(), 8000);
 }
 
+TEST(NomoPvadModel, IndependentStreamHistories) {
+  if (!FileExists(kModelPath)) {
+    GTEST_SKIP() << "Missing model: " << kModelPath;
+  }
+
+  auto config = GetModelConfig();
+  // The compatibility field must not override model metadata.
+  config.sample_rate = 8000;
+  auto model = VadModel::Create(config);
+  ASSERT_NE(model, nullptr);
+  EXPECT_EQ(model->SampleRate(), 16000);
+
+  VadModelState a;
+  VadModelState b;
+  std::vector<float> speech(model->WindowSize(), 0.1f);
+  std::vector<float> silence(model->WindowSize(), 0.0f);
+
+  // Force both decisions to exercise the counter at sample zero independent
+  // of the speaker score for this synthetic waveform.
+  model->SetThreshold(0.0f);
+  EXPECT_FALSE(model->IsSpeech(speech.data(), model->WindowSize(), &a));
+  EXPECT_TRUE(a.nomo_has_candidate);
+  EXPECT_EQ(a.temp_start, 0);
+  float first = model->Compute(silence.data(), model->WindowSize(), &b);
+  EXPECT_TRUE(model->IsSpeech(speech.data(), model->WindowSize(), &a));
+  EXPECT_EQ(a.current_sample, 2 * model->WindowSize());
+  EXPECT_EQ(a.nomo_keep, 2 * model->WindowSize());
+  EXPECT_EQ(b.nomo_keep, model->WindowSize());
+  EXPECT_FALSE(b.triggered);
+  ASSERT_FALSE(a.nomo_buffer.empty());
+  ASSERT_FALSE(b.nomo_buffer.empty());
+  EXPECT_FLOAT_EQ(a.nomo_buffer.front(), 0.1f);
+  EXPECT_FLOAT_EQ(b.nomo_buffer.front(), 0.0f);
+
+  b = VadModelState{};
+  EXPECT_FLOAT_EQ(first,
+                  model->Compute(silence.data(), model->WindowSize(), &b));
+  EXPECT_TRUE(a.triggered);
+
+  model->SetThreshold(1.0f);
+  for (int32_t i = 0; i < 3; ++i) {
+    EXPECT_TRUE(model->IsSpeech(silence.data(), model->WindowSize(), &a));
+  }
+  EXPECT_FALSE(model->IsSpeech(silence.data(), model->WindowSize(), &a));
+  EXPECT_FALSE(a.nomo_has_candidate);
+}
+
+TEST(NomoPvadModel, RejectsInvalidEnrollment) {
+  if (!FileExists(kModelPath)) {
+    GTEST_SKIP() << "Missing model: " << kModelPath;
+  }
+
+  auto config = GetModelConfig();
+  config.nomo_pvad.speaker_embedding.assign(192, 0.0f);
+  EXPECT_THROW(VadModel::Create(config), std::runtime_error);
+  config.nomo_pvad.speaker_embedding.assign(191, 1.0f);
+  EXPECT_THROW(VadModel::Create(config), std::runtime_error);
+}
+
 TEST(NomoPvadModel, DigitalSilenceHasNoSpeech) {
-  if (!HasModel()) {
-    return;
+  if (!FileExists(kModelPath)) {
+    GTEST_SKIP() << "Missing model: " << kModelPath;
   }
 
   VadModelConfig config = GetModelConfig();

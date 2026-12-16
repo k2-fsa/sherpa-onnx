@@ -20,11 +20,14 @@ void PybindNomoPvadModelConfig(py::module *m) {
                        const std::vector<float> &speaker_embedding,
                        float threshold, float min_silence_duration,
                        float min_speech_duration, float max_speech_duration,
-                       float neg_threshold) -> std::unique_ptr<PyClass> {
+                       float neg_threshold,
+                       const std::string &speaker_embedding_file)
+                        -> std::unique_ptr<PyClass> {
              auto ans = std::make_unique<PyClass>();
 
              ans->model = model;
              ans->speaker_embedding = speaker_embedding;
+             ans->speaker_embedding_file = speaker_embedding_file;
              ans->threshold = threshold;
              ans->min_silence_duration = min_silence_duration;
              ans->min_speech_duration = min_speech_duration;
@@ -33,12 +36,12 @@ void PybindNomoPvadModelConfig(py::module *m) {
 
              return ans;
            }),
-           py::arg("model"), py::arg("speaker_embedding"),
-           py::arg("threshold") = 0.7,
-           py::arg("min_silence_duration") = 0.5,
+           py::arg("model"),
+           py::arg("speaker_embedding") = std::vector<float>{},
+           py::arg("threshold") = 0.7, py::arg("min_silence_duration") = 0.5,
            py::arg("min_speech_duration") = 0.25,
-           py::arg("max_speech_duration") = 20,
-           py::arg("neg_threshold") = -1)
+           py::arg("max_speech_duration") = 20, py::arg("neg_threshold") = -1,
+           py::arg("speaker_embedding_file") = "")
       .def_readwrite("model", &PyClass::model)
       .def_readwrite("speaker_embedding", &PyClass::speaker_embedding)
       .def_readwrite("speaker_embedding_file", &PyClass::speaker_embedding_file)

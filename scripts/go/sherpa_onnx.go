@@ -86,6 +86,11 @@ type OnlineToneCtcModelConfig struct {
 	Model string // Path to the onnx model
 }
 
+// Configuration for an exported Kaldi nnet3 model, such as Vosk ONNX.
+type KaldiModelConfig struct {
+	ModelDir string // Directory containing the exported Kaldi model files
+}
+
 // Configuration for online/streaming models
 //
 // Please refer to
@@ -107,6 +112,7 @@ type OnlineModelConfig struct {
 	BpeVocab      string // Optional.
 	TokensBuf     string // Optional.
 	TokensBufSize int    // Optional.
+	Kaldi         KaldiModelConfig
 }
 
 // Configuration for the feature extractor
@@ -229,6 +235,9 @@ func NewOnlineRecognizer(config *OnlineRecognizerConfig) *OnlineRecognizer {
 	defer C.free(unsafe.Pointer(c.model_config.tokens_buf))
 
 	c.model_config.tokens_buf_size = C.int(config.ModelConfig.TokensBufSize)
+
+	c.model_config.kaldi.model_dir = C.CString(config.ModelConfig.Kaldi.ModelDir)
+	defer C.free(unsafe.Pointer(c.model_config.kaldi.model_dir))
 
 	c.model_config.num_threads = C.int(config.ModelConfig.NumThreads)
 
@@ -617,6 +626,7 @@ type OfflineModelConfig struct {
 	ModelingUnit  string // Optional. cjkchar, bpe, cjkchar+bpe
 	BpeVocab      string // Optional.
 	TeleSpeechCtc string // Optional.
+	Kaldi         KaldiModelConfig
 }
 
 // Configuration for the offline/non-streaming recognizer.
@@ -760,6 +770,7 @@ func newCOfflineRecognizerConfig(config *OfflineRecognizerConfig) *C.struct_Sher
 	c.model_config.bpe_vocab = C.CString(config.ModelConfig.BpeVocab)
 
 	c.model_config.telespeech_ctc = C.CString(config.ModelConfig.TeleSpeechCtc)
+	c.model_config.kaldi.model_dir = C.CString(config.ModelConfig.Kaldi.ModelDir)
 
 	c.lm_config.model = C.CString(config.LmConfig.Model)
 	c.lm_config.scale = C.float(config.LmConfig.Scale)
@@ -837,6 +848,7 @@ func freeCOfflineRecognizerConfig(c *C.struct_SherpaOnnxOfflineRecognizerConfig)
 		&c.model_config.modeling_unit,
 		&c.model_config.bpe_vocab,
 		&c.model_config.telespeech_ctc,
+		&c.model_config.kaldi.model_dir,
 		&c.lm_config.model,
 		&c.decoding_method,
 		&c.hotwords_file,

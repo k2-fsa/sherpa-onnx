@@ -179,11 +179,35 @@
  */
 
 /**
+ * FireRed VAD model config
+ * @typedef {Object} FireRedVadModelConfig
+ * @property {string} [model]
+ * @property {number} [threshold]
+ * @property {number} [minSilenceDuration]
+ * @property {number} [minSpeechDuration]
+ * @property {number} [maxSpeechDuration]
+ */
+
+/**
+ * NOMO-PVAD target-speaker model. Node.js uses filesystem paths.
+ * @typedef {Object} NomoPvadModelConfig
+ * @property {string} model
+ * @property {Float32Array} [speakerEmbedding] 192 enrollment values.
+ * @property {string} [speakerEmbeddingFile] Used if speakerEmbedding is omitted.
+ * @property {number} [threshold]
+ * @property {number} [minSilenceDuration]
+ * @property {number} [minSpeechDuration]
+ * @property {number} [maxSpeechDuration]
+ * @property {number} [negThreshold]
+ */
+
+/**
  * Voice activity detector configuration.
  * @typedef {Object} VadConfig
  * @property {SileroVadModelConfig} [sileroVad]
  * @property {TenVadModelConfig} [tenVad]
- * @property {number} [sampleRate]
+ * @property {FireRedVadModelConfig} [fireRedVad]
+ * @property {NomoPvadModelConfig} [nomoPvad]
  * @property {number} [numThreads]
  * @property {string} [provider]
  * @property {boolean|number} [debug]
@@ -306,6 +330,14 @@
  */
 
 /**
+ * Exported Kaldi nnet3 (Vosk ONNX) model config, shared by online/offline ASR.
+ * Features, decoder options, and vocabulary are loaded from this directory;
+ * no tokens file or feature dimensions are needed.
+ * @typedef {Object} KaldiModelConfig
+ * @property {string} [modelDir] Directory containing am/, conf/, ivector/, graph/.
+ */
+
+/**
  * Offline model config.
  * @typedef {Object} OfflineModelConfig
  * @property {OfflineTransducerModelConfig} [transducer]
@@ -324,6 +356,7 @@
  * @property {OfflineSenseVoiceModelConfig} [senseVoice]
  * @property {OfflineCohereTranscribeModelConfig} [cohereTranscribe]
  * @property {OfflineW2vBertCtcModelConfig} [w2vBertCtc]
+ * @property {KaldiModelConfig} [kaldi]
  * @property {string} [tokens]
  * @property {number} [numThreads]
  * @property {boolean|number} [debug]
@@ -371,6 +404,7 @@
  * @property {Zipformer2CtcModelConfig} [zipformer2Ctc]
  * @property {NemoCtcModelConfig} [nemoCtc]
  * @property {ToneCtcModelConfig} [toneCtc]
+ * @property {KaldiModelConfig} [kaldi]
  * @property {string} [tokens]
  * @property {number} [numThreads]
  * @property {boolean|number} [debug]

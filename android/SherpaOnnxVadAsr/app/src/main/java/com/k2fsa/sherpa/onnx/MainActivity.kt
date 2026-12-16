@@ -1,6 +1,8 @@
 package com.k2fsa.sherpa.onnx.vad.asr
 
 import android.Manifest
+import java.io.File
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -26,6 +28,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
 import androidx.lifecycle.lifecycleScope
+
+private fun copyModelDirectory(context: Context, assetPath: String): String {
+    val destination = File(context.filesDir, assetPath)
+    fun copy(path: String, target: File) {
+        val children = context.assets.list(path) ?: error("Cannot list asset: $path")
+        if (children.isNotEmpty()) {
+            check(target.isDirectory || target.mkdirs()) { "Cannot create $target" }
+            for (child in children) {
+                copy("$path/$child", File(target, child))
+            }
+        } else {
+            context.assets.open(path).use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+    }
+    // Copy on initialization so app updates cannot reuse stale model files.
+    if (destination.exists()) {
+        check(destination.deleteRecursively()) { "Cannot remove $destination" }
+    }
+    check(destination.parentFile!!.isDirectory || destination.parentFile!!.mkdirs())
+    copy(assetPath, destination)
+    return destination.absolutePath
+}
+
 
 
 private const val TAG = "sherpa-onnx"
@@ -231,8 +258,13 @@ class MainActivity : AppCompatActivity() {
             config.ruleFsts = asrRuleFsts;
         }
 
+        val kaldi = config.modelConfig.kaldi
+        if (kaldi.modelDir.isNotEmpty()) {
+            kaldi.modelDir = copyModelDirectory(this, kaldi.modelDir)
+        }
+
         offlineRecognizer = OfflineRecognizer(
-            assetManager = application.assets,
+            assetManager = if (kaldi.modelDir.isEmpty()) application.assets else null,
             config = config,
         )
     }

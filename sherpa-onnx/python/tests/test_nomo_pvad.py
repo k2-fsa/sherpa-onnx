@@ -10,19 +10,11 @@ from pathlib import Path
 import numpy as np
 import sherpa_onnx
 
-# Put nomo-pvad.onnx from
-# https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/nomo-pvad.onnx
+# Put nomo-pvad.onnx exported by scripts/nomo-pvad/export-onnx.py
 # in this folder. The model is 72 MB, so the tests that need it are skipped
 # when it is absent.
 d = "/tmp/sherpa-test-data/nomo-pvad"
 model = f"{d}/nomo-pvad.onnx"
-
-
-def skip_if_no_model():
-    if not Path(model).is_file():
-        print("skipping: %s does not exist" % model)
-        return True
-    return False
 
 
 class TestNomoPvadModelConfig(unittest.TestCase):
@@ -102,12 +94,54 @@ class TestNomoPvadModelConfig(unittest.TestCase):
         assert config.nomo_pvad.model == "./nomo-pvad.onnx"
         assert config.sample_rate == 16000
 
+    def test_firered_and_keyword_constructors(self):
+        fire = sherpa_onnx.FireRedVadModelConfig(model="fire_red_vad.onnx")
+        config = sherpa_onnx.VadModelConfig(
+            sherpa_onnx.SileroVadModelConfig(),
+            sherpa_onnx.TenVadModelConfig(),
+            fire,
+            16000,
+            1,
+            "cpu",
+            False,
+        )
+        self.assertEqual(config.fire_red_vad.model, fire.model)
+        self.assertEqual(config.nomo_pvad.model, "")
+        nomo = sherpa_onnx.NomoPvadModelConfig(
+            model="nomo.onnx", speaker_embedding_file="voice.txt"
+        )
+        config = sherpa_onnx.VadModelConfig(nomo_pvad=nomo)
+        self.assertEqual(config.nomo_pvad.speaker_embedding_file, "voice.txt")
+        self.assertEqual(config.fire_red_vad.model, "")
 
+
+@unittest.skipUnless(Path(model).is_file(), f"Missing NOMO-PVAD model: {model}")
 class TestNomoPvadModel(unittest.TestCase):
-    def test_model_meta_data(self):
-        if skip_if_no_model():
-            return
+    def test_interleaved_streams_and_reset(self):
+        config = sherpa_onnx.VadModelConfig(
+            nomo_pvad=sherpa_onnx.NomoPvadModelConfig(
+                model=model, speaker_embedding=[1.0] * 192
+            )
+        )
+        vad = sherpa_onnx.VoiceActivityDetector(config)
+        self.assertEqual(vad.sample_rate, 16000)
+        a, b = vad.create_stream(), vad.create_stream()
+        samples = np.zeros(2560, dtype=np.float32)
+        a.accept_waveform(16000, samples[:512])
+        b.accept_waveform(16000, samples)
+        self.assertFalse(vad.is_ready(a))
+        self.assertTrue(vad.is_ready(b))
+        vad.reset(a)
+        self.assertTrue(vad.is_ready(b))
+        vad.process(b)
+        a.accept_waveform(16000, samples[512:])
+        self.assertFalse(vad.is_ready(a))
+        vad.flush(a)
+        vad.flush(b)
+        self.assertTrue(vad.empty(a))
+        self.assertTrue(vad.empty(b))
 
+    def test_model_meta_data(self):
         config = sherpa_onnx.VadModelConfig()
         config.nomo_pvad.model = model
         config.nomo_pvad.speaker_embedding = [1.0] * 192
@@ -121,9 +155,6 @@ class TestNomoPvadModel(unittest.TestCase):
 
     def test_wrong_embedding_dimension_raises(self):
         """An invalid embedding must raise instead of terminating the process."""
-        if skip_if_no_model():
-            return
-
         config = sherpa_onnx.VadModelConfig()
         config.nomo_pvad.model = model
         config.nomo_pvad.speaker_embedding = [1.0] * 100
@@ -133,9 +164,6 @@ class TestNomoPvadModel(unittest.TestCase):
             sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=60)
 
     def test_digital_silence_has_no_speech(self):
-        if skip_if_no_model():
-            return
-
         config = sherpa_onnx.VadModelConfig()
         config.nomo_pvad.model = model
         config.nomo_pvad.speaker_embedding = [1.0] * 192

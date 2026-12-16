@@ -79,11 +79,15 @@ function(download_openfst)
 
   set_target_properties(fst PROPERTIES OUTPUT_NAME "sherpa-onnx-fst")
   set_target_properties(fstfar PROPERTIES OUTPUT_NAME "sherpa-onnx-fstfar")
+  set_target_properties(fstlookahead PROPERTIES OUTPUT_NAME "sherpa-onnx-fstlookahead")
+  set_target_properties(fstngram PROPERTIES OUTPUT_NAME "sherpa-onnx-fstngram")
 
   if(NOT BUILD_SHARED_LIBS)
     install(TARGETS
       fst
       fstfar
+      fstlookahead
+      fstngram
     DESTINATION lib)
   endif()
 endfunction()

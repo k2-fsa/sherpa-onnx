@@ -38,9 +38,9 @@ while the second one contains the speaker who talks later. A possible output
 is given below:
 
   --- alice ---
-  timeline: ██████████████████......................
-  [0.07, 2.54] s  (2.47 s)
-  1 segment(s), 2.47 s of target speech out of 5.66 s
+  timeline: █████████████████.......................
+  [0.07, 2.38] s  (2.31 s)
+  1 segment(s), 2.31 s of target speech out of 5.66 s
 
   --- bob ---
   timeline: .....................███████████████████
@@ -144,7 +144,10 @@ def get_args():
         help="The wave file to analyze",
     )
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.window_size <= 0:
+        parser.error("--window-size must be positive")
+    return args
 
 
 def parse_enrollments(values: List[str]) -> List[Tuple[str, str]]:
@@ -192,17 +195,19 @@ def detect(
     """Return a list of (start, end) in seconds."""
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=60)
 
+    stream = vad.create_stream()
     for i in range(0, len(samples), window_size):
-        vad.accept_waveform(samples[i : i + window_size])
+        stream.accept_waveform(16000, samples[i : i + window_size])
+        while vad.is_ready(stream):
+            vad.process(stream)
 
-    vad.flush()
-
+    vad.flush(stream)
     segments = []
-    while not vad.empty():
-        segment = vad.front
-        start = segment.start / 16000
-        segments.append((start, start + len(segment.samples) / 16000))
-        vad.pop()
+    while not vad.empty(stream):
+        segment = vad.front_of(stream)
+        start = segment.start / vad.sample_rate
+        segments.append((start, start + len(segment.samples) / vad.sample_rate))
+        vad.pop(stream)
 
     return segments
 
@@ -258,7 +263,6 @@ def main():
             min_silence_duration=args.min_silence_duration,
             min_speech_duration=args.min_speech_duration,
         )
-        config.sample_rate = 16000
         config.num_threads = 1
         config.provider = "cpu"
 

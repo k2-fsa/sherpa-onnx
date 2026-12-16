@@ -71,9 +71,9 @@ class OnlineZapformerTransducerModel : public OnlineTransducerModel {
   struct StateInfo {
     std::string name;
     std::vector<int64_t> shape;  // batch axis set to 1
-    ONNXTensorElementDataType type;
-    int32_t batch_axis;
-    float init_value;
+    ONNXTensorElementDataType type = ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED;
+    int32_t batch_axis = 0;
+    float init_value = 0;
   };
 
  private:

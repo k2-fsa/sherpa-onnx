@@ -12,9 +12,13 @@
 // To use ten-vad:
 //  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
 //
+// To use FireRed VAD:
+//  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+//
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
 //
 // clang-format on
+#include <algorithm>
 #include <cstdio>
 #include <iostream>
 #include <string>
@@ -34,17 +38,27 @@ int32_t main() {
   std::string vad_filename;
   bool use_silero_vad = false;
   bool use_ten_vad = false;
+  bool use_fire_red_vad = false;
 
   if (FileExists("./silero_vad.onnx")) {
     printf("Use silero-vad\n");
+
     vad_filename = "./silero_vad.onnx";
     use_silero_vad = true;
+
   } else if (FileExists("./ten-vad.onnx")) {
     printf("Use ten-vad\n");
+
     vad_filename = "./ten-vad.onnx";
     use_ten_vad = true;
+  } else if (FileExists("./fire_red_vad.onnx")) {
+    printf("Use FireRed VAD\n");
+    vad_filename = "./fire_red_vad.onnx";
+    use_fire_red_vad = true;
   } else {
-    fprintf(stderr, "Please provide either silero_vad.onnx or ten-vad.onnx\n");
+    fprintf(
+        stderr,
+        "Please provide silero_vad.onnx, ten-vad.onnx, or fire_red_vad.onnx\n");
     return -1;
   }
 
@@ -63,9 +77,14 @@ int32_t main() {
     config.ten_vad.min_speech_duration = 0.25;
     config.ten_vad.max_speech_duration = 20;
     config.ten_vad.window_size = 256;
+  } else if (use_fire_red_vad) {
+    config.fire_red_vad.model = vad_filename;
+    config.fire_red_vad.threshold = 0.5;
+    config.fire_red_vad.min_silence_duration = 0.25;
+    config.fire_red_vad.min_speech_duration = 0.25;
+    config.fire_red_vad.max_speech_duration = 20;
   }
 
-  config.sample_rate = 16000;
   config.debug = true;
 
   VoiceActivityDetector vad = VoiceActivityDetector::Create(config, 20);
@@ -79,36 +98,48 @@ int32_t main() {
     std::cerr << "Failed to read: '" << wave_filename << "'\n";
     return -1;
   }
+  auto vad_stream = vad.CreateStream();
+  if (!vad_stream.Get()) {
+    std::cerr << "Failed to create VAD stream\n";
+    return -1;
+  }
+  const int32_t sample_rate = vad.SampleRate();
+  // The stream accepts arbitrary chunks; here, feed 0.1-second chunks.
+  // VAD resamples internally.
+  const float chunk_duration_seconds = 0.1f;  // Change to 0.2f for 200 ms.
+  int32_t chunk_size = wave.sample_rate * chunk_duration_seconds > 0
+                           ? wave.sample_rate * chunk_duration_seconds
+                           : 1;
+  size_t i = 0;
   bool is_eof = false;
-  int32_t i = 0;
-  int32_t window_size = use_silero_vad ? config.silero_vad.window_size
-                                       : config.ten_vad.window_size;
-
-  int32_t sample_rate = config.sample_rate;
-
   std::vector<float> samples_without_silence;
 
   while (!is_eof) {
-    if (i + window_size < wave.samples.size()) {
-      vad.AcceptWaveform(wave.samples.data() + i, window_size);
-      i += window_size;
+    if (i < wave.samples.size()) {
+      int32_t n = std::min<size_t>(chunk_size, wave.samples.size() - i);
+      vad_stream.AcceptWaveform(wave.sample_rate, wave.samples.data() + i, n);
+      i += n;
     } else {
+      vad.Flush(&vad_stream);
       is_eof = true;
-      vad.Flush();
     }
 
-    while (!vad.IsEmpty()) {
-      auto segment = vad.Front();
-      double start_time = segment.start / static_cast<double>(sample_rate);
-      double end_time =
-          start_time + segment.samples.size() / static_cast<double>(sample_rate);
-      printf("%.3f -- %.3f\n", start_time, end_time);
-
-      samples_without_silence.insert(samples_without_silence.end(),
-                                     segment.samples.begin(),
-                                     segment.samples.end());
-
-      vad.Pop();
+    // Flush can queue segments even when no model window is ready.
+    while (vad.IsReady(&vad_stream) || !vad.IsEmpty(&vad_stream)) {
+      if (vad.IsReady(&vad_stream)) {
+        vad.Process(&vad_stream);
+      }
+      while (!vad.IsEmpty(&vad_stream)) {
+        auto segment = vad.Front(&vad_stream);
+        vad.Pop(&vad_stream);
+        double start_time = segment.start / static_cast<double>(sample_rate);
+        double end_time = start_time + segment.samples.size() /
+                                           static_cast<double>(sample_rate);
+        printf("%.3f -- %.3f\n", start_time, end_time);
+        samples_without_silence.insert(samples_without_silence.end(),
+                                       segment.samples.begin(),
+                                       segment.samples.end());
+      }
     }
   }
 
@@ -120,5 +151,5 @@ int32_t main() {
     std::cerr << "Failed to write ./lei-jun-test-no-silence.wav\n";
   }
 
-  return 0;
+  return ok ? 0 : -1;
 }

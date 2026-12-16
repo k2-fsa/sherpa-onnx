@@ -117,7 +117,6 @@ def main():
             speaker_embedding=embedding,
             threshold=args.threshold,
         ),
-        sample_rate=SAMPLE_RATE,
         num_threads=args.num_threads,
     )
     vad = sherpa_onnx.VadModel.create(config)

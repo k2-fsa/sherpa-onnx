@@ -16,8 +16,12 @@ typedef OnReadyCallback = void Function();
 typedef OnStartedCallback = void Function(int runId);
 typedef OnProgressCallback = void Function(double progress);
 typedef OnSegmentCallback = void Function(VadAsrSegment segment);
-typedef OnResultCallback = void Function(
-    List<VadAsrSegment> segments, double elapsed, double audioDuration);
+typedef OnResultCallback =
+    void Function(
+      List<VadAsrSegment> segments,
+      double elapsed,
+      double audioDuration,
+    );
 typedef OnErrorCallback = void Function(String message);
 
 /// Manages a Web Worker for VAD+ASR.
@@ -46,8 +50,10 @@ class VadAsrWorker {
     final vadConfig = await m.prepareModelConfig();
 
     // Load ASR model files for the selected model.
-    final asrModelDir = cfg.selectedAsrModel.assetFiles[0]
-        .substring(0, cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'));
+    final asrModelDir = cfg.selectedAsrModel.assetFiles[0].substring(
+      0,
+      cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'),
+    );
     final asrModelFiles = <String, Uint8List>{};
     final assetManifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final allAssets = assetManifest.listAssets();
@@ -80,13 +86,20 @@ class VadAsrWorker {
 
     // Load JS sources and WASM binary.
     final jsGlueSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.js',
+    );
     final vadJsSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-vad.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-vad.js',
+    );
+    final onlineStreamJsSource = await _loadAssetAsString(
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-online-stream.js',
+    );
     final asrJsSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-asr.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-asr.js',
+    );
     final wasmData = await _loadAssetBytes(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.wasm');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.wasm',
+    );
 
     // Build model files maps.
     final jsVadModelFiles = JSObject();
@@ -104,6 +117,7 @@ class VadAsrWorker {
     initMsg['type'] = 'init'.toJS;
     initMsg['jsGlueSource'] = jsGlueSource.toJS;
     initMsg['vadJsSource'] = vadJsSource.toJS;
+    initMsg['onlineStreamJsSource'] = onlineStreamJsSource.toJS;
     initMsg['asrJsSource'] = asrJsSource.toJS;
     initMsg['wasmBinary'] = wasmData.buffer.toJS;
     initMsg['vadModelFiles'] = jsVadModelFiles;
@@ -150,13 +164,13 @@ class VadAsrWorker {
   static Future<String> _loadAssetAsString(String assetPath) async {
     final data = await rootBundle.load(assetPath);
     return utf8.decode(
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
   }
 
   static Future<Uint8List> _loadAssetBytes(String assetPath) async {
     final data = await rootBundle.load(assetPath);
-    return data.buffer
-        .asUint8List(data.offsetInBytes, data.lengthInBytes);
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
   /// Build ASR config as a JS object for the worker.
@@ -171,8 +185,10 @@ class VadAsrWorker {
 
     // Model config — only set the active model's fields.
     final modelConfig = JSObject();
-    final modelDir = cfg.selectedAsrModel.assetFiles[0]
-        .substring(0, cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'));
+    final modelDir = cfg.selectedAsrModel.assetFiles[0].substring(
+      0,
+      cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'),
+    );
 
     // IMPORTANT: Keep this switch in sync with model_config.dart's
     // buildAsrConfig() and the asrModels list.
@@ -226,7 +242,8 @@ class VadAsrWorker {
         break;
       case 7: // FunASR Nano
         final funasrNano = JSObject();
-        funasrNano['encoderAdaptor'] = '$modelDir/encoder_adaptor.int8.onnx'.toJS;
+        funasrNano['encoderAdaptor'] =
+            '$modelDir/encoder_adaptor.int8.onnx'.toJS;
         funasrNano['llm'] = '$modelDir/llm.int8.onnx'.toJS;
         funasrNano['embedding'] = '$modelDir/embedding.int8.onnx'.toJS;
         funasrNano['tokenizer'] = '$modelDir/Qwen3-0.6B'.toJS;
@@ -257,7 +274,8 @@ class VadAsrWorker {
     if (type == 'ready') {
       onReady();
     } else if (type == 'started') {
-      final runId = (data.getProperty('runId'.toJS) as JSNumber?)?.toDartInt ?? 0;
+      final runId =
+          (data.getProperty('runId'.toJS) as JSNumber?)?.toDartInt ?? 0;
       onStarted(runId);
     } else if (type == 'segment') {
       // A single segment with ASR text — display it immediately.
@@ -268,15 +286,13 @@ class VadAsrWorker {
         final segData = data;
         final start =
             (segData.getProperty('start'.toJS)! as JSNumber).toDartDouble;
-        final end =
-            (segData.getProperty('end'.toJS)! as JSNumber).toDartDouble;
+        final end = (segData.getProperty('end'.toJS)! as JSNumber).toDartDouble;
         final text =
             (segData.getProperty('text'.toJS) as JSString?)?.toDart ?? '';
         final samplesRaw = segData.getProperty('samples'.toJS)!;
         Float32List samples;
         if (samplesRaw.isA<JSFloat32Array>()) {
-          samples =
-              Float32List.fromList((samplesRaw as JSFloat32Array).toDart);
+          samples = Float32List.fromList((samplesRaw as JSFloat32Array).toDart);
         } else {
           final arr = samplesRaw as JSArray;
           final list = List<double>.filled(arr.length, 0);
@@ -285,12 +301,9 @@ class VadAsrWorker {
           }
           samples = Float32List.fromList(list);
         }
-        onSegment(VadAsrSegment(
-          start: start,
-          end: end,
-          samples: samples,
-          text: text,
-        ));
+        onSegment(
+          VadAsrSegment(start: start, end: end, samples: samples, text: text),
+        );
       } catch (e) {
         if (kDebugMode) print('[worker_web] segment parse error: $e');
       }
@@ -318,8 +331,7 @@ class VadAsrWorker {
           final seg = segmentsJs[i] as JSObject;
           final start =
               (seg.getProperty('start'.toJS)! as JSNumber).toDartDouble;
-          final end =
-              (seg.getProperty('end'.toJS)! as JSNumber).toDartDouble;
+          final end = (seg.getProperty('end'.toJS)! as JSNumber).toDartDouble;
           final text =
               (seg.getProperty('text'.toJS) as JSString?)?.toDart ?? '';
 
@@ -328,7 +340,8 @@ class VadAsrWorker {
           Float32List samples;
           if (samplesRaw.isA<JSFloat32Array>()) {
             samples = Float32List.fromList(
-                (samplesRaw as JSFloat32Array).toDart);
+              (samplesRaw as JSFloat32Array).toDart,
+            );
           } else {
             // Fallback: iterate as JSArray of numbers.
             final arr = samplesRaw as JSArray;
@@ -339,24 +352,19 @@ class VadAsrWorker {
             samples = Float32List.fromList(list);
           }
 
-          segments.add(VadAsrSegment(
-            start: start,
-            end: end,
-            samples: samples,
-            text: text,
-          ));
+          segments.add(
+            VadAsrSegment(start: start, end: end, samples: samples, text: text),
+          );
         }
         onResult(segments, elapsed, audioDuration);
       } catch (e) {
         onError('Failed to parse result: $e');
       }
     } else if (type == 'log') {
-      final msg =
-          (data.getProperty('message'.toJS)! as JSString).toDart;
+      final msg = (data.getProperty('message'.toJS)! as JSString).toDart;
       if (kDebugMode) print('[vad-asr-worker] $msg');
     } else if (type == 'error') {
-      final msg =
-          (data.getProperty('message'.toJS)! as JSString).toDart;
+      final msg = (data.getProperty('message'.toJS)! as JSString).toDart;
       onError(msg);
     }
   }

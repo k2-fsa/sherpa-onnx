@@ -65,6 +65,10 @@ function(download_portaudio)
   if(NOT WIN32)
     target_compile_options(portaudio_static PRIVATE "-Wno-deprecated-declarations")
   endif()
+  if(APPLE AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+    target_compile_options(portaudio_static PRIVATE
+      "-Wno-implicit-const-int-float-conversion")
+  endif()
 
   if(NOT BUILD_SHARED_LIBS AND SHERPA_ONNX_ENABLE_BINARY)
     install(TARGETS

@@ -4,7 +4,10 @@
 
 #include "sherpa-onnx/csrc/vad-model.h"
 
+#include <cstring>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #if __ANDROID_API__ >= 9
 #include "android/asset_manager.h"
@@ -19,12 +22,39 @@
 #include "sherpa-onnx/csrc/rknn/silero-vad-model-rknn.h"
 #endif
 
+#include "sherpa-onnx/csrc/fire-red-vad-model.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/nomo-pvad-model.h"
 #include "sherpa-onnx/csrc/silero-vad-model.h"
 #include "sherpa-onnx/csrc/ten-vad-model.h"
 
 namespace sherpa_onnx {
+
+void CopyToModelState(const std::vector<Ort::Value> &src, VadModelState *dst) {
+  dst->states.clear();
+  dst->state_shapes.clear();
+  for (const auto &s : src) {
+    auto info = s.GetTensorTypeAndShapeInfo();
+    dst->state_shapes.push_back(info.GetShape());
+    const float *p = s.GetTensorData<float>();
+    dst->states.emplace_back(p, p + info.GetElementCount());
+  }
+}
+
+void CopyFromModelState(const VadModelState &src, std::vector<Ort::Value> *dst,
+                        OrtAllocator *allocator) {
+  dst->clear();
+  dst->reserve(src.states.size());
+  for (size_t i = 0; i < src.states.size(); ++i) {
+    const auto &shape = src.state_shapes[i];
+    Ort::Value v = Ort::Value::CreateTensor(
+        allocator, const_cast<int64_t *>(shape.data()), shape.size(),
+        ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT);
+    std::memcpy(v.GetTensorMutableData<float>(), src.states[i].data(),
+                src.states[i].size() * sizeof(float));
+    dst->push_back(std::move(v));
+  }
+}
 
 std::unique_ptr<VadModel> VadModel::Create(const VadModelConfig &config) {
   if (config.provider == "rknn") {
@@ -50,6 +80,9 @@ std::unique_ptr<VadModel> VadModel::Create(const VadModelConfig &config) {
 
   if (!config.ten_vad.model.empty()) {
     return std::make_unique<TenVadModel>(config);
+  }
+  if (!config.fire_red_vad.model.empty()) {
+    return std::make_unique<FireRedVadModel>(config);
   }
 
   if (!config.nomo_pvad.model.empty()) {
@@ -85,6 +118,9 @@ std::unique_ptr<VadModel> VadModel::Create(Manager *mgr,
 
   if (!config.ten_vad.model.empty()) {
     return std::make_unique<TenVadModel>(mgr, config);
+  }
+  if (!config.fire_red_vad.model.empty()) {
+    return std::make_unique<FireRedVadModel>(mgr, config);
   }
 
   if (!config.nomo_pvad.model.empty()) {

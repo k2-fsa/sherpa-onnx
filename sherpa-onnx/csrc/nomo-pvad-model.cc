@@ -41,9 +41,7 @@ class NomoPvadModel::Impl {
   explicit Impl(const VadModelConfig &config)
       : config_(config),
         env_(ORT_LOGGING_LEVEL_ERROR),
-        sess_opts_(GetSessionOptions(config)),
-        allocator_{},
-        sample_rate_(config.sample_rate) {
+        sess_opts_(GetSessionOptions(config)) {
     sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.nomo_pvad.model), sess_opts_);
     Init(nullptr, 0, [](const std::string &p) { return ReadFile(p); });
@@ -53,38 +51,25 @@ class NomoPvadModel::Impl {
   Impl(Manager *mgr, const VadModelConfig &config)
       : config_(config),
         env_(ORT_LOGGING_LEVEL_ERROR),
-        sess_opts_(GetSessionOptions(config)),
-        allocator_{},
-        sample_rate_(config.sample_rate) {
+        sess_opts_(GetSessionOptions(config)) {
     auto buf = ReadFile(mgr, config.nomo_pvad.model);
     Init(buf.data(), buf.size(),
          [mgr](const std::string &p) { return ReadFile(mgr, p); });
   }
 
-  void Reset() {
-    current_sample_ = 0;
-    temp_start_ = 0;
-    temp_end_ = 0;
-    has_candidate_ = false;
-    triggered_ = false;
+  int32_t SampleRate() const { return sample_rate_; }
 
-    keep_ = 0;
-    oldest_ = 0;
-    buffer_.clear();
+  bool IsSpeech(const float *samples, int32_t n, VadModelState *state) {
+    return UpdateState(Compute(samples, n, state), state);
   }
 
-  bool IsSpeech(const float *samples, int32_t n) {
+  float Compute(const float *samples, int32_t n, VadModelState *state) {
     if (n != WindowSize()) {
-      SHERPA_ONNX_LOGE("n: %d != window_size: %d", n, WindowSize());
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("NOMO-PVAD requires one model chunk");
     }
-
-    float prob = Run(samples, n);
-
-    return UpdateState(prob);
+    AppendSamples(samples, n, state);
+    return RunOnWindow(*state);
   }
-
-  float Compute(const float *samples, int32_t n) { return Run(samples, n); }
 
   int32_t WindowSize() const { return chunk_samples_; }
 
@@ -113,12 +98,6 @@ class NomoPvadModel::Impl {
 
   void Init(void *model_data, size_t model_data_length,
             const FileReader &reader) {
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config_.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
-
     if (model_data) {
       sess_ = std::make_unique<Ort::Session>(env_, model_data,
                                              model_data_length, sess_opts_);
@@ -139,8 +118,6 @@ class NomoPvadModel::Impl {
     min_speech_samples_ = sample_rate_ * config_.nomo_pvad.min_speech_duration;
 
     SetThreshold(config_.nomo_pvad.threshold);
-
-    Reset();
   }
 
   void Check(const FileReader &reader) {
@@ -177,11 +154,9 @@ class NomoPvadModel::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
-    int32_t model_sample_rate = -1;
-    SHERPA_ONNX_READ_META_DATA(model_sample_rate, "sample_rate");
-    if (model_sample_rate != sample_rate_) {
-      SHERPA_ONNX_LOGE("Expected sample rate %d. Given: %d", model_sample_rate,
-                       sample_rate_);
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(sample_rate_, "sample_rate", 16000);
+    if (sample_rate_ != 16000) {
+      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d", sample_rate_);
       SHERPA_ONNX_EXIT(-1);
     }
 
@@ -266,8 +241,7 @@ class NomoPvadModel::Impl {
     if (static_cast<int32_t>(spk_emb_.size()) != spk_embed_dim_) {
       throw std::runtime_error(
           "Expected a " + std::to_string(spk_embed_dim_) +
-          "-d enrollment embedding. Given: " +
-          std::to_string(spk_emb_.size()) +
+          "-d enrollment embedding. Given: " + std::to_string(spk_emb_.size()) +
           ". Please use the same speaker embedding model that nomo-pvad was "
           "trained with, i.e., 3d-speaker ERes2NetV2");
     }
@@ -280,8 +254,9 @@ class NomoPvadModel::Impl {
     }
 
     float norm = std::sqrt(sum);
-    if (norm <= 0) {
-      throw std::runtime_error("The enrollment embedding is all zeros");
+    if (!std::isfinite(norm) || norm <= 0) {
+      throw std::runtime_error(
+          "Expected a finite nonzero enrollment embedding");
     }
 
     for (auto &f : spk_emb_) {
@@ -289,60 +264,35 @@ class NomoPvadModel::Impl {
     }
   }
 
-  // Append n samples to the audio history and return the probability that
-  // the target speaker is talking in the newest chunk.
-  float Run(const float *samples, int32_t n) {
-    if (n <= 0) {
-      return 0.0f;
+  void AppendSamples(const float *samples, int32_t n,
+                     VadModelState *state) const {
+    auto &buffer = state->nomo_buffer;
+    if (buffer.empty()) {
+      buffer.resize(window_samples_);
     }
 
-    AppendSamples(samples, n);
+    // Each stream owns its ring. Copy at most two spans, including on wrap.
+    int32_t pos = (state->nomo_oldest + state->nomo_keep) % window_samples_;
+    int32_t first = std::min(n, window_samples_ - pos);
+    std::copy_n(samples, first, buffer.begin() + pos);
+    std::copy_n(samples + first, n - first, buffer.begin());
 
-    return RunOnWindow();
-  }
-
-  void AppendSamples(const float *samples, int32_t n) {
-    // `buffer_` is a ring buffer of size `window_samples_` holding the most
-    // recent `keep_` samples; `oldest_` is the index of the oldest one.
-    if (static_cast<int32_t>(buffer_.size()) != window_samples_) {
-      buffer_.resize(window_samples_, 0.0f);
-      keep_ = 0;
-      oldest_ = 0;
-    }
-
-    for (int32_t i = 0; i != n; ++i) {
-      int32_t idx = oldest_ + keep_;
-      if (idx >= window_samples_) {
-        idx -= window_samples_;
-      }
-
-      buffer_[idx] = samples[i];
-
-      if (keep_ < window_samples_) {
-        ++keep_;
-      } else {
-        ++oldest_;
-        if (oldest_ >= window_samples_) {
-          oldest_ = 0;
-        }
-      }
+    int32_t total = state->nomo_keep + n;
+    state->nomo_keep = std::min(total, window_samples_);
+    if (total > window_samples_) {
+      state->nomo_oldest =
+          (state->nomo_oldest + total - window_samples_) % window_samples_;
     }
   }
 
-  float RunOnWindow() {
-    if (keep_ <= 0) {
-      return 0.0f;
-    }
-
-    // Linearize the ring buffer, oldest sample first.
-    std::vector<float> waveform(keep_);
-    int32_t first = std::min(keep_, window_samples_ - oldest_);
-    std::copy(buffer_.begin() + oldest_, buffer_.begin() + oldest_ + first,
-              waveform.begin());
-    if (keep_ > first) {
-      std::copy(buffer_.begin(), buffer_.begin() + (keep_ - first),
-                waveform.begin() + first);
-    }
+  float RunOnWindow(const VadModelState &state) {
+    const auto &buffer = state.nomo_buffer;
+    int32_t keep = state.nomo_keep;
+    int32_t oldest = state.nomo_oldest;
+    std::vector<float> waveform(keep);
+    int32_t first = std::min(keep, window_samples_ - oldest);
+    std::copy_n(buffer.begin() + oldest, first, waveform.begin());
+    std::copy_n(buffer.begin(), keep - first, waveform.begin() + first);
 
     // Compute features for the whole window. A fresh extractor is used
     // because every window is scored independently.
@@ -397,12 +347,15 @@ class NomoPvadModel::Impl {
     inputs[spk_emb_index_] = std::move(spk_emb);
     inputs[fbank_index_] = std::move(fbank);
 
-    auto out = sess_->Run({}, input_names_ptr_.data(), inputs.data(),
-                          inputs.size(), output_names_ptr_.data(),
-                          output_names_ptr_.size());
+    auto out =
+        sess_->Run({}, input_names_ptr_.data(), inputs.data(), inputs.size(),
+                   output_names_ptr_.data(), output_names_ptr_.size());
 
     const float *p = out[0].GetTensorData<float>();
     auto shape = out[0].GetTensorTypeAndShapeInfo().GetShape();
+    if (shape.size() != 3 || shape[0] != 1 || shape[2] != 2) {
+      throw std::runtime_error("Expected NOMO-PVAD logits of shape [1, T, 2]");
+    }
     int64_t num_chunks_in_output = shape[1];
 
     if (num_chunks_in_output < 1) {
@@ -419,68 +372,41 @@ class NomoPvadModel::Impl {
     return eb / (ea + eb);
   }
 
-  bool UpdateState(float prob) {
-    float threshold = config_.nomo_pvad.threshold;
+  bool UpdateState(float prob, VadModelState *state) const {
+    const int64_t start = state->current_sample;
+    state->current_sample += chunk_samples_;
 
-    // This chunk covers the samples [chunk_start, current_sample_ + chunk).
-    // Use the beginning of the chunk, not its end, as the onset of a
-    // speech candidate, otherwise min_speech_duration is measured from
-    // 160 ms too late.
-    int64_t chunk_start = current_sample_;
-    current_sample_ += chunk_samples_;
-
-    if (prob >= threshold) {
-      temp_end_ = 0;
-
-      if (!triggered_) {
-        if (!has_candidate_) {
-          // The target speaker might have started talking. We require that
-          // the speech lasts for at least min_speech_duration. A separate
-          // flag is used instead of a sentinel value because a candidate
-          // starting at sample 0 is valid.
-          temp_start_ = chunk_start;
-          has_candidate_ = true;
-          return false;
+    if (prob >= config_.nomo_pvad.threshold) {
+      state->temp_end = 0;
+      if (!state->triggered) {
+        if (!state->nomo_has_candidate) {
+          state->temp_start = start;
+          state->nomo_has_candidate = true;
         }
-
-        if (current_sample_ - temp_start_ < min_speech_samples_) {
-          return false;
-        }
-
-        triggered_ = true;
+        // Include the first chunk even when it starts at sample zero.
+        state->triggered =
+            state->current_sample - state->temp_start >= min_speech_samples_;
       }
-
-      return true;
+      return state->triggered;
     }
 
-    // prob < threshold
-    if (triggered_) {
+    if (state->triggered) {
       if (prob >= neg_threshold_) {
-        // Inside the hysteresis band: keep the current state.
+        state->temp_end = 0;
         return true;
       }
-
-      if (temp_end_ == 0) {
-        temp_end_ = current_sample_;
+      if (state->temp_end == 0) {
+        state->temp_end = start;
       }
-
-      if (current_sample_ - temp_end_ < min_silence_samples_) {
-        // Still waiting for the silence to be long enough.
+      if (state->current_sample - state->temp_end < min_silence_samples_) {
         return true;
       }
-
-      // The target speaker stopped talking.
-      temp_start_ = 0;
-      temp_end_ = 0;
-      has_candidate_ = false;
-      triggered_ = false;
-      return false;
     }
 
-    // Not in speech and prob is low: nothing to do.
-    temp_start_ = 0;
-    temp_end_ = 0;
-    has_candidate_ = false;
+    state->temp_start = 0;
+    state->temp_end = 0;
+    state->nomo_has_candidate = false;
+    state->triggered = false;
     return false;
   }
 
@@ -498,7 +424,6 @@ class NomoPvadModel::Impl {
 
   Ort::Env env_;
   Ort::SessionOptions sess_opts_;
-  Ort::AllocatorWithDefaultOptions allocator_;
 
   std::unique_ptr<Ort::Session> sess_;
 
@@ -508,7 +433,7 @@ class NomoPvadModel::Impl {
   std::vector<std::string> output_names_;
   std::vector<const char *> output_names_ptr_;
 
-  int64_t sample_rate_;
+  int32_t sample_rate_ = 16000;
 
   int32_t feature_dim_ = 80;
   int32_t chunk_samples_ = 2560;
@@ -522,22 +447,8 @@ class NomoPvadModel::Impl {
 
   std::vector<float> spk_emb_;
 
-  // Ring buffer holding the last `window_samples_` samples.
-  std::vector<float> buffer_;
-  int32_t keep_ = 0;    // number of valid samples in buffer_
-  int32_t oldest_ = 0;  // index of the oldest sample
-
   int32_t min_silence_samples_ = 0;
   int32_t min_speech_samples_ = 0;
-
-  bool triggered_ = false;
-
-  // True if temp_start_ holds the onset of a speech candidate.
-  bool has_candidate_ = false;
-
-  int64_t current_sample_ = 0;
-  int64_t temp_start_ = 0;
-  int64_t temp_end_ = 0;
 
   float neg_threshold_ = 0.55f;
 };
@@ -551,14 +462,16 @@ NomoPvadModel::NomoPvadModel(Manager *mgr, const VadModelConfig &config)
 
 NomoPvadModel::~NomoPvadModel() = default;
 
-void NomoPvadModel::Reset() { impl_->Reset(); }
+int32_t NomoPvadModel::SampleRate() const { return impl_->SampleRate(); }
 
-bool NomoPvadModel::IsSpeech(const float *samples, int32_t n) {
-  return impl_->IsSpeech(samples, n);
+bool NomoPvadModel::IsSpeech(const float *samples, int32_t n,
+                             VadModelState *state) {
+  return impl_->IsSpeech(samples, n, state);
 }
 
-float NomoPvadModel::Compute(const float *samples, int32_t n) {
-  return impl_->Compute(samples, n);
+float NomoPvadModel::Compute(const float *samples, int32_t n,
+                             VadModelState *state) {
+  return impl_->Compute(samples, n, state);
 }
 
 int32_t NomoPvadModel::WindowSize() const { return impl_->WindowSize(); }

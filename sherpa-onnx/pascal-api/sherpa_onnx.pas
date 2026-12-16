@@ -271,6 +271,11 @@ type
     function ToString: AnsiString;
   end;
 
+  TSherpaOnnxKaldiModelConfig = record
+    ModelDir: AnsiString;
+    function ToString: AnsiString;
+  end;
+
   TSherpaOnnxOnlineModelConfig = record
     Transducer: TSherpaOnnxOnlineTransducerModelConfig;
     Paraformer: TSherpaOnnxOnlineParaformerModelConfig;
@@ -286,6 +291,7 @@ type
     TokensBufSize: Integer;
     NemoCtc: TSherpaOnnxOnlineNemoCtcModelConfig;
     ToneCtc: TSherpaOnnxOnlineToneCtcModelConfig;
+    Kaldi: TSherpaOnnxKaldiModelConfig;
     function ToString: AnsiString;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOnlineModelConfig);
   end;
@@ -550,6 +556,7 @@ type
     Qwen3Asr: TSherpaOnnxOfflineQwen3ASRModelConfig;
     CohereTranscribe: TSherpaOnnxOfflineCohereTranscribeModelConfig;
     W2vBertCtc: TSherpaOnnxOfflineW2vBertCtcModelConfig;
+    Kaldi: TSherpaOnnxKaldiModelConfig;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOfflineModelConfig);
     function ToString: AnsiString;
   end;
@@ -684,6 +691,16 @@ type
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxTenVadModelConfig);
   end;
 
+  TSherpaOnnxFireRedVadModelConfig = record
+    Model: AnsiString;
+    Threshold: Single;
+    MinSilenceDuration: Single;
+    MinSpeechDuration: Single;
+    MaxSpeechDuration: Single;
+    function ToString: AnsiString;
+    class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxFireRedVadModelConfig);
+  end;
+
   TSherpaOnnxNomoPvadModelConfig = record
     Model: AnsiString;
     SpeakerEmbedding: array of Single;
@@ -704,6 +721,7 @@ type
     Provider: AnsiString;
     Debug: Boolean;
     TenVad: TSherpaOnnxTenVadModelConfig;
+    FireRedVad: TSherpaOnnxFireRedVadModelConfig;
     NomoPvad: TSherpaOnnxNomoPvadModelConfig;
     function ToString: AnsiString;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxVadModelConfig);
@@ -966,6 +984,8 @@ const
      {$linklib kaldi-decoder-core}
      {$linklib sherpa-onnx-kaldifst-core}
      {$linklib sherpa-onnx-fstfar}
+     {$linklib sherpa-onnx-fstlookahead}
+     {$linklib sherpa-onnx-fstngram}
      {$linklib sherpa-onnx-fst}
      {$linklib kissfft-float}
      {$linklib kaldi-native-fbank-core}
@@ -1019,6 +1039,10 @@ type
     Model: PAnsiChar;
   end;
 
+  SherpaOnnxKaldiModelConfig = record
+    ModelDir: PAnsiChar;
+  end;
+
   SherpaOnnxOnlineModelConfig= record
     Transducer: SherpaOnnxOnlineTransducerModelConfig;
     Paraformer: SherpaOnnxOnlineParaformerModelConfig;
@@ -1034,6 +1058,7 @@ type
     TokensBufSize: cint32;
     NemoCtc: SherpaOnnxOnlineNemoCtcModelConfig;
     ToneCtc: SherpaOnnxOnlineToneCtcModelConfig;
+    Kaldi: SherpaOnnxKaldiModelConfig;
   end;
   SherpaOnnxFeatureConfig = record
     SampleRate: cint32;
@@ -1205,6 +1230,7 @@ type
     Qwen3Asr: SherpaOnnxOfflineQwen3ASRModelConfig;
     CohereTranscribe: SherpaOnnxOfflineCohereTranscribeModelConfig;
     W2vBertCtc: SherpaOnnxOfflineW2vBertCtcModelConfig;
+    Kaldi: SherpaOnnxKaldiModelConfig;
   end;
 
   SherpaOnnxOfflineCtcFstDecoderConfig = record
@@ -1247,6 +1273,14 @@ type
     MaxSpeechDuration: cfloat;
   end;
 
+  SherpaOnnxFireRedVadModelConfig = record
+    Model: PAnsiChar;
+    Threshold: cfloat;
+    MinSilenceDuration: cfloat;
+    MinSpeechDuration: cfloat;
+    MaxSpeechDuration: cfloat;
+  end;
+
   SherpaOnnxNomoPvadModelConfig = record
     Model: PAnsiChar;
     SpeakerEmbedding: pcfloat;
@@ -1266,6 +1300,7 @@ type
     Provider: PAnsiChar;
     Debug: cint32;
     TenVad: SherpaOnnxTenVadModelConfig;
+    FireRedVad: SherpaOnnxFireRedVadModelConfig;
     NomoPvad: SherpaOnnxNomoPvadModelConfig;
   end;
   PSherpaOnnxVadModelConfig = ^SherpaOnnxVadModelConfig;
@@ -1919,6 +1954,12 @@ begin
   [Self.Model]);
 end;
 
+function TSherpaOnnxKaldiModelConfig.ToString: AnsiString;
+begin
+  Result := Format('TSherpaOnnxKaldiModelConfig(ModelDir := %s)',
+  [Self.ModelDir]);
+end;
+
 function TSherpaOnnxOnlineModelConfig.ToString: AnsiString;
 begin
   Result := Format('TSherpaOnnxOnlineModelConfig(Transducer := %s, ' +
@@ -1932,12 +1973,13 @@ begin
     'ModelingUnit := %s, ' +
     'BpeVocab := %s, ' +
     'NemoCtc := %s, ' +
-    'ToneCtc := %s)',
+    'ToneCtc := %s, ' +
+    'Kaldi := %s)',
   [Self.Transducer.ToString, Self.Paraformer.ToString,
    Self.Zipformer2Ctc.ToString, Self.Tokens,
    Self.NumThreads, Self.Provider, Self.Debug.ToString,
    Self.ModelType, Self.ModelingUnit, Self.BpeVocab,
-   Self.NemoCtc.ToString, Self.ToneCtc.ToString
+   Self.NemoCtc.ToString, Self.ToneCtc.ToString, Self.Kaldi.ToString
   ]);
 end;
 
@@ -2042,8 +2084,6 @@ begin
   C.ModelConfig.Paraformer.Decoder := PAnsiChar(Config.ModelConfig.Paraformer.Decoder);
 
   C.ModelConfig.Zipformer2Ctc.Model := PAnsiChar(Config.ModelConfig.Zipformer2Ctc.Model);
-  C.ModelConfig.NemoCtc.Model := PAnsiChar(Config.ModelConfig.NemoCtc.Model);
-  C.ModelConfig.ToneCtc.Model := PAnsiChar(Config.ModelConfig.ToneCtc.Model);
 
   C.ModelConfig.Tokens := PAnsiChar(Config.ModelConfig.Tokens);
   C.ModelConfig.NumThreads := Config.ModelConfig.NumThreads;
@@ -2052,6 +2092,11 @@ begin
   C.ModelConfig.ModelType := PAnsiChar(Config.ModelConfig.ModelType);
   C.ModelConfig.ModelingUnit := PAnsiChar(Config.ModelConfig.ModelingUnit);
   C.ModelConfig.BpeVocab := PAnsiChar(Config.ModelConfig.BpeVocab);
+  C.ModelConfig.TokensBuf := PAnsiChar(Config.ModelConfig.TokensBuf);
+  C.ModelConfig.TokensBufSize := Config.ModelConfig.TokensBufSize;
+  C.ModelConfig.NemoCtc.Model := PAnsiChar(Config.ModelConfig.NemoCtc.Model);
+  C.ModelConfig.ToneCtc.Model := PAnsiChar(Config.ModelConfig.ToneCtc.Model);
+  C.ModelConfig.Kaldi.ModelDir := PAnsiChar(Config.ModelConfig.Kaldi.ModelDir);
 
   C.DecodingMethod := PAnsiChar(Config.DecodingMethod);
   C.MaxActivePaths := Config.MaxActivePaths;
@@ -2403,6 +2448,7 @@ begin
      ', Qwen3Asr := %s' +
      ', CohereTranscribe := %s' +
      ', W2vBertCtc := %s' +
+     ', Kaldi := %s' +
      ')',
     [Self.Transducer.ToString, Self.Paraformer.ToString,
      Self.NeMoCtc.ToString, Self.Whisper.ToString, Self.Tdnn.ToString,
@@ -2414,7 +2460,7 @@ begin
      Self.Omnilingual.ToString, Self.MedAsr.ToString,
      Self.FunAsrNano.ToString, Self.FireRedAsrCtc.ToString,
      Self.Qwen3Asr.ToString, Self.CohereTranscribe.ToString,
-     Self.W2vBertCtc.ToString
+     Self.W2vBertCtc.ToString, Self.Kaldi.ToString
       ]);
 end;
 
@@ -2535,6 +2581,7 @@ begin
   C.ModelConfig.CohereTranscribe.UseItn := Ord(Config.ModelConfig.CohereTranscribe.UseItn);
 
   C.ModelConfig.W2vBertCtc.Model := PAnsiChar(Config.ModelConfig.W2vBertCtc.Model);
+  C.ModelConfig.Kaldi.ModelDir := PAnsiChar(Config.ModelConfig.Kaldi.ModelDir);
 
   C.LMConfig.Model := PAnsiChar(Config.LMConfig.Model);
   C.LMConfig.Scale := Config.LMConfig.Scale;
@@ -2861,6 +2908,23 @@ begin
   Dest.MaxSpeechDuration := 5.0;
 end;
 
+function TSherpaOnnxFireRedVadModelConfig.ToString: AnsiString;
+begin
+  Result := Format('TSherpaOnnxFireRedVadModelConfig(' +
+    'Model := %s, Threshold := %.2f, MinSilenceDuration := %.2f, ' +
+    'MinSpeechDuration := %.2f, MaxSpeechDuration := %.2f)',
+    [Self.Model, Self.Threshold, Self.MinSilenceDuration,
+     Self.MinSpeechDuration, Self.MaxSpeechDuration]);
+end;
+
+class operator TSherpaOnnxFireRedVadModelConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxFireRedVadModelConfig);
+begin
+  Dest.Threshold := 0.5;
+  Dest.MinSilenceDuration := 0.25;
+  Dest.MinSpeechDuration := 0.25;
+  Dest.MaxSpeechDuration := 20.0;
+end;
+
 function TSherpaOnnxNomoPvadModelConfig.ToString: AnsiString;
 begin
   Result := Format('TSherpaOnnxNomoPvadModelConfig(' +
@@ -2897,10 +2961,12 @@ begin
     'Provider := %s, ' +
     'Debug := %s, ' +
     'TenVad := %s, ' +
+    'FireRedVad := %s, ' +
     'NomoPvad := %s' +
     ')',
     [Self.SileroVad.ToString, Self.SampleRate, Self.NumThreads, Self.Provider,
-     Self.Debug.ToString, Self.TenVad.ToString, Self.NomoPvad.ToString
+     Self.Debug.ToString, Self.TenVad.ToString, Self.FireRedVad.ToString,
+     Self.NomoPvad.ToString
     ]);
 end;
 
@@ -3074,6 +3140,12 @@ begin
   C.TenVad.MinSpeechDuration := Config.TenVad.MinSpeechDuration;
   C.TenVad.WindowSize := Config.TenVad.WindowSize;
   C.TenVad.MaxSpeechDuration := Config.TenVad.MaxSpeechDuration;
+
+  C.FireRedVad.Model := PAnsiChar(Config.FireRedVad.Model);
+  C.FireRedVad.Threshold := Config.FireRedVad.Threshold;
+  C.FireRedVad.MinSilenceDuration := Config.FireRedVad.MinSilenceDuration;
+  C.FireRedVad.MinSpeechDuration := Config.FireRedVad.MinSpeechDuration;
+  C.FireRedVad.MaxSpeechDuration := Config.FireRedVad.MaxSpeechDuration;
 
   C.NomoPvad.Model := PAnsiChar(Config.NomoPvad.Model);
   C.NomoPvad.SpeakerEmbeddingFile :=

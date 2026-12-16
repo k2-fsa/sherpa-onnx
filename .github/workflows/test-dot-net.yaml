@@ -9,7 +9,8 @@ on:
       - '.github/workflows/test-dot-net.yaml'
       - '.github/scripts/test-dot-net.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'dotnet-examples/**'
       - 'scripts/dotnet/**'
 

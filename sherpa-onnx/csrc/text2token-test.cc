@@ -92,6 +92,32 @@ TEST(TEXT2TOKEN, TEST_bpe) {
   EXPECT_EQ(scores, expected_scores);
 }
 
+TEST(TEXT2TOKEN, TEST_bpe_unknown_hotword_is_all_or_nothing) {
+  std::string vocab = "<unk> 0\n▁ -1\n▁known 0\n";
+  std::istringstream vocab_is(vocab);
+  auto bpe_processor =
+      std::make_unique<ssentencepiece::Ssentencepiece>(vocab_is);
+
+  std::string tokens = "<unk> 0\n▁ 1\n▁known 2\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  std::istringstream known_iss("known");
+  std::vector<std::vector<int32_t>> known_ids;
+  std::vector<float> known_scores;
+  EXPECT_TRUE(EncodeHotwords(known_iss, "bpe", sym_table, bpe_processor.get(),
+                             &known_ids, &known_scores));
+  EXPECT_EQ(known_ids, std::vector<std::vector<int32_t>>({{2}}));
+
+  std::istringstream iss("known\nunknown");
+
+  std::vector<std::vector<int32_t>> ids = {{99}};
+  std::vector<float> scores = {99};
+  EXPECT_FALSE(EncodeHotwords(iss, "bpe", sym_table, bpe_processor.get(),
+                             &ids, &scores));
+  EXPECT_TRUE(ids.empty());
+  EXPECT_TRUE(scores.empty());
+}
+
 TEST(TEXT2TOKEN, TEST_cjkchar_bpe) {
   std::ostringstream oss;
   oss << dir << "/text2token/tokens_mix.txt";

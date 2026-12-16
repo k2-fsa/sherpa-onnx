@@ -73,6 +73,9 @@ if(SHERPA_ONNX_ENABLE_TTS)
 
   add_executable(zipvoice-tts-zh-en-c-api zipvoice-tts-zh-en-c-api.c)
   target_link_libraries(zipvoice-tts-zh-en-c-api sherpa-onnx-c-api)
+
+  add_executable(offline-tts-piper-vi-c-api offline-tts-piper-vi-c-api.c)
+  target_link_libraries(offline-tts-piper-vi-c-api sherpa-onnx-c-api)
 endif()
 
 if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
@@ -121,6 +124,9 @@ target_link_libraries(nemo-giga-am-v2-c-api sherpa-onnx-c-api)
 
 add_executable(nemo-ctc-c-api nemo-ctc-c-api.c)
 target_link_libraries(nemo-ctc-c-api sherpa-onnx-c-api)
+
+add_executable(streaming-nemo-ctc-c-api streaming-nemo-ctc-c-api.c)
+target_link_libraries(streaming-nemo-ctc-c-api sherpa-onnx-c-api)
 
 add_executable(sense-voice-c-api sense-voice-c-api.c)
 target_link_libraries(sense-voice-c-api sherpa-onnx-c-api)
@@ -221,3 +227,9 @@ if(SHERPA_ONNX_HAS_ALSA)
 elseif((UNIX AND NOT APPLE) OR LINUX)
   message(WARNING "Not include ./asr-microphone-example since alsa is not available")
 endif()
+
+add_executable(vosk-c-api vosk-c-api.c)
+target_link_libraries(vosk-c-api sherpa-onnx-c-api)
+
+add_executable(streaming-vosk-c-api streaming-vosk-c-api.c)
+target_link_libraries(streaming-vosk-c-api sherpa-onnx-c-api)
