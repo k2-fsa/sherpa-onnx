@@ -57,6 +57,8 @@ int32_t main() {
 
   OfflineStream stream = recognizer.CreateStream();
   stream.SetOption("language", "en");
+  // With v2 models, stream.SetOption("transcript_mode", "clean") removes
+  // fillers and repetitions. The default mode is "verbatim".
   stream.AcceptWaveform(wave.sample_rate, wave.samples.data(),
                         wave.samples.size());
 

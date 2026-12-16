@@ -115,6 +115,27 @@ TEST(CohereTranscribePromptStrings, V2PunctAndItnHaveNoEffect) {
             expected);
 }
 
+TEST(CohereTranscribePromptStrings, V2TranscriptModes) {
+  for (const auto &language : {"en", "auto"}) {
+    auto verbatim = CohereTranscribePromptStrings(
+        true, language, true, true, "verbatim");
+    auto clean = CohereTranscribePromptStrings(
+        true, language, true, true, "clean");
+    ASSERT_EQ(verbatim.size(), 6);
+    ASSERT_EQ(clean.size(), 6);
+    EXPECT_EQ(verbatim[4], "<|verbatim|>");
+    EXPECT_EQ(clean[4], "<|clean|>");
+    clean[4] = verbatim[4];
+    EXPECT_EQ(clean, verbatim);
+  }
+  for (const auto &mode : {"", "Clean", "unknown"}) {
+    EXPECT_TRUE(CohereTranscribePromptStrings(
+        true, "en", true, true, mode).empty());
+  }
+  EXPECT_EQ(CohereTranscribePromptStrings(false, "en", true, true, "clean"),
+            CohereTranscribePromptStrings(false, "en", true, true));
+}
+
 TEST(CohereTranscribePromptStrings, V1AutoIsRejected) {
   EXPECT_TRUE(CohereTranscribePromptStrings(false, "auto", true, true).empty());
 }
