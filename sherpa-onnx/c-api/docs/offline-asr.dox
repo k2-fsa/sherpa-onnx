@@ -331,6 +331,20 @@ Model package: `sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01`
 
 Example source: [cohere-transcribe-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/cohere-transcribe-c-api.c)
 
+Cohere Transcribe v2 uses a fixed punctuation token; the use_punct and use_itn
+switches do not affect its prompt. Select its transcript style per stream before
+decoding:
+
+@code
+SherpaOnnxOfflineStreamSetOption(stream, "transcript_mode", "clean");
+@endcode
+
+The default is "verbatim", which preserves fillers and repetitions. "clean"
+removes them. Other values (including an empty string) are rejected during
+decoding with an empty result. This option has no effect on v1. Use
+SherpaOnnxOfflineStreamGetOption() and SherpaOnnxOfflineStreamHasOption() to
+inspect explicitly set options; an unset option still uses the verbatim default.
+
 @section offline_asr_wenet WeNet CTC
 
 WeNet CTC models support Chinese, English, and Cantonese.

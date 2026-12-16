@@ -6,6 +6,10 @@ to an encoder and a decoder ONNX model for sherpa-onnx. In this document,
 and **v2 Nano** means `cohere-transcribe-2.0-nano`. The larger Cohere Transcribe 2
 checkpoint is a different model; the dimensions below are specific to Nano.
 
+For the sherpa-onnx usage guide, model downloads, language examples, VAD
+examples, and comparisons with Cohere Transcribe v1, see the published
+[Cohere Transcribe documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html).
+
 ## Model capabilities
 
 The original checkpoint is an Apache-2.0-licensed, 450-million-parameter speech
