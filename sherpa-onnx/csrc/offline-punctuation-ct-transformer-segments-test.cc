@@ -52,14 +52,15 @@ TEST(CtTransformerSegments, TokensAfterLastSentenceEndAreKept) {
   // token of that window, followed by 12 more tokens.
   auto predict = [](int32_t start, int32_t end) {
     std::vector<int32_t> ans(end - start, kUnderline);
-    if (start == 0) {
+    if (start == 0 && end > 81) {
       ans[81] = kDot;
     } else if (start == 82) {
       ans[2] = kDot;
     }
     return ans;
   };
-  auto ans = CollectCtTransformerPunctuations(98, kDot, kQuest, kComma, predict);
+  auto ans =
+      CollectCtTransformerPunctuations(98, kDot, kQuest, kComma, predict);
   ASSERT_EQ(ans.size(), 98u);
   EXPECT_EQ(ans[81], kDot);
   EXPECT_EQ(ans[84], kDot);
