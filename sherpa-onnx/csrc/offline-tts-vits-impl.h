@@ -172,6 +172,87 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
     return Generate(text, gen_config, std::move(callback));
   }
 
+  // Map punctuation that piper vocabularies have no symbol for to the ASCII
+  // marks that TokenizeFromLexicon() understands. Without this, marks such as
+  // … ？ 。 ، ؟ । are dropped as OOV, and with them the pause or the question
+  // intonation they carry.
+  static std::string ReplacePunctuations(const std::string &s) {
+    using Replacement = std::pair<std::string, std::string>;
+    static const std::vector<Replacement> replacements = {
+        {"…", "..."}, {"—", ","},  {"，", ","}, {"、", ","}, {"。", "."},
+        {"！", "!"},  {"？", "?"}, {"；", ";"}, {"：", ":"}, {"،", ","},
+        {"؛", ";"},   {"؟", "?"},  {"۔", "."},  {"।", "."},  {"॥", "."},
+    };
+
+    std::string result = s;
+    for (const auto &p : replacements) {
+      size_t pos = 0;
+      while ((pos = result.find(p.first, pos)) != std::string::npos) {
+        result.replace(pos, p.first.size(), p.second);
+        pos += p.second.size();
+      }
+    }
+
+    return result;
+  }
+
+  // Split text into sentences after . ! ? ; :
+  //
+  // A run of marks such as "..." or "?!" ends one sentence instead of
+  // starting a new sentence for each extra mark, and pieces that contain only
+  // punctuation are dropped, so they do not become separate audio segments.
+  static std::vector<std::string> SplitIntoSentences(const std::string &text) {
+    auto is_sentence_end = [](char c) {
+      return c == '.' || c == '!' || c == '?' || c == ';' || c == ':';
+    };
+
+    std::vector<std::string> sentences;
+    std::string current;
+    bool has_word = false;
+
+    for (size_t i = 0; i < text.size(); ++i) {
+      char c = text[i];
+      current.push_back(c);
+
+      if (!is_sentence_end(c)) {
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != ',') {
+          has_word = true;
+        }
+        continue;
+      }
+
+      if (i + 1 < text.size() && is_sentence_end(text[i + 1])) {
+        continue;
+      }
+
+      if (has_word) {
+        sentences.push_back(current);
+      }
+
+      current.clear();
+      has_word = false;
+    }
+
+    if (has_word) {
+      sentences.push_back(current);
+    }
+
+    return sentences;
+  }
+
+  // Return true if |codepoints| contains anything other than word boundaries
+  // and the punctuation marks that TokenizeFromLexicon() passes through.
+  static bool HasPhonemes(const std::vector<int32_t> &codepoints) {
+    for (int32_t cp : codepoints) {
+      if (cp != ' ' && cp != ',' && cp != '.' && cp != '!' && cp != '?' &&
+          cp != ';' && cp != ':') {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
  private:
   int64_t ValidateSid(int64_t sid, int32_t num_speakers) const {
     if (num_speakers == 0 && sid != 0) {
@@ -624,19 +705,8 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
                                                         bool debug) const {
     std::vector<std::vector<int32_t>> result;
 
-    // split text into sentences by . ! ? ; :
-    std::vector<std::string> sentences;
-    std::string current;
-    for (char c : text) {
-      current.push_back(c);
-      if (c == '.' || c == '!' || c == '?' || c == ';' || c == ':') {
-        sentences.push_back(current);
-        current.clear();
-      }
-    }
-    if (!current.empty()) {
-      sentences.push_back(current);
-    }
+    std::vector<std::string> sentences =
+        SplitIntoSentences(ReplacePunctuations(text));
 
     for (const auto &sentence : sentences) {
       // tokenize into words (split by space/tab, keep punctuation separate)
@@ -728,7 +798,9 @@ class OfflineTtsVitsImpl : public OfflineTtsImpl {
         }
       }
 
-      if (!sentence_codepoints.empty()) {
+      // Skip a sentence that is left with punctuation only, e.g., when every
+      // word in it was OOV, so that it does not become an audio segment.
+      if (HasPhonemes(sentence_codepoints)) {
         if (debug) {
           std::string phonemes_str;
           for (int32_t cp : sentence_codepoints) {

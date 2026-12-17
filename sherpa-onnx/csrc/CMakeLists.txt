@@ -896,6 +896,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
       melo-tts-lexicon-test.cc
       offline-tts-frontend-test.cc
       offline-tts-kitten-impl-test.cc
+      offline-tts-vits-impl-test.cc
       sentence-piece-tokenizer-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )
