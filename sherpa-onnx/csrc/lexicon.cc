@@ -196,6 +196,8 @@ std::vector<TokenIDs> Lexicon::ConvertTextToTokenIdsChinese(
   int32_t eos = -1;
   if (token2id_.count("sil")) {
     sil = token2id_.at("sil");
+  }
+  if (token2id_.count("eos")) {
     eos = token2id_.at("eos");
   }
 
@@ -204,6 +206,7 @@ std::vector<TokenIDs> Lexicon::ConvertTextToTokenIdsChinese(
     pad = token2id_.at("#0");
   }
 
+  bool has_content = false;
   if (sil != -1) {
     this_sentence.push_back(sil);
   }
@@ -214,7 +217,7 @@ std::vector<TokenIDs> Lexicon::ConvertTextToTokenIdsChinese(
         w == "”" ||
         // not sentence break
         w == "," || w == "“" || w == "，" || w == "、") {
-      if (punctuations_.count(w)) {
+      if (has_content && punctuations_.count(w)) {
         if (token2id_.count(w)) {
           this_sentence.push_back(token2id_.at(w));
         } else if (pad != -1) {
@@ -225,14 +228,17 @@ std::vector<TokenIDs> Lexicon::ConvertTextToTokenIdsChinese(
       }
 
       if (w != "," && w != "“" && w != "，" && w != "、") {
-        if (eos != -1) {
-          this_sentence.push_back(eos);
-        }
-        ans.emplace_back(std::move(this_sentence));
-        this_sentence = {};
+        if (has_content) {
+          if (eos != -1) {
+            this_sentence.push_back(eos);
+          }
+          ans.emplace_back(std::move(this_sentence));
+          this_sentence = {};
+          has_content = false;
 
-        if (sil != -1) {
-          this_sentence.push_back(sil);
+          if (sil != -1) {
+            this_sentence.push_back(sil);
+          }
         }
       }
       continue;
@@ -246,18 +252,21 @@ std::vector<TokenIDs> Lexicon::ConvertTextToTokenIdsChinese(
     const auto &token_ids = word2ids_.at(w);
     this_sentence.insert(this_sentence.end(), token_ids.begin(),
                          token_ids.end());
+    has_content = true;
   }
 
-  if (sil != -1) {
-    this_sentence.push_back(sil);
-  }
+  if (has_content) {
+    if (sil != -1) {
+      this_sentence.push_back(sil);
+    }
 
-  if (eos != -1) {
-    this_sentence.push_back(eos);
-  }
+    if (eos != -1) {
+      this_sentence.push_back(eos);
+    }
 
-  if (!this_sentence.empty()) {
-    ans.emplace_back(std::move(this_sentence));
+    if (!this_sentence.empty()) {
+      ans.emplace_back(std::move(this_sentence));
+    }
   }
 
   return ans;
@@ -293,23 +302,32 @@ std::vector<TokenIDs> Lexicon::ConvertTextToTokenIdsNotChinese(
 #endif
   }
 
-  int32_t blank = token2id_.at(" ");
+  int32_t blank = -1;
+  if (token2id_.count(" ")) {
+    blank = token2id_.at(" ");
+  }
 
   std::vector<TokenIDs> ans;
   std::vector<int64_t> this_sentence;
+  bool has_content = false;
 
   for (const auto &w : words) {
     if (w == "." || w == ";" || w == "!" || w == "?" || w == "-" || w == ":" ||
         // not sentence break
         w == ",") {
-      if (punctuations_.count(w)) {
+      if (has_content && punctuations_.count(w) && token2id_.count(w)) {
         this_sentence.push_back(token2id_.at(w));
       }
 
       if (w != ",") {
-        this_sentence.push_back(blank);
-        ans.emplace_back(std::move(this_sentence));
-        this_sentence = {};
+        if (has_content) {
+          if (blank != -1) {
+            this_sentence.push_back(blank);
+          }
+          ans.emplace_back(std::move(this_sentence));
+          this_sentence = {};
+          has_content = false;
+        }
       }
 
       continue;
@@ -323,16 +341,22 @@ std::vector<TokenIDs> Lexicon::ConvertTextToTokenIdsNotChinese(
     const auto &token_ids = word2ids_.at(w);
     this_sentence.insert(this_sentence.end(), token_ids.begin(),
                          token_ids.end());
-    this_sentence.push_back(blank);
+    if (blank != -1) {
+      this_sentence.push_back(blank);
+    }
+    has_content = true;
   }
 
-  if (!this_sentence.empty()) {
-    // remove the last blank
-    this_sentence.resize(this_sentence.size() - 1);
-  }
+  if (has_content) {
+    if (blank != -1 && !this_sentence.empty() &&
+        this_sentence.back() == blank) {
+      // remove the last blank
+      this_sentence.resize(this_sentence.size() - 1);
+    }
 
-  if (!this_sentence.empty()) {
-    ans.emplace_back(std::move(this_sentence));
+    if (!this_sentence.empty()) {
+      ans.emplace_back(std::move(this_sentence));
+    }
   }
 
   return ans;
@@ -368,7 +392,9 @@ void Lexicon::InitLexicon(std::istream &is) {
 
     token_list.clear();
 
-    iss >> word;
+    if (!(iss >> word)) {
+      continue;
+    }
     ToLowerCase(&word);
 
     if (word2ids_.count(word)) {
