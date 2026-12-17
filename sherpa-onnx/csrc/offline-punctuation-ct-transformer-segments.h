@@ -23,7 +23,7 @@ namespace sherpa_onnx {
 template <typename Predict>
 std::vector<int32_t> CollectCtTransformerPunctuations(
     int32_t num_tokens, int32_t dot_id, int32_t quest_id, int32_t comma_id,
-    Predict &&predict, int32_t segment_size = 20, int32_t max_len = 200) {
+    Predict predict, int32_t segment_size = 20, int32_t max_len = 200) {
   int32_t num_segments = static_cast<int32_t>(
       std::ceil((static_cast<float>(num_tokens) + segment_size - 1) /
                 segment_size));
