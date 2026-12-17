@@ -18,6 +18,14 @@ class OnlineRecognizer {
     throw UnsupportedError('OnlineRecognizer is not yet supported on web');
   }
 
+  /// Same as [OnlineRecognizer.new]. Web has no isolates; this exists so code
+  /// using the native async factory also compiles for web.
+  static Future<OnlineRecognizer> createAsync(
+    OnlineRecognizerConfig config,
+  ) async {
+    return OnlineRecognizer(config);
+  }
+
   void free() {}
   OnlineStream createStream({String hotwords = ''}) =>
       throw UnsupportedError('OnlineRecognizer is not yet supported on web');
