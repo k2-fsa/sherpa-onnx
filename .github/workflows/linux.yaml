@@ -109,12 +109,27 @@ jobs:
               -o "$RUNNER_TEMP/vad-test-models/$model"
           done
 
+      - name: Download T5Gemma 2 tokenizer test data
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/t5gemma2-tokenizer-test"
+          url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
+          curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
+            -o "$RUNNER_TEMP/t5gemma2-tokenizer-test/gemma-tokenizer-test-data.json"
+          curl -fSL --retry 3 \
+            -H "Authorization: Bearer $HF_TOKEN" \
+            https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/resolve/main/tokenizer.json \
+            -o "$RUNNER_TEMP/t5gemma2-tokenizer-test/tokenizer.json"
+
       - name: Build sherpa-onnx and run unit tests
         shell: bash
         run: |
           docker run --rm \
             --volume ${{ github.workspace }}/:/home/runner/work/sherpa-onnx/sherpa-onnx \
             --volume "$RUNNER_TEMP/vad-test-models:/vad-test-models:ro" \
+            --volume "$RUNNER_TEMP/t5gemma2-tokenizer-test:/t5gemma2-tokenizer-test:ro" \
             quay.io/pypa/manylinux2014_x86_64 \
             bash -e -c '
               uname -a
@@ -177,6 +192,8 @@ jobs:
               make -j2
 
               cp /vad-test-models/*.onnx /tmp/
+              cp /t5gemma2-tokenizer-test/gemma-tokenizer-test-data.json .
+              cp /t5gemma2-tokenizer-test/tokenizer.json .
               ctest --verbose --no-tests=error -R "^vad-model-test$"
               ctest --output-on-failure --no-tests=error -E "^vad-model-test$"
 
@@ -197,6 +214,10 @@ jobs:
         if: always()
         shell: bash
         run: rm -rf "$RUNNER_TEMP/vad-test-models"
+
+      - name: Remove downloaded T5Gemma 2 tokenizer test data
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/t5gemma2-tokenizer-test"
 
       - name: Display dependencies of sherpa-onnx for linux
         shell: bash
