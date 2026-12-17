@@ -362,6 +362,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && matrix.group == 'misc'
         with:
+          name: offline-speech-enhancement-voxlock-set-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
+          path: offline-speech-enhancement-voxlock-set-voice-sample
+
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.group == 'misc'
+        with:
           name: online-speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.python-version }}
           path: online-speech-enhancement-voxlock
 
@@ -370,3 +376,9 @@ jobs:
         with:
           name: online-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
           path: online-speech-enhancement-voxlock-with-voice-sample
+
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.group == 'misc'
+        with:
+          name: online-speech-enhancement-voxlock-set-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
+          path: online-speech-enhancement-voxlock-set-voice-sample
