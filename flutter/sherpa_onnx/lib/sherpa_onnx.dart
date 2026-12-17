@@ -79,7 +79,8 @@ export 'src/offline_speech_denoiser_config.dart';
 export 'src/offline_speech_denoiser.dart'
     if (dart.library.js_interop) 'src/web/offline_speech_denoiser.dart';
 export 'src/offline_stream.dart'
-    if (dart.library.js_interop) 'src/web/offline_stream.dart';
+    if (dart.library.js_interop) 'src/web/offline_stream.dart'
+    show OfflineStream;
 export 'src/online_speech_denoiser_config.dart';
 export 'src/online_speech_denoiser.dart'
     if (dart.library.js_interop) 'src/web/online_speech_denoiser.dart';
