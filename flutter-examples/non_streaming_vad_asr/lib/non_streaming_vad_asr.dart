@@ -44,7 +44,7 @@ class _NoStreamingAsrVAdScreenState extends State<NoStreamingAsrVAdScreen> {
 
   // VAD related vars
   sherpa_onnx.VoiceActivityDetector? _vad;
-  sherpa_onnx.CircularBuffer? _buffer;
+  sherpa_onnx.OnlineStream? _vadStream;
   
   // VAD config
   late sherpa_onnx.VadModelConfig _vadConfig;
@@ -82,12 +82,12 @@ class _NoStreamingAsrVAdScreenState extends State<NoStreamingAsrVAdScreen> {
         debug: false,
       );
 
-      // create VAD, use buffer model
+      // Create VAD and its audio stream.
       _vad = sherpa_onnx.VoiceActivityDetector(
         config: _vadConfig, 
         bufferSizeInSeconds: 30
       );
-      _buffer = sherpa_onnx.CircularBuffer(capacity: 30 * _sampleRate);
+      _vadStream = _vad!.createStream();
 
       _recognizer = await createOfflineRecognizer();
       _isInitialized = true;
@@ -110,54 +110,20 @@ class _NoStreamingAsrVAdScreenState extends State<NoStreamingAsrVAdScreen> {
           numChannels: 1,
         );
 
+        _vad!.reset(_vadStream!);
         final stream = await _audioRecorder.startStream(config);
 
         stream.listen(
           (data) {
             final samplesFloat32 = convertBytesToFloat32(Uint8List.fromList(data));
             
-            // use _buffer and _vad for offline stream data making
-            _buffer!.push(samplesFloat32);
-            
-            final windowSize = _vadConfig.sileroVad.windowSize;
-            while (_buffer!.size > windowSize) {
-              final samples = _buffer!.get(
-                startIndex: _buffer!.head, 
-                n: windowSize
-              );
-              _buffer!.pop(windowSize);
-              _vad!.acceptWaveform(samples);  
-
-              while (!_vad!.isEmpty()) {
-                final segment = _vad!.front();
-                final samples = segment.samples;  
-                
-                // offline _recognizer stream handle logic
-                final stream = _recognizer!.createStream();
-                stream.acceptWaveform(samples: samples, sampleRate: _sampleRate);
-                _recognizer!.decode(stream);
-                final text = _recognizer!.getResult(stream).text;
-                debugPrint("recognize:"+text);
-                stream.free();
-                _vad!.pop();
-                
-                // update text to display
-                String textToDisplay = _last;
-                if (text != '') {
-                  _index += 1;
-                  if (_last == '') {
-                    textToDisplay = '$_index: $text';
-                  } else {
-                    textToDisplay = '$_index: $text\n$_last';
-                  }
-                  _last = textToDisplay;
-                }
-                debugPrint("final:"+textToDisplay);
-                _controller.value = TextEditingValue(
-                      text: textToDisplay,
-                      selection: TextSelection.collapsed(offset: textToDisplay.length),
-                );
-              }
+            _vadStream!.acceptWaveform(
+              samples: samplesFloat32,
+              sampleRate: _sampleRate,
+            );
+            while (_vad!.isReady(_vadStream!)) {
+              _vad!.process(_vadStream!);
+              _processVadSegments();
             }
           },
           onDone: () {
@@ -172,10 +138,13 @@ class _NoStreamingAsrVAdScreenState extends State<NoStreamingAsrVAdScreen> {
 
   Future<void> _stop() async {
     await _audioRecorder.stop();
-    // handle rest of vad data
-     _vad!.flush();
-    while (!_vad!.isEmpty()) {
-      final segment = _vad!.front();
+    _vad!.flush(_vadStream!);
+    _processVadSegments();
+  }
+
+  void _processVadSegments() {
+    while (!_vad!.isEmpty(_vadStream!)) {
+      final segment = _vad!.front(_vadStream!);
       final samples = segment.samples;
 
       final stream = _recognizer!.createStream();
@@ -183,24 +152,16 @@ class _NoStreamingAsrVAdScreenState extends State<NoStreamingAsrVAdScreen> {
       _recognizer!.decode(stream);
       final text = _recognizer!.getResult(stream).text;
               
-      String textToDisplay = _last;
-      if (text != '') {
-          _index += 1;
-          if (_last == '') {
-              textToDisplay = '$_index: $text';
-          } else {
-              textToDisplay = '$_index: $text\n$_last';
-            }
-          }
-          _last = "";
-          _index = 0;  
-          debugPrint("final:"+textToDisplay);
-          _controller.value = TextEditingValue(
-            text: textToDisplay,
-            selection: TextSelection.collapsed(offset: textToDisplay.length),
-          );              
-          stream.free();
-          _vad!.pop();
+      stream.free();
+      _vad!.pop(_vadStream!);
+      if (text.isNotEmpty) {
+        _index += 1;
+        _last = _last.isEmpty ? '$_index: $text' : '$_index: $text\n$_last';
+        _controller.value = TextEditingValue(
+          text: _last,
+          selection: TextSelection.collapsed(offset: _last.length),
+        );
+      }
     }
   }
 
@@ -267,8 +228,8 @@ class _NoStreamingAsrVAdScreenState extends State<NoStreamingAsrVAdScreen> {
     _recordSub?.cancel();
     _audioRecorder.dispose();
     _recognizer?.free();
+    _vadStream?.free();
     _vad?.free(); // release vad
-    _buffer?.free(); // release buffer
     super.dispose();
   }
 

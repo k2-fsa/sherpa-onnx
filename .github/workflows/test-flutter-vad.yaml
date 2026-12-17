@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/test-flutter-vad.yaml'
       - 'flutter-examples/**'
+      - 'flutter/sherpa_onnx/**'
+      - 'sherpa-onnx/csrc/**'
       - 'flutter/sherpa_onnx_web/**'
       - 'build-flutter-web-wasm.sh'
       - 'wasm/vad/**'
@@ -21,7 +23,149 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  build_macos:
+    name: Build macOS native library
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update version
+        run: ./new-release.sh
+      - name: Build xcframework
+        run: ./build-macos-shared-sherpa-with-static-onnxruntime.sh
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-macos-xcframework
+          path: build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
+          if-no-files-found: error
+
+  build_linux:
+    name: Build Linux native library
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update version
+        run: ./new-release.sh
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libasound2-dev libjson-glib-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+      - name: Build native library
+        shell: bash
+        run: |
+          mkdir -p build
+          cd build
+          cmake -DBUILD_SHARED_LIBS=ON -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF -DSHERPA_ONNX_ENABLE_BINARY=OFF -DCMAKE_INSTALL_PREFIX=./install ..
+          cmake --build . --target install --config Release
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-linux
+          path: build/install
+          if-no-files-found: error
+
+  build_windows:
+    name: Build Windows native library
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+      - name: Build native library
+        shell: bash
+        run: |
+          mkdir -p build
+          cd build
+          cmake -DBUILD_SHARED_LIBS=ON -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF -DSHERPA_ONNX_ENABLE_BINARY=OFF -DCMAKE_INSTALL_PREFIX=./install ..
+          cmake --build . --target install --config Release
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-windows
+          path: build/install
+          if-no-files-found: error
+
+  build_android:
+    name: Build Android native library (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            build_script: build-android-arm64-v8a.sh
+            build_dir: build-android-arm64-v8a
+          - abi: armeabi-v7a
+            build_script: build-android-armv7-eabi.sh
+            build_dir: build-android-armv7-eabi
+          - abi: x86_64
+            build_script: build-android-x86-64.sh
+            build_dir: build-android-x86-64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update version
+        run: ./new-release.sh
+      - name: Build Android native library
+        shell: bash
+        run: |
+          export SHERPA_ONNX_ENABLE_C_API=ON
+          export SHERPA_ONNX_ENABLE_JNI=OFF
+          export SHERPA_ONNX_ENABLE_BINARY=OFF
+          ./${{ matrix.build_script }}
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-android-${{ matrix.abi }}
+          path: ${{ matrix.build_dir }}/install
+          if-no-files-found: error
+  build_wasm:
+    name: Build Flutter WebAssembly module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cache Flutter WebAssembly module
+        id: cache-flutter-wasm
+        uses: actions/cache@v4
+        with:
+          path: build-wasm-simd-web/install/bin/wasm/web
+          key: flutter-wasm-web-emscripten-4.0.23-${{ hashFiles('build-wasm-simd-web.sh', 'CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**', 'wasm/**') }}
+
+      - name: Update version
+        if: steps.cache-flutter-wasm.outputs.cache-hit != 'true'
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Install Emscripten
+        if: steps.cache-flutter-wasm.outputs.cache-hit != 'true'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.23
+
+      - name: Build WASM module
+        if: steps.cache-flutter-wasm.outputs.cache-hit != 'true'
+        shell: bash
+        run: ./build-wasm-simd-web.sh
+
+      - name: Upload Flutter WebAssembly module
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-web-module
+          path: build-wasm-simd-web/install/bin/wasm/web
+          if-no-files-found: error
+
   macos:
+    needs: [build_macos]
     name: macOS (${{ matrix.demo }}, ${{ matrix.vad.name }})
     runs-on: macos-latest
     strategy:
@@ -43,16 +187,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-macos-xcframework
+          path: build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
+
       - name: Update version
         shell: bash
         run: |
           ./new-release.sh
           git diff .
-
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: macos-flutter-vad-${{ matrix.demo }}
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -69,22 +213,7 @@ jobs:
           dart --version
           flutter doctor
 
-      - name: Cache xcframework
-        id: cache-xcframework
-        uses: actions/cache@v4
-        with:
-          path: build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
-          key: macos-xcframework-${{ hashFiles('build-macos-shared-sherpa-with-static-onnxruntime.sh', 'CMakeLists.txt') }}
-          restore-keys: |
-            macos-xcframework-
 
-      - name: Build xcframework from source
-        if: steps.cache-xcframework.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          ./build-macos-shared-sherpa-with-static-onnxruntime.sh
 
       - name: Copy xcframework
         shell: bash
@@ -164,26 +293,6 @@ jobs:
           zip -r -y flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip ${{ matrix.demo }}-${{ matrix.vad.name }}.app/
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
 
-      - name: Release
-        if: github.repository_owner == 'csukuangfj'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
-          repo_name: k2-fsa/sherpa-onnx
-          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: flutter
-
-      - name: Release
-        if: github.repository_owner == 'k2-fsa'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
-          tag: flutter
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -191,6 +300,7 @@ jobs:
           path: flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
 
   linux:
+    needs: [build_linux]
     name: Linux (${{ matrix.demo }}, ${{ matrix.vad.name }})
     runs-on: ubuntu-latest
     strategy:
@@ -212,16 +322,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-linux
+          path: build/install
+
       - name: Update version
         shell: bash
         run: |
           ./new-release.sh
           git diff .
-
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: linux-flutter-vad-${{ matrix.demo }}
 
       - name: Install dependencies
         shell: bash
@@ -244,21 +354,7 @@ jobs:
           dart --version
           flutter doctor
 
-      - name: Build sherpa-onnx from source
-        shell: bash
-        run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          mkdir build
-          cd build
-          cmake \
-            -DBUILD_SHARED_LIBS=ON \
-            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
-            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
-            -DSHERPA_ONNX_ENABLE_BINARY=OFF \
-            -DCMAKE_INSTALL_PREFIX=./install \
-            ..
-          cmake --build . --target install --config Release
+
 
       - name: Copy libs
         shell: bash
@@ -324,26 +420,6 @@ jobs:
           zip -r -y flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip ${{ matrix.demo }}-${{ matrix.vad.name }}/
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
 
-      - name: Release
-        if: github.repository_owner == 'csukuangfj'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
-          repo_name: k2-fsa/sherpa-onnx
-          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: flutter
-
-      - name: Release
-        if: github.repository_owner == 'k2-fsa'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
-          tag: flutter
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -351,6 +427,7 @@ jobs:
           path: flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
 
   windows:
+    needs: [build_windows]
     name: Windows (${{ matrix.demo }}, ${{ matrix.vad.name }})
     runs-on: windows-2022
     strategy:
@@ -371,6 +448,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-windows
+          path: build/install
 
       - name: Update version
         shell: bash
@@ -397,19 +479,7 @@ jobs:
           dart --version
           flutter doctor
 
-      - name: Build sherpa-onnx from source
-        shell: bash
-        run: |
-          mkdir build
-          cd build
-          cmake \
-            -DBUILD_SHARED_LIBS=ON \
-            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
-            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
-            -DSHERPA_ONNX_ENABLE_BINARY=OFF \
-            -DCMAKE_INSTALL_PREFIX=./install \
-            ..
-          cmake --build . --target install --config Release
+
 
       - name: Copy libs
         shell: bash
@@ -464,26 +534,6 @@ jobs:
           powershell -Command "Compress-Archive -Path ${{ matrix.demo }}-${{ matrix.vad.name }} -DestinationPath flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip"
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
 
-      - name: Release
-        if: github.repository_owner == 'csukuangfj'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
-          repo_name: k2-fsa/sherpa-onnx
-          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: flutter
-
-      - name: Release
-        if: github.repository_owner == 'k2-fsa'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
-          tag: flutter
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -491,6 +541,7 @@ jobs:
           path: flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
 
   android:
+    needs: [build_android]
     name: Android (${{ matrix.demo }}, ${{ matrix.vad.name }}, ${{ matrix.abi }})
     runs-on: ubuntu-latest
     strategy:
@@ -532,16 +583,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-android-${{ matrix.abi }}
+          path: ${{ matrix.build_dir }}/install
+
       - name: Update version
         shell: bash
         run: |
           ./new-release.sh
           git diff .
 
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: android-flutter-vad-${{ matrix.demo }}-${{ matrix.abi }}
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -564,15 +616,7 @@ jobs:
           dart --version
           flutter doctor
 
-      - name: Build ${{ matrix.abi }} from source
-        shell: bash
-        run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          export SHERPA_ONNX_ENABLE_C_API=ON
-          export SHERPA_ONNX_ENABLE_JNI=OFF
-          export SHERPA_ONNX_ENABLE_BINARY=OFF
-          ./${{ matrix.build_script }}
+
 
       - name: Copy libs
         shell: bash
@@ -618,26 +662,6 @@ jobs:
           mv app-*-release.apk flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
           ls -lh *.apk
 
-      - name: Release
-        if: github.repository_owner == 'csukuangfj'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
-          repo_name: k2-fsa/sherpa-onnx
-          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: flutter
-
-      - name: Release
-        if: github.repository_owner == 'k2-fsa'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
-          tag: flutter
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -646,6 +670,7 @@ jobs:
 
   web:
     name: Web (${{ matrix.demo }}, ${{ matrix.vad.name }})
+    needs: [build_wasm]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -666,16 +691,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-web-module
+          path: build-wasm-simd-web/install/bin/wasm/web
+
       - name: Update version
         shell: bash
         run: |
           ./new-release.sh
           git diff .
-
-      - name: Install Emscripten
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 4.0.23
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -692,12 +717,9 @@ jobs:
           dart --version
           flutter doctor
 
-      - name: Build WASM module
-        shell: bash
-        run: |
-          ./build-wasm-simd-web.sh
-
       - name: Copy WASM assets to web plugin
+        env:
+          SHERPA_ONNX_SKIP_WASM_BUILD: 'true'
         shell: bash
         run: |
           ./build-flutter-web-wasm.sh
@@ -740,28 +762,188 @@ jobs:
           zip -r -y flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web/
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
 
-      - name: Release
-        if: github.repository_owner == 'csukuangfj'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
-          repo_name: k2-fsa/sherpa-onnx
-          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
-          tag: flutter
-
-      - name: Release
-        if: github.repository_owner == 'k2-fsa'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file_glob: true
-          overwrite: true
-          file: ./flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
-          tag: flutter
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web
           path: flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
+
+  release_web:
+    name: Release web artifacts
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
+    needs: [web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flutter-*-web
+          path: release-files
+          merge-multiple: true
+
+      - name: List release files
+        shell: bash
+        run: ls -lh release-files
+
+      - name: Release artifacts
+        if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release artifacts
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          tag: flutter
+
+  release_android:
+    name: Release android artifacts
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
+    needs: [android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flutter-*-android-*
+          path: release-files
+          merge-multiple: true
+
+      - name: List release files
+        shell: bash
+        run: ls -lh release-files
+
+      - name: Release artifacts
+        if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release artifacts
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          tag: flutter
+
+  release_windows:
+    name: Release windows artifacts
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
+    needs: [windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flutter-*-win-x64
+          path: release-files
+          merge-multiple: true
+
+      - name: List release files
+        shell: bash
+        run: ls -lh release-files
+
+      - name: Release artifacts
+        if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release artifacts
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          tag: flutter
+
+  release_linux:
+    name: Release linux artifacts
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
+    needs: [linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flutter-*-linux-x64
+          path: release-files
+          merge-multiple: true
+
+      - name: List release files
+        shell: bash
+        run: ls -lh release-files
+
+      - name: Release artifacts
+        if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release artifacts
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          tag: flutter
+
+  release_macos:
+    name: Release macos artifacts
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
+    needs: [macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flutter-*-macos
+          path: release-files
+          merge-multiple: true
+
+      - name: List release files
+        shell: bash
+        run: ls -lh release-files
+
+      - name: Release artifacts
+        if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: flutter
+
+      - name: Release artifacts
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: release-files/*
+          tag: flutter
