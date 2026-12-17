@@ -1,0 +1,85 @@
+name: export-kitten-v2-mini-to-onnx
+
+on:
+  push:
+    branches:
+      - export-kitten-v2-mini
+
+  workflow_dispatch:
+
+concurrency:
+  group: export-kitten-v2-mini-to-onnx-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-kitten-v2-mini-to-onnx:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: python3 -m pip install numpy 'onnxruntime>=1.20'
+
+      - name: Run
+        shell: bash
+        run: ./scripts/kitten-tts/v2_mini/run.sh
+
+      - name: Release
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./kitten-mini-v2-*.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: tts-models
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./kitten-mini-v2-*.tar.bz2
+          overwrite: true
+          tag: tts-models
+
+      - name: Publish to huggingface
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        uses: nick-fields/retry@v3
+        with:
+          max_attempts: 20
+          timeout_seconds: 200
+          shell: bash
+          command: |
+            set -e
+            git config --global user.email "csukuangfj@gmail.com"
+            git config --global user.name "Fangjun Kuang"
+
+            export GIT_LFS_SKIP_SMUDGE=1
+            export GIT_CLONE_PROTECTION_ACTIVE=false
+
+            for d in kitten-mini-v2-int8 kitten-mini-v2-int4; do
+              rm -rf huggingface
+              git clone "https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/$d" huggingface
+              cp -av "$d"/. huggingface/
+              pushd huggingface
+              git lfs track "*.onnx" "voices-*.bin"
+              git add -- .gitattributes LICENSE README.md manifest.json model.onnx tokens.txt voices-*.bin
+              if ! git diff --cached --quiet; then
+                git commit -m "add models"
+                git push origin main
+              fi
+              popd
+            done

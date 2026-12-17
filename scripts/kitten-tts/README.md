@@ -25,8 +25,22 @@ Use package directories like `kitten-mini-en-v0_8`,
 
 ## Kitten TTS 2 Mini
 
-Download `config.json`, `vocab.json`, the `voices_*.npz` files, and the
-desired ONNX graph from
+From the repository root, run the same export used by CI:
+
+```bash
+python3 -m pip install numpy 'onnxruntime>=1.20'
+./scripts/kitten-tts/v2_mini/run.sh
+```
+
+The script downloads a pinned upstream revision, tests both graphs on CPU,
+and creates `kitten-mini-v2-int8.tar.bz2` and `kitten-mini-v2-int4.tar.bz2`
+in the working directory. The `export-kitten-v2-mini-to-onnx` workflow
+uploads those archives to the `tts-models` GitHub release and publishes the
+unpacked contents to the corresponding pre-created model repositories
+under `csukuangfj2` on Hugging Face.
+
+To export from a local snapshot instead, download `config.json`, `vocab.json`,
+the `voices_*.npz` files, and the desired ONNX graph from
 [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini)
 into a local directory. Then run from `scripts/kitten-tts`:
 
