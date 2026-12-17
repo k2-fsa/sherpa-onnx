@@ -32,6 +32,11 @@ jobs:
     name: build ${{ inputs.os }} ${{ inputs.python-version }} ${{ inputs.arch }}
     runs-on: ${{ inputs.os }}
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -223,6 +228,11 @@ jobs:
           - fa
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v7
 
       - name: Setup Python

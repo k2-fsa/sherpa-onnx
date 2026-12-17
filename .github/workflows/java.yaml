@@ -44,6 +44,11 @@ jobs:
             arch: ARM64
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -612,6 +617,11 @@ jobs:
             native_lib: win-arm64
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -730,6 +740,11 @@ jobs:
             arch: "arm64"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -881,6 +896,11 @@ jobs:
             native_lib: win-arm64
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -1009,6 +1029,11 @@ jobs:
             arch: "arm64"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -1123,6 +1148,11 @@ jobs:
             arch: "arm64"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4

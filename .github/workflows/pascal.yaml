@@ -35,6 +35,11 @@ jobs:
         os: [ubuntu-latest, macos-latest, macos-15-intel, windows-2022, ubuntu-22.04-arm]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
