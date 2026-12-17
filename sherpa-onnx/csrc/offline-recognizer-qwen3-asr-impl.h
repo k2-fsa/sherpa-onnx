@@ -18,6 +18,7 @@
 #include "sherpa-onnx/csrc/offline-recognizer-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/qwen-asr-tokenizer.h"
+#include "sherpa-onnx/csrc/qwen3-asr-continuation.h"
 
 namespace sherpa_onnx {
 
@@ -28,6 +29,10 @@ namespace sherpa_onnx {
 // Exposed here (rather than kept file-local) so it can be unit tested.
 Ort::Value TrimAudioFeatures(Ort::Value audio_features, OrtAllocator *allocator,
                              bool *all_silent = nullptr);
+
+// Normalizes ASCII comma-separated hotwords into the text used by the prompt.
+// Shared with strict validation so it checks the exact text being tokenized.
+std::string Qwen3FormatHotwordsForPrompt(const std::string &csv);
 
 // Builds the system-role content for Qwen3-ASR prompts. When the model
 // tokenizer defines Reson8 control tokens (e.g. Rumble-2-Flash), prepends
@@ -47,6 +52,12 @@ class OfflineRecognizerQwen3ASRImpl : public OfflineRecognizerImpl {
   std::unique_ptr<OfflineStream> CreateStream() const override;
 
   void DecodeStreams(OfflineStream **ss, int32_t n) const override;
+
+  Qwen3ASRContinuationResult DecodeWithPrefix(
+      OfflineStream *snapshot,
+      const Qwen3ASRContinuationRequest &request) const;
+
+  QwenAsrTokenizer &Tokenizer() const { return *tokenizer_; }
 
   OfflineRecognizerConfig GetConfig() const override { return config_; }
 
@@ -68,9 +79,9 @@ class OfflineRecognizerQwen3ASRImpl : public OfflineRecognizerImpl {
                                             float temperature, float top_p,
                                             int64_t avoid_id = -1) const;
 
-  OfflineRecognitionResult GenerateText(Ort::Value audio_features,
-                                        int32_t audio_token_len,
-                                        OfflineStream *stream) const;
+  Qwen3ASRContinuationResult GenerateText(
+      Ort::Value audio_features, int32_t audio_token_len, OfflineStream *stream,
+      const Qwen3ASRContinuationRequest &request) const;
 
   void Decode(OfflineStream *stream) const;
 
