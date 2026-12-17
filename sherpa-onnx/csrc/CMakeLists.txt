@@ -299,6 +299,7 @@ list(APPEND sources
   offline-qwen3-asr-model.cc
   offline-recognizer-qwen3-asr-impl.cc
   qwen-asr-tokenizer.cc
+  t5gemma2-tokenizer.cc
 )
 
 if(SHERPA_ONNX_ENABLE_TTS)
@@ -878,6 +879,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     session-test.cc
     slice-test.cc
     stack-test.cc
+    t5gemma2-tokenizer-test.cc
     text-utils-test.cc
     text2token-test.cc
     transpose-test.cc

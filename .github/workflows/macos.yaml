@@ -130,6 +130,19 @@ jobs:
             curl -fSL --retry 3 "$url/$model" -o "/tmp/$model"
           done
 
+      - name: Download T5Gemma 2 tokenizer test data
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+        shell: bash
+        run: |
+          url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
+          curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
+            -o /tmp/gemma-tokenizer-test-data.json
+          curl -fSL --retry 3 \
+            -H "Authorization: Bearer $HF_TOKEN" \
+            https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/resolve/main/tokenizer.json \
+            -o /tmp/tokenizer.json
+
       - name: Build sherpa-onnx for macos
         shell: bash
         run: |
@@ -137,6 +150,8 @@ jobs:
 
           cd build
           make -j2
+          cp -av /tmp/gemma-tokenizer-test-data.json .
+          cp -av /tmp/tokenizer.json .
           make install
 
           ls -lh lib
@@ -162,6 +177,12 @@ jobs:
             fire_red_vad.onnx fire_red_vad.int8.onnx; do
             rm -f "/tmp/$model"
           done
+
+      - name: Remove downloaded T5Gemma 2 tokenizer test data
+        shell: bash
+        run: |
+          rm -f /tmp/gemma-tokenizer-test-data.json
+          rm -f /tmp/tokenizer.json
 
       - name: Display dependencies of sherpa-onnx for macos
         shell: bash
