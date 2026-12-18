@@ -5,6 +5,8 @@
 #include "sherpa-onnx/csrc/utils.h"
 
 #include <cassert>
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -30,6 +32,29 @@ static bool ContainsUnknownToken(const std::string &line) {
   return false;
 }
 
+// Parse the whole of s as a float. Return false if s is empty, has trailing
+// characters, e.g., "1.5x", or is otherwise malformed, e.g., "x" or "1e999".
+//
+// std::stof throws on malformed input. An exception must not escape from
+// here since the C API cannot catch it and the process would abort.
+static bool ParseFloat(const std::string &s, float *value) {
+  std::size_t pos = 0;
+  float f = 0;
+  try {
+    f = std::stof(s, &pos);
+  } catch (const std::exception &) {
+    return false;
+  }
+
+  if (pos != s.size()) {
+    return false;
+  }
+
+  *value = f;
+
+  return true;
+}
+
 static bool EncodeBase(const std::vector<std::string> &lines,
                        const SymbolTable &symbol_table,
                        std::vector<std::vector<int32_t>> *ids,
@@ -48,6 +73,7 @@ static bool EncodeBase(const std::vector<std::string> &lines,
   bool has_thresholds = false;
   bool has_phrases = false;
   bool has_oov = false;
+  bool has_error = false;
 
   for (const auto &line : lines) {
     float score = 0;
@@ -62,11 +88,19 @@ static bool EncodeBase(const std::vector<std::string> &lines,
       } else {
         switch (word[0]) {
           case ':':  // boosting score for current keyword
-            score = std::stof(word.substr(1));
+            if (!ParseFloat(word.substr(1), &score)) {
+              SHERPA_ONNX_LOGE("Invalid boosting score '%s' at line: %s",
+                               word.c_str(), line.c_str());
+              has_error = true;
+            }
             has_scores = true;
             break;
           case '#':  // triggering threshold (probability) for current keyword
-            threshold = std::stof(word.substr(1));
+            if (!ParseFloat(word.substr(1), &threshold)) {
+              SHERPA_ONNX_LOGE("Invalid threshold '%s' at line: %s",
+                               word.c_str(), line.c_str());
+              has_error = true;
+            }
             has_thresholds = true;
             break;
           case '@':  // the original keyword string
@@ -88,6 +122,21 @@ static bool EncodeBase(const std::vector<std::string> &lines,
     tmp_scores.push_back(score);
     tmp_phrases.push_back(phrase);
     tmp_thresholds.push_back(threshold);
+  }
+  if (has_error) {
+    // Same all-or-nothing behavior as for unencodable hotwords: do not hand
+    // out a partially parsed result.
+    ids->clear();
+    if (scores != nullptr) {
+      scores->clear();
+    }
+    if (phrases != nullptr) {
+      phrases->clear();
+    }
+    if (thresholds != nullptr) {
+      thresholds->clear();
+    }
+    return false;
   }
   if (scores != nullptr) {
     if (has_scores) {
