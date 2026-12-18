@@ -861,6 +861,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-funasr-nano-impl-test.cc
     offline-recognizer-kaldi-impl-test.cc
     offline-recognizer-moonshine-v2-impl-test.cc
+    offline-recognizer-paraformer-impl-test.cc
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
