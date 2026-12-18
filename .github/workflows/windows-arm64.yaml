@@ -8,6 +8,7 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/windows-arm64.yaml'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'CMakeLists.txt'
       - '.github/scripts/test-rust-windows-arm64-static.sh'
       - 'sherpa-onnx/rust/sherpa-onnx-sys/Cargo.toml'
@@ -360,6 +361,15 @@ jobs:
           rm -rf build/install/share build/install/lib/pkgconfig
           echo "Disk space after cleanup:"
           df -h .
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation.exe
+
+          .github/scripts/test-offline-machine-translation.sh
 
       - name: Test fa
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
