@@ -1,140 +1,83 @@
+// Segment microphone or WAV audio with Silero, TEN, or FireRed VAD and save speech segments.
+// Run: ./run.sh [audio.wav]. Omit audio.wav to use a microphone.
+// Model download URLs are in vad_config.go.
 package main
 
 import (
 	"fmt"
-	"github.com/gen2brain/malgo"
-	sherpa "github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx"
 	"log"
 	"os"
+
+	"github.com/gen2brain/malgo"
+	sherpa "github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx"
 )
 
 func main() {
-	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
+	vad := createVad()
+	defer sherpa.DeleteVoiceActivityDetector(vad)
+	stream := vad.CreateStream()
+	if stream == nil {
+		log.Fatal("Failed to create VAD stream")
+	}
+	defer sherpa.DeleteOnlineStream(stream)
 
-	config := sherpa.VadModelConfig{}
-
-	// Please download silero_vad.onnx from
-	// https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
-	// or ten-vad.onnx from
-	// https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
-
-	if FileExists("./silero_vad.onnx") {
-		fmt.Println("Use silero-vad")
-		config.SileroVad.Model = "./silero_vad.onnx"
-		config.SileroVad.Threshold = 0.5
-		config.SileroVad.MinSilenceDuration = 0.5
-		config.SileroVad.MinSpeechDuration = 0.25
-		config.SileroVad.MaxSpeechDuration = 10
-		config.SileroVad.WindowSize = 512
-	} else if FileExists("./ten-vad.onnx") {
-		fmt.Println("Use ten-vad")
-		config.TenVad.Model = "./ten-vad.onnx"
-		config.TenVad.Threshold = 0.5
-		config.TenVad.MinSilenceDuration = 0.5
-		config.TenVad.MinSpeechDuration = 0.25
-		config.TenVad.MaxSpeechDuration = 10
-		config.TenVad.WindowSize = 256
-	} else {
-		fmt.Println("Please download either ./silero_vad.onnx or ./ten-vad.onnx")
+	printed := false
+	k := 0
+	drain := func() {
+		speech := vad.IsSpeechWithStream(stream)
+		if len(os.Args) == 1 && speech && !printed {
+			log.Print("Detected speech")
+		}
+		printed = speech
+		for !vad.IsEmptyWithStream(stream) {
+			segment := vad.FrontWithStream(stream)
+			vad.PopWithStream(stream)
+			duration := float32(len(segment.Samples)) / float32(vad.SampleRate())
+			audio := sherpa.GeneratedAudio{Samples: segment.Samples, SampleRate: vad.SampleRate()}
+			filename := fmt.Sprintf("seg-%d-%.2f-seconds.wav", k, duration)
+			if !audio.Save(filename) {
+				log.Fatalf("Failed to save %s", filename)
+			}
+			log.Printf("Saved %s", filename)
+			k++
+		}
+	}
+	process := func() {
+		for vad.IsReady(stream) {
+			vad.Process(stream)
+			drain()
+		}
+		drain()
+	}
+	if len(os.Args) > 1 {
+		processVadFile(vad, stream, os.Args[1], process)
 		return
 	}
 
-	config.SampleRate = 16000
-	config.NumThreads = 1
-	config.Provider = "cpu"
-	config.Debug = 1
-
-	windowSize := config.SileroVad.WindowSize
-	if config.TenVad.Model != "" {
-		windowSize = config.TenVad.WindowSize
-	}
-
-	var bufferSizeInSeconds float32 = 5
-
-	vad := sherpa.NewVoiceActivityDetector(&config, bufferSizeInSeconds)
-	defer sherpa.DeleteVoiceActivityDetector(vad)
-
-	buffer := sherpa.NewCircularBuffer(10 * config.SampleRate)
-	defer sherpa.DeleteCircularBuffer(buffer)
-
-	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, func(message string) {
-		fmt.Printf("LOG <%v>", message)
-	})
+	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, nil)
 	chk(err)
-
 	defer func() {
 		_ = ctx.Uninit()
 		ctx.Free()
 	}()
-
-	deviceConfig := malgo.DefaultDeviceConfig(malgo.Duplex)
+	deviceConfig := malgo.DefaultDeviceConfig(malgo.Capture)
 	deviceConfig.Capture.Format = malgo.FormatS16
 	deviceConfig.Capture.Channels = 1
-	deviceConfig.Playback.Format = malgo.FormatS16
-	deviceConfig.Playback.Channels = 1
-	deviceConfig.SampleRate = 16000
+	deviceConfig.SampleRate = uint32(vad.SampleRate())
 	deviceConfig.Alsa.NoMMap = 1
-
-	printed := false
-	k := 0
-
-	onRecvFrames := func(_, pSample []byte, framecount uint32) {
-		samples := samplesInt16ToFloat(pSample)
-		buffer.Push(samples)
-		for buffer.Size() >= windowSize {
-			head := buffer.Head()
-			s := buffer.Get(head, windowSize)
-			buffer.Pop(windowSize)
-
-			vad.AcceptWaveform(s)
-
-			if vad.IsSpeech() && !printed {
-				printed = true
-				log.Print("Detected speech\n")
-			}
-
-			if !vad.IsSpeech() {
-				printed = false
-			}
-
-			for !vad.IsEmpty() {
-				speechSegment := vad.Front()
-				vad.Pop()
-
-				duration := float32(len(speechSegment.Samples)) / float32(config.SampleRate)
-
-				audio := sherpa.GeneratedAudio{}
-				audio.Samples = speechSegment.Samples
-				audio.SampleRate = config.SampleRate
-
-				filename := fmt.Sprintf("seg-%d-%.2f-seconds.wav", k, duration)
-				ok := audio.Save(filename)
-				if ok {
-					log.Printf("Saved to %s", filename)
-				}
-
-				k += 1
-
-				log.Printf("Duration: %.2f seconds\n", duration)
-				log.Print("----------\n")
-			}
-		}
-	}
-
-	captureCallbacks := malgo.DeviceCallbacks{
-		Data: onRecvFrames,
-	}
-
-	device, err := malgo.InitDevice(ctx.Context, deviceConfig, captureCallbacks)
+	device, err := malgo.InitDevice(ctx.Context, deviceConfig, malgo.DeviceCallbacks{
+		Data: func(_, input []byte, frameCount uint32) {
+			stream.AcceptWaveform(int(deviceConfig.SampleRate), samplesInt16ToFloat(input))
+			process()
+		},
+	})
 	chk(err)
-
-	err = device.Start()
-	chk(err)
-
-	fmt.Println("Started. Please speak. Press ctrl + C  to exit")
+	chk(device.Start())
+	fmt.Println("Started. Please speak. Press Enter to stop")
 	fmt.Scanln()
 	device.Uninit()
-
+	vad.FlushWithStream(stream)
+	process()
 }
 
 func chk(err error) {
@@ -143,24 +86,11 @@ func chk(err error) {
 	}
 }
 
-func samplesInt16ToFloat(inSamples []byte) []float32 {
-	numSamples := len(inSamples) / 2
-	outSamples := make([]float32, numSamples)
-
-	for i := 0; i != numSamples; i++ {
-		// Decode two bytes into an int16 using bit manipulation
-		s16 := int16(inSamples[2*i]) | int16(inSamples[2*i+1])<<8
-		outSamples[i] = float32(s16) / 32768
+func samplesInt16ToFloat(samples []byte) []float32 {
+	out := make([]float32, len(samples)/2)
+	for i := range out {
+		s16 := int16(samples[2*i]) | int16(samples[2*i+1])<<8
+		out[i] = float32(s16) / 32768
 	}
-
-	return outSamples
-}
-
-func FileExists(path string) bool {
-	_, err := os.Stat(path)
-	if err == nil {
-		return true
-	}
-
-	return false
+	return out
 }
