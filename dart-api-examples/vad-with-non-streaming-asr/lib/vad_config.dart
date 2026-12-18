@@ -1,0 +1,1 @@
+../../vad/lib/vad_config.dart

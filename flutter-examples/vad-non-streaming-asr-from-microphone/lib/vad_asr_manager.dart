@@ -318,6 +318,7 @@ void _vadIsolateEntry(_VadInitRequest initReq) async {
     config: vadConfig,
     bufferSizeInSeconds: 300,
   );
+  final vadStream = vad.createStream();
 
   final receivePort = ReceivePort();
 
@@ -329,44 +330,48 @@ void _vadIsolateEntry(_VadInitRequest initReq) async {
   receivePort.listen((message) {
     if (message is _Reset) {
       // Reset VAD state for a new recording session.
-      vad.reset();
+      vad.reset(vadStream);
       segmentIndex = 0;
     } else if (message is _AudioChunk) {
-      vad.acceptWaveform(message.samples);
+      vadStream.acceptWaveform(samples: message.samples, sampleRate: 16000);
+      while (vad.isReady(vadStream)) {
+        vad.process(vadStream);
 
-      // Check speech state.
-      final isSpeech = vad.isDetected();
-      initReq.uiSendPort.send(_SpeechState(isSpeech));
+        // Check speech state after processing each ready window.
+        final isSpeech = vad.isDetected(vadStream);
+        initReq.uiSendPort.send(_SpeechState(isSpeech));
 
-      // Process completed segments — notify UI immediately, then send to ASR.
-      while (!vad.isEmpty()) {
-        final segSamples = vad.front().samples;
-        const sampleRate = 16000; // Always 16kHz from microphone
-        final startSec = vad.front().start / sampleRate;
-        final endSec = startSec + segSamples.length / sampleRate;
-        final idx = segmentIndex++;
+        // Process completed segments immediately after each process call.
+        while (!vad.isEmpty(vadStream)) {
+          final segment = vad.front(vadStream);
+          final segSamples = segment.samples;
+          const sampleRate = 16000;
+          final startSec = segment.start / sampleRate;
+          final endSec = startSec + segSamples.length / sampleRate;
+          final idx = segmentIndex++;
 
-        print(
-          'VAD: segment #$idx detected: ${startSec.toStringAsFixed(2)}-${endSec.toStringAsFixed(2)}s (${segSamples.length} samples)',
-        );
+          print(
+            'VAD: segment #$idx detected: ${startSec.toStringAsFixed(2)}-${endSec.toStringAsFixed(2)}s (${segSamples.length} samples)',
+          );
 
-        // Tell UI a segment was detected (shows "Decoding...").
-        initReq.uiSendPort.send(
-          _SegmentDetected(idx, startSec, endSec, segSamples),
-        );
+          // Tell UI a segment was detected (shows "Decoding...").
+          initReq.uiSendPort.send(
+            _SegmentDetected(idx, startSec, endSec, segSamples),
+          );
 
-        // Send to ASR isolate for transcription.
-        initReq.asrSegmentPort.send(
-          _AsrSegmentRequest(
-            index: idx,
-            samples: segSamples,
-            sampleRate: sampleRate,
-            start: startSec,
-            end: endSec,
-          ),
-        );
+          // Send to ASR isolate for transcription.
+          initReq.asrSegmentPort.send(
+            _AsrSegmentRequest(
+              index: idx,
+              samples: segSamples,
+              sampleRate: sampleRate,
+              start: startSec,
+              end: endSec,
+            ),
+          );
 
-        vad.pop();
+          vad.pop(vadStream);
+        }
       }
     }
   });
