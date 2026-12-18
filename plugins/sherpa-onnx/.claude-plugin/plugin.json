@@ -1,0 +1,20 @@
+{
+  "name": "sherpa-onnx",
+  "version": "0.1.0",
+  "description": "Skills for building, testing, and extending sherpa-onnx across its C++ core and language bindings.",
+  "author": {
+    "name": "k2-fsa",
+    "url": "https://github.com/k2-fsa"
+  },
+  "homepage": "https://k2-fsa.github.io/sherpa/onnx/index.html",
+  "repository": "https://github.com/k2-fsa/sherpa-onnx",
+  "license": "Apache-2.0",
+  "keywords": [
+    "sherpa-onnx",
+    "asr",
+    "tts",
+    "vad",
+    "onnxruntime",
+    "speech"
+  ]
+}
