@@ -310,6 +310,17 @@ class VoiceActivityDetector {
     }
   }
 
+  /// Model sample rate, read from the loaded model.
+  int get sampleRate {
+    final handle = ptr as JSObject;
+    final fn = handle.getProperty('getSampleRate'.toJS) as JSFunction?;
+    final value = fn?.callAsFunction(handle);
+    if (value is JSNumber) {
+      return value.toDartInt;
+    }
+    throw StateError('getSampleRate() is not available on the VAD wrapper');
+  }
+
   dynamic ptr;
   final VadModelConfig config;
   bool _freed = false;

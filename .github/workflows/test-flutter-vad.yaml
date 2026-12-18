@@ -780,6 +780,12 @@ jobs:
           path: release-files
           merge-multiple: true
 
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
+
       - name: List release files
         shell: bash
         run: ls -lh release-files
@@ -815,6 +821,12 @@ jobs:
           pattern: flutter-*-android-*
           path: release-files
           merge-multiple: true
+
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
 
       - name: List release files
         shell: bash
@@ -852,6 +864,12 @@ jobs:
           path: release-files
           merge-multiple: true
 
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
+
       - name: List release files
         shell: bash
         run: ls -lh release-files
@@ -888,6 +906,12 @@ jobs:
           path: release-files
           merge-multiple: true
 
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
+
       - name: List release files
         shell: bash
         run: ls -lh release-files
@@ -923,6 +947,12 @@ jobs:
           pattern: flutter-*-macos
           path: release-files
           merge-multiple: true
+
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
 
       - name: List release files
         shell: bash

@@ -171,6 +171,7 @@ jobs:
     outputs:
       desktop: ${{ steps.set-matrix.outputs.desktop }}
       android: ${{ steps.set-matrix.outputs.android }}
+      asr_models: ${{ steps.set-matrix.outputs.asr_models }}
     steps:
       - uses: actions/checkout@v4
       - name: Generating build matrix
@@ -180,8 +181,10 @@ jobs:
           JSON=$(python3 .github/scripts/flutter/generate_vad_asr_matrix.py)
           DESKTOP=$(echo "$JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d['desktop']))")
           ANDROID=$(echo "$JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d['android']))")
+          ASR_MODELS=$(echo "$JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d['asr_models']))")
           echo "desktop=$DESKTOP" >> $GITHUB_OUTPUT
           echo "android=$ANDROID" >> $GITHUB_OUTPUT
+          echo "asr_models=$ASR_MODELS" >> $GITHUB_OUTPUT
 
   macos:
     name: macOS ${{ matrix.demo }} ${{ matrix.vad_name }} ${{ matrix.asr_model_name }}
@@ -822,16 +825,26 @@ jobs:
           path: flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad_name }}-${{ matrix.asr_model_name }}-web.zip
 
   release_web:
-    name: Release web artifacts
+    name: Release web artifacts (${{ matrix.asr_model_name }})
     if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
-    needs: [web]
+    needs: [generate_matrix, web]
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        asr_model_name: ${{ fromJson(needs.generate_matrix.outputs.asr_models) }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: flutter-*-web
+          pattern: flutter-*-${{ matrix.asr_model_name }}-web
           path: release-files
           merge-multiple: true
+
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
 
       - name: List release files
         shell: bash
@@ -858,16 +871,26 @@ jobs:
           tag: flutter
 
   release_android:
-    name: Release android artifacts
+    name: Release android artifacts (${{ matrix.asr_model_name }})
     if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
-    needs: [android]
+    needs: [generate_matrix, android]
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        asr_model_name: ${{ fromJson(needs.generate_matrix.outputs.asr_models) }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: flutter-*-android-*
+          pattern: flutter-*-${{ matrix.asr_model_name }}-android-*
           path: release-files
           merge-multiple: true
+
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
 
       - name: List release files
         shell: bash
@@ -894,16 +917,26 @@ jobs:
           tag: flutter
 
   release_windows:
-    name: Release windows artifacts
+    name: Release windows artifacts (${{ matrix.asr_model_name }})
     if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
-    needs: [windows]
+    needs: [generate_matrix, windows]
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        asr_model_name: ${{ fromJson(needs.generate_matrix.outputs.asr_models) }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: flutter-*-win-x64
+          pattern: flutter-*-${{ matrix.asr_model_name }}-win-x64
           path: release-files
           merge-multiple: true
+
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
 
       - name: List release files
         shell: bash
@@ -930,16 +963,26 @@ jobs:
           tag: flutter
 
   release_linux:
-    name: Release linux artifacts
+    name: Release linux artifacts (${{ matrix.asr_model_name }})
     if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
-    needs: [linux]
+    needs: [generate_matrix, linux]
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        asr_model_name: ${{ fromJson(needs.generate_matrix.outputs.asr_models) }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: flutter-*-linux-x64
+          pattern: flutter-*-${{ matrix.asr_model_name }}-linux-x64
           path: release-files
           merge-multiple: true
+
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
 
       - name: List release files
         shell: bash
@@ -966,16 +1009,26 @@ jobs:
           tag: flutter
 
   release_macos:
-    name: Release macos artifacts
+    name: Release macos artifacts (${{ matrix.asr_model_name }})
     if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'csu-fangjun' || github.repository_owner == 'k2-fsa'
-    needs: [macos]
+    needs: [generate_matrix, macos]
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        asr_model_name: ${{ fromJson(needs.generate_matrix.outputs.asr_models) }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: flutter-*-macos
+          pattern: flutter-*-${{ matrix.asr_model_name }}-macos
           path: release-files
           merge-multiple: true
+
+      - name: Flatten release files
+        shell: bash
+        run: |
+          find release-files -mindepth 2 -type f -exec cp -f {} release-files/ \;
+          find release-files -mindepth 1 -type d -empty -delete
 
       - name: List release files
         shell: bash

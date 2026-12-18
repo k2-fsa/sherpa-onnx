@@ -185,6 +185,7 @@ def main():
     print(json.dumps({
         "desktop": {"include": desktop_entries},
         "android": {"include": android_entries},
+        "asr_models": [name for _, name, _, _ in ASR_MODELS],
     }))
 
 
