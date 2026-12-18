@@ -123,6 +123,42 @@ def main():
             "Merhaba, nasılsınız?",
             "Merhaba, nasılsınız?",
         ),
+        (
+            "Oran -5% oldu.",
+            "Oran eksi yüzde beş oldu.",
+        ),
+        (
+            "Mesafe 0.5 km.",
+            "Mesafe sıfır virgül beş kilometre.",
+        ),
+        (
+            "Tutar 35,0 TL.",
+            "Tutar otuz beş virgül sıfır lira.",
+        ),
+        (
+            "Saat 09.00 ile 17.00 açığız.",
+            "Saat dokuz ile on yedi açığız.",
+        ),
+        (
+            "Geçen yıl 5 10 20 kişi geldi.",
+            "Geçen yıl beş, on, yirmi kişi geldi.",
+        ),
+        (
+            "Takip 7340 1129 58.",
+            "Takip yedi üç dört sıfır, bir bir iki dokuz, beş sekiz.",
+        ),
+        (
+            "Getiri 5%-10% arası.",
+            "Getiri yüzde beş ile yüzde on arası.",
+        ),
+        (
+            "Ağırlık 2,00 kg.",
+            "Ağırlık iki kilogram.",
+        ),
+        (
+            "Sürüm 0.9 çıktı.",
+            "Sürüm sıfır nokta dokuz çıktı.",
+        ),
     ]
     for text, expected in cases:
         result = text

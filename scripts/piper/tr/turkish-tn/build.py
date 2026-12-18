@@ -211,21 +211,28 @@ def build_normalizer():
         + (pynini.difference(byte.DIGIT, "0") + pynini.closure(digit, 0, 3))
         @ plain_cardinal
     ).optimize()
+    zeros = (
+        pynini.cross("0", "sıfır")
+        + (pynutil.insert(" ") + pynini.cross("0", "sıfır")).ques
+    )
     decimal = (
-        cardinal + pynini.cross(",", " virgül ") + frac
+        cardinal + pynini.cross(",", " virgül ") + (frac | zeros)
         | plain_cardinal
         + pynini.cross(".", " virgül ")
         + pynini.closure(digit, 1, 2) @ frac
     ).optimize()
-    # 35,00 is read as 35.
     number = (decimal | cardinal).optimize()
-    # 35,00 is read as 35, but not before a suffix written for "sıfır" (35,00'dan).
-    whole = cardinal + pynutil.delete(",00")
+    # 35,00 is read as 35, but not before a suffix written for "sıfır" (35,00'dan):
+    # without a suffix this reading is preferred over "otuz beş virgül sıfır sıfır".
+    whole = pynutil.add_weight(cardinal + pynutil.delete(",00"), -0.5)
 
     # Percent: %3,5  % 3,5  3,5%
     percent = (
-        pynini.cross("%", "yüzde ") + pynutil.delete(space.ques) + number
-        | pynutil.insert("yüzde ") + number + pynutil.delete(space.ques + "%")
+        pynini.cross("%", "yüzde ") + pynutil.delete(space.ques) + (number | whole)
+        | pynini.cross("-", "eksi ").ques
+        + pynutil.insert("yüzde ")
+        + (number | whole)
+        + pynutil.delete(space.ques + "%")
     ) + keep_suffix
 
     # Money. Suffixes after TL are re-harmonized from "te le" to lira/kuruş.
@@ -396,13 +403,22 @@ def build_normalizer():
         | first + psep + group(3) + psep + group(2) + pynutil.insert(", ") + group(2)
     ) + keep_suffix
 
-    # Digit groups (tracking numbers, IBAN): 3+ groups of 2-4 digits, read digit by digit.
+    # Digit groups (tracking and card numbers), read digit by digit: 4+ groups of 1-4
+    # digits, or 3 groups (7340 1129 58). Three numbers of 1-2 digits without a leading
+    # zero (5 10 20) or three years (2019 2020 2021) are a list, read as numbers with commas.
     dgroup = pynini.closure(digit, 1, 4) @ digits
+    gsep = pynini.cross(" ", ", ")
+    g4 = pynini.closure(digit, 1, 4)
+    nz = pynini.difference(byte.DIGIT, "0") + digit.ques
+    yr = pynini.union("19", "20") + digit + digit
+    as_list = pynini.union(nz + " " + nz + " " + nz, yr + " " + yr + " " + yr)
+    three = pynini.difference(g4 + " " + g4 + " " + g4, as_list).optimize()
+    item = pynini.intersect(nz | yr, g4) @ plain_cardinal
+    num_list = as_list @ (item + gsep + item + gsep + item)
     groups = (
-        dgroup
-        + pynini.cross(" ", ", ")
-        + dgroup
-        + (pynini.cross(" ", ", ") + dgroup).plus
+        dgroup + gsep + dgroup + gsep + dgroup + (gsep + dgroup).plus
+        | three @ (dgroup + gsep + dgroup + gsep + dgroup)
+        | num_list
     )
     iban = (
         pynini.cross("TR", "te re ")
@@ -422,9 +438,11 @@ def build_normalizer():
 
     negative = pynini.cross("-", "eksi ") + number
     unit = sm([(k, v) for k, v in UNITS.items()])
+    # 0.5 km; a bare 0.9 stays a version number ("sıfır nokta dokuz").
+    zero_dot = pynini.cross("0.", "sıfır virgül ") + pynini.closure(digit, 1, 2) @ frac
     measure = (
         pynini.cross("-", "eksi ").ques
-        + number
+        + (number | whole | zero_dot)
         + pynini.cross(space.ques, " ")
         + unit
         + keep_suffix
@@ -467,9 +485,15 @@ def build_normalizer():
     amounts_pass = rewrite((money, -3), (percent, -2), (measure, -1))
     numbers_pass = rewrite((num_range, -2), (negative, -1.5), (plain_number, -1))
 
-    # "saat 14.30" without a suffix.
+    # "saat 14.30" without a suffix; "saat 09.00 ile 17.00" as one range.
     dot_time = pynini.cdrewrite(
-        clock_dot, pynini.union("saat ", "Saat "), right, sigma
+        pynini.union(
+            pynutil.add_weight(per_byte @ (time_range | time_), -0.1),
+            per_byte @ clock_dot,
+        ).optimize(),
+        pynini.union("saat ", "Saat "),
+        right,
+        sigma,
     ).optimize()
     # Number ranges: "5-10 dk" -> "5 10 dk" (beş on dakika); amounts with dot groups or
     # decimals get "ile": "25.000-35.000 TL" -> yirmi beş bin ile otuz beş bin lira.
@@ -490,7 +514,10 @@ def build_normalizer():
     small_pair = small_digits + hyphen + small_digits
     ranges = pynini.cdrewrite(
         pynutil.add_weight(small_digits + pynini.cross(hyphen, " ") + small_digits, -1)
-        | pynini.difference(num_token + hyphen + num_token, small_pair).optimize()
+        | (
+            pynini.difference(num_token + hyphen + num_token, small_pair)
+            | num_token + "%" + hyphen + num_token + "%"
+        ).optimize()
         @ pynini.cdrewrite(pynini.cross(hyphen, " ile "), "", "", sigma),
         left,
         right,
