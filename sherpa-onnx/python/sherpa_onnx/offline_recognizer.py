@@ -870,6 +870,7 @@ class OfflineRecognizer(object):
         decoding_method: str = "greedy_search",
         debug: bool = False,
         provider: str = "cpu",
+        litert_dispatch_dir: str = "",
     ):
         """
         Please refer to
@@ -899,6 +900,9 @@ class OfflineRecognizer(object):
             True to show debug messages.
           provider:
             onnxruntime execution providers. Valid values are: cpu, cuda, coreml.
+          litert_dispatch_dir:
+            Directory of LiteRT's accelerator dispatch library, used with a
+            ``.tflite`` model and ``provider="npu"``.
         """
         self = cls.__new__(cls)
         model_config = OfflineModelConfig(
@@ -907,6 +911,7 @@ class OfflineRecognizer(object):
             num_threads=num_threads,
             debug=debug,
             provider=provider,
+            litert_dispatch_dir=litert_dispatch_dir,
         )
 
         recognizer_config = OfflineRecognizerConfig(

@@ -58,3 +58,25 @@ exports the model and decodes the test waves with `test_onnx.py`, which uses
 only onnxruntime and kaldi-native-fbank. For `model.onnx` it also decodes
 them as one padded batch and checks that the text is the same as decoding
 each alone.
+
+# LiteRT (.tflite) export
+
+To export fixed-length portable `.tflite` graphs for LiteRT (CPU or ahead-of-time
+compiled for a phone accelerator such as Google Tensor TPU on Pixel 10/11):
+
+```bash
+./export_tflite.py --model-id proxectonos/w2v-bert-2.0-gl --lengths 5,10
+./test_tflite.py --model ./model.tflite --tokens ./tokens.txt ./0.wav ./1.wav
+```
+
+Each length in `--lengths` (seconds) becomes a fixed-shape signature taking
+`input_features` `(1, P, 160)` float32 and `input_lengths` `(1,)` int32 and
+returning `log_probs` `(1, F, vocab_size)` float32 and `log_probs_lengths`
+`(1,)` int32.
+
+Build sherpa-onnx with `-DSHERPA_ONNX_ENABLE_LITERT=ON` (and on host Linux,
+`-DSHERPA_ONNX_LITERT_LIBRARY=/path/to/libLiteRt.so` from the `ai-edge-litert`
+wheel) to decode with `sherpa-onnx-offline --w2v-bert-ctc=model.tflite`.
+For Google Tensor TPU AOT compilation (`ai_edge_litert.aot`), see the docstring
+in `export_tflite.py`; run compiled graphs with `--provider=npu` and
+`--litert-dispatch-dir=/path/to/dispatch/dir`.

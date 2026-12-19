@@ -174,6 +174,9 @@ data class OfflineModelConfig(
     var tokens: String = "",
     var modelingUnit: String = "",
     var bpeVocab: String = "",
+    // Where LiteRT finds its accelerator library, for a .tflite model run
+    // with provider "npu".
+    var litertDispatchDir: String = "",
 )
 
 data class OfflineCtcFstDecoderConfig(

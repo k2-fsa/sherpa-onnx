@@ -70,6 +70,7 @@ struct OfflineModelConfig {
 
   std::string modeling_unit = "cjkchar";
   std::string bpe_vocab;
+  std::string litert_dispatch_dir;
 
   OfflineModelConfig() = default;
   OfflineModelConfig(const OfflineTransducerModelConfig &transducer,
@@ -97,7 +98,8 @@ struct OfflineModelConfig {
                      const std::string &tokens, int32_t num_threads, bool debug,
                      const std::string &provider, const std::string &model_type,
                      const std::string &modeling_unit,
-                     const std::string &bpe_vocab)
+                     const std::string &bpe_vocab,
+                     const std::string &litert_dispatch_dir = {})
       : transducer(transducer),
         paraformer(paraformer),
         nemo_ctc(nemo_ctc),
@@ -125,7 +127,8 @@ struct OfflineModelConfig {
         provider(provider),
         model_type(model_type),
         modeling_unit(modeling_unit),
-        bpe_vocab(bpe_vocab) {}
+        bpe_vocab(bpe_vocab),
+        litert_dispatch_dir(litert_dispatch_dir) {}
 
   void Register(ParseOptions *po);
   bool Validate() const;
