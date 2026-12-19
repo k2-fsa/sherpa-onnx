@@ -546,6 +546,10 @@ if(SHERPA_ONNX_ENABLE_BINARY)
   add_executable(sherpa-onnx-vad-with-offline-asr sherpa-onnx-vad-with-offline-asr.cc)
   add_executable(sherpa-onnx-vad-with-online-asr sherpa-onnx-vad-with-online-asr.cc)
 
+  if(MINGW)
+    target_link_options(sherpa-onnx-offline-punctuation PRIVATE -municode)
+  endif()
+
   if(SHERPA_ONNX_ENABLE_TTS)
     add_executable(sherpa-onnx-offline-tts sherpa-onnx-offline-tts.cc)
   endif()
