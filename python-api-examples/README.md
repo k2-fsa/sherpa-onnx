@@ -18,6 +18,8 @@ VAD stream.
   Files are saved in [./web](./web).
 - [non_streaming_server.py](./non_streaming_server.py) WebSocket server for
   non-streaming models.
+- [GigaAM-v4 streaming RNN-T](../scripts/gigaam-v4-streaming/) decodes
+  English and Russian speech with partial results and a final flush.
 - [Orukeet](./orukeet.md) Download and serve the multilingual Orukeet model
   using the existing NeMo transducer runtime. The same server options support
   Parakeet TDT v3.

@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "sherpa-onnx/csrc/fst-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/online-recognizer-ctc-impl.h"
+#include "sherpa-onnx/csrc/online-recognizer-gigaam-v4-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-kaldi-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-paraformer-impl.h"
 #include "sherpa-onnx/csrc/online-recognizer-transducer-impl.h"
@@ -61,6 +63,10 @@ static bool IsNeMoParakeetUnifiedStreaming(const Ort::Session &decoder_sess) {
 
 std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
     const OnlineRecognizerConfig &config) {
+  if (config.model_config.model_type == "gigaam_v4") {
+    return CreateOnlineGigaAmV4(config);
+  }
+
   if (config.model_config.provider_config.provider == "rknn") {
 #if SHERPA_ONNX_ENABLE_RKNN
     if (config.model_config.transducer.encoder.empty() &&
@@ -151,6 +157,12 @@ std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
 template <typename Manager>
 std::unique_ptr<OnlineRecognizerImpl> OnlineRecognizerImpl::Create(
     Manager *mgr, const OnlineRecognizerConfig &config) {
+  if (config.model_config.model_type == "gigaam_v4") {
+    throw std::invalid_argument(
+        "GigaAM-v4 models must be loaded from the file system without an "
+        "asset manager");
+  }
+
   if (config.model_config.provider_config.provider == "rknn") {
 #if SHERPA_ONNX_ENABLE_RKNN
     // Currently, only zipformer v1 is supported for rknn
