@@ -15,18 +15,18 @@ if(BUILD_SHARED_LIBS)
 endif()
 
 # requires gcc 11
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-linux-arm-static_lib-1.28.2.zip")
-set(onnxruntime_HASH "SHA256=eb1f0bda3fe8c896bd371423fedbff0ebd22397563c345bd558060aea8334186")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-linux-arm-static_lib-1.32.0.zip")
+set(onnxruntime_HASH "SHA256=21e9a2c420879399a75dd998a3798e4d9dcdd9b3c1531c673adb9b3b58ee1eb1"
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
 # You can add more if you want.
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-linux-arm-static_lib-1.28.2.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-linux-arm-static_lib-1.28.2.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-linux-arm-static_lib-1.28.2.zip
-  /tmp/onnxruntime-linux-arm-static_lib-1.28.2.zip
-  /star-fj/fangjun/download/github/onnxruntime-linux-arm-static_lib-1.28.2.zip
+  $ENV{HOME}/Downloads/onnxruntime-linux-arm-static_lib-1.32.0.zip
+  ${CMAKE_SOURCE_DIR}/onnxruntime-linux-arm-static_lib-1.32.0.zip
+  ${CMAKE_BINARY_DIR}/onnxruntime-linux-arm-static_lib-1.32.0.zip
+  /tmp/onnxruntime-linux-arm-static_lib-1.32.0.zip
+  /star-fj/fangjun/download/github/onnxruntime-linux-arm-static_lib-1.32.0.zip
 )
 
 foreach(f IN LISTS possible_file_locations)
