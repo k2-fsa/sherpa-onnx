@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -ex
 
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/build-android-onnxruntime.sh"
+
 # If BUILD_SHARED_LIBS is ON, we use libonnxruntime.so
 # If BUILD_SHARED_LIBS is OFF, we use libonnxruntime.a
 #
@@ -22,27 +25,7 @@ else
   dir=$PWD/build-android-x86-64-static
 fi
 
-if [ -n "${SHERPA_ONNXRUNTIME_LIB_DIR:-}" ] && [ -n "${SHERPA_ONNXRUNTIME_INCLUDE_DIR:-}" ]; then
-  if [ ! -d "$SHERPA_ONNXRUNTIME_LIB_DIR" ]; then
-    echo "Error: SHERPA_ONNXRUNTIME_LIB_DIR does not exist: $SHERPA_ONNXRUNTIME_LIB_DIR"
-    exit 1
-  fi
-  if [ ! -d "$SHERPA_ONNXRUNTIME_INCLUDE_DIR" ]; then
-    echo "Error: SHERPA_ONNXRUNTIME_INCLUDE_DIR does not exist: $SHERPA_ONNXRUNTIME_INCLUDE_DIR"
-    exit 1
-  fi
-  SHERPA_ONNXRUNTIME_LIB_DIR=$(cd "$SHERPA_ONNXRUNTIME_LIB_DIR" && pwd)
-  SHERPA_ONNXRUNTIME_INCLUDE_DIR=$(cd "$SHERPA_ONNXRUNTIME_INCLUDE_DIR" && pwd)
-  export SHERPA_ONNXRUNTIME_LIB_DIR
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR
-elif [ -n "${SHERPA_ONNX_ONNXRUNTIME_ROOT:-}" ] && [ "$BUILD_SHARED_LIBS" == ON ]; then
-  if [ ! -d "$SHERPA_ONNX_ONNXRUNTIME_ROOT" ]; then
-    echo "Error: SHERPA_ONNX_ONNXRUNTIME_ROOT does not exist: $SHERPA_ONNX_ONNXRUNTIME_ROOT"
-    exit 1
-  fi
-  SHERPA_ONNX_ONNXRUNTIME_ROOT=$(cd "$SHERPA_ONNX_ONNXRUNTIME_ROOT" && pwd)
-  export SHERPA_ONNX_ONNXRUNTIME_ROOT
-fi
+prepare_android_onnxruntime_overrides
 
 mkdir -p $dir
 cd $dir
@@ -91,43 +74,7 @@ fi
 echo "ANDROID_NDK: $ANDROID_NDK"
 sleep 1
 
-onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.32.0}
-
-if [ -n "${SHERPA_ONNXRUNTIME_LIB_DIR:-}" ] && [ -n "${SHERPA_ONNXRUNTIME_INCLUDE_DIR:-}" ]; then
-  echo "Using externally provided ONNX Runtime"
-elif [ -n "${SHERPA_ONNX_ONNXRUNTIME_ROOT:-}" ] && [ "$BUILD_SHARED_LIBS" == ON ]; then
-  export SHERPA_ONNXRUNTIME_LIB_DIR="$SHERPA_ONNX_ONNXRUNTIME_ROOT/jni/x86_64/"
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR="$SHERPA_ONNX_ONNXRUNTIME_ROOT/headers/"
-elif [ "$BUILD_SHARED_LIBS" == ON ]; then
-  if [ ! -f $onnxruntime_version/jni/x86_64/libonnxruntime.so ]; then
-    mkdir -p $onnxruntime_version
-    pushd $onnxruntime_version
-    wget -c -q https://github.com/csukuangfj/onnxruntime-libs/releases/download/v${onnxruntime_version}/onnxruntime-android-${onnxruntime_version}.zip
-    unzip onnxruntime-android-${onnxruntime_version}.zip
-    rm onnxruntime-android-${onnxruntime_version}.zip
-    if [ -d onnxruntime-android-${onnxruntime_version} ]; then
-      mv onnxruntime-android-${onnxruntime_version}/* .
-      rm -rf onnxruntime-android-${onnxruntime_version}
-    fi
-    popd
-  fi
-
-  export SHERPA_ONNXRUNTIME_LIB_DIR=$dir/$onnxruntime_version/jni/x86_64/
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR=$dir/$onnxruntime_version/headers/
-else
-  if [ ! -f ${onnxruntime_version}-static/lib/libonnxruntime.a ]; then
-    wget -c -q https://github.com/csukuangfj/onnxruntime-libs/releases/download/v${onnxruntime_version}/onnxruntime-android-x86_64-static_lib-${onnxruntime_version}.zip
-    unzip onnxruntime-android-x86_64-static_lib-${onnxruntime_version}.zip
-    rm onnxruntime-android-x86_64-static_lib-${onnxruntime_version}.zip
-    mv onnxruntime-android-x86_64-static_lib-${onnxruntime_version} ${onnxruntime_version}-static
-  fi
-
-  export SHERPA_ONNXRUNTIME_LIB_DIR=$dir/$onnxruntime_version-static/lib/
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR=$dir/$onnxruntime_version-static/include/
-fi
-
-echo "SHERPA_ONNXRUNTIME_LIB_DIR: $SHERPA_ONNXRUNTIME_LIB_DIR"
-echo "SHERPA_ONNXRUNTIME_INCLUDE_DIR $SHERPA_ONNXRUNTIME_INCLUDE_DIR"
+resolve_android_onnxruntime "$dir" x86_64
 
 if [ -z $SHERPA_ONNX_ENABLE_TTS ]; then
   SHERPA_ONNX_ENABLE_TTS=ON

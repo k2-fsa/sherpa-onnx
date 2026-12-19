@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/test-flutter-vad-asr.yaml'
       - '.github/scripts/flutter/generate_vad_asr_matrix.py'
+      - 'build-android*.sh'
       - 'flutter-examples/**'
       - 'flutter/sherpa_onnx/**'
       - 'sherpa-onnx/csrc/**'

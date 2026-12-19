@@ -38,8 +38,17 @@ if [ ! -f $onnxruntime_dir/onnxruntime.xcframework/ios-arm64/onnxruntime.framewo
   unzip onnxruntime-ios-static-xcframework-${onnxruntime_version}.xcframework.zip
   rm onnxruntime-ios-static-xcframework-${onnxruntime_version}.xcframework.zip
   cd ..
-  ln -sf $onnxruntime_version/onnxruntime.xcframework .
   popd
+fi
+
+ln -sfn "$onnxruntime_version/onnxruntime.xcframework" ios-onnxruntime/onnxruntime.xcframework
+
+build_version_file=build/onnxruntime-version
+if [ ! -f "$build_version_file" ] || [ "$(cat "$build_version_file")" != "$onnxruntime_version" ]; then
+  echo "ONNX Runtime version changed; rebuilding iOS libraries for $onnxruntime_version"
+  rm -rf build/simulator_x86_64 build/simulator_arm64 build/os64
+  mkdir -p build
+  echo "$onnxruntime_version" > "$build_version_file"
 fi
 
 # First, for simulator (x86_64)
