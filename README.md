@@ -362,6 +362,12 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [Cadenza](https://github.com/DragonKingIO/Cadenza-voice)
+
+> Cadenza is a push-to-talk dictation app for macOS. It uses sherpa-onnx
+> to run SenseVoice on-device for Mandarin, Cantonese, English, Japanese
+> and Korean. Releasing the Option key inserts the transcript at the cursor.
+
 ### [Modelship](https://github.com/modelship-ai/modelship)
 
 > Self-hosted OpenAI-compatible inference server (Apache-2.0) that serves LLMs, embeddings, speech and
