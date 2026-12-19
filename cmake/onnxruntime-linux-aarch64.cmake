@@ -15,7 +15,7 @@ if(NOT BUILD_SHARED_LIBS)
 endif()
 
 set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-linux-aarch64-glibc2_17-Release-1.32.0.zip")
-set(onnxruntime_HASH "SHA256=e70217595bdaeb901929a2fbb7b98669379e2cf0b885e0553ab40c02602a4506"
+set(onnxruntime_HASH "SHA256=e70217595bdaeb901929a2fbb7b98669379e2cf0b885e0553ab40c02602a4506")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.

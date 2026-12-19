@@ -21,7 +21,7 @@ endif()
 
 # Requires CUDA 12, cudnn 9
 set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-linux-x64-gpu_cuda12-1.32.0-patched.zip")
-set(onnxruntime_HASH "SHA256=e7a4a64d083e243efb9a27116ff9efba1555fe5b5ae1b23c48145d61da107e4a"
+set(onnxruntime_HASH "SHA256=e7a4a64d083e243efb9a27116ff9efba1555fe5b5ae1b23c48145d61da107e4a")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.

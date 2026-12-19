@@ -14,7 +14,7 @@ if(BUILD_SHARED_LIBS)
 endif()
 
 set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-osx-universal2-static_lib-1.32.0.zip")
-set(onnxruntime_HASH "SHA256=21ceb37b9740d8b7d0c5988b19aafb49637b8ff1cb8a311268dd6490257d7a7e"
+set(onnxruntime_HASH "SHA256=21ceb37b9740d8b7d0c5988b19aafb49637b8ff1cb8a311268dd6490257d7a7e")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.

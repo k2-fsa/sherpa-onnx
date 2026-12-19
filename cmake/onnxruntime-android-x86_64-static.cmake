@@ -15,7 +15,7 @@ if(BUILD_SHARED_LIBS)
 endif()
 
 set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-android-x86_64-static_lib-1.32.0.zip")
-set(onnxruntime_HASH "SHA256=b9ecbd4fb7cf1a5c2d9a3f64077e3f6668afeba4d536ec8c63f3e22d60282ed9"
+set(onnxruntime_HASH "SHA256=b9ecbd4fb7cf1a5c2d9a3f64077e3f6668afeba4d536ec8c63f3e22d60282ed9")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.

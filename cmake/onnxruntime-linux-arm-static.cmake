@@ -16,7 +16,7 @@ endif()
 
 # requires gcc 11
 set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-linux-arm-static_lib-1.32.0.zip")
-set(onnxruntime_HASH "SHA256=21e9a2c420879399a75dd998a3798e4d9dcdd9b3c1531c673adb9b3b58ee1eb1"
+set(onnxruntime_HASH "SHA256=21e9a2c420879399a75dd998a3798e4d9dcdd9b3c1531c673adb9b3b58ee1eb1")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.

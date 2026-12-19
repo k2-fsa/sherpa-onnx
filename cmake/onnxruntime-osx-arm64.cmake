@@ -13,7 +13,7 @@ if(NOT BUILD_SHARED_LIBS)
 endif()
 
 set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-osx-arm64-1.32.0.zip")
-set(onnxruntime_HASH "SHA256=39164cc090550542ab49be47981828bd8d66f0a41ce2131b89f510765aaece12"
+set(onnxruntime_HASH "SHA256=39164cc090550542ab49be47981828bd8d66f0a41ce2131b89f510765aaece12")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
