@@ -136,6 +136,33 @@ TEST(RemoveInvalidUtf8Sequences, ByteLevelBpeTokenFragment) {
   EXPECT_EQ(RemoveInvalidUtf8Sequences(frag1 + frag2), "\xd7\xa8");
 }
 
+TEST(EscapeInvalidUtf8Bytes, ValidUtf8IsUnchanged) {
+  std::vector<std::string> inputs = {"", "abc <0x41>", "\xd7\xa8", "스페인",
+                                     "Edge 🏆💯"};
+  for (const auto &s : inputs) {
+    EXPECT_EQ(EscapeInvalidUtf8Bytes(s), s);
+  }
+}
+
+TEST(EscapeInvalidUtf8Bytes, InvalidBytesAreEscaped) {
+  // Single bytes 0x80..0xff are never valid UTF-8 on their own
+  EXPECT_EQ(EscapeInvalidUtf8Bytes("\x80"), "<0x80>");
+  EXPECT_EQ(EscapeInvalidUtf8Bytes("\xff"), "<0xFF>");
+
+  // " 스" followed by the lead byte of "페", as in a Whisper token
+  EXPECT_EQ(EscapeInvalidUtf8Bytes(" \xec\x8a\xa4\xed"), " 스<0xED>");
+
+  // The continuation bytes of "페"
+  EXPECT_EQ(EscapeInvalidUtf8Bytes("\x8e\x98"), "<0x8E><0x98>");
+
+  // Overlong encoding and a UTF-16 surrogate
+  EXPECT_EQ(EscapeInvalidUtf8Bytes("a\xc0\x80z"), "a<0xC0><0x80>z");
+  EXPECT_EQ(EscapeInvalidUtf8Bytes("\xed\xa0\x80"), "<0xED><0xA0><0x80>");
+
+  // A truncated 4-byte sequence before a valid character
+  EXPECT_EQ(EscapeInvalidUtf8Bytes("\xf0\x9f\x98好"), "<0xF0><0x9F><0x98>好");
+}
+
 TEST(SplitByAllPunctuation, English) {
   auto result = SplitByAllPunctuation("Hello, world. How are you?");
   ASSERT_EQ(result.size(), 3u);

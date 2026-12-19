@@ -197,6 +197,15 @@ std::string RemoveInvalidUtf8Sequences(const std::string &text,
 // Return false otherwise
 bool IsUtf8(const std::string &text);
 
+// Return a copy of text in which each byte that is not part of a well-formed
+// UTF-8 sequence is replaced by "<0xNN>", where NN is the byte value in
+// uppercase hex. Well-formed sequences are kept, so the result is always
+// valid UTF-8, and it equals text if text is already valid UTF-8.
+//
+// Byte-level BPE models (e.g., Whisper) can split a character across
+// tokens, so a single token may not be valid UTF-8 on its own.
+std::string EscapeInvalidUtf8Bytes(const std::string &text);
+
 // Return true if text contains valid gb2312 encoded sequence
 // Return false otherwise
 bool IsGB2312(const std::string &text);

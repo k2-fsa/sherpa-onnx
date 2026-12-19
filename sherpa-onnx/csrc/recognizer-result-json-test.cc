@@ -98,6 +98,39 @@ TEST(RecognizerResultJson, OfflineByteTokens) {
   EXPECT_EQ(json["tokens"].get<std::vector<std::string>>(), expected);
 }
 
+// Byte-level BPE models (e.g., Whisper) can split one UTF-8 character
+// across tokens, so a token may hold a valid prefix followed by an
+// incomplete sequence. Here " 스페인" (Korean) is split as
+// " 스" + 0xED | 0x8E 0x98 | "인".
+std::vector<std::string> GetSplitUtf8Tokens() {
+  return {" \xec\x8a\xa4\xed", "\x8e\x98", "\xec\x9d\xb8"};
+}
+
+std::vector<std::string> GetEscapedSplitUtf8Tokens() {
+  return {" \xec\x8a\xa4<0xED>", "<0x8E><0x98>", "\xec\x9d\xb8"};
+}
+
+TEST(RecognizerResultJson, OfflineMultiByteTokensWithInvalidUtf8) {
+  OfflineRecognitionResult result;
+  result.tokens = GetSplitUtf8Tokens();
+  auto json = nlohmann::json::parse(result.AsJsonString(), nullptr, false);
+  ASSERT_FALSE(json.is_discarded());
+  EXPECT_EQ(json["tokens"].get<std::vector<std::string>>(),
+            GetEscapedSplitUtf8Tokens());
+}
+
+TEST(RecognizerResultJson, OnlineTokensWithInvalidUtf8) {
+  OnlineRecognizerResult result;
+  result.tokens = GetSplitUtf8Tokens();
+  result.tokens.emplace_back(1, static_cast<char>(0xb8));
+  auto json = nlohmann::json::parse(result.AsJsonString(), nullptr, false);
+  ASSERT_FALSE(json.is_discarded());
+
+  auto expected = GetEscapedSplitUtf8Tokens();
+  expected.emplace_back("<0xB8>");
+  EXPECT_EQ(json["tokens"].get<std::vector<std::string>>(), expected);
+}
+
 TEST(RecognizerResultJson, EmptyResults) {
   auto online = nlohmann::json::parse(OnlineRecognizerResult{}.AsJsonString());
   EXPECT_EQ(online["text"], "");

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "sherpa-onnx/csrc/online-recognizer.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
 
@@ -143,9 +144,18 @@ static void PybindOnlineRecognizerResult(py::module *m) {
             return py::str(PyUnicode_DecodeUTF8(self.text.c_str(),
                                                 self.text.size(), "ignore"));
           })
-      .def_property_readonly(
-          "tokens",
-          [](PyClass &self) -> std::vector<std::string> { return self.tokens; })
+      .def_property_readonly("tokens",
+                             [](PyClass &self) -> std::vector<std::string> {
+                               // Escape bytes that are not valid UTF-8
+                               // (possible with byte-level BPE models) so that
+                               // pybind11 can convert the tokens to str.
+                               std::vector<std::string> ans;
+                               ans.reserve(self.tokens.size());
+                               for (const auto &t : self.tokens) {
+                                 ans.push_back(EscapeInvalidUtf8Bytes(t));
+                               }
+                               return ans;
+                             })
       .def_property_readonly(
           "start_time", [](PyClass &self) -> float { return self.start_time; })
       .def_property_readonly(

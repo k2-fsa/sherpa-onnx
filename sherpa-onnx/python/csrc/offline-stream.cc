@@ -4,9 +4,11 @@
 
 #include "sherpa-onnx/python/csrc/offline-stream.h"
 
+#include <string>
 #include <vector>
 
 #include "sherpa-onnx/csrc/offline-stream.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
 
@@ -87,7 +89,17 @@ static void PybindOfflineRecognitionResult(py::module *m) {  // NOLINT
       .def_property_readonly("event",
         [](const PyClass &self) { return self.event; })
       .def_property_readonly("tokens",
-        [](const PyClass &self) { return self.tokens; })
+        [](const PyClass &self) {
+          // A token from a byte-level BPE model may not be valid UTF-8
+          // on its own. Escape such bytes so that pybind11 can convert
+          // the tokens to str.
+          std::vector<std::string> ans;
+          ans.reserve(self.tokens.size());
+          for (const auto &t : self.tokens) {
+            ans.push_back(EscapeInvalidUtf8Bytes(t));
+          }
+          return ans;
+        })
       .def_property_readonly("words",
         [](const PyClass &self) { return self.words; })
       .def_property_readonly("timestamps",
