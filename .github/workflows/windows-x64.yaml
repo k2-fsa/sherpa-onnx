@@ -156,6 +156,15 @@ jobs:
           name: windows-x64-${{ matrix.shared_lib }}-${{ matrix.with_tts }}-static-crt-${{ matrix.use_static_crt }}-${{ matrix.build_type }}
           path: build/install/*
 
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation.exe
+
+          .github/scripts/test-offline-machine-translation.sh
+
       - name: Copy files
         shell: bash
         run: |
@@ -302,15 +311,6 @@ jobs:
           file_glob: true
           overwrite: true
           file: sherpa-onnx-*-win-x64*.tar.bz2
-
-      - name: Test offline machine translation
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
-          export EXE=sherpa-onnx-offline-machine-translation.exe
-
-          .github/scripts/test-offline-machine-translation.sh
 
       - name: Test fa
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

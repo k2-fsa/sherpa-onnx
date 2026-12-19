@@ -61,6 +61,11 @@ TEST(T5Gemma2Tokenizer, MatchesPythonFixtures) {
   EXPECT_EQ(tokenizer.GetBosTokenId(), 2);
   EXPECT_EQ(tokenizer.GetTokenId("not-a-token-in-the-vocabulary"), -1);
 
+  std::vector<int64_t> byte_fallback_ids = {
+      tokenizer.GetTokenId("<0xE4>"), tokenizer.GetPadTokenId(),
+      tokenizer.GetTokenId("<0xBD>"), tokenizer.GetTokenId("<0xA0>")};
+  EXPECT_EQ(tokenizer.Decode(byte_fallback_ids, true), "你");
+
   for (const auto &test_case : fixture.at("translation_input_cases")) {
     const auto source = test_case.at("source").get<std::string>();
     const auto target = test_case.at("target").get<std::string>();

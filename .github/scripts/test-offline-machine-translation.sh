@@ -49,17 +49,27 @@ for source_language in "${languages[@]}"; do
 
     source_text="$(source_text_for_language "$source_language")"
     printf '\n===== %s -> %s =====\n' "$source_language" "$target_language"
-    "$binary" \
+    if "$binary" \
       "--voxnexus-mt-encoder=$repo/encoder.onnx" \
       "--voxnexus-mt-decoder=$repo/decoder.onnx" \
       "--voxnexus-mt-tokenizer=$repo/tokenizer.json" \
       "--source-language=$source_language" \
       "--target-language=$target_language" \
       "--text=$source_text" \
-      >"$output_file" 2>"$error_file"
+      >"$output_file" 2>"$error_file"; then
+      status=0
+    else
+      status=$?
+    fi
 
     cat "$output_file"
     cat "$error_file"
+
+    if [[ $status -ne 0 ]]; then
+      echo "Translation command failed for $source_language -> $target_language with exit status $status" >&2
+      rm -f "$output_file" "$error_file"
+      exit "$status"
+    fi
 
     if ! grep -Fq 'Complete: true' "$error_file"; then
       echo "Translation did not complete for $source_language -> $target_language" >&2

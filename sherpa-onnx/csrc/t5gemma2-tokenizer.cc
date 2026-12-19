@@ -308,7 +308,6 @@ std::string T5Gemma2Tokenizer::Decode(const std::vector<int64_t> &token_ids,
 
     if (skip_special_tokens &&
         special_ids_.count(static_cast<int32_t>(id)) != 0) {
-      flush_bytes();
       continue;
     }
 

@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -35,7 +36,7 @@ class OfflineMachineTranslationVoxNexusModel::Impl {
         env_, SHERPA_ONNX_TO_ORT_PATH(config.voxnexus.decoder),
         session_options_);
 
-    Init();
+    Init(config.debug);
   }
 
   template <typename Manager>
@@ -51,7 +52,7 @@ class OfflineMachineTranslationVoxNexusModel::Impl {
     decoder_ = std::make_unique<Ort::Session>(env_, decoder.data(),
                                               decoder.size(), session_options_);
 
-    Init();
+    Init(config.debug);
   }
 
   std::pair<Ort::Value, Ort::Value> ForwardEncoder(
@@ -110,7 +111,7 @@ class OfflineMachineTranslationVoxNexusModel::Impl {
 
  private:
   // Initialize the shared graph interface after either loading path.
-  void Init() {
+  void Init(bool debug) {
     GetInputNames(encoder_.get(), &encoder_input_names_,
                   &encoder_input_names_ptr_);
     GetOutputNames(encoder_.get(), &encoder_output_names_,
@@ -122,6 +123,31 @@ class OfflineMachineTranslationVoxNexusModel::Impl {
 
     InitMetaData();
     ValidateGraphNames();
+
+    if (debug) {
+      std::ostringstream os;
+      os << "--- VoxNexus encoder ---\n";
+      PrintModelMetadata(os, encoder_->GetModelMetadata());
+      os << "--- VoxNexus decoder ---\n";
+      PrintModelMetadata(os, decoder_->GetModelMetadata());
+      os << "Encoder inputs: ";
+      for (const auto &name : encoder_input_names_) {
+        os << name << " ";
+      }
+      os << "\nEncoder outputs: ";
+      for (const auto &name : encoder_output_names_) {
+        os << name << " ";
+      }
+      os << "\nDecoder inputs: ";
+      for (const auto &name : decoder_input_names_) {
+        os << name << " ";
+      }
+      os << "\nDecoder outputs: ";
+      for (const auto &name : decoder_output_names_) {
+        os << name << " ";
+      }
+      SHERPA_ONNX_LOGE("%s", os.str().c_str());
+    }
   }
 
   void InitMetaData() {

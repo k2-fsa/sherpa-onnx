@@ -303,8 +303,11 @@ void OfflineMachineTranslationVoxNexusImpl::TranslateChunks(
   size_t begin = 0;
   // A candidate holds at most four UTF-8 bytes per payload token. The exact
   // tokenizer count below is authoritative; this cap bounds preprocessing.
+  const size_t source_size = source_text.size();
+  const size_t payload_tokens =
+      static_cast<size_t>(options.max_source_tokens - 4);
   const size_t candidate_bytes =
-      static_cast<size_t>(options.max_source_tokens - 4) * 4;
+      payload_tokens > source_size / 4 ? source_size : payload_tokens * 4;
 
   while (begin < source_text.size()) {
     auto range = FindNextOfflineTextChunk(

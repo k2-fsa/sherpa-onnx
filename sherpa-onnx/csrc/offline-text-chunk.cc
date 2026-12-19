@@ -68,14 +68,16 @@ OfflineTextChunk FindNextOfflineTextChunk(
   // boundary in its latter half, so punctuation cannot cause tiny chunks.
   if (end < text.size()) {
     size_t lower = begin + (end - begin) / 2;
+    std::string_view candidate(text.data() + lower, end - lower);
     const char *boundaries[] = {"\n", ".", "!",  "?", "。", "！",
                                 "？", " ", "\t", ";", ","};
     for (const auto *boundary : boundaries) {
-      size_t pos = text.rfind(boundary, end - 1);
-      if (pos == std::string::npos || pos < lower) {
+      size_t relative_pos = candidate.rfind(boundary);
+      if (relative_pos == std::string_view::npos) {
         continue;
       }
 
+      size_t pos = lower + relative_pos;
       size_t preferred = pos + std::char_traits<char>::length(boundary);
       if (preferred <= end && fits(source.substr(begin, preferred - begin))) {
         end = preferred;

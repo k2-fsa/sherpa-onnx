@@ -142,6 +142,18 @@ jobs:
               rm -rf install/lib/pkgconfig
             '
 
+      # The INT4 model requires newer ONNX Runtime ops than the pinned 1.11-1.18
+      # GPU matrix entries. Run this smoke test with the default CPU runtime.
+      - name: Test offline machine translation
+        if: ${{ matrix.gpu == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/install/bin:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation
+
+          .github/scripts/test-offline-machine-translation.sh
+
       - name: Display system info
         shell: bash
         run: |
@@ -267,16 +279,6 @@ jobs:
             git commit -m "upload sherpa-onnx-${SHERPA_ONNX_VERSION}-linux-aarch64-shared.tar.bz2"
 
             git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/sherpa-onnx-libs main
-
-      - name: Test offline machine translation
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/install/bin:$PATH
-          export EXE=sherpa-onnx-offline-machine-translation
-
-          .github/scripts/test-offline-machine-translation.sh
 
       - name: Test offline Moonshine
         if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
