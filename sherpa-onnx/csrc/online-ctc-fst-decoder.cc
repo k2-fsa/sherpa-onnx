@@ -61,7 +61,11 @@ static void DecodeOne(const float *log_probs, int32_t num_rows,
 
       std::ostringstream os;
       int32_t prev_id = -1;
+      // The best path covers every frame since InitDecoding(), so count
+      // from zero; accumulating onto the previous chunk's count made an
+      // all-blank path grow quadratically and fire rule1 endpoints early.
       int32_t &num_trailing_blanks = result->num_trailing_blanks;
+      num_trailing_blanks = 0;
       int32_t f = 0;  // frame number
 
       for (auto i : isymbols_out) {
