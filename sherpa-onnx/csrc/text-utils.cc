@@ -10,10 +10,12 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
-#include <cwctype>
+#include <cstdlib>
 #include <limits>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -970,7 +972,7 @@ std::string Utf32ToUtf8(char32_t cp) {
   return out;
 }
 
-std::u32string Utf8ToUtf32(const std::string &str) {
+std::u32string Utf8ToUtf32(std::string_view str) {
   std::u32string out;
   out.reserve(str.size());
 

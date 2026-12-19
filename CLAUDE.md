@@ -18,6 +18,12 @@ per-language examples. Follow nearby code and keep changes within the task.
 - Run new CI tests first after setup/version checks; avoid unrelated job waits.
 - Respect requests to leave testing to CI. Otherwise run focused checks and
   report what was actually tested.
+- Before implementing, read comparable existing headers, implementations, and
+  build entries. Use their organization and conventions as the starting point.
+  A formatter or successful build is not a substitute for this comparison.
+- When the user identifies a style or design issue, audit all files in the
+  current change for the same issue and fix every applicable occurrence.
+  Do not make the user repeat a correction for each struct or function.
 
 ## Bindings and configuration
 
@@ -27,6 +33,17 @@ per-language examples. Follow nearby code and keep changes within the task.
   Keep assignments in declaration order and check that no fields are skipped.
 - New core models need configuration, implementation, dispatch registration,
   and entries in `sherpa-onnx/csrc/CMakeLists.txt`.
+- Put each model-specific config in its own `*-model-config.h` and `.cc`,
+  included by the aggregate config. Put stream types in their own stream files.
+  Use PImpl and filesystem/resource-manager construction paths as in the
+  corresponding ASR implementation; document external-weight restrictions.
+- Prefix model-specific command-line options with the model name, for example
+  `--zipformer-ctc-model`. Update registration, diagnostics, help, and examples
+  together. Keep CMake source/test lists and binary package lists alphabetical
+  within their existing groups; check `cmake/cmake_extension.py` for new CLIs.
+- Share filesystem/resource-manager validation through helpers parameterized by
+  lambdas, following `offline-model-config.cc` and `online-model-config.cc`.
+  Do not duplicate validation checks or silently ignore the resource manager.
 - Node.js addon sources in `scripts/node-addon-api/src/` are symlinks to
   `harmony-os/SherpaOnnxHar/sherpa_onnx/src/main/cpp/`. Update and stage the
   actual shared sources. Also update:
@@ -56,6 +73,16 @@ relevant `sherpa-onnx/c-api/docs/*.dox` guide, and example links in
 is allowed and Doxygen is available, run `doxygen Doxyfile` from
 `sherpa-onnx/c-api/`; check new warnings and do not stage generated HTML.
 
+- Document every added struct and every member, not only the member singled out
+  during review. Explain units, defaults, valid values, boundary conventions,
+  special-token counts, partial results, errors, and cancellation where relevant.
+- Document reference/view lifetimes, invalidation, ownership, and restrictions
+  on mutation during decoding or callbacks. Document callback arguments,
+  return values, and caller-owned `void *user_data` lifetimes.
+- CLI help must contain copy-and-paste examples using real released model
+  paths: a single-line GitHub `wget` URL, `tar xvf`, and one option per line.
+  Link the relevant model release page. Do not abbreviate model directories.
+
 ## Build and style
 
 - CMake options are in the root `CMakeLists.txt`; inspect the existing build
@@ -78,3 +105,22 @@ is allowed and Doxygen is available, run `doxygen Doxyfile` from
   After changing C++ code, run both `./scripts/check_style_cpplint.sh 1` and
   the clang-tidy check (`cmake` with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`, then
   `cmake --build build --target check`).
+- Use `int32_t`/`int64_t` instead of plain `int`. Initialize primitive members
+  with `= value` at their declarations. Leave containers and strings to their
+  default constructors instead of adding redundant `= {}` initializers.
+  Reset an existing result with `= {};` when all fields need their defaults.
+- In `ToString()`, use separate `os <<` statements for the type name and each
+  field, in declaration order. Put blank lines after the stream declaration
+  and before the return, as in existing config files.
+- In out-of-line definitions, show declared default arguments as comments,
+  for example `void *user_data /*= nullptr*/`; keep actual defaults in headers.
+- Quote paths in diagnostics, for example `"Model '%s' does not exist"`.
+- Reuse `text-utils.h` and other existing helpers before writing equivalents.
+  Use `std::string_view` for temporary slices and `std::move()` for ownership
+  transfers only when lifetimes and later uses permit. Preserve return-value
+  optimization; do not add `std::move()` to local return values unnecessarily.
+- Before reporting completion, review the complete diff, including untracked
+  files, against these rules and the chosen existing examples. Check braces,
+  blank lines, file organization, all struct members, manager overloads,
+  default comments, quoted diagnostics, and build/package registration.
+  Do not claim that lint or formatting proves the code follows repository style.

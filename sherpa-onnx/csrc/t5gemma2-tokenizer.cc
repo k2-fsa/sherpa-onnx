@@ -5,12 +5,14 @@
 #include "sherpa-onnx/csrc/t5gemma2-tokenizer.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <limits>
 #include <string>
-#include <unordered_map>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -40,7 +42,7 @@ std::string Key(const std::string &a, const std::string &b) {
 // Return one UTF-8 string for each Unicode code point. SplitUtf8() is not
 // suitable here because it groups consecutive Latin characters, while BPE
 // starts with individual symbols before applying merge rules.
-std::vector<std::string> SplitUtf8Characters(const std::string &text) {
+std::vector<std::string> SplitUtf8Characters(std::string_view text) {
   std::vector<std::string> characters;
   for (char32_t character : Utf8ToUtf32(text)) {
     characters.push_back(Utf32ToUtf8(character));
@@ -107,17 +109,27 @@ void T5Gemma2Tokenizer::Init(const std::string &content) {
       id2token_.resize(id + 1);
     }
 
-    id2token_[id] = token;
+    id2token_[id] = std::move(token);
+
+    if (item.value("special", false)) {
+      special_ids_.insert(id);
+    }
   }
 
   pad_token_id_ = GetTokenId("<pad>");
   eos_token_id_ = GetTokenId("<eos>");
   bos_token_id_ = GetTokenId("<bos>");
   unk_token_id_ = GetTokenId("<unk>");
+
+  for (int64_t id :
+       {pad_token_id_, eos_token_id_, bos_token_id_, unk_token_id_}) {
+    if (id >= 0) {
+      special_ids_.insert(static_cast<int32_t>(id));
+    }
+  }
 }
 
-std::vector<std::string> T5Gemma2Tokenizer::Bpe(
-    const std::string &piece) const {
+std::vector<std::string> T5Gemma2Tokenizer::Bpe(std::string_view piece) const {
   auto symbols = SplitUtf8Characters(piece);
 
   while (symbols.size() > 1) {
@@ -147,7 +159,7 @@ std::vector<std::string> T5Gemma2Tokenizer::Bpe(
         merged.push_back(left + right);
         i += 2;
       } else {
-        merged.push_back(symbols[i]);
+        merged.push_back(std::move(symbols[i]));
         ++i;
       }
     }
@@ -158,10 +170,10 @@ std::vector<std::string> T5Gemma2Tokenizer::Bpe(
   return symbols;
 }
 
-std::vector<int64_t> T5Gemma2Tokenizer::Encode(const std::string &text) const {
+std::vector<int64_t> T5Gemma2Tokenizer::Encode(std::string_view text) const {
   std::vector<int64_t> ids;
 
-  auto append_normal = [this, &ids](const std::string &part) {
+  auto append_normal = [this, &ids](std::string_view part) {
     std::string normalized;
     normalized.reserve(part.size() * 2);
 
@@ -267,6 +279,11 @@ void T5Gemma2Tokenizer::DecodeToken(int64_t token_id,
 
 std::string T5Gemma2Tokenizer::Decode(
     const std::vector<int64_t> &token_ids) const {
+  return Decode(token_ids, false);
+}
+
+std::string T5Gemma2Tokenizer::Decode(const std::vector<int64_t> &token_ids,
+                                      bool skip_special_tokens) const {
   std::string out;
   std::string byte_group;
 
@@ -286,6 +303,11 @@ std::string T5Gemma2Tokenizer::Decode(
 
   for (auto id : token_ids) {
     if (id < 0 || id >= static_cast<int64_t>(id2token_.size())) {
+      continue;
+    }
+
+    if (skip_special_tokens &&
+        special_ids_.count(static_cast<int32_t>(id)) != 0) {
       continue;
     }
 

@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace sherpa_onnx {
@@ -20,9 +22,17 @@ class T5Gemma2Tokenizer {
   template <typename Manager>
   T5Gemma2Tokenizer(Manager *mgr, const std::string &tokenizer_json);
 
-  std::vector<int64_t> Encode(const std::string &text) const;
+  /** Encode UTF-8 text without retaining the input view. */
+  std::vector<int64_t> Encode(std::string_view text) const;
 
   std::string Decode(const std::vector<int64_t> &token_ids) const;
+
+  /** Decode token IDs to UTF-8, optionally removing tokenizer special tokens.
+   * Invalid token IDs are ignored. Byte-fallback tokens are combined before
+   * UTF-8 validation; invalid byte groups are replaced with U+FFFD.
+   */
+  std::string Decode(const std::vector<int64_t> &token_ids,
+                     bool skip_special_tokens) const;
 
   std::string GetTokenStringStreaming(int64_t token_id,
                                       std::string *pending_bytes) const;
@@ -36,7 +46,7 @@ class T5Gemma2Tokenizer {
  private:
   void Init(const std::string &content);
 
-  std::vector<std::string> Bpe(const std::string &piece) const;
+  std::vector<std::string> Bpe(std::string_view piece) const;
 
   void DecodeToken(int64_t token_id, std::string *bytes) const;
 
@@ -48,6 +58,7 @@ class T5Gemma2Tokenizer {
   std::unordered_map<std::string, int32_t> token2id_;
   std::unordered_map<std::string, int32_t> added_token2id_;
   std::vector<std::string> id2token_;
+  std::unordered_set<int32_t> special_ids_;
   std::unordered_map<std::string, int32_t> merge_rank_;
 };
 
