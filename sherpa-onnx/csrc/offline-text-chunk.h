@@ -31,10 +31,10 @@ struct OfflineTextChunk {
 /** Find the next UTF-8-safe source chunk that satisfies a backend budget.
  *
  * The function examines at most max_candidate_bytes from begin, keeps UTF-8
- * code points intact, and prefers a paragraph, sentence, or whitespace
- * boundary in the latter half of the candidate. The fits callback is the
- * authoritative check; callers can use it to run their tokenizer and apply
- * prompt-specific token limits.
+ * code points intact, and prefers a sentence-ending punctuation boundary
+ * anywhere in the candidate, followed by a paragraph or whitespace boundary
+ * in the latter half. The fits callback is the authoritative check; callers
+ * can use it to run their tokenizer and apply prompt-specific token limits.
  *
  * @param text The complete UTF-8 source text.
  * @param begin The byte offset at which to start searching.
