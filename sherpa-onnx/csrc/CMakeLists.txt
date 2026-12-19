@@ -354,6 +354,9 @@ if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
   list(APPEND sources
     fast-clustering-config.cc
     fast-clustering.cc
+    nemotron-diarization-model.cc
+    nemotron-diarization.cc
+    online-speaker-diarization.cc
     offline-speaker-diarization-impl.cc
     offline-speaker-diarization-result.cc
     offline-speaker-diarization.cc
@@ -543,6 +546,7 @@ if(SHERPA_ONNX_ENABLE_BINARY)
 
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     add_executable(sherpa-onnx-offline-speaker-diarization sherpa-onnx-offline-speaker-diarization.cc)
+    add_executable(sherpa-onnx-online-speaker-diarization sherpa-onnx-online-speaker-diarization.cc)
   endif()
 
   set(main_exes
@@ -573,6 +577,7 @@ if(SHERPA_ONNX_ENABLE_BINARY)
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     list(APPEND main_exes
       sherpa-onnx-offline-speaker-diarization
+      sherpa-onnx-online-speaker-diarization
     )
   endif()
 
@@ -906,6 +911,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     list(APPEND sherpa_onnx_test_srcs
       fast-clustering-test.cc
+      nemotron-diarization-test.cc
     )
   endif()
 
@@ -934,6 +940,11 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   foreach(source IN LISTS sherpa_onnx_test_srcs)
     sherpa_onnx_add_test(${source})
   endforeach()
+
+  if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION AND SHERPA_ONNX_ENABLE_C_API)
+    target_link_libraries(nemotron-diarization-test PRIVATE sherpa-onnx-cxx-api)
+    target_compile_definitions(nemotron-diarization-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
+  endif()
 endif()
 
 set(srcs_to_check)

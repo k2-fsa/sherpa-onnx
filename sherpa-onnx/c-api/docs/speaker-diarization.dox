@@ -1,5 +1,97 @@
 /**
-@page speaker_diarization Offline Speaker Diarization
+@page speaker_diarization Speaker Diarization
+
+@section online_diarization Streaming Nemotron 3
+
+Export the NVIDIA checkpoint with
+`scripts/nemo/nemotron-3-diarization/export_onnx.py`.
+Use @ref SherpaOnnxCreateOnlineSpeakerDiarization for both live input and
+recorded audio. For long recordings, read and process one packet at a time.
+
+Create one stream per recording. Choose 320, 640, 1040 (default) or 30400 ms
+of input latency. Feed 16 kHz mono packets and drain after each packet and
+once more after marking the end of input. Each decoded block contains new
+10 ms activity masks. Bit i identifies speaker slot i, including overlaps.
+Use `start_frame` to position each block on the recording timeline.
+
+@code{.c}
+static int Drain(const SherpaOnnxOnlineSpeakerDiarization *sd,
+                 const SherpaOnnxOnlineSpeakerDiarizationStream *stream) {
+  int32_t ready;
+  while ((ready = SherpaOnnxOnlineSpeakerDiarizationIsReady(sd, stream)) == 1) {
+    SherpaOnnxOnlineSpeakerDiarizationResult block;
+    if (!SherpaOnnxOnlineSpeakerDiarizationDecodeStream(sd, stream) ||
+        !SherpaOnnxOnlineSpeakerDiarizationGetResult(sd, stream, &block)) {
+      return 0;
+    }
+    for (int32_t index = 0; index < block.num_frames; ++index) {
+      printf("%.2f %02x\n", (block.start_frame + index) * block.frame_shift,
+             (unsigned)block.speaker_activity[index]);
+    }
+  }
+  return ready == 0;
+}
+
+int Diarize(const float *samples, int32_t num_samples) {
+  SherpaOnnxOnlineSpeakerDiarizationConfig config = {0};
+  config.model = "./nemotron-3-diarization.onnx";
+  config.latency_ms = 320;
+  const SherpaOnnxOnlineSpeakerDiarization *sd =
+      SherpaOnnxCreateOnlineSpeakerDiarization(&config);
+  if (!sd) {
+    return 0;
+  }
+  const SherpaOnnxOnlineSpeakerDiarizationStream *stream =
+      SherpaOnnxOnlineSpeakerDiarizationCreateStream(sd);
+  int ok = stream != NULL;
+  for (int32_t offset = 0; ok && offset < num_samples;) {
+    int32_t count = num_samples - offset;
+    if (count > 320) {
+      count = 320;
+    }
+    ok = SherpaOnnxOnlineSpeakerDiarizationStreamAcceptWaveform(
+             stream, 16000, samples + offset, count) && Drain(sd, stream);
+    offset += count;
+  }
+  ok = ok && SherpaOnnxOnlineSpeakerDiarizationStreamInputFinished(stream) &&
+       Drain(sd, stream);
+  SherpaOnnxDestroyOnlineSpeakerDiarizationStream(stream);
+  SherpaOnnxDestroyOnlineSpeakerDiarization(sd);
+  return ok;
+}
+@endcode
+
+In C++, `GetResult` copies the block. The C view is valid until the next
+decode, reset or destruction of the stream. Call `Reset` to reuse a stream.
+
+@code{.cpp}
+void Diarize(const std::vector<std::vector<float>> &packets) {
+  using namespace sherpa_onnx::cxx;
+  OnlineSpeakerDiarizationConfig config;
+  config.model = "./nemotron-3-diarization.onnx";
+  auto sd = OnlineSpeakerDiarization::Create(config);
+  if (!sd.Get()) {
+    throw std::runtime_error("Cannot load diarization model");
+  }
+  auto stream = sd.CreateStream();
+  auto drain = [&]() {
+    while (sd.IsReady(stream)) {
+      sd.DecodeStream(stream);
+      auto block = sd.GetResult(stream);
+      std::cout << block.start_frame << " " << block.speaker_activity.size()
+                << "\n";
+    }
+  };
+  for (const auto &packet : packets) {
+    stream.AcceptWaveform(16000, packet.data(), packet.size());
+    drain();
+  }
+  stream.InputFinished();
+  drain();
+}
+@endcode
+
+@section pyannote_diarization Pyannote with speaker embeddings
 
 sherpa-onnx supports offline speaker diarization through the
 @ref SherpaOnnxCreateOfflineSpeakerDiarization() API. It combines a

@@ -2394,6 +2394,67 @@ class SHERPA_ONNX_API SpeakerEmbeddingManager
 };
 
 // ============================================================================
+// Online Speaker Diarization
+// ============================================================================
+
+/** @brief Settings for a streaming diarization model. */
+struct OnlineSpeakerDiarizationConfig {
+  std::string model;
+  /** Input window in milliseconds: 320, 640, 1040 or 30400. */
+  int32_t latency_ms = 1040;
+  int32_t num_threads = 1;
+  bool debug = false;
+  std::string provider = "cpu";
+};
+
+/** @brief A copy of one block of speaker activity. */
+struct OnlineSpeakerDiarizationResult {
+  int64_t start_frame = 0;
+  float frame_shift = 0.01f;
+  /** Bit i of each frame marks speaker slot i as active. */
+  std::vector<uint8_t> speaker_activity;
+};
+
+/** @brief Per-recording state. Serialize access to each stream. */
+class SHERPA_ONNX_API OnlineSpeakerDiarizationStream
+    : public MoveOnly<OnlineSpeakerDiarizationStream,
+                      SherpaOnnxOnlineSpeakerDiarizationStream> {
+ public:
+  using MoveOnly::MoveOnly;
+  void Destroy(const SherpaOnnxOnlineSpeakerDiarizationStream *stream) const;
+  /** @brief Queue mono 16 kHz samples. */
+  void AcceptWaveform(int32_t sample_rate, const float *samples,
+                      int32_t n) const;
+  /** @brief Close input. Drain the remaining ready windows afterwards. */
+  void InputFinished() const;
+};
+
+/** @brief Streaming diarizer sharing one model across independent streams. */
+class SHERPA_ONNX_API OnlineSpeakerDiarization
+    : public MoveOnly<OnlineSpeakerDiarization,
+                      SherpaOnnxOnlineSpeakerDiarization> {
+ public:
+  using MoveOnly::MoveOnly;
+  /** @brief Create a diarizer. Check Get() for a null handle on failure. */
+  static OnlineSpeakerDiarization Create(
+      const OnlineSpeakerDiarizationConfig &config);
+  void Destroy(const SherpaOnnxOnlineSpeakerDiarization *sd) const;
+  /** @brief Return the required input sample rate in Hz. */
+  int32_t GetSampleRate() const;
+  /** @brief Create a stream for a new recording. */
+  OnlineSpeakerDiarizationStream CreateStream() const;
+  /** @brief Return true if a window can be decoded. */
+  bool IsReady(const OnlineSpeakerDiarizationStream &stream) const;
+  /** @brief Decode one ready window. */
+  void DecodeStream(const OnlineSpeakerDiarizationStream &stream) const;
+  /** @brief Copy the latest decoded block. */
+  OnlineSpeakerDiarizationResult GetResult(
+      const OnlineSpeakerDiarizationStream &stream) const;
+  /** @brief Clear all state, including speaker slots and the frame index. */
+  void Reset(const OnlineSpeakerDiarizationStream &stream) const;
+};
+
+// ============================================================================
 // Offline Speaker Diarization
 // ============================================================================
 

@@ -1,0 +1,118 @@
+# Nemotron 3 speaker diarization
+
+## Export and run
+
+Run from the repository root with Python 3.12. The exporter downloads and
+checks the SHA-256 of `model.safetensors`, `config.json` and
+`processor_config.json` from the [pinned NVIDIA checkpoint](https://huggingface.co/nvidia/Nemotron-3-Diarization/tree/f667ed73aee57d40cc39428eb768b4fd87a0a29e).
+For offline export, pass `--checkpoint-dir /path/to/snapshot` with these files.
+
+```sh
+scripts=scripts/nemo/nemotron-3-diarization
+build=build-nemotron
+model=$build/nemotron-3-diarization-official.onnx
+cli=$build/bin/sherpa-onnx-online-speaker-diarization
+python3 -m pip install -r "$scripts/requirements.txt"
+python3 "$scripts/export_onnx.py" --output "$model"
+cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release \
+  -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=ON -DSHERPA_ONNX_ENABLE_TESTS=ON \
+  -DSHERPA_ONNX_ENABLE_TTS=OFF -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+  -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF
+cmake --build "$build" --config Release -j 6 --target \
+  sherpa-onnx-online-speaker-diarization nemotron-diarization-test fast-clustering-test
+"$cli" --model="$model" --num-threads=2 --latency-ms=1040 meeting.wav
+```
+
+The default is FP32. For dynamic INT8 quantization of MatMul weights, run
+`python3 "$scripts/export_onnx.py" --precision int8 --output "$build/nemotron-3-diarization-official.int8.onnx"`.
+Each file includes the log-mel frontend, encoder, classifier and silence embedding.
+Use mono 16 kHz audio. C++ maintains preemphasis history, FIFO and speaker cache.
+
+## Streaming
+
+Use `OnlineSpeakerDiarization` for live audio and recorded files. Create one
+stream per recording. Drain ready windows after each packet and after
+`InputFinished()`. `GetResult()` returns the latest block. `Reset()` clears
+all stream state, including speaker slots and the frame index.
+See the [C and C++ examples](../../../sherpa-onnx/c-api/docs/speaker-diarization.dox).
+
+The CLI loads the WAV file and replays 20 ms packets. It prints speaker turns
+at the end. For bounded audio buffering, read packets as in the Python example.
+The input latency excludes compute time.
+
+| Buffer (ms) | Chunk | Right context | FIFO | Update | Output per step (ms) |
+|---:|---:|---:|---:|---:|---:|
+| 320 | 3 | 1 | 264 | 222 | 240 |
+| 640 | 6 | 2 | 264 | 222 | 480 |
+| 1040 (default) | 9 | 4 | 264 | 222 | 720 |
+| 30400 | 340 | 40 | 40 | 300 | 27200 |
+
+The middle four columns count 80 ms frames. Create a stream per recording.
+Each returned byte covers 10 ms. Bit `i` indicates speech from speaker slot
+`i` (default threshold 0.5). Multiple set bits indicate overlap. A final partial
+10 ms frame returns a zero mask when the stream is drained.
+
+For the Python example, install the bindings from the repository root with
+`python3 -m pip install .` in the same environment as the export dependencies.
+
+```python
+import sherpa_onnx
+import soundfile as sf
+
+config = sherpa_onnx.OnlineSpeakerDiarizationConfig(
+    model="build-nemotron/nemotron-3-diarization-official.onnx", latency_ms=320
+)
+online = sherpa_onnx.OnlineSpeakerDiarization(config)
+stream = online.create_stream()
+
+
+def drain():
+    while online.is_ready(stream):
+        online.decode_stream(stream)
+        block = online.get_result(stream)
+        print(block.start_frame * block.frame_shift, block.speaker_activity)
+
+
+with sf.SoundFile("meeting.wav") as audio:
+    assert audio.samplerate == online.sample_rate and audio.channels == 1
+    for packet in audio.blocks(blocksize=320, dtype="float32"):
+        stream.accept_waveform(audio.samplerate, packet)
+        drain()
+stream.input_finished()
+drain()
+```
+
+## Tests
+
+Check model validation and checkpoint integrity without downloading weights.
+
+```sh
+SHERPA_ONNX_NEMOTRON_CLI="$cli" python3 "$scripts/test_validation.py" -v
+```
+
+Use the [60 s AMI excerpt and labels](https://github.com/NVIDIA/NeMo-Speech.cpp/tree/main/test_files/diar).
+`test_export.py` compares each FP32 ONNX window with PyTorch using the same
+incoming speaker cache (absolute tolerance `1e-4`). With `--cli`, it also
+checks the C++ stream's independently computed activity against PyTorch
+after a single recording-wide speaker assignment. Use `--latency-ms` to
+test one profile.
+`test_diarization.py` reads the model precision from the ONNX metadata and
+checks turn counts, speaker counts and diarization error rate (DER) against
+the FP32 or INT8 baselines for all four profiles. Scoring
+includes overlap and uses global speaker matching with zero collar.
+
+```sh
+sample=../nemo-speech.cpp/test_files/diar/ami_en2002d_2132
+export SHERPA_ONNX_NEMOTRON_MODEL="$PWD/$model"
+export SHERPA_ONNX_NEMOTRON_WAVE="$PWD/$sample.wav"
+ctest --test-dir "$build" -C Release -R 'nemotron-diarization|fast-clustering' --output-on-failure
+python3 "$scripts/test_export.py" --model "$model" --wav "$sample.wav" --cli "$cli"
+python3 "$scripts/test_diarization.py" --cli "$cli" --model "$model" \
+  --wav "$sample.wav" --reference "$sample.rttm" --der-tolerance 0
+```
+
+For NeMo-Speech.cpp comparisons, use NVIDIA's Q8_0 GGUF with `streaming.yaml`.
+Match `chunk`, `right_context`, `fifo` and `update_period` to each profile.
+Set onset and offset to 0.5, both padding and duration filters to zero. Save
+`nemo-{320,640,1040,30400}.rttm` in the build directory, then
+append `--build "$build" --max-disagreement-seconds 3` to the `test_diarization.py` command.

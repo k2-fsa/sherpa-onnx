@@ -99,6 +99,7 @@ if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     fast-clustering.cc
     offline-speaker-diarization-result.cc
     offline-speaker-diarization.cc
+    online-speaker-diarization.cc
   )
 endif()
 

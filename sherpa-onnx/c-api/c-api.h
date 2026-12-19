@@ -4558,6 +4558,97 @@ SHERPA_ONNX_API int32_t SherpaOnnxLinearResamplerResampleGetOutputSampleRate(
     const SherpaOnnxLinearResampler *p);
 
 // =========================================================================
+// Online speaker diarization
+// =========================================================================
+/** @brief Streaming speaker diarization settings. Zero-initialize before use.
+ */
+typedef struct SherpaOnnxOnlineSpeakerDiarizationConfig {
+  /** Path to the exported Nemotron 3 ONNX model. */
+  const char *model;
+  /** Input window in ms. Choose 320, 640, 1040 (default), or 30400. */
+  int32_t latency_ms;
+  /** Inference thread count. Zero selects one thread. */
+  int32_t num_threads;
+  /** Set to 1 to print model metadata. */
+  int32_t debug;
+  /** Execution provider. Defaults to CPU. */
+  const char *provider;
+} SherpaOnnxOnlineSpeakerDiarizationConfig;
+
+/** @brief Shared online diarization model. */
+typedef struct SherpaOnnxOnlineSpeakerDiarization
+    SherpaOnnxOnlineSpeakerDiarization;
+/** @brief Independent state for one recording. Serialize calls per stream. */
+typedef struct SherpaOnnxOnlineSpeakerDiarizationStream
+    SherpaOnnxOnlineSpeakerDiarizationStream;
+
+/** @brief View of the most recently decoded block. */
+typedef struct SherpaOnnxOnlineSpeakerDiarizationResult {
+  /** Absolute zero-based index of the first frame. */
+  int64_t start_frame;
+  /** Seconds per frame (0.01 for Nemotron 3). */
+  float frame_shift;
+  /** Bit i marks speaker i. Valid until the next decode, reset or stream
+   * destruction. */
+  const uint8_t *speaker_activity;
+  /** Number of activity bytes. */
+  int32_t num_frames;
+} SherpaOnnxOnlineSpeakerDiarizationResult;
+
+/** @brief Create a diarizer. Returns NULL on error. */
+SHERPA_ONNX_API const SherpaOnnxOnlineSpeakerDiarization *
+SherpaOnnxCreateOnlineSpeakerDiarization(
+    const SherpaOnnxOnlineSpeakerDiarizationConfig *config);
+
+/** @brief Release the diarizer. */
+SHERPA_ONNX_API void SherpaOnnxDestroyOnlineSpeakerDiarization(
+    const SherpaOnnxOnlineSpeakerDiarization *sd);
+
+/** @brief Return the input sample rate in Hz or zero on error. */
+SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationGetSampleRate(
+    const SherpaOnnxOnlineSpeakerDiarization *sd);
+
+/** @brief Create a recording stream. Returns NULL on error. */
+SHERPA_ONNX_API const SherpaOnnxOnlineSpeakerDiarizationStream *
+SherpaOnnxOnlineSpeakerDiarizationCreateStream(
+    const SherpaOnnxOnlineSpeakerDiarization *sd);
+
+/** @brief Release a recording stream. */
+SHERPA_ONNX_API void SherpaOnnxDestroyOnlineSpeakerDiarizationStream(
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+
+/** @brief Queue mono float samples. Returns 1 on success and 0 on error. */
+SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationStreamAcceptWaveform(
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream, int32_t sample_rate,
+    const float *samples, int32_t n);
+
+/** @brief Mark end of input, then drain ready windows. Returns 1 on success. */
+SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationStreamInputFinished(
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+
+/** @brief Return 1 if ready, 0 if waiting or drained, and -1 on error. */
+SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationIsReady(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+
+/** @brief Decode one ready window. Returns 1 on success and 0 on error. */
+SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationDecodeStream(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+
+/** @brief Clear all state for a new recording. Returns 1 on success and 0 on
+ * error. */
+SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationReset(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+
+/** @brief Read the last block into a borrowed view. Returns 1 on success. */
+SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream,
+    SherpaOnnxOnlineSpeakerDiarizationResult *result);
+
+// =========================================================================
 // For offline speaker diarization (i.e., non-streaming speaker diarization)
 // =========================================================================
 /** @brief Pyannote speaker-segmentation model configuration. */
