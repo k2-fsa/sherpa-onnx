@@ -112,18 +112,18 @@ jobs:
           done
 
       - name: Download T5Gemma 2 tokenizer test data
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/t5gemma2-tokenizer-test"
           url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
           curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
             -o "$RUNNER_TEMP/t5gemma2-tokenizer-test/gemma-tokenizer-test-data.json"
-          curl -fSL --retry 3 \
-            -H "Authorization: Bearer $HF_TOKEN" \
-            https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/resolve/main/tokenizer.json \
-            -o "$RUNNER_TEMP/t5gemma2-tokenizer-test/tokenizer.json"
+          model_url=https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          archive="$RUNNER_TEMP/t5gemma2-tokenizer-test/model.tar.bz2"
+          curl -fSL --retry 3 "$model_url" -o "$archive"
+          tar xvf "$archive" -C "$RUNNER_TEMP/t5gemma2-tokenizer-test"
+          cp "$RUNNER_TEMP/t5gemma2-tokenizer-test/sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json" \
+            "$RUNNER_TEMP/t5gemma2-tokenizer-test/tokenizer.json"
 
       - name: Build sherpa-onnx and run unit tests
         shell: bash

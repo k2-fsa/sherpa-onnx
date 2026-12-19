@@ -133,17 +133,17 @@ jobs:
           done
 
       - name: Download T5Gemma 2 tokenizer test data
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
         shell: bash
         run: |
           url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
           curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
             -o /tmp/gemma-tokenizer-test-data.json
-          curl -fSL --retry 3 \
-            -H "Authorization: Bearer $HF_TOKEN" \
-            https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/resolve/main/tokenizer.json \
-            -o /tmp/tokenizer.json
+          model_url=https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          archive=/tmp/t5gemma2-tokenizer-model.tar.bz2
+          curl -fSL --retry 3 "$model_url" -o "$archive"
+          tar xvf "$archive" -C /tmp
+          cp /tmp/sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json \
+            /tmp/tokenizer.json
 
       - name: Build sherpa-onnx for macos
         shell: bash
@@ -185,6 +185,8 @@ jobs:
         run: |
           rm -f /tmp/gemma-tokenizer-test-data.json
           rm -f /tmp/tokenizer.json
+          rm -f /tmp/t5gemma2-tokenizer-model.tar.bz2
+          rm -rf /tmp/sherpa-onnx-voxnexus-mt-0.6b-int4
 
       - name: Display dependencies of sherpa-onnx for macos
         shell: bash
