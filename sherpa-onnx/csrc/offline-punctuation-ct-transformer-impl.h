@@ -15,6 +15,7 @@
 #include "sherpa-onnx/csrc/math.h"
 #include "sherpa-onnx/csrc/offline-ct-transformer-model.h"
 #include "sherpa-onnx/csrc/offline-punctuation-impl.h"
+#include "sherpa-onnx/csrc/offline-punctuation-ct-transformer-segments.h"
 #include "sherpa-onnx/csrc/offline-punctuation.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 
@@ -54,95 +55,42 @@ class OfflinePunctuationCtTransformerImpl : public OfflinePunctuationImpl {
     auto memory_info =
         Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
-    int32_t segment_size = 20;
-    int32_t max_len = 200;
-    int32_t num_segments =
-        ceil((static_cast<float>(token_ids.size()) + segment_size - 1) /
-             segment_size);
+    std::vector<int32_t> punctuations = CollectCtTransformerPunctuations(
+        static_cast<int32_t>(token_ids.size()), meta_data.dot_id,
+        meta_data.quest_id, meta_data.comma_id,
+        [&](int32_t start, int32_t end) {
+          // token_ids[start:end] is sent to the model
+          std::array<int64_t, 2> x_shape = {1, end - start};
+          Ort::Value x = Ort::Value::CreateTensor(
+              memory_info, token_ids.data() + start, x_shape[1],
+              x_shape.data(), x_shape.size());
 
-    std::vector<int32_t> punctuations;
-    int32_t last = -1;
-    for (int32_t i = 0; i != num_segments; ++i) {
-      int32_t this_start = i * segment_size;         // included
-      int32_t this_end = this_start + segment_size;  // not included
-      if (this_end > static_cast<int32_t>(token_ids.size())) {
-        this_end = token_ids.size();
-      }
+          int64_t len_shape = 1;
+          int32_t len = x_shape[1];
+          Ort::Value x_len =
+              Ort::Value::CreateTensor(memory_info, &len, 1, &len_shape, 1);
 
-      if (last != -1) {
-        this_start = last;
-      }
-      // token_ids[this_start:this_end] is sent to the model
+          Ort::Value out = model_.Forward(std::move(x), std::move(x_len));
 
-      std::array<int64_t, 2> x_shape = {1, this_end - this_start};
-      Ort::Value x =
-          Ort::Value::CreateTensor(memory_info, token_ids.data() + this_start,
-                                   x_shape[1], x_shape.data(), x_shape.size());
+          // [N, T, num_punctuations]
+          std::vector<int64_t> out_shape =
+              out.GetTensorTypeAndShapeInfo().GetShape();
 
-      int64_t len_shape = 1;
-      int32_t len = x_shape[1];
-      Ort::Value x_len =
-          Ort::Value::CreateTensor(memory_info, &len, 1, &len_shape, 1);
+          assert(out_shape[0] == 1);
+          assert(out_shape[1] == len);
+          assert(out_shape[2] == meta_data.num_punctuations);
 
-      Ort::Value out = model_.Forward(std::move(x), std::move(x_len));
+          std::vector<int32_t> this_punctuations;
+          this_punctuations.reserve(len);
 
-      // [N, T, num_punctuations]
-      std::vector<int64_t> out_shape =
-          out.GetTensorTypeAndShapeInfo().GetShape();
-
-      assert(out_shape[0] == 1);
-      assert(out_shape[1] == len);
-      assert(out_shape[2] == meta_data.num_punctuations);
-
-      std::vector<int32_t> this_punctuations;
-      this_punctuations.reserve(len);
-
-      const float *p = out.GetTensorData<float>();
-      for (int32_t k = 0; k != len; ++k, p += meta_data.num_punctuations) {
-        auto index = static_cast<int32_t>(std::distance(
-            p, std::max_element(p, p + meta_data.num_punctuations)));
-        this_punctuations.push_back(index);
-      }  // for (int32_t k = 0; k != len; ++k, p += meta_data.num_punctuations)
-
-      int32_t dot_index = -1;
-      int32_t comma_index = -1;
-
-      for (int32_t m = static_cast<int32_t>(this_punctuations.size()) - 2;
-           m >= 1; --m) {
-        int32_t punct_id = this_punctuations[m];
-
-        if (punct_id == meta_data.dot_id || punct_id == meta_data.quest_id) {
-          dot_index = m;
-          break;
-        }
-
-        if (comma_index == -1 && punct_id == meta_data.comma_id) {
-          comma_index = m;
-        }
-      }  // for (int32_t k = this_punctuations.size() - 1; k >= 1; --k)
-
-      if (dot_index == -1 && len >= max_len && comma_index != -1) {
-        dot_index = comma_index;
-        this_punctuations[dot_index] = meta_data.dot_id;
-      }
-
-      if (dot_index == -1) {
-        if (last == -1) {
-          last = this_start;
-        }
-
-        if (i == num_segments - 1) {
-          dot_index = static_cast<int32_t>(this_punctuations.size()) - 1;
-        }
-      } else {
-        last = this_start + dot_index + 1;
-      }
-
-      if (dot_index != -1) {
-        punctuations.insert(punctuations.end(), this_punctuations.begin(),
-                            this_punctuations.begin() + (dot_index + 1));
-      }
-    }  // for (int32_t i = 0; i != num_segments; ++i)
+          const float *p = out.GetTensorData<float>();
+          for (int32_t k = 0; k != len; ++k, p += meta_data.num_punctuations) {
+            auto index = static_cast<int32_t>(std::distance(
+                p, std::max_element(p, p + meta_data.num_punctuations)));
+            this_punctuations.push_back(index);
+          }
+          return this_punctuations;
+        });
 
     if (punctuations.empty()) {
       return text + meta_data.id2punct[meta_data.dot_id];
