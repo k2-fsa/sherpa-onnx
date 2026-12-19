@@ -12,17 +12,17 @@ if(NOT BUILD_SHARED_LIBS)
   message(FATAL_ERROR "This file is for building shared libraries. BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 endif()
 
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-osx-x86_64-1.28.2.zip")
-set(onnxruntime_HASH "SHA256=cef42f2a4fca3b23dd16914ead36229adc7d5c119d563aaa12cc5d1e9177f93d")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-osx-x86_64-1.32.0.zip")
+set(onnxruntime_HASH "SHA256=cd18db7e1ada5debc471f6eb117eaddc94be236cf325ab609876f1197c06c88a")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
 # You can add more if you want.
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-osx-x86_64-1.28.2.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-osx-x86_64-1.28.2.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-osx-x86_64-1.28.2.zip
-  /tmp/onnxruntime-osx-x86_64-1.28.2.zip
+  $ENV{HOME}/Downloads/onnxruntime-osx-x86_64-1.32.0.zip
+  ${CMAKE_SOURCE_DIR}/onnxruntime-osx-x86_64-1.32.0.zip
+  ${CMAKE_BINARY_DIR}/onnxruntime-osx-x86_64-1.32.0.zip
+  /tmp/onnxruntime-osx-x86_64-1.32.0.zip
 )
 
 foreach(f IN LISTS possible_file_locations)

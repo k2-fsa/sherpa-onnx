@@ -90,7 +90,7 @@ fi
 
 echo "ANDROID_NDK: $ANDROID_NDK"
 sleep 1
-onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.28.2}
+onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.32.0}
 
 if [ -n "${SHERPA_ONNXRUNTIME_LIB_DIR:-}" ] && [ -n "${SHERPA_ONNXRUNTIME_INCLUDE_DIR:-}" ]; then
   echo "Using externally provided ONNX Runtime"
@@ -104,6 +104,10 @@ elif [ "$BUILD_SHARED_LIBS" == ON ]; then
     wget -c -q https://github.com/csukuangfj/onnxruntime-libs/releases/download/v${onnxruntime_version}/onnxruntime-android-${onnxruntime_version}.zip
     unzip onnxruntime-android-${onnxruntime_version}.zip
     rm onnxruntime-android-${onnxruntime_version}.zip
+    if [ -d onnxruntime-android-${onnxruntime_version} ]; then
+      mv onnxruntime-android-${onnxruntime_version}/* .
+      rm -rf onnxruntime-android-${onnxruntime_version}
+    fi
     popd
   fi
 

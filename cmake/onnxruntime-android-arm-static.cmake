@@ -14,14 +14,14 @@ if(BUILD_SHARED_LIBS)
   message(FATAL_ERROR "This file is for building static libraries. BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 endif()
 
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-armeabi-v7a-static_lib-1.28.2.zip")
-set(onnxruntime_HASH "SHA256=21f8aaab5d536f397a11deeedc09c2ceecc740b45332d8a946c358e7717b5f18")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-android-armeabi-v7a-static_lib-1.32.0.zip")
+set(onnxruntime_HASH "SHA256=138a1f9ccc65a5cf13b80d64ff9f2138f0572c4f9b558d5608888dde51c26ddf")
 
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-android-armeabi-v7a-static_lib-1.28.2.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-android-armeabi-v7a-static_lib-1.28.2.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-android-armeabi-v7a-static_lib-1.28.2.zip
-  /tmp/onnxruntime-android-armeabi-v7a-static_lib-1.28.2.zip
+  $ENV{HOME}/Downloads/onnxruntime-android-armeabi-v7a-static_lib-1.32.0.zip
+  ${CMAKE_SOURCE_DIR}/onnxruntime-android-armeabi-v7a-static_lib-1.32.0.zip
+  ${CMAKE_BINARY_DIR}/onnxruntime-android-armeabi-v7a-static_lib-1.32.0.zip
+  /tmp/onnxruntime-android-armeabi-v7a-static_lib-1.32.0.zip
 )
 
 foreach(f IN LISTS possible_file_locations)
