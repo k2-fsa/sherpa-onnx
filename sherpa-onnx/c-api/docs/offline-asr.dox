@@ -516,6 +516,13 @@ Feed the waveform with SherpaOnnxAcceptWaveformOffline(), then call
 SherpaOnnxDecodeOfflineStream() and retrieve the result with
 SherpaOnnxGetOfflineStreamResult().
 
+Word timing: if the exported `graph/` contains `phones/word_boundary.int`,
+the result has one entry per word in `tokens_arr`; `timestamps` and
+`durations` hold the start and the duration of each word in seconds. Without
+that file, `count` is 0, `timestamps` and `durations` are NULL, and only the
+text is returned. The same happens if the phones of the best path cannot be
+grouped into its words, e.g., a phone missing from `word_boundary.int`.
+
 Example source: [vosk-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vosk-c-api.c)
 
 C++ wrapper configuration:
