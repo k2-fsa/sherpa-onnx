@@ -60,7 +60,7 @@ jobs:
           git diff .
 
       - name: ccache
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-java
@@ -118,7 +118,7 @@ jobs:
               export CMAKE_C_COMPILER_LAUNCHER=sccache
               export CMAKE_CXX_COMPILER_LAUNCHER=sccache
             fi
-          else
+          elif [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
             export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           fi
 
