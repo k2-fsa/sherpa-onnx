@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Copyright      2025  Xiaomi Corp.        (authors: Fangjun Kuang)
 
+import argparse
 import os
 import sys
 from pathlib import Path
@@ -16,7 +17,23 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from generate_bpe_vocab import generate_bpe_vocab_from_model
 
 
-def add_meta_data(filename: str, meta_data: Dict[str, str]):
+def get_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--external-data",
+        action="store_true",
+        help=(
+            "Save encoder.int8.onnx weights in a separate encoder.int8.weights "
+            "file so ONNX Runtime can mmap them as clean file-backed pages "
+            "instead of private dirty heap on memory-constrained devices."
+        ),
+    )
+    return parser.parse_args()
+
+
+def add_meta_data(
+    filename: str, meta_data: Dict[str, str], external_data: bool = False
+):
     """Add meta data to an ONNX model. It is changed in-place.
 
     Args:
@@ -24,6 +41,9 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
         Filename of the ONNX model to be changed.
       meta_data:
         Key-value pairs.
+      external_data:
+        When True, save tensors externally next to the .onnx graph so ONNX
+        Runtime can mmap them.
     """
     model = onnx.load(filename)
     while len(model.metadata_props):
@@ -34,14 +54,15 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
         meta.key = key
         meta.value = str(value)
 
-    if filename == "encoder.onnx":
-        external_filename = "encoder"
+    if external_data:
+        weights_name = Path(filename).stem + ".weights"
+        Path(filename).with_name(weights_name).unlink(missing_ok=True)
         onnx.save(
             model,
             filename,
             save_as_external_data=True,
             all_tensors_to_one_file=True,
-            location=external_filename + ".weights",
+            location=weights_name,
         )
     else:
         onnx.save(model, filename)
@@ -68,6 +89,7 @@ def float32_convs(filename: str) -> list[str]:
 
 @torch.no_grad()
 def main():
+    args = get_args()
     if Path("./parakeet-tdt-0.6b-v3.nemo").is_file():
         asr_model = nemo_asr.models.ASRModel.restore_from(
             restore_path="./parakeet-tdt-0.6b-v3.nemo"
@@ -124,8 +146,10 @@ def main():
         )
         os.system("ls -lh *.onnx")
 
-    add_meta_data("encoder.int8.onnx", meta_data)
-    add_meta_data("encoder.onnx", meta_data)
+    add_meta_data(
+        "encoder.int8.onnx", meta_data, external_data=args.external_data
+    )
+    add_meta_data("encoder.onnx", meta_data, external_data=True)
     print("meta_data", meta_data)
 
 

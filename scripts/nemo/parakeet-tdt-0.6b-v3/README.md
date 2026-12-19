@@ -86,6 +86,40 @@ print(stream.result.text)
 
 The encoder metadata written by the exporter contains `tdt` in its `url` field, so sherpa-onnx loads the joiner as a TDT joiner rather than a plain transducer joiner.
 
+## Memory
+
+By default on ARM64 with bundled ONNX Runtime 1.28.2, weight prepacking (+~900 MiB) and monolithic protobuf deserialization push the int8 package (`640.4 MiB` across the three `.onnx` files) to ~1,800 MiB `phys_footprint` on load and ~1,960 MiB after a 15 s clip. On memory-constrained devices, two options cut private dirty memory dramatically with identical transcripts:
+
+1. **Disable weight prepacking** (supported since `sherpa-onnx` 1.13.5). Write an `ort.config` file:
+
+   ```ini
+   SessionConfig.session.disable_prepacking=1
+   ```
+
+   and pass it via `provider="cpu:/path/to/ort.config"` (or `--provider=cpu:/path/to/ort.config` on the CLI). Because `sherpa-onnx` opens this file with `std::ifstream`, on Android it must live on the filesystem (for example in `filesDir`) rather than inside APK `assets`.
+
+2. **Store `encoder.int8.onnx` weights externally** so ONNX Runtime can `mmap` them as clean, reclaimable file-backed pages instead of private dirty heap. You can either convert an already-downloaded package in place with `onnx`:
+
+   ```python
+   import onnx
+   m = onnx.load("encoder.int8.onnx")
+   onnx.save(m, "encoder.int8.onnx", save_as_external_data=True,
+             all_tensors_to_one_file=True, location="encoder.int8.weights")
+   ```
+
+   or pass `--external-data` to `export_onnx.py` when exporting from `.nemo`. Keep `encoder.int8.weights` next to `encoder.int8.onnx`. On Android, loading from `filesDir` with `assetManager = null` is required when using external data (loading through `AssetManager` reads the graph into an in-memory buffer and cannot resolve external weight files; note that copying assets to `filesDir` uses extra disk space).
+
+Comparative measurements on one macOS ARM64 machine (`sherpa-onnx` 2.0.4, 4 threads, 15 s clip tiled from `test_wavs/en.wav`, isolated subprocess per row, identical transcript text across all rows):
+
+| Config | Load time | `phys_footprint` after load | `phys_footprint` after 15 s | Peak RSS | 15 s warm decode (median of 3) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default (monolithic) | 1,047 ms | 1,802.2 MiB | 1,963.7 MiB | 1,632.5 MiB | 256 ms |
+| `SessionConfig.mlas.disable_kleidiai=1` | 530 ms | 1,109.8 MiB | 1,258.1 MiB | 1,284.4 MiB | 243 ms |
+| `SessionConfig.session.disable_prepacking=1` | 391 ms | 905.6 MiB | 1,068.7 MiB | 1,095.2 MiB | 277 ms |
+| `disable_prepacking=1` + external data | 313 ms | 167.0 MiB | 331.1 MiB | 948.9 MiB* | 277 ms |
+
+\* Peak RSS in the external-data row includes 618.6 MiB of clean file-backed `mmap` pages that the OS can evict under memory pressure. Decode-time differences (243–277 ms) are within normal run-to-run variance on a single machine.
+
 ## Evaluation
 
 FLEURS test split, 300 deterministic clips per language, punctuation and case stripped, decoded with one harness for all three models; word error rate (WER) in %. These are this project's own numbers, not the model author's, so they are not directly comparable to published benchmarks.
