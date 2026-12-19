@@ -38,6 +38,10 @@ VAD stream.
 - [fire-red-vad-with-sense-voice.py](./fire-red-vad-with-sense-voice.py)
   It uses the FireRedVAD ONNX model with Silero-style speech/silence duration
   smoothing to decode a WAV file with SenseVoice.
+- [target-speaker-vad.py](./target-speaker-vad.py) compares the speech
+  segments of multiple enrolled speakers on the same recording.
+- Enroll one speaker from a recording or the microphone and report when that
+  speaker starts and stops talking. [NOMO-PVAD microphone example](./nomo-pvad-microphone.py)
 - [offline-speech-enhancement-gtcrn.py](./offline-speech-enhancement-gtcrn.py)
   It shows how to use the offline speech denoiser API with GTCRN.
 

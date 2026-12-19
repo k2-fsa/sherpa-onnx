@@ -3,6 +3,7 @@
 // Copyright (c)  2024  Xiaomi Corporation
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -325,6 +326,46 @@ static SherpaOnnxFireRedVadModelConfig GetFireRedVadConfig(
   return c;
 }
 
+static bool GetNomoPvadConfig(const Napi::Object &obj,
+                              std::array<float, 192> *embedding,
+                              SherpaOnnxNomoPvadModelConfig *config) {
+  auto value = obj.Get("nomoPvad");
+  if (!value.IsObject()) {
+    return true;
+  }
+
+  auto o = value.As<Napi::Object>();
+  auto &c = *config;
+  auto samples = o.Get("speakerEmbedding");
+  if (!samples.IsUndefined() && !samples.IsNull()) {
+    if (!samples.IsTypedArray() ||
+        samples.As<Napi::TypedArray>().TypedArrayType() != napi_float32_array) {
+      Napi::TypeError::New(obj.Env(), "speakerEmbedding must be a Float32Array")
+          .ThrowAsJavaScriptException();
+      return false;
+    }
+    auto data = samples.As<Napi::Float32Array>();
+    if (!CheckFloat32ArrayLength(obj.Env(), data, embedding->size(),
+                                 "Expected a 192-dimensional embedding")) {
+      return false;
+    }
+
+    // Keep our own copy while reading the remaining JS properties.
+    std::copy_n(data.Data(), embedding->size(), embedding->begin());
+    c.speaker_embedding = embedding->data();
+    c.speaker_embedding_dim = embedding->size();
+  }
+
+  SHERPA_ONNX_ASSIGN_ATTR_STR(model, model);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(speaker_embedding_file, speakerEmbeddingFile);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(threshold, threshold);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(min_silence_duration, minSilenceDuration);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(min_speech_duration, minSpeechDuration);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(max_speech_duration, maxSpeechDuration);
+  SHERPA_ONNX_ASSIGN_ATTR_FLOAT(neg_threshold, negThreshold);
+  return true;
+}
+
 // Stream API wrappers keep the detector and its input stream as separate
 // handles, matching the C API and allowing each audio source its own state.
 static Napi::External<SherpaOnnxOnlineStream> VadCreateStream(
@@ -509,6 +550,11 @@ CreateVoiceActivityDetectorWrapper(const Napi::CallbackInfo &info) {
 
   SherpaOnnxVadModelConfig c;
   memset(&c, 0, sizeof(c));
+  std::array<float, 192> embedding;
+  if (!GetNomoPvadConfig(o, &embedding, &c.nomo_pvad)) {
+    return {};
+  }
+
   c.silero_vad = GetSileroVadConfig(o);
   c.ten_vad = GetTenVadConfig(o);
   c.fire_red_vad = GetFireRedVadConfig(o);
@@ -541,6 +587,8 @@ CreateVoiceActivityDetectorWrapper(const Napi::CallbackInfo &info) {
   SHERPA_ONNX_DELETE_C_STR(c.silero_vad.model);
   SHERPA_ONNX_DELETE_C_STR(c.ten_vad.model);
   SHERPA_ONNX_DELETE_C_STR(c.fire_red_vad.model);
+  SHERPA_ONNX_DELETE_C_STR(c.nomo_pvad.model);
+  SHERPA_ONNX_DELETE_C_STR(c.nomo_pvad.speaker_embedding_file);
   SHERPA_ONNX_DELETE_C_STR(c.provider);
 
   if (!vad) {

@@ -691,6 +691,29 @@ type
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxTenVadModelConfig);
   end;
 
+  TSherpaOnnxFireRedVadModelConfig = record
+    Model: AnsiString;
+    Threshold: Single;
+    MinSilenceDuration: Single;
+    MinSpeechDuration: Single;
+    MaxSpeechDuration: Single;
+    function ToString: AnsiString;
+    class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxFireRedVadModelConfig);
+  end;
+
+  TSherpaOnnxNomoPvadModelConfig = record
+    Model: AnsiString;
+    SpeakerEmbedding: array of Single;
+    SpeakerEmbeddingFile: AnsiString;
+    Threshold: Single;
+    MinSilenceDuration: Single;
+    MinSpeechDuration: Single;
+    MaxSpeechDuration: Single;
+    NegThreshold: Single;
+    function ToString: AnsiString;
+    class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxNomoPvadModelConfig);
+  end;
+
   TSherpaOnnxVadModelConfig = record
     SileroVad: TSherpaOnnxSileroVadModelConfig;
     SampleRate: Integer;
@@ -698,6 +721,8 @@ type
     Provider: AnsiString;
     Debug: Boolean;
     TenVad: TSherpaOnnxTenVadModelConfig;
+    FireRedVad: TSherpaOnnxFireRedVadModelConfig;
+    NomoPvad: TSherpaOnnxNomoPvadModelConfig;
     function ToString: AnsiString;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxVadModelConfig);
   end;
@@ -1248,6 +1273,26 @@ type
     MaxSpeechDuration: cfloat;
   end;
 
+  SherpaOnnxFireRedVadModelConfig = record
+    Model: PAnsiChar;
+    Threshold: cfloat;
+    MinSilenceDuration: cfloat;
+    MinSpeechDuration: cfloat;
+    MaxSpeechDuration: cfloat;
+  end;
+
+  SherpaOnnxNomoPvadModelConfig = record
+    Model: PAnsiChar;
+    SpeakerEmbedding: pcfloat;
+    SpeakerEmbeddingDim: cint32;
+    SpeakerEmbeddingFile: PAnsiChar;
+    Threshold: cfloat;
+    MinSilenceDuration: cfloat;
+    MinSpeechDuration: cfloat;
+    MaxSpeechDuration: cfloat;
+    NegThreshold: cfloat;
+  end;
+
   SherpaOnnxVadModelConfig = record
     SileroVad: SherpaOnnxSileroVadModelConfig;
     SampleRate: cint32;
@@ -1255,6 +1300,8 @@ type
     Provider: PAnsiChar;
     Debug: cint32;
     TenVad: SherpaOnnxTenVadModelConfig;
+    FireRedVad: SherpaOnnxFireRedVadModelConfig;
+    NomoPvad: SherpaOnnxNomoPvadModelConfig;
   end;
   PSherpaOnnxVadModelConfig = ^SherpaOnnxVadModelConfig;
 
@@ -2861,6 +2908,50 @@ begin
   Dest.MaxSpeechDuration := 5.0;
 end;
 
+function TSherpaOnnxFireRedVadModelConfig.ToString: AnsiString;
+begin
+  Result := Format('TSherpaOnnxFireRedVadModelConfig(' +
+    'Model := %s, Threshold := %.2f, MinSilenceDuration := %.2f, ' +
+    'MinSpeechDuration := %.2f, MaxSpeechDuration := %.2f)',
+    [Self.Model, Self.Threshold, Self.MinSilenceDuration,
+     Self.MinSpeechDuration, Self.MaxSpeechDuration]);
+end;
+
+class operator TSherpaOnnxFireRedVadModelConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxFireRedVadModelConfig);
+begin
+  Dest.Threshold := 0.5;
+  Dest.MinSilenceDuration := 0.25;
+  Dest.MinSpeechDuration := 0.25;
+  Dest.MaxSpeechDuration := 20.0;
+end;
+
+function TSherpaOnnxNomoPvadModelConfig.ToString: AnsiString;
+begin
+  Result := Format('TSherpaOnnxNomoPvadModelConfig(' +
+    'Model := %s, ' +
+    'SpeakerEmbeddingDim := %d, ' +
+    'SpeakerEmbeddingFile := %s, ' +
+    'Threshold := %.2f, ' +
+    'MinSilenceDuration := %.2f, ' +
+    'MinSpeechDuration := %.2f, ' +
+    'MaxSpeechDuration := %.2f, ' +
+    'NegThreshold := %.2f' +
+    ')',
+    [Self.Model, Length(Self.SpeakerEmbedding), Self.SpeakerEmbeddingFile,
+     Self.Threshold, Self.MinSilenceDuration, Self.MinSpeechDuration,
+     Self.MaxSpeechDuration, Self.NegThreshold
+    ]);
+end;
+
+class operator TSherpaOnnxNomoPvadModelConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxNomoPvadModelConfig);
+begin
+  Dest.Threshold := 0.7;
+  Dest.MinSilenceDuration := 0.5;
+  Dest.MinSpeechDuration := 0.25;
+  Dest.MaxSpeechDuration := 20.0;
+  Dest.NegThreshold := -1.0;
+end;
+
 function TSherpaOnnxVadModelConfig.ToString: AnsiString;
 begin
   Result := Format('TSherpaOnnxVadModelConfig(' +
@@ -2869,10 +2960,13 @@ begin
     'NumThreads := %d, ' +
     'Provider := %s, ' +
     'Debug := %s, ' +
-    'TenVad := %s' +
+    'TenVad := %s, ' +
+    'FireRedVad := %s, ' +
+    'NomoPvad := %s' +
     ')',
     [Self.SileroVad.ToString, Self.SampleRate, Self.NumThreads, Self.Provider,
-     Self.Debug.ToString, Self.TenVad.ToString
+     Self.Debug.ToString, Self.TenVad.ToString, Self.FireRedVad.ToString,
+     Self.NomoPvad.ToString
     ]);
 end;
 
@@ -3046,6 +3140,31 @@ begin
   C.TenVad.MinSpeechDuration := Config.TenVad.MinSpeechDuration;
   C.TenVad.WindowSize := Config.TenVad.WindowSize;
   C.TenVad.MaxSpeechDuration := Config.TenVad.MaxSpeechDuration;
+
+  C.FireRedVad.Model := PAnsiChar(Config.FireRedVad.Model);
+  C.FireRedVad.Threshold := Config.FireRedVad.Threshold;
+  C.FireRedVad.MinSilenceDuration := Config.FireRedVad.MinSilenceDuration;
+  C.FireRedVad.MinSpeechDuration := Config.FireRedVad.MinSpeechDuration;
+  C.FireRedVad.MaxSpeechDuration := Config.FireRedVad.MaxSpeechDuration;
+
+  C.NomoPvad.Model := PAnsiChar(Config.NomoPvad.Model);
+  C.NomoPvad.SpeakerEmbeddingFile :=
+    PAnsiChar(Config.NomoPvad.SpeakerEmbeddingFile);
+  if Length(Config.NomoPvad.SpeakerEmbedding) > 0 then
+  begin
+    C.NomoPvad.SpeakerEmbedding := @Config.NomoPvad.SpeakerEmbedding[0];
+    C.NomoPvad.SpeakerEmbeddingDim := Length(Config.NomoPvad.SpeakerEmbedding);
+  end
+  else
+  begin
+    C.NomoPvad.SpeakerEmbedding := nil;
+    C.NomoPvad.SpeakerEmbeddingDim := 0;
+  end;
+  C.NomoPvad.Threshold := Config.NomoPvad.Threshold;
+  C.NomoPvad.MinSilenceDuration := Config.NomoPvad.MinSilenceDuration;
+  C.NomoPvad.MinSpeechDuration := Config.NomoPvad.MinSpeechDuration;
+  C.NomoPvad.MaxSpeechDuration := Config.NomoPvad.MaxSpeechDuration;
+  C.NomoPvad.NegThreshold := Config.NomoPvad.NegThreshold;
 
   C.SampleRate := Config.SampleRate;
   C.NumThreads := Config.NumThreads;

@@ -31,6 +31,9 @@ VadStreamState::VadStreamState(const VadModelConfig &config,
   } else if (!config_.fire_red_vad.model.empty()) {
     max_utterance_length_ =
         sample_rate_ * config_.fire_red_vad.max_speech_duration;
+  } else if (!config_.nomo_pvad.model.empty()) {
+    max_utterance_length_ =
+        sample_rate_ * config_.nomo_pvad.max_speech_duration;
   } else {
     SHERPA_ONNX_LOGE("Unsupported VAD model");
     SHERPA_ONNX_EXIT(-1);
@@ -139,6 +142,9 @@ void VadStreamState::ProcessLocked(VadModel *model) {
     } else if (!config_.fire_red_vad.model.empty()) {
       model->SetMinSilenceDuration(config_.fire_red_vad.min_silence_duration);
       model->SetThreshold(config_.fire_red_vad.threshold);
+    } else if (!config_.nomo_pvad.model.empty()) {
+      model->SetMinSilenceDuration(config_.nomo_pvad.min_silence_duration);
+      model->SetThreshold(config_.nomo_pvad.threshold);
     } else {
       SHERPA_ONNX_LOGE("Unknown vad model");
       SHERPA_ONNX_EXIT(-1);

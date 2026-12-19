@@ -1,6 +1,7 @@
 // wasm/sherpa-onnx-wasm-main-vad.cc
 //
 // Copyright (c)  2024  Xiaomi Corporation
+#include <stddef.h>
 #include <stdio.h>
 
 #include <algorithm>
@@ -16,12 +17,17 @@ extern "C" {
 static_assert(sizeof(SherpaOnnxSileroVadModelConfig) == 6 * 4, "");
 static_assert(sizeof(SherpaOnnxTenVadModelConfig) == 6 * 4, "");
 static_assert(sizeof(SherpaOnnxFireRedVadModelConfig) == 5 * 4, "");
+static_assert(sizeof(SherpaOnnxNomoPvadModelConfig) == 9 * 4, "");
 
 static_assert(sizeof(SherpaOnnxVadModelConfig) ==
                   sizeof(SherpaOnnxSileroVadModelConfig) + 4 * 4 +
                       sizeof(SherpaOnnxTenVadModelConfig) +
-                      sizeof(SherpaOnnxFireRedVadModelConfig),
+                      sizeof(SherpaOnnxFireRedVadModelConfig) +
+                      sizeof(SherpaOnnxNomoPvadModelConfig),
               "");
+static_assert(offsetof(SherpaOnnxVadModelConfig, fire_red_vad) == 64, "");
+static_assert(offsetof(SherpaOnnxVadModelConfig, nomo_pvad) == 84, "");
+
 void MyPrint(SherpaOnnxVadModelConfig *config) {
   auto silero_vad = &config->silero_vad;
   auto ten_vad = &config->ten_vad;

@@ -22,8 +22,9 @@
 #include "sherpa-onnx/csrc/rknn/silero-vad-model-rknn.h"
 #endif
 
-#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/fire-red-vad-model.h"
+#include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/nomo-pvad-model.h"
 #include "sherpa-onnx/csrc/silero-vad-model.h"
 #include "sherpa-onnx/csrc/ten-vad-model.h"
 
@@ -84,6 +85,10 @@ std::unique_ptr<VadModel> VadModel::Create(const VadModelConfig &config) {
     return std::make_unique<FireRedVadModel>(config);
   }
 
+  if (!config.nomo_pvad.model.empty()) {
+    return std::make_unique<NomoPvadModel>(config);
+  }
+
   SHERPA_ONNX_LOGE("Please provide a vad model");
   return nullptr;
 }
@@ -116,6 +121,10 @@ std::unique_ptr<VadModel> VadModel::Create(Manager *mgr,
   }
   if (!config.fire_red_vad.model.empty()) {
     return std::make_unique<FireRedVadModel>(mgr, config);
+  }
+
+  if (!config.nomo_pvad.model.empty()) {
+    return std::make_unique<NomoPvadModel>(mgr, config);
   }
 
   SHERPA_ONNX_LOGE("Please provide a vad model");

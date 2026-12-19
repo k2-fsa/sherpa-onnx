@@ -6,6 +6,7 @@
 use crate::utils::to_c_ptr;
 use serde::{Deserialize, Serialize};
 use std::ffi::CString;
+use std::ptr;
 use std::slice;
 
 use sherpa_onnx_sys as sys;
@@ -83,6 +84,24 @@ impl VadModelConfig {
             ten_vad: self
                 .ten_vad
                 .to_sys(cstrings),
+            fire_red_vad: sys::FireRedVadModelConfig {
+                model: ptr::null(),
+                threshold: 0.5,
+                min_silence_duration: 0.25,
+                min_speech_duration: 0.25,
+                max_speech_duration: 20.0,
+            },
+            nomo_pvad: sys::NomoPvadModelConfig {
+                model: ptr::null(),
+                speaker_embedding: ptr::null(),
+                speaker_embedding_dim: 0,
+                speaker_embedding_file: ptr::null(),
+                threshold: 0.7,
+                min_silence_duration: 0.5,
+                min_speech_duration: 0.25,
+                max_speech_duration: 20.0,
+                neg_threshold: -1.0,
+            },
             sample_rate: self.sample_rate,
             num_threads: self.num_threads,
             provider: to_c_ptr(&self.provider, cstrings),

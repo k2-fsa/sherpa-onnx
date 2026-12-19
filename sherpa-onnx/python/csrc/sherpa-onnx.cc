@@ -90,6 +90,8 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   PybindSentencePieceTokenizer(&m);
 #else
   /* Define "empty" TTS symbols */
+  m.attr("GenerationConfig") = py::none();
+  m.attr("OfflineTtsSupertonicModelConfig") = py::none();
   m.attr("OfflineTtsKittenModelConfig") = py::none();
   m.attr("OfflineTtsPocketModelConfig") = py::none();
   m.attr("OfflineTtsKokoroModelConfig") = py::none();

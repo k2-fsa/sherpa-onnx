@@ -1,6 +1,6 @@
 export { listRawfileDir, readWave, readWaveFromBinary, readWaveMultiChannel, writeWaveMultiChannel, } from "libsherpa_onnx.so";
 
-export { CircularBuffer, SileroVadConfig, TenVadConfig, FireRedVadConfig, SpeechSegment, Vad, VadConfig, } from './src/main/ets/components/Vad';
+export { CircularBuffer, SileroVadConfig, TenVadConfig, FireRedVadConfig, NomoPvadConfig, SpeechSegment, Vad, VadConfig, } from './src/main/ets/components/Vad';
 
 
 export { Samples,
