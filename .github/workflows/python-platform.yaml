@@ -226,6 +226,7 @@ jobs:
           - misc
           - asr-offline
           - asr-streaming
+          - machine-translation
           - tts
           - fa
 
