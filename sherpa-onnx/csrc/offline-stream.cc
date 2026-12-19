@@ -153,9 +153,7 @@ class OfflineStream::Impl {
   void AcceptWaveform(int32_t sampling_rate, const float *waveform, int32_t n) {
     if (fa_) {
       fa_->AcceptWaveform(sampling_rate, waveform, n);
-      return;
-    }
-    if (config_.normalize_samples) {
+    } else if (config_.normalize_samples) {
       AcceptWaveformImpl(sampling_rate, waveform, n);
     } else {
       std::vector<float> buf(n);
@@ -163,6 +161,11 @@ class OfflineStream::Impl {
         buf[i] = waveform[i] * 32768;
       }
       AcceptWaveformImpl(sampling_rate, buf.data(), n);
+    }
+
+    if (n > 0) {
+      diarization_cache_.reset();
+      ++waveform_revision_;
     }
   }
 
@@ -364,6 +367,16 @@ class OfflineStream::Impl {
     return default_value;
   }
 
+  std::shared_ptr<const DiarizationCache> GetDiarizationCache() const {
+    return diarization_cache_;
+  }
+
+  void SetDiarizationCache(std::shared_ptr<const DiarizationCache> cache) {
+    diarization_cache_ = std::move(cache);
+  }
+
+  uint64_t GetWaveformRevision() const { return waveform_revision_; }
+
  private:
   // see
   // https://github.com/pytorch/audio/blob/main/src/torchaudio/functional/functional.py#L359
@@ -429,6 +442,8 @@ class OfflineStream::Impl {
   std::vector<float> samples_;
 
   std::unordered_map<std::string, std::string> options_;
+  std::shared_ptr<const DiarizationCache> diarization_cache_;
+  uint64_t waveform_revision_ = 0;
 };
 
 OfflineStream::OfflineStream(const FeatureExtractorConfig &config /*= {}*/,
@@ -498,6 +513,20 @@ int32_t OfflineStream::GetOptionInt(const std::string &key,
 float OfflineStream::GetOptionFloat(const std::string &key,
                                     float default_value) const {
   return impl_->GetOptionFloat(key, default_value);
+}
+
+std::shared_ptr<const OfflineStream::DiarizationCache>
+OfflineStream::GetDiarizationCache() const {
+  return impl_->GetDiarizationCache();
+}
+
+void OfflineStream::SetDiarizationCache(
+    std::shared_ptr<const DiarizationCache> cache) const {
+  impl_->SetDiarizationCache(std::move(cache));
+}
+
+uint64_t OfflineStream::GetWaveformRevision() const {
+  return impl_->GetWaveformRevision();
 }
 
 std::string OfflineRecognitionResult::AsJsonString() const {
