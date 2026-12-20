@@ -1,0 +1,461 @@
+package com.k2fsa.sherpa.onnx.mt
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import com.k2fsa.sherpa.onnx.OfflineTranslationResult
+import com.k2fsa.sherpa.onnx.OfflineTranslationChunkResult
+import com.k2fsa.sherpa.onnx.VersionInfo
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+private const val LICENSE_TEXT =
+    "The model is not covered by sherpa-onnx's Apache-2.0 license. It is subject " +
+        "to the VoxNexus MT Community License 1.0 and Google's Gemma Terms of Use, " +
+        "including the Gemma Prohibited Use Policy. Evaluation and non-commercial " +
+        "personal, academic, and research use are permitted without registration. " +
+        "Commercial use by an entity with annual revenue (including affiliates) " +
+        "of USD 1,000,000 or less requires registration before first use. Entities " +
+        "above that threshold need an Enterprise License; notify VoxNexus within " +
+        "30 days after becoming aware of exceeding the threshold, with a 90-day " +
+        "grace period to obtain the license. Commercial use includes internal " +
+        "business operations, products, hosted services, and distribution. " +
+        "Commercial products and services must prominently display “Powered by " +
+        "VoxNexus”. Redistribution must include the model license, Gemma Terms, " +
+        "and NOTICE, mark modified files, use a derivative-model name that " +
+        "contains but does not begin with “VoxNexus”, and pass the conditions " +
+        "to recipients. Each commercial entity in a supply chain must meet the " +
+        "revenue condition or hold an Enterprise License. Read the full terms " +
+        "before using or redistributing the model."
+
+class MainActivity : ComponentActivity() {
+    private lateinit var manager: TranslationManager
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        manager = TranslationManager(applicationContext)
+        setContent {
+            MaterialTheme {
+                MachineTranslationApp(manager, lifecycleScope)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        manager.release()
+        super.onDestroy()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MachineTranslationApp(manager: TranslationManager, coroutineScope: CoroutineScope) {
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text("Machine Translation", fontWeight = FontWeight.Bold) })
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = {},
+                    label = { Text("Translate") },
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = {},
+                    label = { Text("Info") },
+                )
+            }
+        },
+    ) { padding ->
+        if (selectedTab == 0) {
+            TranslationScreen(manager, coroutineScope, Modifier.padding(padding))
+        } else {
+            InfoScreen(Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun TranslationScreen(
+    manager: TranslationManager,
+    coroutineScope: CoroutineScope,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val preferences = remember {
+        context.getSharedPreferences("translation", android.content.Context.MODE_PRIVATE)
+    }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    var sourceText by remember { mutableStateOf("") }
+    var sourceLanguage by rememberSaveable { mutableStateOf("eng_Latn") }
+    var targetLanguage by rememberSaveable { mutableStateOf("zho_Hans") }
+    var result by remember { mutableStateOf<OfflineTranslationResult?>(null) }
+    var partialChunks by remember {
+        mutableStateOf(listOf<OfflineTranslationChunkResult>())
+    }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var status by remember { mutableStateOf("Ready") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var isTranslating by remember { mutableStateOf(false) }
+
+    val openText = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                sourceText = context.contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                    ?: ""
+                result = null
+                error = null
+            } catch (e: Exception) {
+                error = "Could not read text file: ${e.message}"
+            }
+        }
+    }
+
+    val saveText = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)
+                    ?.use { it.write(formatResult(result)) }
+                Toast.makeText(context, "Translation saved", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Failed to save translation: ${e.message}", Toast.LENGTH_LONG)
+                    .show()
+            }
+        }
+    }
+
+    fun startTranslation() {
+        if (sourceText.isBlank()) {
+            error = "Enter text or import a .txt/.md file first."
+            return
+        }
+
+        isTranslating = true
+        result = null
+        partialChunks = emptyList()
+        error = null
+        status = "Loading model and translating..."
+        progress = 0f
+        coroutineScope.launch {
+            try {
+                val translated = manager.translate(
+                    text = sourceText,
+                    sourceLanguage = sourceLanguage,
+                    targetLanguage = targetLanguage,
+                    onChunk = { chunk, fraction ->
+                        mainHandler.post {
+                            partialChunks = partialChunks + chunk
+                            progress = fraction
+                            status = "${(fraction * 100).toInt()}% — ${chunk.inputTokens} input, " +
+                                "${chunk.generatedTokens} output tokens"
+                        }
+                    },
+                )
+
+                result = translated
+                status = when {
+                    translated.cancelled -> "Translation cancelled after the current chunk"
+                    translated.complete -> "Translation complete"
+                    else -> "Translation incomplete"
+                }
+                error = translated.error.ifEmpty { null }
+                preferences.edit()
+                    .putString("recent_source", sourceLanguage)
+                    .putString("recent_target", targetLanguage)
+                    .apply()
+            } catch (e: CancellationException) {
+                status = "Translation cancelled after the current chunk"
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: "Translation failed"
+                status = "Translation failed"
+            } finally {
+                isTranslating = false
+                progress = null
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Model: ${currentModel.name}", fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LanguagePicker(
+                label = "Source language",
+                languages = currentModel.sourceLanguages,
+                selected = sourceLanguage,
+                recent = preferences.getString("recent_source", null),
+                onSelect = { sourceLanguage = it },
+                modifier = Modifier.weight(1f),
+            )
+            LanguagePicker(
+                label = "Target language",
+                languages = currentModel.targetLanguages,
+                selected = targetLanguage,
+                recent = preferences.getString("recent_target", null),
+                onSelect = { targetLanguage = it },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        OutlinedTextField(
+            value = sourceText,
+            onValueChange = { sourceText = it },
+            label = { Text("Source text") },
+            modifier = Modifier.fillMaxWidth().height(180.dp),
+            enabled = !isTranslating,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { openText.launch(arrayOf("text/plain", "text/markdown", "text/*")) },
+                enabled = !isTranslating,
+            ) { Text("Import .txt / .md") }
+            Button(onClick = { startTranslation() }, enabled = !isTranslating) {
+                Text(if (isTranslating) "Translating..." else "Translate")
+            }
+            if (isTranslating) {
+                OutlinedButton(
+                    onClick = {
+                        manager.cancel()
+                        status = "Stopping after the current chunk..."
+                    },
+                ) { Text("Cancel") }
+            }
+        }
+
+        if (progress != null) {
+            LinearProgressIndicator(progress = progress ?: 0f, modifier = Modifier.fillMaxWidth())
+        }
+        Text(status, fontSize = 13.sp)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        result?.let { translated ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { saveText.launch("translation.txt") },
+                    enabled = translated.chunks.isNotEmpty(),
+                ) { Text("Save") }
+                OutlinedButton(
+                    onClick = {
+                        val file = File(context.cacheDir, "shared/translation.txt")
+                        file.parentFile?.mkdirs()
+                        file.writeText(formatResult(translated))
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            file,
+                        )
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share translation"))
+                    },
+                    enabled = translated.chunks.isNotEmpty(),
+                ) { Text("Share") }
+            }
+        }
+
+        val visibleChunks = if (isTranslating) partialChunks else result?.chunks.orEmpty()
+        visibleChunks.forEachIndexed { index, chunk ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Chunk ${index + 1} · source → target", fontWeight = FontWeight.Bold)
+                    Text(chunk.sourceText, fontSize = 14.sp)
+                    Text(chunk.text, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguagePicker(
+    label: String,
+    languages: List<LanguageInfo>,
+    selected: String,
+    recent: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val ordered = remember(languages, recent) {
+        languages.sortedWith(compareBy<LanguageInfo> { it.code != recent }.thenBy { it.name })
+    }
+    val selectedName = languages.firstOrNull { it.code == selected }?.name ?: selected
+
+    Column(modifier) {
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(selectedName, maxLines = 1)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ordered.forEach { language ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (language.code == recent) "${language.name} · recent" else language.name,
+                        )
+                    },
+                    onClick = {
+                        onSelect(language.code)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        InfoCard("Version") {
+            InfoRow("sherpa-onnx", VersionInfo.version)
+            InfoRow("Git revision", VersionInfo.gitSha1)
+            InfoRow("Git date", VersionInfo.gitDate)
+            InfoRow("ONNX Runtime", VersionInfo.onnxruntimeVersion)
+        }
+        InfoCard("Model") {
+            InfoRow("Name", currentModel.name)
+            InfoRow("Architecture", "VoxNexus MT 0.6B, shared-weight ONNX")
+            InfoRow("Precision", "INT4 weights; float32 activations and KV cache")
+            InfoRow("Languages", "33 language and script variants")
+            LinkButton("Model release details") {
+                openUrl(context, "https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models")
+            }
+            LinkButton("Download this Android APK") {
+                openUrl(context, "https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models")
+            }
+        }
+        InfoCard("License conditions") {
+            Text(LICENSE_TEXT, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("License: ${currentModel.licenseName}", fontWeight = FontWeight.SemiBold)
+            LinkButton("Read the complete model license and terms") {
+                openUrl(context, currentModel.licenseUrl)
+            }
+            LinkButton("Original VoxNexus model") {
+                openUrl(context, "https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B")
+            }
+        }
+        Text(
+            "Translation runs locally on this device. Source text is not sent to a network service.",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, content: @Composable () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Column {
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+        Text(value, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun LinkButton(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(label) }
+}
+
+private fun openUrl(context: android.content.Context, url: String) {
+    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+}
+
+private fun formatResult(result: OfflineTranslationResult?): String {
+    if (result == null) return ""
+    return result.chunks.joinToString("\n\n") { chunk ->
+        "Source:\n${chunk.sourceText}\n\nTranslation:\n${chunk.text}"
+    }
+}
