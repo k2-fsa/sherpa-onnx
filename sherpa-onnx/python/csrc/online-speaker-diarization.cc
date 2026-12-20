@@ -59,13 +59,15 @@ void PybindOnlineSpeakerDiarization(py::module *m) {
             if (samples.size() > INT32_MAX) {
               throw std::length_error("Audio packet too large");
             }
-            std::lock_guard<std::mutex> lock(stream.mutex);
+            py::gil_scoped_release release;
+            std::scoped_lock lock(stream.mutex);
             stream.stream->AcceptWaveform(sample_rate, samples.data(),
                                           samples.size());
           },
           py::arg("sample_rate"), py::arg("samples"))
       .def("input_finished", [](Stream &stream) {
-        std::lock_guard<std::mutex> lock(stream.mutex);
+        py::gil_scoped_release release;
+        std::scoped_lock lock(stream.mutex);
         stream.stream->InputFinished();
       });
 
@@ -78,7 +80,8 @@ void PybindOnlineSpeakerDiarization(py::module *m) {
       .def(
           "is_ready",
           [](const PyClass &sd, Stream &stream) {
-            std::lock_guard<std::mutex> lock(stream.mutex);
+            py::gil_scoped_release release;
+            std::scoped_lock lock(stream.mutex);
             return sd.IsReady(stream.stream.get());
           },
           py::arg("stream"))
@@ -86,21 +89,23 @@ void PybindOnlineSpeakerDiarization(py::module *m) {
           "decode_stream",
           [](const PyClass &sd, Stream &stream) {
             py::gil_scoped_release release;
-            std::lock_guard<std::mutex> lock(stream.mutex);
+            std::scoped_lock lock(stream.mutex);
             sd.DecodeStream(stream.stream.get());
           },
           py::arg("stream"))
       .def(
           "get_result",
           [](const PyClass &sd, Stream &stream) {
-            std::lock_guard<std::mutex> lock(stream.mutex);
+            py::gil_scoped_release release;
+            std::scoped_lock lock(stream.mutex);
             return sd.GetResult(stream.stream.get());
           },
           py::arg("stream"))
       .def(
           "reset",
           [](const PyClass &sd, Stream &stream) {
-            std::lock_guard<std::mutex> lock(stream.mutex);
+            py::gil_scoped_release release;
+            std::scoped_lock lock(stream.mutex);
             sd.Reset(stream.stream.get());
           },
           py::arg("stream"));
