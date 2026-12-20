@@ -146,7 +146,7 @@ void PybindOfflineTextStream(py::module *m) {
           "set_option",
           [](PyClass &self, const std::string &key, py::object value) {
             if (py::isinstance<py::bool_>(value)) {
-              self.SetOption(key, value.cast<bool>() ? "true" : "false");
+              self.SetOption(key, value.cast<bool>() ? "1" : "0");
             } else if (py::isinstance<py::str>(value)) {
               self.SetOption(key, value.cast<std::string>());
             } else {
@@ -176,17 +176,19 @@ void PybindOfflineTextStream(py::module *m) {
           "Return a copy of the most recent translation result.");
 }
 
-static OfflineTranslationCallback MakeTranslationCallback(py::object callback) {
+static OfflineTranslationCallback MakeTranslationCallback(
+    py::object &callback) {
   if (callback.is_none()) {
     return nullptr;
   }
 
-  return [callback](const OfflineTranslationChunkResult &chunk, float progress,
-                    void *) -> int32_t {
+  py::object *callback_ptr = &callback;
+  return [callback_ptr](const OfflineTranslationChunkResult &chunk,
+                        float progress, void *) -> int32_t {
     py::gil_scoped_acquire acquire;
 
     OfflineTranslationChunkResult chunk_copy = chunk;
-    py::object value = callback(py::cast(chunk_copy), progress);
+    py::object value = (*callback_ptr)(py::cast(chunk_copy), progress);
     if (value.is_none()) {
       return 1;
     }
@@ -233,7 +235,7 @@ void PybindOfflineMachineTranslation(py::module *m) {
 
             return stream->GetResult();
           },
-          py::arg("stream"), py::arg("callback") = py::none(),
+          py::arg("stream").none(false), py::arg("callback") = py::none(),
           kTranslateStreamDoc);
 }
 

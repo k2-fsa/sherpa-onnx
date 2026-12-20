@@ -72,6 +72,7 @@ OfflineTextChunk FindNextOfflineTextChunk(
     const std::string_view candidate(text.data() + begin, end - begin);
     const char *punctuation_boundaries[] = {"\n", ".",  "!", "?",
                                             "。", "！", "？"};
+    bool selected_punctuation = false;
     for (const auto *boundary : punctuation_boundaries) {
       size_t relative_pos = candidate.rfind(boundary);
       if (relative_pos == std::string_view::npos) {
@@ -82,12 +83,15 @@ OfflineTextChunk FindNextOfflineTextChunk(
       size_t preferred = pos + std::char_traits<char>::length(boundary);
       if (preferred <= end && fits(source.substr(begin, preferred - begin))) {
         end = preferred;
+        selected_punctuation = true;
         break;
       }
     }
 
-    if (end < text.size() && end != begin + candidate.size()) {
-      return OfflineTextChunk{begin, end, text[end - 1] == '\n'};
+    if (selected_punctuation) {
+      chunk.end = end;
+      chunk.paragraph_end = text[end - 1] == '\n';
+      return chunk;
     }
 
     // If no sentence-ending punctuation fits, prefer a boundary in the

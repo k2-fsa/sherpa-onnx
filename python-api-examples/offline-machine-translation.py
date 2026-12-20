@@ -2,10 +2,19 @@
 
 """Translate one text into several languages with the Python API.
 
-Edit the constants in ``main()`` to select the model and languages. Download
-model packages from the sherpa-onnx ``mt-models`` GitHub release and keep
-``shared_weights.data`` beside the ONNX graphs when the package uses external
-weights.
+Edit ``create_translator()`` to select the model and ``main()`` to select the
+languages. Download and extract the example model with:
+
+  .. code-block:: bash
+
+      wget https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+      tar xvf sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+      python3 ./python-api-examples/offline-machine-translation.py
+
+The archive contains external weights when required; keep all extracted files
+in the model directory. Visit
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models for other
+published machine translation models.
 """
 
 from pathlib import Path
