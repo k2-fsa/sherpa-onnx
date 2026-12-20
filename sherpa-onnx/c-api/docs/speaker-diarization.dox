@@ -81,7 +81,8 @@ int Diarize(const float *samples, int32_t num_samples) {
 @endcode
 
 In C++, `GetResult` copies the block. The C view is valid until the next
-decode, reset or destruction of the stream. After an inference failure,
+decode, reset or destruction of the stream. A failed C result query clears
+the supplied view and returns 0. After an inference failure,
 discard the incomplete recording and call `Reset` to start a new one.
 
 @code{.cpp}

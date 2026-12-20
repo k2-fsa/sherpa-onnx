@@ -4641,7 +4641,8 @@ SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationReset(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
     const SherpaOnnxOnlineStream *stream);
 
-/** @brief Read the last block into a borrowed view. Returns 1 on success. */
+/** @brief Read the last block into a borrowed view. Returns 1 on success.
+ * On failure, returns 0 and clears @p result if supplied. */
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
     const SherpaOnnxOnlineStream *stream,

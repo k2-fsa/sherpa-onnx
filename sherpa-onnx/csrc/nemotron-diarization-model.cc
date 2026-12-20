@@ -37,7 +37,13 @@ const float *CheckOutput(const Ort::Value &value, const char *name,
       info.GetShape() != shape) {
     throw std::runtime_error(std::string("Invalid Nemotron output: ") + name);
   }
-  return value.GetTensorData<float>();
+  const float *data = value.GetTensorData<float>();
+  if (!std::all_of(data, data + info.GetElementCount(),
+                   [](float element) { return std::isfinite(element); })) {
+    throw std::runtime_error(std::string("Non-finite Nemotron output: ") +
+                             name);
+  }
+  return data;
 }
 
 float ReadOptionalFloatMetadata(const Ort::ModelMetadata &metadata,

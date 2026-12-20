@@ -3701,14 +3701,20 @@ int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
     const SherpaOnnxOnlineStream *stream,
     SherpaOnnxOnlineSpeakerDiarizationResult *result) try {
-  if (!sd || !stream || !result) {
+  if (!result) {
+    return 0;
+  }
+  *result = {};
+  if (!sd || !stream) {
     return 0;
   }
   const auto &block = sd->impl.GetResultView(stream->impl.get());
   result->start_frame = block.start_frame;
   result->frame_shift = block.frame_shift;
   result->num_speaker_slots = block.num_speaker_slots;
-  result->speaker_activity = block.speaker_activity.data();
+  if (!block.speaker_activity.empty()) {
+    result->speaker_activity = block.speaker_activity.data();
+  }
   result->num_frames = block.NumFrames();
   return 1;
 } catch (const std::exception &error) {
@@ -4001,6 +4007,9 @@ int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
     const SherpaOnnxOnlineStream *stream,
     SherpaOnnxOnlineSpeakerDiarizationResult *result) {
+  if (result) {
+    *result = {};
+  }
   return 0;
 }
 

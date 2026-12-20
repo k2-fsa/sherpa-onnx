@@ -129,6 +129,30 @@ class TestModelValidation(unittest.TestCase):
             make_model(), samples=160, error="Invalid Nemotron output: logits"
         )
 
+    def test_nonfinite_output(self):
+        model = make_model()
+        graph = model.graph
+        # One encoder row produces eight logit frames for the first 10 ms hop.
+        graph.initializer.extend(
+            [
+                helper.make_tensor("row", TensorProto.FLOAT, [1, 1, 512], [0.0] * 512),
+                helper.make_tensor("repeats", TensorProto.INT64, [3], [1, 8, 1]),
+                helper.make_tensor("bad", TensorProto.FLOAT, [], [float("nan")]),
+            ]
+        )
+        del graph.node[:]
+        graph.node.extend(
+            [
+                helper.make_node(
+                    "Concat", ["context_embeds", "row"], ["embeds"], axis=1
+                ),
+                helper.make_node("Gather", ["embeds", "slots"], ["scores"], axis=2),
+                helper.make_node("Tile", ["scores", "repeats"], ["frames"]),
+                helper.make_node("Add", ["frames", "bad"], ["logits"]),
+            ]
+        )
+        self.run_model(model, samples=160, error="Non-finite Nemotron output: logits")
+
 
 class TestCheckpoint(unittest.TestCase):
     def test_corrupt_weights_preserve_output(self):
