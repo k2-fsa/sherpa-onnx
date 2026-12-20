@@ -1726,51 +1726,31 @@ int32_t OnlineSpeakerDiarization::GetSampleRate() const {
   return SherpaOnnxOnlineSpeakerDiarizationGetSampleRate(p_);
 }
 
-OnlineSpeakerDiarizationStream OnlineSpeakerDiarization::CreateStream() const {
-  return OnlineSpeakerDiarizationStream(
-      SherpaOnnxOnlineSpeakerDiarizationCreateStream(p_));
+OnlineStream OnlineSpeakerDiarization::CreateStream() const {
+  return OnlineStream(SherpaOnnxOnlineSpeakerDiarizationCreateStream(p_));
 }
 
-void OnlineSpeakerDiarizationStream::Destroy(
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream) const {
-  SherpaOnnxDestroyOnlineSpeakerDiarizationStream(stream);
-}
-
-void OnlineSpeakerDiarizationStream::AcceptWaveform(int32_t sample_rate,
-                                                    const float *samples,
-                                                    int32_t n) const {
-  if (!SherpaOnnxOnlineSpeakerDiarizationStreamAcceptWaveform(p_, sample_rate,
-                                                              samples, n)) {
-    throw std::runtime_error("Failed to accept diarization samples");
-  }
-}
-
-void OnlineSpeakerDiarizationStream::InputFinished() const {
-  if (!SherpaOnnxOnlineSpeakerDiarizationStreamInputFinished(p_)) {
-    throw std::runtime_error("Failed to finish diarization input");
-  }
-}
-
-bool OnlineSpeakerDiarization::IsReady(
-    const OnlineSpeakerDiarizationStream &stream) const {
-  int32_t ready = SherpaOnnxOnlineSpeakerDiarizationIsReady(p_, stream.Get());
+bool OnlineSpeakerDiarization::IsReady(const OnlineStream *stream) const {
+  int32_t ready = SherpaOnnxOnlineSpeakerDiarizationIsReady(
+      p_, stream ? stream->Get() : nullptr);
   if (ready < 0) {
     throw std::runtime_error("Invalid diarization stream");
   }
   return ready != 0;
 }
 
-void OnlineSpeakerDiarization::DecodeStream(
-    const OnlineSpeakerDiarizationStream &stream) const {
-  if (!SherpaOnnxOnlineSpeakerDiarizationDecodeStream(p_, stream.Get())) {
+void OnlineSpeakerDiarization::DecodeStream(const OnlineStream *stream) const {
+  if (!SherpaOnnxOnlineSpeakerDiarizationDecodeStream(
+          p_, stream ? stream->Get() : nullptr)) {
     throw std::runtime_error("Failed to decode diarization stream");
   }
 }
 
 OnlineSpeakerDiarizationResult OnlineSpeakerDiarization::GetResult(
-    const OnlineSpeakerDiarizationStream &stream) const {
+    const OnlineStream *stream) const {
   SherpaOnnxOnlineSpeakerDiarizationResult block{};
-  if (!SherpaOnnxOnlineSpeakerDiarizationGetResult(p_, stream.Get(), &block)) {
+  if (!SherpaOnnxOnlineSpeakerDiarizationGetResult(
+          p_, stream ? stream->Get() : nullptr, &block)) {
     throw std::runtime_error("Failed to read diarization result");
   }
   OnlineSpeakerDiarizationResult result;
@@ -1787,9 +1767,9 @@ OnlineSpeakerDiarizationResult OnlineSpeakerDiarization::GetResult(
   return result;
 }
 
-void OnlineSpeakerDiarization::Reset(
-    const OnlineSpeakerDiarizationStream &stream) const {
-  if (!SherpaOnnxOnlineSpeakerDiarizationReset(p_, stream.Get())) {
+void OnlineSpeakerDiarization::Reset(const OnlineStream *stream) const {
+  if (!SherpaOnnxOnlineSpeakerDiarizationReset(
+          p_, stream ? stream->Get() : nullptr)) {
     throw std::runtime_error("Failed to reset diarization stream");
   }
 }

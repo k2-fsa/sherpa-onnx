@@ -3,6 +3,7 @@
 #include "sherpa-onnx/csrc/online-speaker-diarization.h"
 
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -77,8 +78,7 @@ class OnlineSpeakerDiarization::Impl {
   std::shared_ptr<NemotronDiarizationModel> model;
 };
 
-class OnlineSpeakerDiarizationStream::Impl final
-    : public diar::StreamingDiarizer {
+class DiarizationStreamState::Impl final : public diar::StreamingDiarizer {
  public:
   Impl(std::shared_ptr<NemotronDiarizationModel> model, diar::Profile profile)
       : StreamingDiarizer(profile), model(std::move(model)), cache_(profile) {
@@ -86,7 +86,15 @@ class OnlineSpeakerDiarizationStream::Impl final
     result.num_speaker_slots = diar::kSpeakers;
   }
 
-  std::shared_ptr<NemotronDiarizationModel> model;
+  void Reset(diar::Profile profile) {
+    StreamingDiarizer::Reset();
+    cache_ = diar::SpeakerCache(profile);
+    result.start_frame = 0;
+    result.speaker_activity.clear();
+  }
+
+  const std::shared_ptr<NemotronDiarizationModel> model;
+  std::mutex mutex;
   OnlineSpeakerDiarizationResult result;
 
  private:
@@ -98,22 +106,24 @@ class OnlineSpeakerDiarizationStream::Impl final
   diar::SpeakerCache cache_;
 };
 
-OnlineSpeakerDiarizationStream::OnlineSpeakerDiarizationStream(
-    std::unique_ptr<Impl> impl)
+DiarizationStreamState::DiarizationStreamState(std::unique_ptr<Impl> impl)
     : impl_(std::move(impl)) {}
 
-OnlineSpeakerDiarizationStream::~OnlineSpeakerDiarizationStream() = default;
+DiarizationStreamState::~DiarizationStreamState() = default;
 
-void OnlineSpeakerDiarizationStream::AcceptWaveform(int32_t sample_rate,
-                                                    const float *samples,
-                                                    int32_t n) {
+void DiarizationStreamState::AcceptWaveform(int32_t sample_rate,
+                                            const float *samples, int32_t n) {
   if (sample_rate != diar::kSampleRate) {
     throw std::invalid_argument("Expected 16000 Hz mono audio");
   }
+  std::scoped_lock lock(impl_->mutex);
   impl_->AcceptWaveform(samples, n);
 }
 
-void OnlineSpeakerDiarizationStream::InputFinished() { impl_->InputFinished(); }
+void DiarizationStreamState::InputFinished() {
+  std::scoped_lock lock(impl_->mutex);
+  impl_->InputFinished();
+}
 
 OnlineSpeakerDiarization::OnlineSpeakerDiarization(
     const OnlineSpeakerDiarizationConfig &config)
@@ -128,48 +138,59 @@ int32_t OnlineSpeakerDiarization::SampleRate() const {
   return diar::kSampleRate;
 }
 
-std::unique_ptr<OnlineSpeakerDiarizationStream>
-OnlineSpeakerDiarization::CreateStream() const {
-  auto state = std::make_unique<OnlineSpeakerDiarizationStream::Impl>(
-      impl_->model, impl_->profile);
-  return std::unique_ptr<OnlineSpeakerDiarizationStream>(
-      new OnlineSpeakerDiarizationStream(std::move(state)));
+std::unique_ptr<OnlineStream> OnlineSpeakerDiarization::CreateStream() const {
+  auto stream = std::make_unique<OnlineStream>();
+  auto state = std::make_unique<DiarizationStreamState::Impl>(impl_->model,
+                                                              impl_->profile);
+  stream->SetDiarizationStreamState(std::unique_ptr<DiarizationStreamState>(
+      new DiarizationStreamState(std::move(state))));
+  return stream;
 }
 
-void OnlineSpeakerDiarization::CheckStream(
-    const OnlineSpeakerDiarizationStream *stream) const {
-  if (!stream || stream->impl_->model != impl_->model) {
+DiarizationStreamState::Impl &OnlineSpeakerDiarization::GetState(
+    const OnlineStream *stream) const {
+  auto *state = stream ? stream->GetDiarizationStreamState() : nullptr;
+  if (!state || state->impl_->model != impl_->model) {
     throw std::invalid_argument("Expected a stream created by this diarizer");
   }
+  return *state->impl_;
 }
 
-bool OnlineSpeakerDiarization::IsReady(
-    const OnlineSpeakerDiarizationStream *stream) const {
-  CheckStream(stream);
-  return stream->impl_->IsReady();
+bool OnlineSpeakerDiarization::IsReady(const OnlineStream *stream) const {
+  auto &state = GetState(stream);
+  std::scoped_lock lock(state.mutex);
+  return state.IsReady();
 }
 
-void OnlineSpeakerDiarization::DecodeStream(
-    OnlineSpeakerDiarizationStream *stream) const {
-  CheckStream(stream);
-  auto masks = stream->impl_->Decode();
-  auto &result = stream->impl_->result;
+void OnlineSpeakerDiarization::DecodeStream(const OnlineStream *stream) const {
+  auto &state = GetState(stream);
+  std::scoped_lock lock(state.mutex);
+  auto masks = state.Decode();
+  auto &result = state.result;
   result.start_frame += result.NumFrames();
   result.speaker_activity = std::move(masks);
 }
 
-const OnlineSpeakerDiarizationResult &OnlineSpeakerDiarization::GetResult(
-    const OnlineSpeakerDiarizationStream *stream) const {
-  CheckStream(stream);
-  stream->impl_->CheckNotFailed();
-  return stream->impl_->result;
+OnlineSpeakerDiarizationResult OnlineSpeakerDiarization::GetResult(
+    const OnlineStream *stream) const {
+  auto &state = GetState(stream);
+  std::scoped_lock lock(state.mutex);
+  state.CheckNotFailed();
+  return state.result;
 }
 
-void OnlineSpeakerDiarization::Reset(
-    OnlineSpeakerDiarizationStream *stream) const {
-  CheckStream(stream);
-  stream->impl_ = std::make_unique<OnlineSpeakerDiarizationStream::Impl>(
-      impl_->model, impl_->profile);
+const OnlineSpeakerDiarizationResult &OnlineSpeakerDiarization::GetResultView(
+    const OnlineStream *stream) const {
+  auto &state = GetState(stream);
+  std::scoped_lock lock(state.mutex);
+  state.CheckNotFailed();
+  return state.result;
+}
+
+void OnlineSpeakerDiarization::Reset(const OnlineStream *stream) const {
+  auto &state = GetState(stream);
+  std::scoped_lock lock(state.mutex);
+  state.Reset(impl_->profile);
 }
 
 #if __ANDROID_API__ >= 9

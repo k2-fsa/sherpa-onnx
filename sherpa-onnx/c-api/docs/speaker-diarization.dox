@@ -33,7 +33,7 @@ Use `start_frame` to position each block on the recording timeline.
 
 @code{.c}
 static int Drain(const SherpaOnnxOnlineSpeakerDiarization *sd,
-                 const SherpaOnnxOnlineSpeakerDiarizationStream *stream) {
+                 const SherpaOnnxOnlineStream *stream) {
   int32_t ready;
   while ((ready = SherpaOnnxOnlineSpeakerDiarizationIsReady(sd, stream)) == 1) {
     SherpaOnnxOnlineSpeakerDiarizationResult block;
@@ -58,7 +58,7 @@ int Diarize(const float *samples, int32_t num_samples) {
   if (!sd) {
     return 0;
   }
-  const SherpaOnnxOnlineSpeakerDiarizationStream *stream =
+  const SherpaOnnxOnlineStream *stream =
       SherpaOnnxOnlineSpeakerDiarizationCreateStream(sd);
   int ok = stream != NULL;
   for (int32_t offset = 0; ok && offset < num_samples;) {
@@ -66,13 +66,15 @@ int Diarize(const float *samples, int32_t num_samples) {
     if (count > 320) {
       count = 320;
     }
-    ok = SherpaOnnxOnlineSpeakerDiarizationStreamAcceptWaveform(
-             stream, 16000, samples + offset, count) && Drain(sd, stream);
+    SherpaOnnxOnlineStreamAcceptWaveform(stream, 16000, samples + offset, count);
+    ok = Drain(sd, stream);
     offset += count;
   }
-  ok = ok && SherpaOnnxOnlineSpeakerDiarizationStreamInputFinished(stream) &&
-       Drain(sd, stream);
-  SherpaOnnxDestroyOnlineSpeakerDiarizationStream(stream);
+  if (ok) {
+    SherpaOnnxOnlineStreamInputFinished(stream);
+    ok = Drain(sd, stream);
+  }
+  SherpaOnnxDestroyOnlineStream(stream);
   SherpaOnnxDestroyOnlineSpeakerDiarization(sd);
   return ok;
 }
@@ -91,11 +93,11 @@ void Diarize(const std::vector<std::vector<float>> &packets) {
   if (!sd.Get()) {
     throw std::runtime_error("Cannot load diarization model");
   }
-  auto stream = sd.CreateStream();
+  OnlineStream stream = sd.CreateStream();
   auto drain = [&]() {
-    while (sd.IsReady(stream)) {
-      sd.DecodeStream(stream);
-      auto block = sd.GetResult(stream);
+    while (sd.IsReady(&stream)) {
+      sd.DecodeStream(&stream);
+      auto block = sd.GetResult(&stream);
       std::cout << block.start_frame << " " << block.num_frames << "\n";
     }
   };

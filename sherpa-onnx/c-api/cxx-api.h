@@ -2420,21 +2420,6 @@ struct OnlineSpeakerDiarizationResult {
   std::vector<uint8_t> speaker_activity;
 };
 
-/** @brief Per-recording state. Serialize access to each stream. */
-class SHERPA_ONNX_API OnlineSpeakerDiarizationStream
-    : public MoveOnly<OnlineSpeakerDiarizationStream,
-                      SherpaOnnxOnlineSpeakerDiarizationStream> {
- public:
-  using MoveOnly::MoveOnly;
-  void Destroy(const SherpaOnnxOnlineSpeakerDiarizationStream *stream) const;
-  /** @brief Queue finite mono samples at GetSampleRate(). Invalid packets
-   * raise an exception before any samples are queued. */
-  void AcceptWaveform(int32_t sample_rate, const float *samples,
-                      int32_t n) const;
-  /** @brief Close input. Drain the remaining ready windows afterwards. */
-  void InputFinished() const;
-};
-
 /** @brief Streaming diarizer sharing one model across independent streams. */
 class SHERPA_ONNX_API OnlineSpeakerDiarization
     : public MoveOnly<OnlineSpeakerDiarization,
@@ -2447,17 +2432,17 @@ class SHERPA_ONNX_API OnlineSpeakerDiarization
   void Destroy(const SherpaOnnxOnlineSpeakerDiarization *sd) const;
   /** @brief Return the required input sample rate in Hz. */
   int32_t GetSampleRate() const;
-  /** @brief Create a stream for a new recording. */
-  OnlineSpeakerDiarizationStream CreateStream() const;
+  /** @brief Create a stream for a new recording. Supply finite samples at
+   * GetSampleRate(). Invalid packets are logged and discarded in full. */
+  OnlineStream CreateStream() const;
   /** @brief Return true if a window can be decoded. */
-  bool IsReady(const OnlineSpeakerDiarizationStream &stream) const;
+  bool IsReady(const OnlineStream *stream) const;
   /** @brief Decode one ready window. */
-  void DecodeStream(const OnlineSpeakerDiarizationStream &stream) const;
+  void DecodeStream(const OnlineStream *stream) const;
   /** @brief Copy the latest decoded block. */
-  OnlineSpeakerDiarizationResult GetResult(
-      const OnlineSpeakerDiarizationStream &stream) const;
+  OnlineSpeakerDiarizationResult GetResult(const OnlineStream *stream) const;
   /** @brief Clear all state, including speaker slots and the frame index. */
-  void Reset(const OnlineSpeakerDiarizationStream &stream) const;
+  void Reset(const OnlineStream *stream) const;
 };
 
 // ============================================================================

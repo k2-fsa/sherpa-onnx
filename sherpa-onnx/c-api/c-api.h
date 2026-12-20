@@ -564,8 +564,9 @@ SherpaOnnxCreateOnlineStreamWithHotwords(
  * @brief Destroy an online stream, including a VAD stream.
  *
  * @param stream A pointer returned by SherpaOnnxCreateOnlineStream() or
- *               SherpaOnnxCreateOnlineStreamWithHotwords(), or
- *               SherpaOnnxVoiceActivityDetectorCreateStream().
+ *               SherpaOnnxCreateOnlineStreamWithHotwords(),
+ *               SherpaOnnxVoiceActivityDetectorCreateStream(), or
+ *               SherpaOnnxOnlineSpeakerDiarizationCreateStream().
  *
  * @code
  * SherpaOnnxDestroyOnlineStream(stream);
@@ -577,14 +578,16 @@ SHERPA_ONNX_API void SherpaOnnxDestroyOnlineStream(
     const SherpaOnnxOnlineStream *stream);
 
 /**
- * @brief Append audio samples to an ASR or VAD stream.
+ * @brief Append audio samples to an online stream.
  *
  * The input is mono floating-point PCM normalized to the range [-1, 1].
  * If @p sample_rate differs from the ASR feature or VAD model sample rate,
  * sherpa-onnx resamples internally. VAD accepts arbitrary chunk sizes. After
  * VAD input is finished, samples are ignored with a warning until reset.
+ * For diarization, supply finite samples at the model sample rate. Invalid
+ * packets are logged and discarded in full.
  *
- * @param stream A pointer returned by SherpaOnnxCreateOnlineStream().
+ * @param stream An online stream created by the corresponding model.
  * @param sample_rate Sample rate of @p samples.
  * @param samples Pointer to @p n samples in the range [-1, 1].
  * @param n Number of samples.
@@ -747,7 +750,7 @@ SHERPA_ONNX_API void SherpaOnnxOnlineStreamReset(
     const SherpaOnnxOnlineStream *stream);
 
 /**
- * @brief Signal end-of-input for an ASR or VAD stream.
+ * @brief Signal end-of-input for an online stream.
  *
  * After calling this function, do not append more samples to the stream.
  * For VAD, this releases the resampler tail; it does not process windows or
@@ -755,7 +758,9 @@ SHERPA_ONNX_API void SherpaOnnxOnlineStreamReset(
  * internally and also processes and finalizes the remaining audio. Repeated
  * VAD InputFinished calls are harmless.
  *
- * @param stream A pointer returned by SherpaOnnxCreateOnlineStream().
+ * For diarization, drain all remaining ready windows after this call.
+ *
+ * @param stream An online stream created by the corresponding model.
  *
  * @code
  * SherpaOnnxOnlineStreamInputFinished(stream);
@@ -4580,10 +4585,6 @@ typedef struct SherpaOnnxOnlineSpeakerDiarizationConfig {
 /** @brief Shared online diarization model. */
 typedef struct SherpaOnnxOnlineSpeakerDiarization
     SherpaOnnxOnlineSpeakerDiarization;
-/** @brief Independent state for one recording. Serialize calls per stream. */
-typedef struct SherpaOnnxOnlineSpeakerDiarizationStream
-    SherpaOnnxOnlineSpeakerDiarizationStream;
-
 /** @brief View of the most recently decoded block. */
 typedef struct SherpaOnnxOnlineSpeakerDiarizationResult {
   /** Absolute zero-based index of the first frame. */
@@ -4613,47 +4614,37 @@ SHERPA_ONNX_API void SherpaOnnxDestroyOnlineSpeakerDiarization(
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationGetSampleRate(
     const SherpaOnnxOnlineSpeakerDiarization *sd);
 
-/** @brief Create a recording stream. Returns NULL on error. */
-SHERPA_ONNX_API const SherpaOnnxOnlineSpeakerDiarizationStream *
+/** @brief Create an independent stream for one recording. Returns NULL on
+ * error. Feed audio with SherpaOnnxOnlineStreamAcceptWaveform(), signal the end
+ * with SherpaOnnxOnlineStreamInputFinished(), and drain all ready windows.
+ * Serialize calls per stream and release it with
+ * SherpaOnnxDestroyOnlineStream(). */
+SHERPA_ONNX_API const SherpaOnnxOnlineStream *
 SherpaOnnxOnlineSpeakerDiarizationCreateStream(
     const SherpaOnnxOnlineSpeakerDiarization *sd);
-
-/** @brief Release a recording stream. */
-SHERPA_ONNX_API void SherpaOnnxDestroyOnlineSpeakerDiarizationStream(
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
-
-/** @brief Queue finite mono float samples. Returns 1 on success or 0 if the
- * entire packet was rejected. */
-SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationStreamAcceptWaveform(
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream, int32_t sample_rate,
-    const float *samples, int32_t n);
-
-/** @brief Mark end of input, then drain ready windows. Returns 1 on success. */
-SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationStreamInputFinished(
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
 
 /** @brief Return 1 if ready, 0 if waiting or drained, and -1 on error. */
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationIsReady(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+    const SherpaOnnxOnlineStream *stream);
 
 /** @brief Decode one ready window. Returns 1 on success and 0 on error.
  * After inference fails, IsReady returns -1 and GetResult returns 0 until
  * Reset starts a new recording. */
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationDecodeStream(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+    const SherpaOnnxOnlineStream *stream);
 
 /** @brief Clear all state for a new recording. Returns 1 on success and 0 on
  * error. */
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationReset(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
+    const SherpaOnnxOnlineStream *stream);
 
 /** @brief Read the last block into a borrowed view. Returns 1 on success. */
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream,
+    const SherpaOnnxOnlineStream *stream,
     SherpaOnnxOnlineSpeakerDiarizationResult *result);
 
 // =========================================================================

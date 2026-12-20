@@ -61,6 +61,9 @@ class StreamingDiarizer {
   bool IsReady() const;
   std::vector<uint8_t> Decode();
 
+ protected:
+  void Reset();
+
  private:
   virtual void RunChunk(const Chunk &chunk, std::vector<float> window,
                         std::vector<uint8_t> *output) = 0;

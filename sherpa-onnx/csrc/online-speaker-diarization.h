@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/parse-options.h"
 
 namespace sherpa_onnx {
@@ -40,16 +41,16 @@ struct OnlineSpeakerDiarizationResult {
   }
 };
 
-class OnlineSpeakerDiarizationStream {
+class DiarizationStreamState {
  public:
-  ~OnlineSpeakerDiarizationStream();
+  ~DiarizationStreamState();
   void AcceptWaveform(int32_t sample_rate, const float *samples, int32_t n);
   void InputFinished();
 
  private:
   friend class OnlineSpeakerDiarization;
   class Impl;
-  explicit OnlineSpeakerDiarizationStream(std::unique_ptr<Impl> impl);
+  explicit DiarizationStreamState(std::unique_ptr<Impl> impl);
   std::unique_ptr<Impl> impl_;
 };
 
@@ -63,18 +64,19 @@ class OnlineSpeakerDiarization {
                            const OnlineSpeakerDiarizationConfig &config);
 
   int32_t SampleRate() const;
-  std::unique_ptr<OnlineSpeakerDiarizationStream> CreateStream() const;
-  bool IsReady(const OnlineSpeakerDiarizationStream *stream) const;
+  std::unique_ptr<OnlineStream> CreateStream() const;
+  bool IsReady(const OnlineStream *stream) const;
   // Decode one window. Drain all ready windows again after InputFinished().
-  void DecodeStream(OnlineSpeakerDiarizationStream *stream) const;
+  void DecodeStream(const OnlineStream *stream) const;
+  OnlineSpeakerDiarizationResult GetResult(const OnlineStream *stream) const;
   // The last decoded block is valid until the next decode, reset or destruction
   // of this stream. Copy it to retain the activity beyond that point.
-  const OnlineSpeakerDiarizationResult &GetResult(
-      const OnlineSpeakerDiarizationStream *stream) const;
-  void Reset(OnlineSpeakerDiarizationStream *stream) const;
+  const OnlineSpeakerDiarizationResult &GetResultView(
+      const OnlineStream *stream) const;
+  void Reset(const OnlineStream *stream) const;
 
  private:
-  void CheckStream(const OnlineSpeakerDiarizationStream *stream) const;
+  DiarizationStreamState::Impl &GetState(const OnlineStream *stream) const;
   class Impl;
   std::shared_ptr<Impl> impl_;
 };

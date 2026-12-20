@@ -50,7 +50,6 @@ from sherpa_onnx.lib._sherpa_onnx import (
     OnlineSpeakerDiarization,
     OnlineSpeakerDiarizationConfig,
     OnlineSpeakerDiarizationResult,
-    OnlineSpeakerDiarizationStream,
     OfflineSpeakerSegmentationModelConfig,
     OfflineSpeakerSegmentationPyannoteModelConfig,
     OfflineSpeechDenoiser,

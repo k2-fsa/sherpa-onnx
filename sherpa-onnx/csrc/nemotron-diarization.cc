@@ -57,6 +57,13 @@ StreamingDiarizer::StreamingDiarizer(Profile profile) : profile_(profile) {
   audio_.reserve(kHistory + profile_.WindowSamples(false));
 }
 
+void StreamingDiarizer::Reset() {
+  audio_.clear();
+  offset_ = 0;
+  failed_ = false;
+  finished_ = false;
+}
+
 void StreamingDiarizer::CheckNotFailed() const {
   if (failed_) {
     throw std::runtime_error(

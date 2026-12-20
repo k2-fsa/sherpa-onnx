@@ -125,7 +125,6 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   m.attr("OfflineSpeakerDiarization") = py::none();
   m.attr("OnlineSpeakerDiarizationConfig") = py::none();
   m.attr("OnlineSpeakerDiarizationResult") = py::none();
-  m.attr("OnlineSpeakerDiarizationStream") = py::none();
   m.attr("OnlineSpeakerDiarization") = py::none();
 #endif
 

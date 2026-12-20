@@ -46,7 +46,7 @@ Replay a 16 kHz mono WAV file in 20 ms packets for online speaker diarization.
   auto drain = [&]() {
     while (diarizer.IsReady(stream.get())) {
       diarizer.DecodeStream(stream.get());
-      segments.Accept(diarizer.GetResult(stream.get()).speaker_activity);
+      segments.Accept(diarizer.GetResultView(stream.get()).speaker_activity);
     }
   };
   const size_t packet_size = rate / 50;

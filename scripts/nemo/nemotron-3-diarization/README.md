@@ -30,8 +30,9 @@ Use mono 16 kHz audio. C++ maintains preemphasis history, FIFO and speaker cache
 
 ## Streaming
 
-Use `OnlineSpeakerDiarization` for live audio and recorded files. Create one
-stream per recording. Drain ready windows after each packet and after
+Use `OnlineSpeakerDiarization` for live audio and recorded files. Call
+`CreateStream()` on the diarizer to get one `OnlineStream` per recording.
+Drain ready windows after each packet and after
 `InputFinished()`. `GetResult()` returns the latest block. `Reset()` clears
 all stream state, including speaker slots and the frame index.
 See the [C and C++ examples](../../../sherpa-onnx/c-api/docs/speaker-diarization.dox).

@@ -31,6 +31,9 @@ class TestOnlineSpeakerDiarization(unittest.TestCase):
         self.assertTrue(config.validate())
         diarizer = sherpa_onnx.OnlineSpeakerDiarization(config)
         stream = diarizer.create_stream()
+        self.assertIsInstance(stream, sherpa_onnx.OnlineStream)
+        with self.assertRaises(ValueError):
+            stream.accept_waveform(8000, [0.0])
         stream.accept_waveform(diarizer.sample_rate, [0.0] * 5159)
         with self.assertRaises(ValueError):
             stream.accept_waveform(diarizer.sample_rate, [0.0, float("nan")])
