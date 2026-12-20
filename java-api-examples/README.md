@@ -15,6 +15,17 @@ This directory contains examples for the JAVA API of sherpa-onnx.
 
 # Usage
 
+## Offline machine translation
+
+```bash
+./run-offline-machine-translation.sh
+```
+
+The example downloads the INT4 VoxNexus-MT archive from the `mt-models`
+release, translates a sample English sentence to Chinese, and prints the source
+and translated text for each chunk. See
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models for other models.
+
 ## Non-streaming speech enhancement
 
 ```bash

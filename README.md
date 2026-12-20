@@ -16,9 +16,9 @@
 |------------------|-----------------|--------------------|
 |     ✔️            |       ✔️         |      ✔️             |
 
-| Forced alignment |  |  |
-|------------------|-----------------|--------------------|
-|     ✔️            |                 |                    |
+| Forced alignment | [Machine translation][mt-url] |
+|------------------|-----------------|
+|     ✔️            |       ✔️         |
 
 
 ### Supported platforms
@@ -109,6 +109,7 @@ This repository supports running the following functions **locally**
   - Source separation (e.g., [spleeter][spleeter], [UVR][UVR])
   - Forced alignment (i.e., computing word-level timestamps given an audio
     and its transcript)
+  - [Offline machine translation][mt-url]
 
 on the following platforms and operating systems:
 
@@ -939,6 +940,7 @@ bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1
 [kws-url]: https://k2-fsa.github.io/sherpa/onnx/kws/index.html
 [punct-url]: https://k2-fsa.github.io/sherpa/onnx/punctuation/index.html
 [se-url]: https://k2-fsa.github.io/sherpa/onnx/speech-enhancement/index.html
+[mt-url]: https://k2-fsa.github.io/sherpa/onnx/machine-translation/index.html
 [rknpu-doc]: https://k2-fsa.github.io/sherpa/onnx/rknn/index.html
 [qnn-doc]: https://k2-fsa.github.io/sherpa/onnx/qnn/index.html
 [ascend-doc]: https://k2-fsa.github.io/sherpa/onnx/ascend/index.html
