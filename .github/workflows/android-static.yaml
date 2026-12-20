@@ -13,6 +13,8 @@ on:
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/jni/*'
+      - 'sherpa-onnx/kotlin-api/**'
+      - 'android/SherpaOnnxAar/**'
       - 'build-android*.sh'
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'

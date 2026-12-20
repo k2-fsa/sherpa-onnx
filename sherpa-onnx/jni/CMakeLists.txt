@@ -17,10 +17,12 @@ set(sources
   jni.cc
   keyword-spotter.cc
   offline-diacritization.cc
+  offline-machine-translation.cc
   offline-punctuation.cc
   offline-recognizer.cc
   offline-speech-denoiser.cc
   offline-stream.cc
+  offline-text-stream.cc
   online-speech-denoiser.cc
   online-punctuation.cc
   online-recognizer.cc

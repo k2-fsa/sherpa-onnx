@@ -6,6 +6,7 @@ on:
       - master
       - jni-fa
       - kotlin
+      - jni-mt
     paths:
       - '.github/workflows/kotlin.yaml'
       - 'cmake/**'
@@ -14,6 +15,7 @@ on:
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/jni/*'
+      - 'android/SherpaOnnxAar/**'
 
   workflow_dispatch:
 

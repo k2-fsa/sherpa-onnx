@@ -6,6 +6,7 @@ on:
       - master
       - jni-fa
       - java
+      - jni-mt
     paths:
       - '.github/workflows/java.yaml'
       - 'cmake/**'
@@ -161,6 +162,12 @@ jobs:
         run: |
           cd ./java-api-examples
           ./run-version-test.sh
+
+      - name: Run Java machine translation test
+        shell: bash
+        run: |
+          cd ./java-api-examples
+          ./run-offline-machine-translation.sh
 
       - name: Run java test (Vosk offline and streaming)
         shell: bash
