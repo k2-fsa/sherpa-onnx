@@ -224,16 +224,38 @@ def build_normalizer():
     number = (decimal | cardinal).optimize()
     # 35,00 is read as 35, but not before a suffix written for "sıfır" (35,00'dan):
     # without a suffix this reading is preferred over "otuz beş virgül sıfır sıfır".
+    # A suffix keeps this reading when its vowel matches the number's last vowel
+    # (35,00'e, 30,00'luk); otherwise it was written for "sıfır".
     whole = pynutil.add_weight(cardinal + pynutil.delete(",00"), -0.5)
+    front, back = u("eiöüî"), u("aıouâû")
+    cons = pynini.difference(u(LOWER), front | back)
+    out = pynini.closure(u(LOWER) | " ")
+
+    # (whole number ending in vowel class v, suffix with vowel class v); after a
+    # final vowel the suffix starts with a consonant (6,00'ya, not 6,00'a).
+    harmonic = [
+        (
+            (whole @ (out + v + end)).optimize(),
+            pynini.accep("'") + start + v + pynini.closure(u(LOWER)),
+        )
+        for v in (front, back)
+        for end, start in ((cons.plus, pynini.closure(cons)), ("", cons.plus))
+    ]
 
     # Percent: %3,5  % 3,5  3,5%
+    def pct(num):
+        return pynini.cross("%", "yüzde ") + pynutil.delete(space.ques) + num | (
+            pynini.cross("-", "eksi ").ques
+            + pynutil.insert("yüzde ")
+            + num
+            + pynutil.delete(space.ques + "%")
+        )
+
     percent = (
-        pynini.cross("%", "yüzde ") + pynutil.delete(space.ques) + (number | whole)
-        | pynini.cross("-", "eksi ").ques
-        + pynutil.insert("yüzde ")
-        + (number | whole)
-        + pynutil.delete(space.ques + "%")
-    ) + keep_suffix
+        pct(number) + keep_suffix
+        | pct(whole)
+        | pynini.union(*[pct(w) + x for w, x in harmonic])
+    )
 
     # Money. Suffixes after TL are re-harmonized from "te le" to lira/kuruş.
     to_back = sm([("e", "a"), ("i", "ı"), ("ö", "o"), ("ü", "u")]) | u(
@@ -448,7 +470,9 @@ def build_normalizer():
         + keep_suffix
     )
 
-    plain_number = number + keep_suffix | whole
+    plain_number = (
+        number + keep_suffix | whole | pynini.union(*[w + x for w, x in harmonic])
+    )
 
     boundary = build_boundaries()
     left = pynini.union(

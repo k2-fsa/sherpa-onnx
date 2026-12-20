@@ -159,6 +159,18 @@ def main():
             "Sürüm 0.9 çıktı.",
             "Sürüm sıfır nokta dokuz çıktı.",
         ),
+        (
+            "Faiz %5,00'e çıktı.",
+            "Faiz yüzde beş'e çıktı.",
+        ),
+        (
+            "Oran %35,00'dan düştü.",
+            "Oran yüzde otuz beş virgül sıfır sıfır'dan düştü.",
+        ),
+        (
+            "%30,00'luk indirim var.",
+            "yüzde otuz'luk indirim var.",
+        ),
     ]
     for text, expected in cases:
         result = text
