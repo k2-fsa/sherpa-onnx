@@ -2400,7 +2400,8 @@ class SHERPA_ONNX_API SpeakerEmbeddingManager
 /** @brief Settings for a streaming diarization model. */
 struct OnlineSpeakerDiarizationConfig {
   std::string model;
-  /** Input window in milliseconds: 320, 640, 1040 or 30400. */
+  /** Nominal latency in ms. Choose 320, 640, 1040 or 30400.
+   * Use IsReady() to account for the feature extractor's right context. */
   int32_t latency_ms = 1040;
   int32_t num_threads = 1;
   bool debug = false;

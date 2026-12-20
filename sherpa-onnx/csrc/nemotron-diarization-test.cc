@@ -77,7 +77,7 @@ TEST(NemotronDiarization, LatencyAndLookahead) {
     EXPECT_EQ(profile.fifo, expected.fifo);
     EXPECT_EQ(profile.update, expected.update);
     RecordingStream stream(profile);
-    const int32_t samples = expected.latency * 16;
+    const int32_t samples = expected.latency * 16 + 40;
     std::vector<float> audio(samples, 0.5f);
     EXPECT_TRUE(stream.Feed(audio.data(), samples - 1).empty());
     EXPECT_TRUE(stream.chunks.empty());
@@ -87,10 +87,11 @@ TEST(NemotronDiarization, LatencyAndLookahead) {
     EXPECT_EQ(stream.chunks[0].valid, expected.latency / 10);
     EXPECT_EQ(stream.chunks[0].frames, expected.latency / 10);
     EXPECT_TRUE(stream.chunks[0].update_cache);
-    EXPECT_EQ(stream.Finish().size(), expected.right * 8u);
+    EXPECT_EQ(stream.Finish().size(), expected.right * 8u + 1);
     ASSERT_EQ(stream.chunks.size(), 2u);
     EXPECT_EQ(stream.chunks[1].valid, expected.right * 8);
-    EXPECT_EQ(stream.chunks[1].frames, expected.right * 8 + 1);
+    EXPECT_EQ(stream.chunks[1].frames,
+              expected.right * 8 + (expected.latency == 30400));
     EXPECT_FALSE(stream.chunks[1].update_cache);
     EXPECT_TRUE(stream.Finish().empty());
   }
@@ -125,7 +126,8 @@ TEST(NemotronDiarization, IndependentStreamsAndIrregularPackets) {
     EXPECT_EQ(split.windows, whole.windows);
     ASSERT_GE(split.windows.size(), 2u);
     const int32_t step = profile.CommittedFrames();
-    const int32_t end = step * 160 + latency * 16;
+    const int32_t end =
+        step * 160 + latency * 16 + (latency == 30400 ? 40 : 144);
     EXPECT_EQ(split.windows[1],
               PrepareWindow(audio.data(), end, step, latency / 10));
   }
@@ -156,6 +158,34 @@ TEST(NemotronDiarization, FinalPartialFrame) {
   }
 }
 
+TEST(NemotronDiarization, LastStreamingWindowCommitsAllValidFrames) {
+  for (int32_t latency : {320, 640, 1040}) {
+    SCOPED_TRACE(latency);
+    const auto profile = GetProfile(latency);
+    const int32_t window = latency * 16;
+    const int32_t step = profile.CommittedFrames() * kHop;
+    std::vector<float> audio(window + step + 144, 0.25f);
+    RecordingStream stream(profile);
+    EXPECT_EQ(stream.Feed(audio.data(), window + step + 143).size(),
+              static_cast<size_t>(profile.CommittedFrames()));
+    EXPECT_EQ(stream.Finish().size(),
+              static_cast<size_t>(profile.WindowFrames() + 1));
+    ASSERT_EQ(stream.chunks.size(), 2u);
+    EXPECT_EQ(stream.chunks.back().commit, profile.WindowFrames());
+    EXPECT_EQ(stream.chunks.back().frames, profile.WindowFrames());
+    EXPECT_FALSE(stream.chunks.back().update_cache);
+
+    RecordingStream full(profile);
+    EXPECT_EQ(full.Feed(audio.data(), audio.size()).size(),
+              static_cast<size_t>(2 * profile.CommittedFrames()));
+    ASSERT_EQ(full.windows.size(), 2u);
+    const auto expected =
+        PrepareWindow(audio.data(), audio.size(), profile.CommittedFrames(),
+                      profile.WindowFrames());
+    EXPECT_EQ(full.windows[1], expected);
+  }
+}
+
 TEST(NemotronDiarization, CacheAdvancesOnlyForCompleteFrames) {
   for (int32_t latency : {320, 640, 1040, 30400}) {
     SCOPED_TRACE(latency);
@@ -168,11 +198,12 @@ TEST(NemotronDiarization, CacheAdvancesOnlyForCompleteFrames) {
       EXPECT_TRUE(stream.Feed(audio.data(), step * kHop + extra).empty());
       auto masks = stream.Finish();
       ASSERT_EQ(masks.size(), static_cast<size_t>(step + (extra > 0)));
-      ASSERT_EQ(stream.chunks.size(), extra == kHop ? 2u : 1u);
-      EXPECT_EQ(stream.chunks.front().update_cache, extra == kHop);
+      const bool next_chunk = latency == 30400 && extra == kHop;
+      ASSERT_EQ(stream.chunks.size(), next_chunk ? 2u : 1u);
+      EXPECT_EQ(stream.chunks.front().update_cache, next_chunk);
       EXPECT_EQ(masks[step - 1], 2);
       if (extra > 0) {
-        EXPECT_EQ(masks.back(), extra == kHop ? 4 : 0);
+        EXPECT_EQ(masks.back(), extra == kHop ? (next_chunk ? 4 : 2) : 0);
       }
     }
   }
@@ -181,7 +212,7 @@ TEST(NemotronDiarization, CacheAdvancesOnlyForCompleteFrames) {
 TEST(NemotronDiarization, InvalidInputAndFailure) {
   const auto profile = GetProfile(320);
   RecordingStream stream(profile);
-  std::vector<float> audio(5120);
+  std::vector<float> audio(5160);
   EXPECT_THROW(stream.Feed(nullptr, 1), std::invalid_argument);
   EXPECT_THROW(stream.Feed(audio.data(), -1), std::invalid_argument);
   EXPECT_TRUE(stream.Feed(nullptr, 0).empty());
@@ -279,9 +310,9 @@ TEST(NemotronDiarization, IncrementalInputAndFlush) {
               std::vector<uint8_t>({0}));
     diarizer.Reset(stream.get());
     EXPECT_TRUE(diarizer.GetResult(stream.get()).speaker_activity.empty());
-    const int32_t window = latency * 16;
+    const int32_t window = latency * 16 + 40;
     const int32_t step = GetProfile(latency).CommittedFrames();
-    const int32_t count = window + step * kHop + 37;
+    const int32_t count = latency * 16 + step * kHop + 145;
     ASSERT_GE(audio.size(), static_cast<size_t>(count));
     stream->AcceptWaveform(rate, audio.data(), window - 1);
     EXPECT_FALSE(diarizer.IsReady(stream.get()));
@@ -458,7 +489,7 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   bool ok = false;
   auto audio = ReadWave(wave, &rate, &ok);
   ASSERT_TRUE(ok);
-  ASSERT_GE(audio.size(), 5121u);
+  ASSERT_GE(audio.size(), 5160u);
   SherpaOnnxOnlineSpeakerDiarizationConfig config{};
   config.model = model;
   config.latency_ms = 321;
@@ -473,7 +504,7 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   EXPECT_TRUE(api.GetResult(stream).speaker_activity.empty());
   EXPECT_THROW(api.DecodeStream(stream), std::runtime_error);
   EXPECT_THROW(stream.AcceptWaveform(rate, nullptr, 1), std::runtime_error);
-  stream.AcceptWaveform(rate, audio.data(), 5121);
+  stream.AcceptWaveform(rate, audio.data(), 5160);
   ASSERT_TRUE(api.IsReady(stream));
   api.DecodeStream(stream);
   auto first = api.GetResult(stream);
@@ -490,7 +521,7 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   EXPECT_THROW(stream.AcceptWaveform(rate, audio.data(), 1),
                std::runtime_error);
   api.Reset(stream);
-  stream.AcceptWaveform(rate, audio.data(), 5120);
+  stream.AcceptWaveform(rate, audio.data(), 5160);
   api.DecodeStream(stream);
   EXPECT_EQ(api.GetResult(stream).speaker_activity, first.speaker_activity);
   cxx::OnlineSpeakerDiarizationConfig other_config;

@@ -27,7 +27,7 @@ static diar::Profile GetValidatedProfile(
 void OnlineSpeakerDiarizationConfig::Register(ParseOptions *po) {
   po->Register("model", &model, "Path to the online diarization ONNX model");
   po->Register("latency-ms", &latency_ms,
-               "Input window: 320, 640, 1040 or 30400 ms");
+               "Nominal latency: 320, 640, 1040 or 30400 ms");
   po->Register("num-threads", &num_threads, "Number of inference threads");
   po->Register("debug", &debug, "Print model metadata");
   po->Register("provider", &provider, "Execution provider");

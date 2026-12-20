@@ -4565,7 +4565,8 @@ SHERPA_ONNX_API int32_t SherpaOnnxLinearResamplerResampleGetOutputSampleRate(
 typedef struct SherpaOnnxOnlineSpeakerDiarizationConfig {
   /** Path to the exported Nemotron 3 ONNX model. */
   const char *model;
-  /** Input window in ms. Choose 320, 640, 1040 (default), or 30400. */
+  /** Nominal latency in ms. Choose 320, 640, 1040 (default), or 30400.
+   * Check readiness to account for the feature extractor's right context. */
   int32_t latency_ms;
   /** Inference thread count. Zero selects one thread. */
   int32_t num_threads;

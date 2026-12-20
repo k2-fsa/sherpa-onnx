@@ -27,18 +27,32 @@ Profile GetProfile(int32_t latency_ms) {
   }
 }
 
-Chunk PlanChunk(const Profile &profile, int32_t remaining_samples) {
-  const int32_t complete = remaining_samples / kHop;
-  // Keep the centered STFT's extra frame for the encoder, but never emit
-  // its masked prediction or update the cache solely for a partial hop.
-  const int32_t frames = std::min(profile.WindowFrames(), complete + 1);
-  return {frames, std::min(frames, complete),
-          std::min(profile.CommittedFrames(), complete),
-          complete > profile.CommittedFrames()};
+int32_t Profile::WindowSamples(bool first) const {
+  // The processor centers the first window. Later streaming packets start
+  // half an FFT before the frame cursor, within the retained history.
+  if (first || chunk == kChunk) {
+    return (WindowFrames() - 1) * kHop + kWinLength / 2;
+  }
+  return WindowFrames() * kHop + kWinLength - kFft / 2;
+}
+
+static Chunk PlanChunk(const Profile &profile, int32_t samples, bool full) {
+  const int32_t valid = samples / kHop;
+  if (profile.chunk == kChunk) {
+    // The 30.4 s profile follows the full-recording encoder, including the
+    // masked final STFT frame and a fixed upper bound on committed frames.
+    const int32_t frames = std::min(profile.WindowFrames(), valid + 1);
+    const int32_t commit = std::min(profile.CommittedFrames(), valid);
+    return {frames, valid, commit, valid > commit};
+  }
+
+  // The streaming processor trims masked frames and removes lookahead on
+  // the final short packet, so all its valid frames belong to this step.
+  return {valid, valid, full ? profile.CommittedFrames() : valid, full};
 }
 
 StreamingDiarizer::StreamingDiarizer(Profile profile) : profile_(profile) {
-  audio_.reserve(kHistory + profile_.WindowFrames() * kHop);
+  audio_.reserve(kHistory + profile_.WindowSamples(false));
 }
 
 void StreamingDiarizer::AcceptWaveform(const float *audio, int32_t count) {
@@ -51,8 +65,7 @@ void StreamingDiarizer::AcceptWaveform(const float *audio, int32_t count) {
 }
 
 bool StreamingDiarizer::IsReady() const {
-  const size_t window = profile_.WindowFrames() * kHop;
-  return !failed_ && Pending() >= (finished_ ? 1 : window);
+  return !failed_ && Pending() >= (finished_ ? 1u : WindowSamples());
 }
 
 std::vector<uint8_t> StreamingDiarizer::Decode() {
@@ -61,9 +74,10 @@ std::vector<uint8_t> StreamingDiarizer::Decode() {
   }
 
   // Limit the centered FFT to the same right context for every packet size.
-  const int32_t available =
-      std::min<size_t>(Pending(), profile_.WindowFrames() * kHop);
-  const auto chunk = PlanChunk(profile_, available);
+  const int32_t window_samples = WindowSamples();
+  const int32_t available = std::min<size_t>(Pending(), window_samples);
+  const auto chunk =
+      PlanChunk(profile_, available, available == window_samples);
   std::vector<uint8_t> output;
   output.reserve(chunk.commit + 1);
   if (chunk.commit > 0) {

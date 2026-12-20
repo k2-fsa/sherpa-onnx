@@ -17,6 +17,7 @@ constexpr int32_t kHidden = 512;
 constexpr int32_t kFactor = 8;
 constexpr int32_t kHop = 160;
 constexpr int32_t kFft = 512;
+constexpr int32_t kWinLength = 400;
 constexpr int32_t kChunk = 340;
 constexpr int32_t kLookahead = 40;
 constexpr int32_t kCache = 264;
@@ -31,6 +32,7 @@ struct Profile {
 
   int32_t WindowFrames() const { return (chunk + right) * kFactor; }
   int32_t CommittedFrames() const { return chunk * kFactor; }
+  int32_t WindowSamples(bool first) const;
 };
 
 Profile GetProfile(int32_t latency_ms);
@@ -46,8 +48,6 @@ struct Chunk {
   bool update_cache;
 };
 
-Chunk PlanChunk(const Profile &profile, int32_t remaining_samples);
-
 class StreamingDiarizer {
  public:
   explicit StreamingDiarizer(Profile profile);
@@ -61,6 +61,7 @@ class StreamingDiarizer {
   virtual void RunChunk(const Chunk &chunk, std::vector<float> window,
                         std::vector<uint8_t> *output) = 0;
   size_t Pending() const { return audio_.size() - offset_; }
+  int32_t WindowSamples() const { return profile_.WindowSamples(offset_ == 0); }
 
   // Retain the left half of the centered FFT plus one preemphasis sample,
   // rounded up to a whole hop to preserve the frame grid.

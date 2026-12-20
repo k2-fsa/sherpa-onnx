@@ -38,7 +38,11 @@ See the [C and C++ examples](../../../sherpa-onnx/c-api/docs/speaker-diarization
 
 The CLI loads the WAV file and replays 20 ms packets. It prints speaker turns
 at the end. For bounded audio buffering, read packets as in the Python example.
-The input latency excludes compute time.
+The latency setting counts encoder frames. The first window needs an extra
+40 samples (2.5 ms) for centered feature extraction. Later windows need
+144 extra samples (9 ms) for the three streaming profiles and 40 for the
+30.4 s profile. These offsets do not accumulate. Use `IsReady()` after each
+packet. A final short streaming window emits all its valid frames at once.
 
 | Buffer (ms) | Chunk | Right context | FIFO | Update | Output per step (ms) |
 |---:|---:|---:|---:|---:|---:|
@@ -47,7 +51,8 @@ The input latency excludes compute time.
 | 1040 (default) | 9 | 4 | 264 | 222 | 720 |
 | 30400 | 340 | 40 | 40 | 300 | 27200 |
 
-The middle four columns count 80 ms frames. Create a stream per recording.
+The middle four columns count 80 ms frames. The 30.4 s profile applies the
+checkpoint's full-recording chunk policy through the same online API.
 Each returned byte covers 10 ms. Bit `i` indicates speech from speaker slot
 `i` (default threshold 0.5). Multiple set bits indicate overlap. A final partial
 10 ms frame returns a zero mask when the stream is drained.
@@ -91,7 +96,9 @@ SHERPA_ONNX_NEMOTRON_CLI="$cli" python3 "$scripts/test_validation.py" -v
 ```
 
 Use the [60 s AMI excerpt and labels](https://github.com/NVIDIA/NeMo-Speech.cpp/tree/main/test_files/diar).
-`test_export.py` compares each FP32 ONNX window with PyTorch using the same
+`test_export.py` uses the official streaming processor for the three low-latency
+profiles and the full-recording forward pass for 30.4 s. It compares each
+FP32 ONNX window with PyTorch using the same
 incoming speaker cache (absolute tolerance `1e-4`). With `--cli`, it also
 checks the C++ stream's independently computed activity against PyTorch
 after a single recording-wide speaker assignment. Use `--latency-ms` to

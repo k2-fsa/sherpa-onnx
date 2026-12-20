@@ -67,7 +67,7 @@ float ReadLogitThreshold(const Ort::ModelMetadata &metadata,
   const std::pair<const char *, int32_t> geometry[] = {
       {"sample_rate", 16000},
       {"n_fft", diar::kFft},
-      {"win_length", 400},
+      {"win_length", diar::kWinLength},
       {"hop_length", diar::kHop},
       {"num_mel_bins", diar::kMelBins},
       {"num_speakers", diar::kSpeakers},

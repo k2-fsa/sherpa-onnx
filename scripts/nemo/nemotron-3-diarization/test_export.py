@@ -17,13 +17,75 @@ from compare import run_cli
 from export_onnx import INPUTS, OUTPUTS, load_checkpoint
 
 
-PROFILES = {320: (3, 1), 640: (6, 2), 1040: (9, 4), 30400: (340, 40)}
+PROFILES = {
+    320: "ultra_low_latency",
+    640: "very_low_latency",
+    1040: "low_latency",
+    30400: None,
+}
 
 
-def compare_stream(session, samples, model, extractor, latency):
+def streaming_inputs(processor, samples):
+    """Use the checkpoint processor's sample boundaries and final-chunk policy."""
+    rate = processor.feature_extractor.sampling_rate
+    frame = 0
+    while True:
+        first = frame == 0
+        start = 0 if first else processor.audio_chunk_start(frame)
+        size = (
+            processor.num_samples_first_audio_chunk
+            if first
+            else processor.num_samples_per_audio_chunk
+        )
+        packet = samples[start : start + size]
+        last = len(packet) < size
+        inputs = processor(
+            packet,
+            sampling_rate=rate,
+            is_streaming=True,
+            is_first_audio_chunk=first,
+            is_last_audio_chunk=last,
+            return_tensors="pt",
+        )
+        yield frame, inputs
+        if last:
+            break
+        frame += processor.num_mel_frames_per_step
+
+
+def recording_inputs(features, config, valid):
+    """Slice the 30.4 s profile from one centered spectrogram."""
+    factor = config.audio_config.subsampling_factor
+    step = config.chunk_length * factor
+    window = step + config.chunk_right_context * factor
+    for start in range(0, valid, step):
+        end = start + window
+        chunk = features.input_features[:, start:end]
+        embeds = (chunk.shape[1] + factor - 1) // factor
+        yield start, {
+            "input_features": chunk,
+            "attention_mask": features.attention_mask[:, start:end],
+            "num_lookahead_frames": max(0, embeds - config.chunk_length),
+        }
+
+
+def compare_stream(session, samples, model, processor, latency):
     """Compare each exported step with PyTorch using the same incoming context."""
     config = model.config
-    sizes = config if latency == 30400 else config.streaming_config
+    extractor = processor.feature_extractor
+    hop = extractor.hop_length
+    valid = len(samples) // hop
+    mode = PROFILES[latency]
+    if mode:
+        processor.set_streaming_mode(mode)
+        windows = streaming_inputs(processor, samples)
+        sizes = config.streaming_config
+    else:
+        features = processor(
+            samples, sampling_rate=extractor.sampling_rate, return_tensors="pt"
+        )
+        windows = recording_inputs(features, config, valid)
+        sizes = config
 
     reference_cache = Nemotron3DiarizationSpeakerCache(
         config.streaming_config,
@@ -31,37 +93,20 @@ def compare_stream(session, samples, model, extractor, latency):
         speaker_cache_update_period=sizes.speaker_cache_update_period,
     )
     factor = config.audio_config.subsampling_factor
-    hop = extractor.hop_length
-    chunk, right = PROFILES[latency]
-    step = chunk * factor
-    window = (chunk + right) * factor
-    valid = len(samples) // hop
-    history = extractor.n_fft // 2 // hop + 1
+    audio = samples.copy()
+    audio[1:] -= extractor.preemphasis * samples[:-1]
+    audio = np.pad(audio, extractor.n_fft // 2)
     empty = torch.empty(1, 0, config.audio_config.hidden_size)
     reference, predictions = [], []
-    for start in range(0, valid, step):
-        frames = min(window, valid + 1 - start)
-        length = min(frames, valid - start)
-        commit = min(length, step)
-        left = min(start, history)
-        packet = samples[(start - left) * hop : (start + window) * hop]
-        features = extractor(
-            packet, sampling_rate=extractor.sampling_rate, return_tensors="pt"
-        )
-        lookahead = max(0, (frames + factor - 1) // factor - chunk)
+    for start, batch in windows:
+        frames = batch["input_features"].shape[1]
+        length = batch["attention_mask"].sum().item()
         context = reference_cache.get_embeds(empty)
-        result = model(
-            input_features=features.input_features[:, left : left + frames],
-            attention_mask=features.attention_mask[:, left : left + frames],
-            speaker_cache=reference_cache,
-            num_lookahead_frames=lookahead,
-        )
+        result = model(**batch, speaker_cache=reference_cache)
+        commit = min(length, result.logits.shape[1])
         reference.append(result.logits[:, :commit])
 
-        audio = packet.copy()
-        audio[1:] -= extractor.preemphasis * packet[:-1]
-        audio = np.pad(audio, extractor.n_fft // 2)
-        first = left * hop
+        first = start * hop
         end = first + (frames - 1) * hop + extractor.n_fft
         inputs = [
             audio[None, first:end],
@@ -75,6 +120,10 @@ def compare_stream(session, samples, model, extractor, latency):
         predictions.append(logits[:, offset : offset + commit])
     expected = torch.cat(reference, dim=1).sigmoid()
     actual = torch.cat(predictions, dim=1).sigmoid()
+    if expected.shape[1] != valid:
+        raise AssertionError(f"Expected {valid} frames, got {expected.shape[1]}")
+    if not mode:
+        expected = model(**features).logits[:, :valid].sigmoid()
     torch.testing.assert_close(actual, expected, rtol=0, atol=1e-4)
     differences = ((actual > 0.5) != (expected > 0.5)).sum().item()
     if differences:
@@ -119,7 +168,8 @@ def main():
     parser.add_argument("--cli", type=Path, help="Also compare streaming C++ turns")
     parser.add_argument("--latency-ms", type=int, choices=PROFILES)
     args = parser.parse_args()
-    model, extractor = load_checkpoint(args.checkpoint_dir)
+    model, processor = load_checkpoint(args.checkpoint_dir)
+    extractor = processor.feature_extractor
     samples, rate = sf.read(args.wav, dtype="float32")
     if (
         rate != extractor.sampling_rate
@@ -133,7 +183,7 @@ def main():
         str(args.model), options, providers=["CPUExecutionProvider"]
     )
     for latency in [args.latency_ms] if args.latency_ms else PROFILES:
-        expected = compare_stream(session, samples, model, extractor, latency)
+        expected = compare_stream(session, samples, model, processor, latency)
         if args.cli:
             check_cli(args.cli, args.model, args.wav, latency, expected)
 

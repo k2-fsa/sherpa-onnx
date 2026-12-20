@@ -48,7 +48,7 @@ def load_checkpoint(directory):
         attn_implementation="eager",
         dtype=torch.float32,
     ).eval()
-    return model, processor.feature_extractor
+    return model, processor
 
 
 class NemotronStep(torch.nn.Module):
@@ -166,7 +166,8 @@ def main():
     parser.add_argument("--precision", choices=("fp32", "int8"), default="fp32")
     args = parser.parse_args()
     torch.manual_seed(0)
-    model, extractor = load_checkpoint(args.checkpoint_dir)
+    model, processor = load_checkpoint(args.checkpoint_dir)
+    extractor = processor.feature_extractor
     step = NemotronStep(model, extractor).eval()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:

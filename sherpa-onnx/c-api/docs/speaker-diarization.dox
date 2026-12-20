@@ -9,7 +9,9 @@ Use @ref SherpaOnnxCreateOnlineSpeakerDiarization for both live input and
 recorded audio. For long recordings, read and process one packet at a time.
 
 Create one stream per recording. Choose 320, 640, 1040 (default) or 30400 ms
-of input latency. Feed 16 kHz mono packets and drain after each packet and
+of nominal latency. Feature extraction requires 40 extra samples for the
+first window and 144 for later windows (40 throughout for 30400 ms).
+Feed 16 kHz mono packets and drain after each packet and
 once more after marking the end of input. Each decoded block contains new
 10 ms activity masks. Bit i identifies speaker slot i, including overlaps.
 Use `start_frame` to position each block on the recording timeline.
