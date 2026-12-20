@@ -15,7 +15,7 @@ int main(int32_t argc, char *argv[]) try {
 Replay a 16 kHz mono WAV file in 20 ms packets for online speaker diarization.
 
   ./bin/sherpa-onnx-online-speaker-diarization \
-    --model=./nemotron-3-diarization.onnx --latency-ms=1040 meeting.wav
+    --model=./nemotron-3-diarization.onnx --chunk-size-ms=720 meeting.wav
   )usage");
   sherpa_onnx::OnlineSpeakerDiarizationConfig config;
   config.Register(&po);

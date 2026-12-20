@@ -60,7 +60,7 @@ def score(reference, hypothesis, duration):
     return total, miss, false_alarm, confusion
 
 
-def run_cli(cli, model, wav, latency_ms):
+def run_cli(cli, model, wav, chunk_size_ms):
     with wave.open(str(wav)) as audio:
         duration = audio.getnframes() / audio.getframerate()
     output = subprocess.check_output(
@@ -68,18 +68,20 @@ def run_cli(cli, model, wav, latency_ms):
             str(cli.resolve()),
             f"--model={model}",
             "--num-threads=2",
-            f"--latency-ms={latency_ms}",
+            f"--chunk-size-ms={chunk_size_ms}",
             str(wav),
         ],
         text=True,
     )
-    pattern = r"^([0-9.]+) -- ([0-9.]+) (speaker_\d+)"
-    actual = [
-        (float(start), float(end), label)
-        for start, end, label in re.findall(pattern, output, re.MULTILINE)
-    ]
-    if not actual or any(end > duration + 0.0005 for _, end, _ in actual):
-        raise ValueError("Expected speech segments within the recording")
+    actual = []
+    for line in output.strip().splitlines():
+        match = re.fullmatch(r"([0-9.]+) -- ([0-9.]+) (speaker_\d+)", line)
+        if not match:
+            raise ValueError(f"Unexpected diarization output: {line}")
+        start, end = float(match[1]), float(match[2])
+        if not 0 <= start < end <= duration + 0.0005:
+            raise ValueError(f"Invalid speech interval: {line}")
+        actual.append((start, end, match[3]))
     return actual, duration
 
 
@@ -89,7 +91,7 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--onnx", type=Path)
     parser.add_argument(
-        "--latency-ms", type=int, choices=[320, 640, 1040, 30400], default=1040
+        "--chunk-size-ms", type=int, choices=[0, 240, 480, 720, 27200], default=0
     )
     parser.add_argument("--max-disagreement-seconds", type=float)
     args = parser.parse_args()
@@ -97,7 +99,7 @@ def main():
     if limit is not None and (not math.isfinite(limit) or limit < 0):
         parser.error("--max-disagreement-seconds must be finite and nonnegative")
 
-    actual, duration = run_cli(args.cli, args.model, args.wav, args.latency_ms)
+    actual, duration = run_cli(args.cli, args.model, args.wav, args.chunk_size_ms)
     reference = read_rttm(args.reference)
     nemo = read_rttm(args.nemo)
     systems = {"sherpa-onnx": actual, "NeMo-Speech.cpp": nemo}

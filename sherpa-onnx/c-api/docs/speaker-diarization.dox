@@ -8,12 +8,27 @@ Export the NVIDIA checkpoint with
 Use @ref SherpaOnnxCreateOnlineSpeakerDiarization for both live input and
 recorded audio. For long recordings, read and process one packet at a time.
 
-Create one stream per recording. Choose 320, 640, 1040 (default) or 30400 ms
-of nominal latency. Feature extraction requires 40 extra samples for the
+Create one stream per recording. `chunk_size_ms` sets the audio advanced by
+each full step, excluding lookahead. Zero selects the model default.
+For Nemotron 3, each encoder frame lasts 80 ms. The prototype uses
+`latency_ms = chunk_size_ms + 80 * right_context_frames`. Select the row
+for the desired nominal latency and pass its chunk size to the API.
+
+| `latency_ms` | Right context (frames) | `chunk_size_ms` |
+|---:|---:|---:|
+| 320 | 1 | 240 |
+| 640 | 2 | 480 |
+| 1040 | 4 | 720 (default) |
+| 30400 | 40 | 27200 |
+
+Packet size is independent of the chosen chunk size. Use `IsReady` to
+account for the extra samples needed by the feature extractor.
+Feature extraction requires 40 extra samples for the
 first window and 144 for later windows (40 throughout for 30400 ms).
 Feed 16 kHz mono packets and drain after each packet and
 once more after marking the end of input. Each decoded block contains new
-10 ms activity masks. Bit i identifies speaker slot i, including overlaps.
+10 ms activity masks. Nemotron uses eight slots, so one byte holds all the
+active speakers in a frame. Bit i identifies speaker slot i, including overlaps.
 Use `start_frame` to position each block on the recording timeline.
 
 @code{.c}
@@ -37,7 +52,7 @@ static int Drain(const SherpaOnnxOnlineSpeakerDiarization *sd,
 int Diarize(const float *samples, int32_t num_samples) {
   SherpaOnnxOnlineSpeakerDiarizationConfig config = {0};
   config.model = "./nemotron-3-diarization.onnx";
-  config.latency_ms = 320;
+  config.chunk_size_ms = 240;
   const SherpaOnnxOnlineSpeakerDiarization *sd =
       SherpaOnnxCreateOnlineSpeakerDiarization(&config);
   if (!sd) {
@@ -64,7 +79,8 @@ int Diarize(const float *samples, int32_t num_samples) {
 @endcode
 
 In C++, `GetResult` copies the block. The C view is valid until the next
-decode, reset or destruction of the stream. Call `Reset` to reuse a stream.
+decode, reset or destruction of the stream. After an inference failure,
+discard the incomplete recording and call `Reset` to start a new one.
 
 @code{.cpp}
 void Diarize(const std::vector<std::vector<float>> &packets) {
@@ -80,12 +96,11 @@ void Diarize(const std::vector<std::vector<float>> &packets) {
     while (sd.IsReady(stream)) {
       sd.DecodeStream(stream);
       auto block = sd.GetResult(stream);
-      std::cout << block.start_frame << " " << block.speaker_activity.size()
-                << "\n";
+      std::cout << block.start_frame << " " << block.num_frames << "\n";
     }
   };
   for (const auto &packet : packets) {
-    stream.AcceptWaveform(16000, packet.data(), packet.size());
+    stream.AcceptWaveform(sd.GetSampleRate(), packet.data(), packet.size());
     drain();
   }
   stream.InputFinished();

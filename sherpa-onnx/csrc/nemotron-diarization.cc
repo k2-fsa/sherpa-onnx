@@ -12,18 +12,20 @@
 
 namespace sherpa_onnx::nemotron_diarization {
 
-Profile GetProfile(int32_t latency_ms) {
-  switch (latency_ms) {
-    case 320:
+Profile GetProfile(int32_t chunk_size_ms) {
+  switch (chunk_size_ms) {
+    case 240:
       return {3, 1, 264, 222};
-    case 640:
+    case 480:
       return {6, 2, 264, 222};
-    case 1040:
+    case 0:
+    case 720:
       return {9, 4, 264, 222};
-    case 30400:
-      return {kChunk, kLookahead, kFifo, 300};
+    case 27200:
+      return kLongProfile;
     default:
-      throw std::invalid_argument("Expected 320, 640, 1040 or 30400 ms");
+      throw std::invalid_argument(
+          "Expected Nemotron chunk size 0, 240, 480, 720 or 27200 ms");
   }
 }
 
@@ -55,17 +57,37 @@ StreamingDiarizer::StreamingDiarizer(Profile profile) : profile_(profile) {
   audio_.reserve(kHistory + profile_.WindowSamples(false));
 }
 
-void StreamingDiarizer::AcceptWaveform(const float *audio, int32_t count) {
-  if (failed_ || finished_ || count < 0 || (count > 0 && !audio)) {
-    throw std::invalid_argument("Invalid samples or finished Nemotron stream");
-  }
-  if (count > 0) {
-    audio_.insert(audio_.end(), audio, audio + count);
+void StreamingDiarizer::CheckNotFailed() const {
+  if (failed_) {
+    throw std::runtime_error(
+        "Diarization failed. Reset the stream for a new recording.");
   }
 }
 
+void StreamingDiarizer::AcceptWaveform(const float *audio, int32_t count) {
+  CheckNotFailed();
+  if (finished_ || count < 0 || (count > 0 && !audio)) {
+    throw std::invalid_argument("Invalid samples or finished Nemotron stream");
+  }
+  if (count == 0) {
+    return;
+  }
+
+  if (!std::all_of(audio, audio + count,
+                   [](float sample) { return std::isfinite(sample); })) {
+    throw std::invalid_argument("Expected finite audio samples");
+  }
+  audio_.insert(audio_.end(), audio, audio + count);
+}
+
+void StreamingDiarizer::InputFinished() {
+  CheckNotFailed();
+  finished_ = true;
+}
+
 bool StreamingDiarizer::IsReady() const {
-  return !failed_ && Pending() >= (finished_ ? 1u : WindowSamples());
+  CheckNotFailed();
+  return Pending() >= (finished_ ? 1u : WindowSamples());
 }
 
 std::vector<uint8_t> StreamingDiarizer::Decode() {
@@ -253,7 +275,7 @@ void SpeakerCache::Update(const float *embeds, const float *logits,
               context_.data() + kCache * kHidden);
 }
 
-uint8_t ActivityMask(const float *logits, float logit_threshold) {
+uint8_t ActivityMask(const float *logits, float logit_threshold /*= 0*/) {
   uint8_t mask = 0;
   for (int32_t slot = 0; slot < kSpeakers; ++slot) {
     if (logits[slot] > logit_threshold) {
@@ -261,12 +283,6 @@ uint8_t ActivityMask(const float *logits, float logit_threshold) {
     }
   }
   return mask;
-}
-
-void Segments::Accept(const float *logits, int32_t frames) {
-  for (int32_t frame = 0; frame < frames; ++frame) {
-    AcceptFrame(ActivityMask(logits + frame * kSpeakers));
-  }
 }
 
 void Segments::Accept(const std::vector<uint8_t> &masks) {

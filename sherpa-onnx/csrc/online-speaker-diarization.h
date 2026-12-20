@@ -14,7 +14,9 @@ namespace sherpa_onnx {
 
 struct OnlineSpeakerDiarizationConfig {
   std::string model;
-  int32_t latency_ms = 1040;
+  // Full step in ms, excluding lookahead. Zero selects the model default.
+  // Nemotron 3: latency_ms = chunk_size_ms + 80 * right_context_frames.
+  int32_t chunk_size_ms = 0;
   int32_t num_threads = 1;
   bool debug = false;
   std::string provider = "cpu";
@@ -26,9 +28,16 @@ struct OnlineSpeakerDiarizationConfig {
 
 struct OnlineSpeakerDiarizationResult {
   int64_t start_frame = 0;
-  float frame_shift = 0.01f;
-  // Bit i indicates activity of speaker slot i. Multiple bits may be set.
+  float frame_shift = 0;
+  int32_t num_speaker_slots = 0;
   std::vector<uint8_t> speaker_activity;
+
+  int32_t NumFrames() const {
+    if (num_speaker_slots <= 0) {
+      return 0;
+    }
+    return speaker_activity.size() / ((num_speaker_slots + 7) / 8);
+  }
 };
 
 class OnlineSpeakerDiarizationStream {
@@ -53,7 +62,7 @@ class OnlineSpeakerDiarization {
   OnlineSpeakerDiarization(Manager *mgr,
                            const OnlineSpeakerDiarizationConfig &config);
 
-  int32_t SampleRate() const { return 16000; }
+  int32_t SampleRate() const;
   std::unique_ptr<OnlineSpeakerDiarizationStream> CreateStream() const;
   bool IsReady(const OnlineSpeakerDiarizationStream *stream) const;
   // Decode one window. Drain all ready windows again after InputFinished().

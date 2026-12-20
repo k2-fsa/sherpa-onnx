@@ -14,6 +14,26 @@ import onnx
 from onnx import TensorProto, helper
 
 import export_onnx
+from compare import run_cli
+
+
+class TestCliOutput(unittest.TestCase):
+    def test_silence_and_invalid_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "silence.wav"
+            with wave.open(str(audio), "wb") as stream:
+                stream.setparams((1, 2, 16000, 16000, "NONE", ""))
+                stream.writeframes(bytes(32000))
+            with patch("subprocess.check_output", return_value="") as output:
+                self.assertEqual(run_cli(Path("cli"), "model", audio, 240), ([], 1.0))
+                for line in (
+                    "bad output",
+                    "0.5 -- 0.4 speaker_00",
+                    "0 -- 2 speaker_00",
+                ):
+                    output.return_value = line
+                    with self.subTest(line=line), self.assertRaises(ValueError):
+                        run_cli(Path("cli"), "model", audio, 240)
 
 
 def make_model(*, speakers=8, **metadata):

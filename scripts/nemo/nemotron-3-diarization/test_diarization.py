@@ -28,13 +28,16 @@ BASELINES = {
 }
 
 
+CHUNK_SIZE_MS = {320: 240, 640: 480, 1040: 720, 30400: 27200}
+
+
 def nemo_name(latency):
     return f"nemo-{latency}.rttm"
 
 
 def run_case(args, latency, reference, baseline):
     expected_turns, expected_speakers, baseline_der = baseline
-    actual, duration = run_cli(args.cli, args.model, args.wav, latency)
+    actual, duration = run_cli(args.cli, args.model, args.wav, CHUNK_SIZE_MS[latency])
     total, miss, false_alarm, confusion = score(reference, actual, duration)
     der = 100 * (miss + false_alarm + confusion) / total
 

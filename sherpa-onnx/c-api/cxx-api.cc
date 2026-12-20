@@ -1709,7 +1709,7 @@ OnlineSpeakerDiarization OnlineSpeakerDiarization::Create(
     const OnlineSpeakerDiarizationConfig &config) {
   SherpaOnnxOnlineSpeakerDiarizationConfig settings{};
   settings.model = config.model.c_str();
-  settings.latency_ms = config.latency_ms;
+  settings.chunk_size_ms = config.chunk_size_ms;
   settings.num_threads = config.num_threads;
   settings.debug = config.debug;
   settings.provider = config.provider.c_str();
@@ -1776,9 +1776,13 @@ OnlineSpeakerDiarizationResult OnlineSpeakerDiarization::GetResult(
   OnlineSpeakerDiarizationResult result;
   result.start_frame = block.start_frame;
   result.frame_shift = block.frame_shift;
+  result.num_speaker_slots = block.num_speaker_slots;
+  result.num_frames = block.num_frames;
   if (block.num_frames > 0) {
+    const size_t stride = (block.num_speaker_slots + 7) / 8;
+    const size_t size = stride * block.num_frames;
     result.speaker_activity.assign(block.speaker_activity,
-                                   block.speaker_activity + block.num_frames);
+                                   block.speaker_activity + size);
   }
   return result;
 }

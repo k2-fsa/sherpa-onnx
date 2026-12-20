@@ -2400,9 +2400,10 @@ class SHERPA_ONNX_API SpeakerEmbeddingManager
 /** @brief Settings for a streaming diarization model. */
 struct OnlineSpeakerDiarizationConfig {
   std::string model;
-  /** Nominal latency in ms. Choose 320, 640, 1040 or 30400.
-   * Use IsReady() to account for the feature extractor's right context. */
-  int32_t latency_ms = 1040;
+  /** Audio advanced per full step in ms, excluding lookahead. Zero selects
+   * the model default. For Nemotron 3, latency_ms = chunk_size_ms + 80 *
+   * right_context_frames. See @ref online_diarization for the four presets. */
+  int32_t chunk_size_ms = 0;
   int32_t num_threads = 1;
   bool debug = false;
   std::string provider = "cpu";
@@ -2411,8 +2412,11 @@ struct OnlineSpeakerDiarizationConfig {
 /** @brief A copy of one block of speaker activity. */
 struct OnlineSpeakerDiarizationResult {
   int64_t start_frame = 0;
-  float frame_shift = 0.01f;
-  /** Bit i of each frame marks speaker slot i as active. */
+  float frame_shift = 0;
+  int32_t num_speaker_slots = 0;
+  int32_t num_frames = 0;
+  /** Packed activity, (num_speaker_slots + 7) / 8 bytes per frame.
+   * Slot i uses bit i % 8 of byte i / 8, least significant bit first. */
   std::vector<uint8_t> speaker_activity;
 };
 
@@ -2423,7 +2427,8 @@ class SHERPA_ONNX_API OnlineSpeakerDiarizationStream
  public:
   using MoveOnly::MoveOnly;
   void Destroy(const SherpaOnnxOnlineSpeakerDiarizationStream *stream) const;
-  /** @brief Queue mono 16 kHz samples. */
+  /** @brief Queue finite mono samples at GetSampleRate(). Invalid packets
+   * raise an exception before any samples are queued. */
   void AcceptWaveform(int32_t sample_rate, const float *samples,
                       int32_t n) const;
   /** @brief Close input. Drain the remaining ready windows afterwards. */

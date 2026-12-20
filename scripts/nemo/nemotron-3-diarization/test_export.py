@@ -18,10 +18,10 @@ from export_onnx import INPUTS, OUTPUTS, load_checkpoint
 
 
 PROFILES = {
-    320: "ultra_low_latency",
-    640: "very_low_latency",
-    1040: "low_latency",
-    30400: None,
+    240: "ultra_low_latency",
+    480: "very_low_latency",
+    720: "low_latency",
+    27200: None,
 }
 
 
@@ -69,15 +69,16 @@ def recording_inputs(features, config, valid):
         }
 
 
-def compare_stream(session, samples, model, processor, latency):
+def compare_stream(session, samples, model, processor, chunk_size_ms):
     """Compare each exported step with PyTorch using the same incoming context."""
     config = model.config
     extractor = processor.feature_extractor
     hop = extractor.hop_length
     valid = len(samples) // hop
-    mode = PROFILES[latency]
+    mode = PROFILES[chunk_size_ms]
     if mode:
         processor.set_streaming_mode(mode)
+        step = processor.num_mel_frames_per_step
         windows = streaming_inputs(processor, samples)
         sizes = config.streaming_config
     else:
@@ -85,7 +86,10 @@ def compare_stream(session, samples, model, processor, latency):
             samples, sampling_rate=extractor.sampling_rate, return_tensors="pt"
         )
         windows = recording_inputs(features, config, valid)
+        step = config.chunk_length * config.audio_config.subsampling_factor
         sizes = config
+    if step * hop * 1000 != chunk_size_ms * extractor.sampling_rate:
+        raise AssertionError("Chunk size disagrees with the checkpoint")
 
     reference_cache = Nemotron3DiarizationSpeakerCache(
         config.streaming_config,
@@ -129,7 +133,7 @@ def compare_stream(session, samples, model, processor, latency):
     if differences:
         raise AssertionError(f"{differences} activity decisions differ from PyTorch")
     print(
-        f"{latency} ms: frames={actual.shape[1]}, "
+        f"chunk={chunk_size_ms} ms: frames={actual.shape[1]}, "
         f"max probability error={(expected-actual).abs().max():.6g}, "
         f"different decisions={differences}",
         flush=True,
@@ -137,9 +141,9 @@ def compare_stream(session, samples, model, processor, latency):
     return expected
 
 
-def check_cli(cli, model, wav, latency, expected):
+def check_cli(cli, model, wav, chunk_size_ms, expected):
     """Compare final C++ turns after one global assignment of speaker IDs."""
-    turns, _ = run_cli(cli, model, wav, latency)
+    turns, _ = run_cli(cli, model, wav, chunk_size_ms)
     reference = (expected[0] > 0.5).numpy()
     actual = np.zeros_like(reference)
     for start, end, label in turns:
@@ -166,7 +170,7 @@ def main():
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--wav", type=Path, required=True)
     parser.add_argument("--cli", type=Path, help="Also compare streaming C++ turns")
-    parser.add_argument("--latency-ms", type=int, choices=PROFILES)
+    parser.add_argument("--chunk-size-ms", type=int, choices=PROFILES)
     args = parser.parse_args()
     model, processor = load_checkpoint(args.checkpoint_dir)
     extractor = processor.feature_extractor
@@ -182,10 +186,10 @@ def main():
     session = ort.InferenceSession(
         str(args.model), options, providers=["CPUExecutionProvider"]
     )
-    for latency in [args.latency_ms] if args.latency_ms else PROFILES:
-        expected = compare_stream(session, samples, model, processor, latency)
+    for chunk_ms in [args.chunk_size_ms] if args.chunk_size_ms else PROFILES:
+        expected = compare_stream(session, samples, model, processor, chunk_ms)
         if args.cli:
-            check_cli(args.cli, args.model, args.wav, latency, expected)
+            check_cli(args.cli, args.model, args.wav, chunk_ms, expected)
 
 
 if __name__ == "__main__":

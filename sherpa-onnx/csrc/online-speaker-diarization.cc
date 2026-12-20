@@ -21,13 +21,15 @@ static diar::Profile GetValidatedProfile(
   if (config.model.empty() || config.num_threads < 1) {
     throw std::invalid_argument("Expected a model and a positive thread count");
   }
-  return diar::GetProfile(config.latency_ms);
+  return diar::GetProfile(config.chunk_size_ms);
 }
 
 void OnlineSpeakerDiarizationConfig::Register(ParseOptions *po) {
   po->Register("model", &model, "Path to the online diarization ONNX model");
-  po->Register("latency-ms", &latency_ms,
-               "Nominal latency: 320, 640, 1040 or 30400 ms");
+  po->Register("chunk-size-ms", &chunk_size_ms,
+               "Audio advanced per full step in ms, excluding lookahead "
+               "(0: model default). Nemotron 3 chunk_size_ms -> latency_ms: "
+               "240 -> 320, 480 -> 640, 720 -> 1040, 27200 -> 30400");
   po->Register("num-threads", &num_threads, "Number of inference threads");
   po->Register("debug", &debug, "Print model metadata");
   po->Register("provider", &provider, "Execution provider");
@@ -49,10 +51,14 @@ bool OnlineSpeakerDiarizationConfig::Validate() const {
 
 std::string OnlineSpeakerDiarizationConfig::ToString() const {
   std::ostringstream os;
-  os << "OnlineSpeakerDiarizationConfig(model=\"" << model << "\", "
-     << "latency_ms=" << latency_ms << ", num_threads=" << num_threads
-     << ", debug=" << (debug ? "True" : "False") << ", provider=\"" << provider
-     << "\")";
+
+  os << "OnlineSpeakerDiarizationConfig(";
+  os << "model=\"" << model << "\", ";
+  os << "chunk_size_ms=" << chunk_size_ms << ", ";
+  os << "num_threads=" << num_threads << ", ";
+  os << "debug=" << (debug ? "True" : "False") << ", ";
+  os << "provider=\"" << provider << "\")";
+
   return os.str();
 }
 
@@ -75,7 +81,10 @@ class OnlineSpeakerDiarizationStream::Impl final
     : public diar::StreamingDiarizer {
  public:
   Impl(std::shared_ptr<NemotronDiarizationModel> model, diar::Profile profile)
-      : StreamingDiarizer(profile), model(std::move(model)), cache_(profile) {}
+      : StreamingDiarizer(profile), model(std::move(model)), cache_(profile) {
+    result.frame_shift = static_cast<float>(diar::kHop) / diar::kSampleRate;
+    result.num_speaker_slots = diar::kSpeakers;
+  }
 
   std::shared_ptr<NemotronDiarizationModel> model;
   OnlineSpeakerDiarizationResult result;
@@ -98,7 +107,7 @@ OnlineSpeakerDiarizationStream::~OnlineSpeakerDiarizationStream() = default;
 void OnlineSpeakerDiarizationStream::AcceptWaveform(int32_t sample_rate,
                                                     const float *samples,
                                                     int32_t n) {
-  if (sample_rate != 16000) {
+  if (sample_rate != diar::kSampleRate) {
     throw std::invalid_argument("Expected 16000 Hz mono audio");
   }
   impl_->AcceptWaveform(samples, n);
@@ -114,6 +123,10 @@ template <typename Manager>
 OnlineSpeakerDiarization::OnlineSpeakerDiarization(
     Manager *mgr, const OnlineSpeakerDiarizationConfig &config)
     : impl_(std::make_shared<Impl>(mgr, config)) {}
+
+int32_t OnlineSpeakerDiarization::SampleRate() const {
+  return diar::kSampleRate;
+}
 
 std::unique_ptr<OnlineSpeakerDiarizationStream>
 OnlineSpeakerDiarization::CreateStream() const {
@@ -141,13 +154,14 @@ void OnlineSpeakerDiarization::DecodeStream(
   CheckStream(stream);
   auto masks = stream->impl_->Decode();
   auto &result = stream->impl_->result;
-  result.start_frame += result.speaker_activity.size();
+  result.start_frame += result.NumFrames();
   result.speaker_activity = std::move(masks);
 }
 
 const OnlineSpeakerDiarizationResult &OnlineSpeakerDiarization::GetResult(
     const OnlineSpeakerDiarizationStream *stream) const {
   CheckStream(stream);
+  stream->impl_->CheckNotFailed();
   return stream->impl_->result;
 }
 

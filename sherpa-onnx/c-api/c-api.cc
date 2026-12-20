@@ -3621,7 +3621,7 @@ SherpaOnnxCreateOnlineSpeakerDiarization(
   }
   sherpa_onnx::OnlineSpeakerDiarizationConfig settings;
   settings.model = config->model;
-  settings.latency_ms = SHERPA_ONNX_OR(config->latency_ms, 1040);
+  settings.chunk_size_ms = config->chunk_size_ms;
   settings.num_threads = SHERPA_ONNX_OR(config->num_threads, 1);
   settings.debug = config->debug;
   settings.provider = SHERPA_ONNX_OR(config->provider, "cpu");
@@ -3676,12 +3676,15 @@ int32_t SherpaOnnxOnlineSpeakerDiarizationStreamAcceptWaveform(
 }
 
 int32_t SherpaOnnxOnlineSpeakerDiarizationStreamInputFinished(
-    const SherpaOnnxOnlineSpeakerDiarizationStream *stream) {
+    const SherpaOnnxOnlineSpeakerDiarizationStream *stream) try {
   if (!stream) {
     return 0;
   }
   stream->impl->InputFinished();
   return 1;
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
+  return 0;
 }
 
 int32_t SherpaOnnxOnlineSpeakerDiarizationIsReady(
@@ -3732,8 +3735,9 @@ int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
   const auto &block = sd->impl.GetResult(stream->impl.get());
   result->start_frame = block.start_frame;
   result->frame_shift = block.frame_shift;
+  result->num_speaker_slots = block.num_speaker_slots;
   result->speaker_activity = block.speaker_activity.data();
-  result->num_frames = static_cast<int32_t>(block.speaker_activity.size());
+  result->num_frames = block.NumFrames();
   return 1;
 } catch (const std::exception &error) {
   SHERPA_ONNX_LOGE("%s", error.what());

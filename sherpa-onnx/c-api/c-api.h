@@ -4563,11 +4563,12 @@ SHERPA_ONNX_API int32_t SherpaOnnxLinearResamplerResampleGetOutputSampleRate(
 /** @brief Streaming speaker diarization settings. Zero-initialize before use.
  */
 typedef struct SherpaOnnxOnlineSpeakerDiarizationConfig {
-  /** Path to the exported Nemotron 3 ONNX model. */
+  /** Path to the streaming diarization ONNX model. */
   const char *model;
-  /** Nominal latency in ms. Choose 320, 640, 1040 (default), or 30400.
-   * Check readiness to account for the feature extractor's right context. */
-  int32_t latency_ms;
+  /** Audio advanced per full step in ms, excluding lookahead. Zero selects
+   * the model default. For Nemotron 3, latency_ms = chunk_size_ms + 80 *
+   * right_context_frames. See @ref online_diarization for the four presets. */
+  int32_t chunk_size_ms;
   /** Inference thread count. Zero selects one thread. */
   int32_t num_threads;
   /** Set to 1 to print model metadata. */
@@ -4587,12 +4588,15 @@ typedef struct SherpaOnnxOnlineSpeakerDiarizationStream
 typedef struct SherpaOnnxOnlineSpeakerDiarizationResult {
   /** Absolute zero-based index of the first frame. */
   int64_t start_frame;
-  /** Seconds per frame (0.01 for Nemotron 3). */
+  /** Seconds per activity frame. */
   float frame_shift;
-  /** Bit i marks speaker i. Valid until the next decode, reset or stream
-   * destruction. */
+  /** Number of speaker slots per frame, including inactive slots. */
+  int32_t num_speaker_slots;
+  /** Each frame occupies (num_speaker_slots + 7) / 8 bytes. Slot i uses
+   * bit i % 8 of byte i / 8, least significant bit first. Valid until
+   * the next decode, reset or stream destruction. */
   const uint8_t *speaker_activity;
-  /** Number of activity bytes. */
+  /** Number of frames in this block. */
   int32_t num_frames;
 } SherpaOnnxOnlineSpeakerDiarizationResult;
 
@@ -4618,7 +4622,8 @@ SherpaOnnxOnlineSpeakerDiarizationCreateStream(
 SHERPA_ONNX_API void SherpaOnnxDestroyOnlineSpeakerDiarizationStream(
     const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
 
-/** @brief Queue mono float samples. Returns 1 on success and 0 on error. */
+/** @brief Queue finite mono float samples. Returns 1 on success or 0 if the
+ * entire packet was rejected. */
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationStreamAcceptWaveform(
     const SherpaOnnxOnlineSpeakerDiarizationStream *stream, int32_t sample_rate,
     const float *samples, int32_t n);
@@ -4632,7 +4637,9 @@ SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationIsReady(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
     const SherpaOnnxOnlineSpeakerDiarizationStream *stream);
 
-/** @brief Decode one ready window. Returns 1 on success and 0 on error. */
+/** @brief Decode one ready window. Returns 1 on success and 0 on error.
+ * After inference fails, IsReady returns -1 and GetResult returns 0 until
+ * Reset starts a new recording. */
 SHERPA_ONNX_API int32_t SherpaOnnxOnlineSpeakerDiarizationDecodeStream(
     const SherpaOnnxOnlineSpeakerDiarization *sd,
     const SherpaOnnxOnlineSpeakerDiarizationStream *stream);

@@ -20,7 +20,7 @@ cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release \
   -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF
 cmake --build "$build" --config Release -j 6 --target \
   sherpa-onnx-online-speaker-diarization nemotron-diarization-test fast-clustering-test
-"$cli" --model="$model" --num-threads=2 --latency-ms=1040 meeting.wav
+"$cli" --model="$model" --num-threads=2 --chunk-size-ms=720 meeting.wav
 ```
 
 The default is FP32. For dynamic INT8 quantization of MatMul weights, run
@@ -38,22 +38,28 @@ See the [C and C++ examples](../../../sherpa-onnx/c-api/docs/speaker-diarization
 
 The CLI loads the WAV file and replays 20 ms packets. It prints speaker turns
 at the end. For bounded audio buffering, read packets as in the Python example.
-The latency setting counts encoder frames. The first window needs an extra
+`chunk_size_ms` is the audio advanced per full step, excluding right context.
+Zero selects the model default (720 ms). Input packets can be any size.
+The prototype measures the nominal input window in milliseconds using
+`latency_ms = chunk_size_ms + 80 * right_context_frames`. For example,
+`latency_ms=1040` maps to `--chunk-size-ms=720` with four lookahead frames.
+The first window needs an extra
 40 samples (2.5 ms) for centered feature extraction. Later windows need
 144 extra samples (9 ms) for the three streaming profiles and 40 for the
 30.4 s profile. These offsets do not accumulate. Use `IsReady()` after each
 packet. A final short streaming window emits all its valid frames at once.
 
-| Buffer (ms) | Chunk | Right context | FIFO | Update | Output per step (ms) |
+| `chunk_size_ms` | Chunk | Right context | FIFO | Update | `latency_ms` |
 |---:|---:|---:|---:|---:|---:|
-| 320 | 3 | 1 | 264 | 222 | 240 |
-| 640 | 6 | 2 | 264 | 222 | 480 |
-| 1040 (default) | 9 | 4 | 264 | 222 | 720 |
-| 30400 | 340 | 40 | 40 | 300 | 27200 |
+| 240 | 3 | 1 | 264 | 222 | 320 |
+| 480 | 6 | 2 | 264 | 222 | 640 |
+| 720 (default) | 9 | 4 | 264 | 222 | 1040 |
+| 27200 | 340 | 40 | 40 | 300 | 30400 |
 
 The middle four columns count 80 ms frames. The 30.4 s profile applies the
 checkpoint's full-recording chunk policy through the same online API.
-Each returned byte covers 10 ms. Bit `i` indicates speech from speaker slot
+Nemotron has eight speaker slots, so each 10 ms frame occupies one byte.
+Bit `i` indicates speech from speaker slot
 `i` (default threshold 0.5). Multiple set bits indicate overlap. A final partial
 10 ms frame returns a zero mask when the stream is drained.
 
@@ -65,7 +71,7 @@ import sherpa_onnx
 import soundfile as sf
 
 config = sherpa_onnx.OnlineSpeakerDiarizationConfig(
-    model="build-nemotron/nemotron-3-diarization-official.onnx", latency_ms=320
+    model="build-nemotron/nemotron-3-diarization-official.onnx", chunk_size_ms=240
 )
 online = sherpa_onnx.OnlineSpeakerDiarization(config)
 stream = online.create_stream()
@@ -101,7 +107,7 @@ profiles and the full-recording forward pass for 30.4 s. It compares each
 FP32 ONNX window with PyTorch using the same
 incoming speaker cache (absolute tolerance `1e-4`). With `--cli`, it also
 checks the C++ stream's independently computed activity against PyTorch
-after a single recording-wide speaker assignment. Use `--latency-ms` to
+after a single recording-wide speaker assignment. Use `--chunk-size-ms` to
 test one profile.
 `test_diarization.py` reads the model precision from the ONNX metadata and
 checks turn counts, speaker counts and diarization error rate (DER) against

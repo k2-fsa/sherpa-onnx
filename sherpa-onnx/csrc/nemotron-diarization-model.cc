@@ -65,7 +65,7 @@ float ReadOptionalFloatMetadata(const Ort::ModelMetadata &metadata,
 float ReadLogitThreshold(const Ort::ModelMetadata &metadata,
                          OrtAllocator *allocator) {
   const std::pair<const char *, int32_t> geometry[] = {
-      {"sample_rate", 16000},
+      {"sample_rate", diar::kSampleRate},
       {"n_fft", diar::kFft},
       {"win_length", diar::kWinLength},
       {"hop_length", diar::kHop},
@@ -77,7 +77,7 @@ float ReadLogitThreshold(const Ort::ModelMetadata &metadata,
       {"chunk_right_context", diar::kLookahead},
       {"fifo_length", diar::kFifo},
       {"speaker_cache_length", diar::kCache},
-      {"speaker_cache_update_period", diar::GetProfile(30400).update},
+      {"speaker_cache_update_period", diar::kLongProfile.update},
   };
   for (const auto &[key, expected] : geometry) {
     const auto value = LookupCustomModelMetaData(metadata, key, allocator);
