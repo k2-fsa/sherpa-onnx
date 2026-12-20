@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
 
 namespace sherpa_onnx {
@@ -24,19 +25,43 @@ void OfflineSourceSeparationModelConfig::Register(ParseOptions *po) {
                "Specify a provider to use: cpu, cuda, coreml");
 }
 
-bool OfflineSourceSeparationModelConfig::Validate() const {
-  if (!spleeter.vocals.empty()) {
-    return spleeter.Validate();
+template <typename ValidateModel>
+static bool ValidateSourceSeparationModelConfig(
+    const OfflineSourceSeparationModelConfig &config,
+    const ValidateModel &validate) {
+  if (!config.spleeter.vocals.empty()) {
+    return validate(config.spleeter);
   }
 
-  if (!uvr.model.empty()) {
-    return uvr.Validate();
+  if (!config.uvr.model.empty()) {
+    return validate(config.uvr);
   }
 
   SHERPA_ONNX_LOGE("Please specify a source separation model");
 
   return false;
 }
+
+bool OfflineSourceSeparationModelConfig::Validate() const {
+  return ValidateSourceSeparationModelConfig(
+      *this, [](const auto &model) -> bool { return model.Validate(); });
+}
+
+template <typename Manager>
+bool OfflineSourceSeparationModelConfig::Validate(Manager *mgr) const {
+  return ValidateSourceSeparationModelConfig(
+      *this, [mgr](const auto &model) -> bool { return model.Validate(mgr); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineSourceSeparationModelConfig::Validate(
+    AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineSourceSeparationModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineSourceSeparationModelConfig::ToString() const {
   std::ostringstream os;

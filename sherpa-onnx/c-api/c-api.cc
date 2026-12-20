@@ -4355,6 +4355,11 @@ SherpaOnnxCreateOfflineSourceSeparationOHOS(
 
   auto ss_config = GetOfflineSourceSeparationConfig(config);
 
+  if (!ss_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in source separation config");
+    return nullptr;
+  }
+
   auto *ss = new SherpaOnnxOfflineSourceSeparation;
   try {
     ss->impl =
