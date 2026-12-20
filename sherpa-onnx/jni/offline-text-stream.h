@@ -17,6 +17,11 @@ jobject NewOfflineTranslationChunkResult(
     JNIEnv *env, const OfflineTranslationChunkResult &chunk,
     const std::string &source_text);
 
+/** Convert an accumulated C++ translation result to an owned Java object. */
+jobject NewOfflineTranslationResult(JNIEnv *env,
+                                    const OfflineTranslationResult &result,
+                                    const std::string &source_text);
+
 }  // namespace sherpa_onnx
 
 #endif  // SHERPA_ONNX_JNI_OFFLINE_TEXT_STREAM_H_

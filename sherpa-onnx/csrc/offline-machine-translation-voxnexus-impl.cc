@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -91,9 +92,10 @@ OfflineMachineTranslationVoxNexusImpl::OfflineMachineTranslationVoxNexusImpl(
 void OfflineMachineTranslationVoxNexusImpl::ValidateConfig() const {
   const auto &metadata = model_->GetModelMetaData();
   if (config_.max_new_tokens > metadata.cache_capacity) {
-    SHERPA_ONNX_LOGE("max_new_tokens (%d) exceeds decoder cache capacity (%d)",
-                     config_.max_new_tokens, metadata.cache_capacity);
-    SHERPA_ONNX_EXIT(-1);
+    throw std::invalid_argument("max_new_tokens (" +
+                                std::to_string(config_.max_new_tokens) +
+                                ") exceeds decoder cache capacity (" +
+                                std::to_string(metadata.cache_capacity) + ")");
   }
 }
 
@@ -409,8 +411,8 @@ OfflineTranslationResult OfflineMachineTranslationVoxNexusImpl::Translate(
     return result;
   }
 
-  TranslateChunks(stream.GetSourceText(), options, callback, user_data,
-                  &result);
+  const std::string source_text = stream.GetSourceText();
+  TranslateChunks(source_text, options, callback, user_data, &result);
   return result;
 }
 

@@ -52,9 +52,9 @@ jobject NewOfflineTranslationChunkResult(
   return ans;
 }
 
-static jobject NewOfflineTranslationResult(
-    JNIEnv *env, const OfflineTranslationResult &result,
-    const std::string &source_text) {
+jobject NewOfflineTranslationResult(JNIEnv *env,
+                                    const OfflineTranslationResult &result,
+                                    const std::string &source_text) {
   jclass cls = env->FindClass("com/k2fsa/sherpa/onnx/OfflineTranslationResult");
   jmethodID constructor = env->GetMethodID(
       cls, "<init>",

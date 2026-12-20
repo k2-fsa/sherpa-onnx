@@ -26,12 +26,12 @@ public class OfflineMachineTranslation {
 
   /**
    * Translate source text in chunks. The callback runs synchronously after each decoded chunk and
-   * returns zero to stop before the next chunk.
+   * returns zero to stop before the next chunk. Do not release or reuse the translator or stream
+   * from the callback.
    */
   public OfflineTranslationResult translateStream(
       OfflineTextStream stream, OfflineTranslationCallback callback) {
-    translateStreamImpl(ptr, stream.ptr, callback);
-    return stream.getResult();
+    return translateStreamImpl(ptr, stream.ptr, callback);
   }
 
   public void release() {
@@ -54,7 +54,7 @@ public class OfflineMachineTranslation {
 
   private native long createStreamImpl(long ptr);
 
-  private native void translateStreamImpl(
+  private native OfflineTranslationResult translateStreamImpl(
       long ptr, long streamPtr, OfflineTranslationCallback callback);
 
   private native void delete(long ptr);

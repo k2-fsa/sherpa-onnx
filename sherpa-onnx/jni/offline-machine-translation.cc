@@ -19,6 +19,22 @@
 
 namespace sherpa_onnx {
 
+static std::string ReadStringFieldUtf8(JNIEnv *env, jclass cls, jobject obj,
+                                       const char *name) {
+  jfieldID fid = env->GetFieldID(cls, name, "Ljava/lang/String;");
+  if (fid == nullptr) {
+    return {};
+  }
+
+  jstring value = static_cast<jstring>(env->GetObjectField(obj, fid));
+  std::string ans = JStringToUtf8(env, value);
+  if (value != nullptr) {
+    env->DeleteLocalRef(value);
+  }
+
+  return ans;
+}
+
 static OfflineMachineTranslationConfig GetConfig(JNIEnv *env, jobject config,
                                                  bool *ok) {
   OfflineMachineTranslationConfig ans;
@@ -55,12 +71,12 @@ static OfflineMachineTranslationConfig GetConfig(JNIEnv *env, jobject config,
   jobject voxnexus = env->GetObjectField(model, voxnexus_fid);
   jclass voxnexus_cls = env->GetObjectClass(voxnexus);
 
-  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.voxnexus.encoder, encoder,
-                              voxnexus_cls, voxnexus);
-  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.voxnexus.decoder, decoder,
-                              voxnexus_cls, voxnexus);
-  SHERPA_ONNX_JNI_READ_STRING(ans.model_config.voxnexus.tokenizer, tokenizer,
-                              voxnexus_cls, voxnexus);
+  ans.model_config.voxnexus.encoder =
+      ReadStringFieldUtf8(env, voxnexus_cls, voxnexus, "encoder");
+  ans.model_config.voxnexus.decoder =
+      ReadStringFieldUtf8(env, voxnexus_cls, voxnexus, "decoder");
+  ans.model_config.voxnexus.tokenizer =
+      ReadStringFieldUtf8(env, voxnexus_cls, voxnexus, "tokenizer");
 
   env->DeleteLocalRef(voxnexus_cls);
   env->DeleteLocalRef(voxnexus);
@@ -180,13 +196,14 @@ Java_com_k2fsa_sherpa_onnx_OfflineMachineTranslation_createStreamImpl(
 }
 
 SHERPA_ONNX_EXTERN_C
-JNIEXPORT void JNICALL
+JNIEXPORT jobject JNICALL
 Java_com_k2fsa_sherpa_onnx_OfflineMachineTranslation_translateStreamImpl(
     JNIEnv *env, jobject, jlong translator_ptr, jlong stream_ptr,
     jobject callback) {
   auto *translator = reinterpret_cast<sherpa_onnx::OfflineMachineTranslation *>(
       translator_ptr);
   auto *stream = reinterpret_cast<sherpa_onnx::OfflineTextStream *>(stream_ptr);
+  const std::string source_text = stream->GetSourceText();
 
   sherpa_onnx::OfflineTranslationCallback cpp_callback;
   if (callback != nullptr) {
@@ -196,10 +213,10 @@ Java_com_k2fsa_sherpa_onnx_OfflineMachineTranslation_translateStreamImpl(
         callback_cls, "onChunk",
         "(Lcom/k2fsa/sherpa/onnx/OfflineTranslationChunkResult;F)I");
 
-    cpp_callback = [env, callback_ref, callback_cls, on_chunk, stream](
+    cpp_callback = [env, callback_ref, callback_cls, on_chunk, &source_text](
                        const auto &chunk, float progress, void *) {
       jobject chunk_result = sherpa_onnx::NewOfflineTranslationChunkResult(
-          env, chunk, stream->GetSourceText());
+          env, chunk, source_text);
       if (env->ExceptionCheck()) {
         return 0;
       }
@@ -220,4 +237,11 @@ Java_com_k2fsa_sherpa_onnx_OfflineMachineTranslation_translateStreamImpl(
   } else {
     translator->TranslateStream(stream);
   }
+
+  if (env->ExceptionCheck()) {
+    return nullptr;
+  }
+
+  return sherpa_onnx::NewOfflineTranslationResult(env, stream->GetResult(),
+                                                  source_text);
 }

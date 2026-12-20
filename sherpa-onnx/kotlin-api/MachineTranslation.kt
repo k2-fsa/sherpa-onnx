@@ -118,9 +118,15 @@ fun interface OfflineTranslationCallback {
 }
 
 /** A reusable request containing source text, options, and translation output. */
-class OfflineTextStream(var ptr: Long) {
+class OfflineTextStream private constructor(private var ptr: Long) {
     init {
         require(ptr != 0L) { "Failed to create native OfflineTextStream" }
+    }
+
+    internal fun getNativePtr(): Long {
+        check(ptr != 0L) { "OfflineTextStream has been released" }
+
+        return ptr
     }
 
     /** Replace the source text and clear the previous translation result. */
@@ -160,6 +166,10 @@ class OfflineTextStream(var ptr: Long) {
     private external fun getOptionImpl(ptr: Long, key: String): String
     private external fun getResultImpl(ptr: Long): OfflineTranslationResult
     private external fun delete(ptr: Long)
+
+    companion object {
+        internal fun create(ptr: Long): OfflineTextStream = OfflineTextStream(ptr)
+    }
 }
 
 /** Offline machine translation over one or more reusable text streams.
@@ -185,19 +195,20 @@ class OfflineMachineTranslation(
     }
 
     /** Create an empty stream that can be reused for multiple translations. */
-    fun createStream(): OfflineTextStream = OfflineTextStream(createStreamImpl(ptr))
+    fun createStream(): OfflineTextStream =
+        OfflineTextStream.create(createStreamImpl(ptr))
 
     /** Translate stream text and return its final accumulated result.
      *
      * Chunk callbacks run synchronously on the calling thread. Each callback
      * result owns its strings and token IDs and remains valid after it returns.
+     * Do not release or reuse the translator or stream from the callback.
      */
     fun translateStream(
         stream: OfflineTextStream,
         callback: OfflineTranslationCallback? = null,
     ): OfflineTranslationResult {
-        translateStreamImpl(ptr, stream.ptr, callback)
-        return stream.getResult()
+        return translateStreamImpl(ptr, stream.getNativePtr(), callback)
     }
 
     /** Release the native model. */
@@ -222,7 +233,7 @@ class OfflineMachineTranslation(
         ptr: Long,
         streamPtr: Long,
         callback: OfflineTranslationCallback?,
-    )
+    ): OfflineTranslationResult
     private external fun delete(ptr: Long)
 
     companion object {
