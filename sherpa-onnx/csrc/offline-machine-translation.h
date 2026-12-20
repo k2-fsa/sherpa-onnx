@@ -31,12 +31,12 @@ struct OfflineMachineTranslationConfig {
 
   /// Maximum encoder tokens per chunk, including prompt and special tokens.
   /// VoxNexus requires at least 5. Stream option: max_source_tokens.
-  int32_t max_source_tokens = 256;
+  int32_t max_source_tokens = 64;
 
   /// Maximum decoder tokens generated per chunk, including EOS if generated.
   /// Must be positive and fit the model's cache capacity. Reaching this limit
   /// without EOS leaves the result incomplete. Stream option: max_new_tokens.
-  int32_t max_new_tokens = 512;
+  int32_t max_new_tokens = 128;
 
   /// Split long source text into chunks that fit max_source_tokens. If false,
   /// reject input exceeding that budget. Stream option: split_text.

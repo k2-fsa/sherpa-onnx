@@ -46,5 +46,15 @@ TEST(OfflineTextChunk, PreservesParagraphBoundary) {
   EXPECT_TRUE(chunk.paragraph_end);
 }
 
+TEST(OfflineTextChunk, PreservesSentenceBoundaryAtCandidateEnd) {
+  const std::string text = "one two three. next";
+  auto chunk = FindNextOfflineTextChunk(
+      text, 0, 14,
+      [](std::string_view candidate) { return candidate.size() <= 14; });
+
+  EXPECT_EQ(text.substr(chunk.begin, chunk.end - chunk.begin),
+            "one two three.");
+}
+
 }  // namespace
 }  // namespace sherpa_onnx

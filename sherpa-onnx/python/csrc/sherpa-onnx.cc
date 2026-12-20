@@ -17,6 +17,7 @@
 #include "sherpa-onnx/python/csrc/offline-ctc-fst-decoder-config.h"
 #include "sherpa-onnx/python/csrc/offline-diacritization.h"
 #include "sherpa-onnx/python/csrc/offline-lm-config.h"
+#include "sherpa-onnx/python/csrc/offline-machine-translation.h"
 #include "sherpa-onnx/python/csrc/offline-model-config.h"
 #include "sherpa-onnx/python/csrc/offline-punctuation.h"
 #include "sherpa-onnx/python/csrc/offline-recognizer.h"
@@ -78,6 +79,7 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   PybindOfflineModelConfig(&m);
   PybindOfflineCtcFstDecoderConfig(&m);
   PybindOfflineRecognizer(&m);
+  PybindOfflineMachineTranslation(&m);
   PybindForcedAligner(&m);
 
   PybindVadModelConfig(&m);

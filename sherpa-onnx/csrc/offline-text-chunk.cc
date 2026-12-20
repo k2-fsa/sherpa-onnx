@@ -64,15 +64,43 @@ OfflineTextChunk FindNextOfflineTextChunk(
     return chunk;
   }
 
-  // Keep the whole candidate when it reaches the end. Otherwise prefer a
-  // boundary in its latter half, so punctuation cannot cause tiny chunks.
+  // Keep the whole candidate when it reaches the end. Otherwise first prefer
+  // a sentence-ending punctuation boundary anywhere in the candidate. This
+  // keeps complete sentences together even when the punctuation is before the
+  // candidate's latter half.
   if (end < text.size()) {
-    size_t lower = begin + (end - begin) / 2;
-    std::string_view candidate(text.data() + lower, end - lower);
-    const char *boundaries[] = {"\n", ".", "!",  "?", "。", "！",
-                                "？", " ", "\t", ";", ","};
-    for (const auto *boundary : boundaries) {
+    const std::string_view candidate(text.data() + begin, end - begin);
+    const char *punctuation_boundaries[] = {"\n", ".",  "!", "?",
+                                            "。", "！", "？"};
+    bool selected_punctuation = false;
+    for (const auto *boundary : punctuation_boundaries) {
       size_t relative_pos = candidate.rfind(boundary);
+      if (relative_pos == std::string_view::npos) {
+        continue;
+      }
+
+      size_t pos = begin + relative_pos;
+      size_t preferred = pos + std::char_traits<char>::length(boundary);
+      if (preferred <= end && fits(source.substr(begin, preferred - begin))) {
+        end = preferred;
+        selected_punctuation = true;
+        break;
+      }
+    }
+
+    if (selected_punctuation) {
+      chunk.end = end;
+      chunk.paragraph_end = text[end - 1] == '\n';
+      return chunk;
+    }
+
+    // If no sentence-ending punctuation fits, prefer a boundary in the
+    // latter half so whitespace cannot cause tiny chunks.
+    const size_t lower = begin + (end - begin) / 2;
+    const std::string_view suffix(text.data() + lower, end - lower);
+    const char *other_boundaries[] = {" ", "\t", ";", ","};
+    for (const auto *boundary : other_boundaries) {
+      size_t relative_pos = suffix.rfind(boundary);
       if (relative_pos == std::string_view::npos) {
         continue;
       }
