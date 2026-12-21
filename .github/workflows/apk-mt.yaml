@@ -3,6 +3,7 @@ name: apk-mt
 on:
   push:
     branches:
+      - android-mt-2
       - android-mt
       - apk
   workflow_dispatch:

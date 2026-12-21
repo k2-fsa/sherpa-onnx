@@ -1,5 +1,7 @@
 package com.k2fsa.sherpa.onnx.mt
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -102,7 +104,11 @@ private fun MachineTranslationApp(manager: TranslationManager, coroutineScope: C
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Machine Translation", fontWeight = FontWeight.Bold) })
+            TopAppBar(
+                title = {
+                    Text("Next-gen Kaldi: Machine translation", fontWeight = FontWeight.Bold)
+                },
+            )
         },
         bottomBar = {
             NavigationBar {
@@ -141,14 +147,14 @@ private fun TranslationScreen(
     }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var sourceText by remember { mutableStateOf("") }
-    var sourceLanguage by rememberSaveable { mutableStateOf("eng_Latn") }
-    var targetLanguage by rememberSaveable { mutableStateOf("zho_Hans") }
+    var sourceLanguage by rememberSaveable { mutableStateOf("en") }
+    var targetLanguage by rememberSaveable { mutableStateOf("zh") }
     var result by remember { mutableStateOf<OfflineTranslationResult?>(null) }
     var partialChunks by remember {
         mutableStateOf(listOf<OfflineTranslationChunkResult>())
     }
     var progress by remember { mutableStateOf<Float?>(null) }
-    var status by remember { mutableStateOf("Ready") }
+    var status by remember { mutableStateOf("Ready to translate") }
     var error by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
 
@@ -192,7 +198,7 @@ private fun TranslationScreen(
         result = null
         partialChunks = emptyList()
         error = null
-        status = "Loading model and translating..."
+        status = "Loading model and starting translation..."
         progress = 0f
         coroutineScope.launch {
             try {
@@ -204,8 +210,9 @@ private fun TranslationScreen(
                         mainHandler.post {
                             partialChunks = partialChunks + chunk
                             progress = fraction
-                            status = "${(fraction * 100).toInt()}% — ${chunk.inputTokens} input, " +
-                                "${chunk.generatedTokens} output tokens"
+                            status = "${(fraction * 100).toInt()}% of source translated · " +
+                                "${partialChunks.size} chunks completed · " +
+                                "${chunk.inputTokens} input / ${chunk.generatedTokens} output tokens"
                         }
                     },
                 )
@@ -229,7 +236,6 @@ private fun TranslationScreen(
                 status = "Translation failed"
             } finally {
                 isTranslating = false
-                progress = null
             }
         }
     }
@@ -241,54 +247,90 @@ private fun TranslationScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Model: ${currentModel.name}", fontSize = 13.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LanguagePicker(
-                label = "Source language",
-                languages = currentModel.sourceLanguages,
-                selected = sourceLanguage,
-                recent = preferences.getString("recent_source", null),
-                onSelect = { sourceLanguage = it },
-                modifier = Modifier.weight(1f),
-            )
-            LanguagePicker(
-                label = "Target language",
-                languages = currentModel.targetLanguages,
-                selected = targetLanguage,
-                recent = preferences.getString("recent_target", null),
-                onSelect = { targetLanguage = it },
-                modifier = Modifier.weight(1f),
-            )
+        InfoCard("Translation") {
+            Text("Model: ${currentModel.name}", fontSize = 13.sp)
         }
-        OutlinedTextField(
-            value = sourceText,
-            onValueChange = { sourceText = it },
-            label = { Text("Source text") },
-            modifier = Modifier.fillMaxWidth().height(180.dp),
-            enabled = !isTranslating,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { openText.launch(arrayOf("text/plain", "text/markdown", "text/*")) },
-                enabled = !isTranslating,
-            ) { Text("Import .txt / .md") }
-            Button(onClick = { startTranslation() }, enabled = !isTranslating) {
-                Text(if (isTranslating) "Translating..." else "Translate")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Languages", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LanguagePicker(
+                        label = "Source language",
+                        languages = currentModel.sourceLanguages,
+                        selected = sourceLanguage,
+                        recent = preferences.getString("recent_source", null),
+                        onSelect = { sourceLanguage = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                    LanguagePicker(
+                        label = "Target language",
+                        languages = currentModel.targetLanguages,
+                        selected = targetLanguage,
+                        recent = preferences.getString("recent_target", null),
+                        onSelect = { targetLanguage = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-            if (isTranslating) {
-                OutlinedButton(
-                    onClick = {
-                        manager.cancel()
-                        status = "Stopping after the current chunk..."
-                    },
-                ) { Text("Cancel") }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Source text", fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = sourceText,
+                    onValueChange = { sourceText = it },
+                    label = { Text("Enter text to translate") },
+                    modifier = Modifier.fillMaxWidth().height(180.dp),
+                    enabled = !isTranslating,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            openText.launch(arrayOf("text/plain", "text/markdown", "text/*"))
+                        },
+                        enabled = !isTranslating,
+                    ) { Text("Import file") }
+                    Button(onClick = { startTranslation() }, enabled = !isTranslating) {
+                        Text("Translate")
+                    }
+                    if (isTranslating) {
+                        OutlinedButton(
+                            onClick = {
+                                manager.cancel()
+                                status = "Stopping after the current chunk…"
+                            },
+                        ) { Text("Stop") }
+                    }
+                }
             }
         }
 
-        if (progress != null) {
-            LinearProgressIndicator(progress = progress ?: 0f, modifier = Modifier.fillMaxWidth())
+        if (isTranslating || result?.chunks?.isNotEmpty() == true) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(status, fontSize = 13.sp)
+                    if (isTranslating && (progress == null || progress == 0f)) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(
+                            progress = progress ?: 0f,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        } else {
+            Text(status, fontSize = 13.sp)
         }
-        Text(status, fontSize = 13.sp)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         result?.let { translated ->
@@ -321,21 +363,7 @@ private fun TranslationScreen(
 
         val visibleChunks = if (isTranslating) partialChunks else result?.chunks.orEmpty()
         visibleChunks.forEachIndexed { index, chunk ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-            ) {
-                Column(
-                    Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text("Chunk ${index + 1} · source → target", fontWeight = FontWeight.Bold)
-                    Text(chunk.sourceText, fontSize = 14.sp)
-                    Text(chunk.text, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
-                }
-            }
+            TranslationChunkCard(index + 1, chunk)
         }
     }
 }
@@ -394,6 +422,10 @@ private fun InfoScreen(modifier: Modifier = Modifier) {
         }
         InfoCard("Model") {
             InfoRow("Name", currentModel.name)
+            InfoRow(
+                "APK download URL",
+                "https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models",
+            )
             InfoRow("Architecture", "VoxNexus MT 0.6B, shared-weight ONNX")
             InfoRow("Precision", "INT4 weights; float32 activations and KV cache")
             InfoRow("Languages", "33 language and script variants")
@@ -441,6 +473,58 @@ private fun InfoRow(label: String, value: String) {
     Column {
         Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
         Text(value, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun TranslationChunkCard(index: Int, chunk: OfflineTranslationChunkResult) {
+    val context = LocalContext.current
+
+    fun copy(label: String, text: String) {
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Chunk $index", fontWeight = FontWeight.Bold)
+            Text("Source", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(chunk.sourceText, fontSize = 14.sp)
+            Text("Translation", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(chunk.text, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = { copy("Source text", chunk.sourceText) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Copy source")
+                }
+                TextButton(
+                    onClick = { copy("Translation", chunk.text) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Copy translation")
+                }
+            }
+            TextButton(
+                onClick = {
+                    copy("Source and translation", "Source:\n${chunk.sourceText}\n\n" +
+                        "Translation:\n${chunk.text}")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Copy source and translation")
+            }
+        }
     }
 }
 
