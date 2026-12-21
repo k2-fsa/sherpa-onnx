@@ -5,7 +5,6 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
-import '../sherpa_onnx.dart' show initBindings;
 import './init_native.dart';
 import './offline_stream.dart';
 import './sherpa_onnx_bindings.dart';
@@ -102,7 +101,8 @@ class OfflineRecognizer {
   ///
   /// Loading a model can take seconds. This runs the native create call in a
   /// short-lived isolate (see [Isolate.run]) and returns a recognizer that is
-  /// used from the calling isolate as usual, including [free].
+  /// used from the calling isolate as usual, including [free]. The worker
+  /// must load the same native library as the calling isolate.
   ///
   /// Throws the same exception as [OfflineRecognizer.new] if the config is
   /// invalid.
@@ -113,9 +113,10 @@ class OfflineRecognizer {
       throw Exception("Please initialize sherpa-onnx first");
     }
 
+    final path = nativeLibraryPath;
+    final handle = nativeLibraryHandle;
     final address = await Isolate.run(() {
-      // Bindings are per isolate.
-      initBindings();
+      initNativeBindings(path, expectedHandle: handle);
       return OfflineRecognizer(config).ptr.address;
     });
 
@@ -434,7 +435,10 @@ class OfflineRecognizer {
   /// [free] and [setConfig], throw [StateError]. Keep both objects in the
   /// calling isolate. Do not use their raw pointers from other isolates.
   ///
-  /// The caller still owns both objects and must free them after use.
+  /// Use handles created with this isolate's bindings. A worker that loads
+  /// a different library throws [StateError] before accessing either handle.
+  /// A timeout does not cancel the native call. Await the original future
+  /// before freeing either object. The caller remains responsible for both.
   /// On web this returns an error of type [UnsupportedError].
   Future<void> decodeAsync(OfflineStream stream) async {
     if (SherpaOnnxBindings.decodeOfflineStream == null) {
@@ -444,11 +448,12 @@ class OfflineRecognizer {
     await runOfflineDecode(_ptr, stream, _decodeInIsolate);
   }
 
-  // Capture only the addresses and library path, never the Dart wrappers.
+  // Send only addresses and the library path, never the Dart wrappers.
   static Future<void> _decodeInIsolate(int recognizer, int stream) {
     final path = nativeLibraryPath;
+    final handle = nativeLibraryHandle;
     return Isolate.run(() {
-      initNativeBindings(path);
+      initNativeBindings(path, expectedHandle: handle);
       SherpaOnnxBindings.decodeOfflineStream!(
         Pointer.fromAddress(recognizer),
         Pointer.fromAddress(stream),

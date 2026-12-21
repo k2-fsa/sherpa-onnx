@@ -40,7 +40,9 @@ import 'package:sherpa_onnx_web/sherpa_onnx_web.dart'
 /// Each isolate has its own FFI binding state. You **must** call
 /// [initBindings] or [initBindingsAsync] in every isolate that uses
 /// sherpa-onnx APIs. Calling it in one isolate does NOT make sherpa-onnx
-/// available in other isolates.
+/// available in other isolates. Each native isolate keeps the first library
+/// it binds, including the platform default. Later calls do not switch
+/// libraries.
 ///
 /// ## Examples
 ///
@@ -79,8 +81,7 @@ export 'src/offline_speech_denoiser_config.dart';
 export 'src/web/offline_speech_denoiser.dart'
     if (dart.library.io) 'src/offline_speech_denoiser.dart';
 export 'src/web/offline_stream.dart'
-    if (dart.library.io) 'src/offline_stream.dart'
-    show OfflineStream;
+    if (dart.library.io) 'src/offline_stream.dart' show OfflineStream;
 export 'src/online_speech_denoiser_config.dart';
 export 'src/web/online_speech_denoiser.dart'
     if (dart.library.io) 'src/online_speech_denoiser.dart';
@@ -111,8 +112,6 @@ export 'src/web/wave_reader.dart'
     if (dart.library.io) 'src/wave_reader.dart';
 export 'src/web/wave_writer.dart'
     if (dart.library.io) 'src/wave_writer.dart';
-
-String? _path;
 
 // On native platforms (dart:io available), this is always false.
 // On web (dart:js_interop available), the web init.dart is loaded instead.
@@ -219,8 +218,7 @@ void initBindings([String? p]) {
     );
   }
   p ??= resolveSherpaOnnxPathSync();
-  _path ??= p;
-  init.initNativeBindings(_path);
+  init.initNativeBindings(p);
 }
 
 /// Initialize the sherpa-onnx bindings asynchronously.
@@ -241,10 +239,9 @@ Future<void> initBindingsAsync([String? p]) async {
       // Fall back to DynamicLibrary.process() via initNativeBindings(null).
     }
   }
-  _path ??= p;
   if (_kIsWeb) {
     await web.SherpaOnnxWeb.loadWasm();
     return;
   }
-  init.initNativeBindings(_path);
+  init.initNativeBindings(p);
 }

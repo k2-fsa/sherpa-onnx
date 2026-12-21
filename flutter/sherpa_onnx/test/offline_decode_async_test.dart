@@ -1,10 +1,14 @@
 // Run with dart run test/offline_decode_async_test.dart. No model is needed.
 import 'dart:async';
 import 'dart:ffi';
+import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:sherpa_onnx/sherpa_onnx.dart';
-import 'package:sherpa_onnx/src/offline_stream.dart' show runOfflineDecode;
+import 'package:sherpa_onnx/sherpa_onnx.dart'
+    show initBindings, initBindingsAsync, resolveSherpaOnnxPathSync;
+import 'package:sherpa_onnx/src/init_native.dart';
+import 'package:sherpa_onnx/src/offline_recognizer.dart';
+import 'package:sherpa_onnx/src/offline_stream.dart';
 import 'package:sherpa_onnx/src/sherpa_onnx_bindings.dart';
 
 Future<void> expectStateError(FutureOr<void> Function() action) async {
@@ -16,7 +20,37 @@ Future<void> expectStateError(FutureOr<void> Function() action) async {
   throw Exception('Expected a StateError');
 }
 
+// Run apart from the fake handles below. Use the desktop library that
+// the version examples have just exercised, without loading a model.
+Future<void> checkLibrary() async {
+  final path = resolveSherpaOnnxPathSync()!;
+  try {
+    initBindings('$path/missing');
+    throw StateError('Unexpectedly loaded a missing library');
+  } on ArgumentError {
+    // A failed open must not pin the missing path.
+  }
+  await initBindingsAsync(path);
+  final handle = nativeLibraryHandle;
+  initNativeBindings(null);
+  if (nativeLibraryPath != path || nativeLibraryHandle != handle) {
+    throw StateError('Reinitialization changed the library');
+  }
+
+  await Isolate.run(() async {
+    await expectStateError(
+      () => initNativeBindings(path, expectedHandle: handle ^ 1),
+    );
+    if (SherpaOnnxBindings.decodeOfflineStream != null) {
+      throw StateError('Bound functions before checking the library');
+    }
+    initNativeBindings(path, expectedHandle: handle);
+  });
+}
+
 Future<void> main() async {
+  await Isolate.run(checkLibrary);
+
   // Opaque handles only. Never pass these addresses to the native library.
   const config = OfflineRecognizerConfig(model: OfflineModelConfig(tokens: ''));
   final recognizer = OfflineRecognizer.fromPtr(
