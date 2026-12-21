@@ -38,7 +38,6 @@ namespace SherpaOnnx
             CohereTranscribe = new OfflineCohereTranscribeModelConfig();
             W2vBertCtc = new OfflineW2vBertCtcModelConfig();
             Kaldi = new KaldiModelConfig();
-            LitertDispatchDir = "";
         }
         public OfflineTransducerModelConfig Transducer;
         public OfflineParaformerModelConfig Paraformer;
@@ -83,10 +82,5 @@ namespace SherpaOnnx
         public OfflineCohereTranscribeModelConfig CohereTranscribe;
         public OfflineW2vBertCtcModelConfig W2vBertCtc;
         public KaldiModelConfig Kaldi;
-
-        /// Where LiteRT finds its accelerator library, used with a .tflite
-        /// model and provider "npu".
-        [MarshalAs(UnmanagedType.LPStr)]
-        public string LitertDispatchDir;
     }
 }

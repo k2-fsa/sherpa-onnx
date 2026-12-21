@@ -655,7 +655,6 @@ class OfflineModelConfig {
     this.modelingUnit = '',
     this.bpeVocab = '',
     this.telespeechCtc = '',
-    this.litertDispatchDir = '',
   });
 
   factory OfflineModelConfig.fromJson(Map<String, dynamic> json) {
@@ -766,13 +765,12 @@ class OfflineModelConfig {
       modelingUnit: json['modelingUnit'] as String? ?? '',
       bpeVocab: json['bpeVocab'] as String? ?? '',
       telespeechCtc: json['telespeechCtc'] as String? ?? '',
-      litertDispatchDir: json['litertDispatchDir'] as String? ?? '',
     );
   }
 
   @override
   String toString() {
-    return 'OfflineModelConfig(transducer: $transducer, paraformer: $paraformer, nemoCtc: $nemoCtc, whisper: $whisper, tdnn: $tdnn, senseVoice: $senseVoice, moonshine: $moonshine, fireRedAsr: $fireRedAsr, dolphin: $dolphin, zipformerCtc: $zipformerCtc, canary: $canary, wenetCtc: $wenetCtc, omnilingual: $omnilingual, medasr: $medasr, funasrNano: $funasrNano, fireRedAsrCtc: $fireRedAsrCtc, qwen3Asr: $qwen3Asr, cohereTranscribe: $cohereTranscribe, w2vBertCtc: $w2vBertCtc, kaldi: $kaldi, tokens: $tokens, numThreads: $numThreads, debug: $debug, provider: $provider, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab, telespeechCtc: $telespeechCtc, litertDispatchDir: $litertDispatchDir)';
+    return 'OfflineModelConfig(transducer: $transducer, paraformer: $paraformer, nemoCtc: $nemoCtc, whisper: $whisper, tdnn: $tdnn, senseVoice: $senseVoice, moonshine: $moonshine, fireRedAsr: $fireRedAsr, dolphin: $dolphin, zipformerCtc: $zipformerCtc, canary: $canary, wenetCtc: $wenetCtc, omnilingual: $omnilingual, medasr: $medasr, funasrNano: $funasrNano, fireRedAsrCtc: $fireRedAsrCtc, qwen3Asr: $qwen3Asr, cohereTranscribe: $cohereTranscribe, w2vBertCtc: $w2vBertCtc, kaldi: $kaldi, tokens: $tokens, numThreads: $numThreads, debug: $debug, provider: $provider, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab, telespeechCtc: $telespeechCtc)';
   }
 
   Map<String, dynamic> toJson() => {
@@ -804,7 +802,6 @@ class OfflineModelConfig {
     'modelingUnit': modelingUnit,
     'bpeVocab': bpeVocab,
     'telespeechCtc': telespeechCtc,
-    'litertDispatchDir': litertDispatchDir,
   };
 
   final OfflineTransducerModelConfig transducer;
@@ -836,11 +833,6 @@ class OfflineModelConfig {
   final String modelingUnit;
   final String bpeVocab;
   final String telespeechCtc;
-
-  /// Where LiteRT finds its accelerator library, used with a .tflite model
-  /// and provider `npu`; for a Pixel, the directory holding
-  /// libLiteRtDispatch_GoogleTensor.so.
-  final String litertDispatchDir;
 }
 
 /// Top-level configuration for [OfflineRecognizer].

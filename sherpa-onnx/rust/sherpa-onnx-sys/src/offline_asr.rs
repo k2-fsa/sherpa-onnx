@@ -203,7 +203,6 @@ pub struct OfflineModelConfig {
     pub cohere_transcribe: OfflineCohereTranscribeModelConfig,
     pub w2v_bert_ctc: OfflineW2vBertCtcModelConfig,
     pub kaldi: KaldiModelConfig,
-    pub litert_dispatch_dir: *const c_char,
 }
 
 #[repr(C)]
