@@ -13,6 +13,7 @@
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/log.h"
+#include "sherpa-onnx/csrc/online-websocket-options.h"
 
 namespace sherpa_onnx {
 
@@ -70,6 +71,8 @@ std::shared_ptr<Connection> OnlineWebsocketDecoder::GetOrCreateConnection(
   } else {
     // create a new connection
     std::shared_ptr<OnlineStream> s = recognizer_->CreateStream();
+    auto con = server_->GetServer().get_con_from_hdl(hdl);
+    ApplyWebsocketStreamOptions(con->get_uri()->get_query(), s.get());
     auto c = std::make_shared<Connection>(hdl, s);
     connections_.insert({hdl, c});
     return c;
