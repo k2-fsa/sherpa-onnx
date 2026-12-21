@@ -261,7 +261,6 @@ def get_piper_models() -> List[TtsModel]:
         #  TtsModel(model_dir="vits-piper-nl_NL-mls_7432-low"),
         TtsModel(model_dir="vits-piper-no_NO-talesyntese-medium"),
         TtsModel(model_dir="vits-piper-pl_PL-darkman-medium"),
-        TtsModel(model_dir="vits-piper-pl_PL-bass-high"),
         TtsModel(model_dir="vits-piper-pl_PL-gosia-medium"),
         TtsModel(model_dir="vits-piper-pl_PL-jarvis_wg_glos-medium"),
         TtsModel(model_dir="vits-piper-pl_PL-justyna_wg_glos-medium"),
