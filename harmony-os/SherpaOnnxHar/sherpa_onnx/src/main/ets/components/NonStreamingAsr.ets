@@ -216,6 +216,14 @@ export class OfflineModelConfig {
   public fireRedAsrCtc: OfflineFireRedAsrCtcModelConfig = new OfflineFireRedAsrCtcModelConfig();
   public w2vBertCtc: OfflineW2vBertCtcModelConfig = new OfflineW2vBertCtcModelConfig();
   public kaldi: KaldiModelConfig = new KaldiModelConfig();
+  // Used only when provider is 'litert'. A .tflite model is read from the
+  // file system only: copy it out of the app's resources and create the
+  // recognizer without a resource manager.
+  // litertAccelerator: 'cpu' or 'npu'
+  public litertAccelerator: string = 'cpu';
+  // Directory of the LiteRT dispatch library of the NPU vendor. Used only
+  // when litertAccelerator is 'npu'.
+  public litertDispatchDir: string = '';
 }
 
 export class OfflineLMConfig {

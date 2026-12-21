@@ -10,6 +10,7 @@ set(srcs
   forced-aligner.cc
   homophone-replacer.cc
   kaldi-model-config.cc
+  litert-config.cc
   keyword-spotter.cc
   offline-canary-model-config.cc
   offline-cohere-transcribe-model-config.cc
