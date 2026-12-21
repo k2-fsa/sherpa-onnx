@@ -9,6 +9,7 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/aarch64-linux-gnu-static.yaml'
+      - '.github/scripts/test-online-speaker-diarization.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -118,6 +119,13 @@ jobs:
           export EXE=sherpa-onnx-offline-machine-translation
 
           .github/scripts/test-offline-machine-translation.sh
+
+      - name: Test online speaker diarization
+        shell: bash
+        run: |
+          export EXE="$PWD/build/bin/sherpa-onnx-online-speaker-diarization"
+
+          .github/scripts/test-online-speaker-diarization.sh
 
       - name: Copy files
         shell: bash

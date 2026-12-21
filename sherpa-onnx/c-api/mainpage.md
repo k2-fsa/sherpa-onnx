@@ -134,6 +134,7 @@ Useful examples include:
 - [`offline-tts-piper-vi-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-tts-piper-vi-c-api.c)
 
 **Other features (C API):**
+- [`online-speaker-diarization-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/online-speaker-diarization-c-api.c) (Nemotron 3)
 - [`vad-whisper-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c) (Silero, TEN, and FireRed VAD)
 - [`vad-sense-voice-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-sense-voice-c-api.c)
 - [`vad-moonshine-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-moonshine-c-api.c)
@@ -144,6 +145,7 @@ Useful examples include:
 - [`kws-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/kws-c-api.c)
 
 **C++ API examples:**
+- [`online-speaker-diarization-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/online-speaker-diarization-cxx-api.cc) (Nemotron 3)
 - [`vosk-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vosk-cxx-api.cc)
 - [`streaming-vosk-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/streaming-vosk-cxx-api.cc)
 - [`streaming-zipformer-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/streaming-zipformer-cxx-api.cc)

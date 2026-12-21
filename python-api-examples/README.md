@@ -24,6 +24,9 @@ VAD stream.
 - [Orukeet](./orukeet.md) Download and serve the multilingual Orukeet model
   using the existing NeMo transducer runtime. The same server options support
   Parakeet TDT v3.
+- [online-nemotron-3-speaker-diarization.py](./online-nemotron-3-speaker-diarization.py)
+  It streams 16 kHz mono audio to the Nemotron 3 online speaker diarization API
+  and prints the detected speaker turns.
 - [vad-remove-non-speech-segments.py](./vad-remove-non-speech-segments.py) It uses
   [silero-vad](https://github.com/snakers4/silero-vad) to remove non-speech
   segments from microphone input and concatenate completed speech segments

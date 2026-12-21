@@ -85,6 +85,10 @@ decode, reset or destruction of the stream. A failed C result query clears
 the supplied view and returns 0. After an inference failure,
 discard the incomplete recording and call `Reset` to start a new one.
 
+Complete runnable examples are in
+`c-api-examples/online-speaker-diarization-c-api.c` and
+`cxx-api-examples/online-speaker-diarization-cxx-api.cc`.
+
 @code{.cpp}
 void Diarize(const std::vector<std::vector<float>> &packets) {
   using namespace sherpa_onnx::cxx;

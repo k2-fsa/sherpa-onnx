@@ -224,6 +224,7 @@ jobs:
       matrix:
         group:
           - misc
+          - online-speaker-diarization
           - asr-offline
           - asr-streaming
           - machine-translation

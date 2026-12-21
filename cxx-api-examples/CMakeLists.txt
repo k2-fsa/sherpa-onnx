@@ -128,6 +128,10 @@ add_executable(offline-speaker-diarization-cxx-api
                ./offline-speaker-diarization-cxx-api.cc)
 target_link_libraries(offline-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
 
+add_executable(online-speaker-diarization-cxx-api
+               ./online-speaker-diarization-cxx-api.cc)
+target_link_libraries(online-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
+
 add_executable(cohere-transcribe-cxx-api ./cohere-transcribe-cxx-api.cc)
 target_link_libraries(cohere-transcribe-cxx-api sherpa-onnx-cxx-api)
 

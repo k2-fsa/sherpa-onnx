@@ -81,6 +81,9 @@ endif()
 if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
   add_executable(offline-speaker-diarization-c-api offline-speaker-diarization-c-api.c)
   target_link_libraries(offline-speaker-diarization-c-api sherpa-onnx-c-api)
+
+  add_executable(online-speaker-diarization-c-api online-speaker-diarization-c-api.c)
+  target_link_libraries(online-speaker-diarization-c-api sherpa-onnx-c-api)
 endif()
 
 add_executable(spoken-language-identification-c-api spoken-language-identification-c-api.c)

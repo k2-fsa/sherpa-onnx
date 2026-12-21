@@ -1956,6 +1956,26 @@ jobs:
           rm 3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
           rm 0-four-speakers-zh.wav
 
+      - name: Test online speaker diarization
+        shell: bash
+        run: |
+          name=online-speaker-diarization-c-api
+          gcc -o "$name" "./c-api-examples/$name.c" \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          tar xvf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          rm sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/0-four-speakers-zh.wav
+
+          ./$name
+
+          rm -rf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21
+          rm -f 0-four-speakers-zh.wav "$name"
+
       - name: Test ffmpeg
         # if: inputs.os == 'macos-latest'
         if: false
