@@ -6,10 +6,13 @@ on:
       - 'cmake/litert.cmake'
       - 'CMakeLists.txt'
       - 'sherpa-onnx/csrc/CMakeLists.txt'
+      - 'sherpa-onnx/csrc/lite_rt/**'
+      - 'sherpa-onnx/csrc/litert-config.*'
       - 'sherpa-onnx/csrc/offline-ctc-model.cc'
       - 'sherpa-onnx/csrc/offline-model-config.*'
-      - 'sherpa-onnx/csrc/offline-w2v-bert-ctc-litert-model.*'
+      - 'sherpa-onnx/csrc/offline-recognizer-impl.cc'
       - 'scripts/w2v-bert/**'
+      - '.github/scripts/test-offline-w2v-bert-ctc-litert.sh'
       - '.github/workflows/test-w2v-bert-ctc-litert.yaml'
   workflow_dispatch:
 
@@ -22,7 +25,7 @@ permissions:
 
 jobs:
   test-litert-cpu:
-    name: Build LiteRT backend and decode tiny .tflite on CPU
+    name: Build with LiteRT and decode waves with a tiny .tflite model on CPU
     runs-on: ubuntu-latest
 
     steps:
@@ -33,17 +36,31 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
-      - name: Install LiteRT Python wheel (for libLiteRt.so)
+      - name: Install Python dependencies
+        shell: bash
         run: |
-          pip install --no-cache-dir ai-edge-litert==2.3.0
+          # ai-edge-litert provides libLiteRt.so and the Python API of LiteRT.
+          # The others are for exporting a .tflite model.
+          pip install --no-cache-dir \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            ai-edge-litert==2.3.0 \
+            litert-torch==0.10.0 \
+            "torch==2.10.*" \
+            "transformers==5.23.*" \
+            onnx==1.23.2 \
+            onnxruntime \
+            kaldi-native-fbank \
+            soundfile
 
       - name: Build sherpa-onnx-offline with LiteRT
         shell: bash
         run: |
           LITERT_LIB=$(python3 -c 'import ai_edge_litert, pathlib; p = next(pathlib.Path(ai_edge_litert.__file__).parent.rglob("libLiteRt.so")); print(p)')
           echo "Using libLiteRt.so: $LITERT_LIB"
+          echo "LITERT_LIB_DIR=$(dirname $LITERT_LIB)" >> "$GITHUB_ENV"
+
           mkdir -p build-litert
           cd build-litert
           cmake \
@@ -58,3 +75,12 @@ jobs:
             -DSHERPA_ONNX_LITERT_LIBRARY="$LITERT_LIB" \
             ..
           make -j$(nproc) sherpa-onnx-offline
+
+      - name: Export a tiny .tflite model and decode waves with it
+        shell: bash
+        run: |
+          export PATH=$PWD/build-litert/bin:$PATH
+          export LD_LIBRARY_PATH=$LITERT_LIB_DIR:$PWD/build-litert/lib:$LD_LIBRARY_PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-w2v-bert-ctc-litert.sh
