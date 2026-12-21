@@ -7,6 +7,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/keyword-spotter.h"
@@ -59,19 +60,31 @@ TEST_F(KeywordSpotterTest, MalformedKeywordsBufThrows) {
 }
 
 TEST_F(KeywordSpotterTest, MalformedKeywordsFileThrows) {
-  std::string path = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR")
-                                                       : "/tmp") +
-                     "/sherpa-onnx-kws-test-keywords.txt";
+  // TempDir() ends with a path separator.
+  std::string path =
+      ::testing::TempDir() + "sherpa-onnx-kws-test-keywords.txt";
   {
     std::ofstream os(path);
+    ASSERT_TRUE(os.good()) << path;
     os << "▁HE LL O ▁WORLD :1.5x\n";
   }
 
   config_.keywords_file = path;
 
-  EXPECT_THROW(KeywordSpotter spotter(config_), std::runtime_error);
+  // Remove the file even if the expectation fails.
+  struct Cleanup {
+    explicit Cleanup(std::string p) : path(std::move(p)) {}
+    ~Cleanup() { std::remove(path.c_str()); }
+    std::string path;
+  } cleanup(path);
 
-  std::remove(path.c_str());
+  EXPECT_THROW(KeywordSpotter spotter(config_), std::runtime_error);
+}
+
+TEST_F(KeywordSpotterTest, MissingKeywordsFileThrows) {
+  config_.keywords_file = "/nonexistent/sherpa-onnx-kws-keywords.txt";
+
+  EXPECT_THROW(KeywordSpotter spotter(config_), std::runtime_error);
 }
 
 }  // namespace sherpa_onnx

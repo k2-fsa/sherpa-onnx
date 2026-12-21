@@ -317,7 +317,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
                        config_.keywords_file.c_str());
 #endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
     InitKeywords(is);
 #endif
@@ -339,7 +339,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
                        config_.keywords_file.c_str());
 #endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
     InitKeywords(is);
   }

@@ -10,6 +10,7 @@
 #include <regex>  // NOLINT
 #include <string>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -223,7 +224,8 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {
       SHERPA_ONNX_LOGE("Encode keywords failed.");
-      exit(-1);
+      // Throw instead of exiting so that callers can recover.
+      throw std::runtime_error("Encode keywords failed.");
     }
     keywords_graph_ = std::make_shared<ContextGraph>(
         keywords_id_, config_.keywords_score, config_.keywords_threshold,
@@ -248,7 +250,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: %s",
                        config_.keywords_file.c_str());
 #endif
-      exit(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
     InitKeywords(is);
 #endif
@@ -270,7 +272,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: %s",
                        config_.keywords_file.c_str());
 #endif
-      exit(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
     InitKeywords(is);
   }
