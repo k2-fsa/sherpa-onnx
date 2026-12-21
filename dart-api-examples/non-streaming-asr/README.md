@@ -17,7 +17,12 @@ This folder contains examples for non-streaming ASR with Dart API.
 
 ## Asynchronous offline decoding
 
-Run `./run-moonshine-async.sh` to see how often a main-isolate timer fires
+From this directory in a repository checkout, run
+`./run-moonshine-async.sh` with Flutter's `bin` first on your PATH.
+This example uses the Dart bindings in `../../flutter/sherpa_onnx` so it
+can run before `decodeAsync` is available on pub.dev.
+
+The example shows how often a main-isolate timer fires
 during model loading and decoding. Use a new stream for each utterance.
 After feeding the waveform, call `await recognizer.decodeAsync(stream)`,
 then read `recognizer.getResult(stream)` as in the synchronous example.
@@ -29,6 +34,9 @@ On web, `decodeAsync` reports an `UnsupportedError`. The synchronous
 `decode` method remains available.
 
 ## Paraformer with VAD
+
+The stream-based VAD example requires a native library with VAD stream
+support. The older native packages still support offline ASR.
 
 `./run-vad-with-paraformer.sh` accepts `silero` (default), `ten`, or `fire-red`:
 
