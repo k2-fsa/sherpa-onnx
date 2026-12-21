@@ -946,6 +946,31 @@ public func sherpaOnnxFireRedVadModelConfig(
   )
 }
 
+/// For an in-memory embedding, keep its buffer alive until the detector
+/// has been created. A file can also supply the enrollment embedding.
+public func sherpaOnnxNomoPvadModelConfig(
+  model: String = "",
+  speakerEmbedding: UnsafeBufferPointer<Float> = UnsafeBufferPointer(start: nil, count: 0),
+  speakerEmbeddingFile: String = "",
+  threshold: Float = 0.7,
+  minSilenceDuration: Float = 0.5,
+  minSpeechDuration: Float = 0.25,
+  maxSpeechDuration: Float = 20,
+  negThreshold: Float = -1
+) -> SherpaOnnxNomoPvadModelConfig {
+  return SherpaOnnxNomoPvadModelConfig(
+    model: toCPointer(model),
+    speaker_embedding: speakerEmbedding.baseAddress,
+    speaker_embedding_dim: Int32(speakerEmbedding.count),
+    speaker_embedding_file: toCPointer(speakerEmbeddingFile),
+    threshold: threshold,
+    min_silence_duration: minSilenceDuration,
+    min_speech_duration: minSpeechDuration,
+    max_speech_duration: maxSpeechDuration,
+    neg_threshold: negThreshold
+  )
+}
+
 public func sherpaOnnxVadModelConfig(
   sileroVad: SherpaOnnxSileroVadModelConfig = sherpaOnnxSileroVadModelConfig(),
   sampleRate: Int32 = 16000,
@@ -953,7 +978,8 @@ public func sherpaOnnxVadModelConfig(
   provider: String = "cpu",
   debug: Int = 0,
   tenVad: SherpaOnnxTenVadModelConfig = sherpaOnnxTenVadModelConfig(),
-  fireRedVad: SherpaOnnxFireRedVadModelConfig = sherpaOnnxFireRedVadModelConfig()
+  fireRedVad: SherpaOnnxFireRedVadModelConfig = sherpaOnnxFireRedVadModelConfig(),
+  nomoPvad: SherpaOnnxNomoPvadModelConfig = sherpaOnnxNomoPvadModelConfig()
 ) -> SherpaOnnxVadModelConfig {
   return SherpaOnnxVadModelConfig(
     silero_vad: sileroVad,
@@ -962,7 +988,8 @@ public func sherpaOnnxVadModelConfig(
     provider: toCPointer(provider),
     debug: Int32(debug),
     ten_vad: tenVad,
-    fire_red_vad: fireRedVad
+    fire_red_vad: fireRedVad,
+    nomo_pvad: nomoPvad
   )
 }
 

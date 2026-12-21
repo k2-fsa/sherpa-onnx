@@ -17,6 +17,7 @@ void VadModelConfig::Register(ParseOptions *po) {
   silero_vad.Register(po);
   ten_vad.Register(po);
   fire_red_vad.Register(po);
+  nomo_pvad.Register(po);
 
   po->Register("vad-sample-rate", &sample_rate,
                "Deprecated and ignored; the VAD model determines its sample "
@@ -75,6 +76,10 @@ bool VadModelConfig::Validate() const {
     return fire_red_vad.Validate();
   }
 
+  if (!nomo_pvad.model.empty()) {
+    return nomo_pvad.Validate();
+  }
+
   SHERPA_ONNX_LOGE("Please provide one VAD model.");
 
   return false;
@@ -97,6 +102,10 @@ bool VadModelConfig::Validate(Manager *mgr) const {
     return fire_red_vad.Validate(mgr);
   }
 
+  if (!nomo_pvad.model.empty()) {
+    return nomo_pvad.Validate(mgr);
+  }
+
   SHERPA_ONNX_LOGE("Please provide one VAD model.");
 
   return false;
@@ -117,6 +126,7 @@ std::string VadModelConfig::ToString() const {
   os << "silero_vad=" << silero_vad.ToString() << ", ";
   os << "ten_vad=" << ten_vad.ToString() << ", ";
   os << "fire_red_vad=" << fire_red_vad.ToString() << ", ";
+  os << "nomo_pvad=" << nomo_pvad.ToString() << ", ";
   os << "num_threads=" << num_threads << ", ";
   os << "provider=\"" << provider << "\", ";
   os << "debug=" << (debug ? "True" : "False") << ")";

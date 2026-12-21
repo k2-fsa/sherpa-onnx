@@ -38,6 +38,13 @@ struct VadModelState {
   // The last sample and features of ten-vad, which span windows.
   float last_sample = 0;
   std::vector<float> last_features;
+
+  // NOMO-PVAD scores a rolling window. Only NOMO streams allocate audio.
+  std::vector<float> nomo_buffer;
+  int32_t nomo_keep = 0;
+  int32_t nomo_oldest = 0;
+  // A candidate can start at sample zero.
+  bool nomo_has_candidate = false;
 };
 
 // Helpers for subclasses whose recurrent states are Ort::Value tensors.

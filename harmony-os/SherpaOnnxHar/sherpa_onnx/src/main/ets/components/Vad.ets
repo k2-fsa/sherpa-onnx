@@ -79,20 +79,40 @@ export class FireRedVadConfig {
   }
 }
 
+export class NomoPvadConfig {
+  // Use filesystem paths or paths relative to the supplied resource manager.
+  public model: string;
+  public speakerEmbedding?: Float32Array;
+  public speakerEmbeddingFile?: string;
+  public threshold: number = 0.7;
+  public minSilenceDuration: number = 0.5;
+  public minSpeechDuration: number = 0.25;
+  public maxSpeechDuration: number = 20;
+  public negThreshold: number = -1;
+
+  public constructor(model: string, speakerEmbedding?: Float32Array, speakerEmbeddingFile?: string) {
+    this.model = model;
+    this.speakerEmbedding = speakerEmbedding;
+    this.speakerEmbeddingFile = speakerEmbeddingFile;
+  }
+}
+
 export class VadConfig {
   public sileroVad: SileroVadConfig;
   public tenVad: TenVadConfig;
   public fireRedVad?: FireRedVadConfig;
+  public nomoPvad?: NomoPvadConfig;
   public sampleRate: number;
   public debug: boolean;
   public numThreads: number;
   public provider: string = 'cpu';
 
   public constructor(sileroVad: SileroVadConfig, tenVad: TenVadConfig, sampleRate: number, debug: boolean,
-    numThreads: number, provider: string = 'cpu', fireRedVad?: FireRedVadConfig) {
+    numThreads: number, provider: string = 'cpu', fireRedVad?: FireRedVadConfig, nomoPvad?: NomoPvadConfig) {
     this.sileroVad = sileroVad;
     this.tenVad = tenVad;
     this.fireRedVad = fireRedVad;
+    this.nomoPvad = nomoPvad;
     this.sampleRate = sampleRate;
     this.debug = debug;
     this.numThreads = numThreads;

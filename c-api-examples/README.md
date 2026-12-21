@@ -9,6 +9,8 @@ for details.
 
 ## File descriptions
 
+- [target-speaker-vad-c-api.c](./target-speaker-vad-c-api.c) enrolls one
+  speaker and extracts their speech segments with NOMO-PVAD.
 - [vad-whisper-c-api.c](./vad-whisper-c-api.c),
   [vad-moonshine-c-api.c](./vad-moonshine-c-api.c), and
   [vad-sense-voice-c-api.c](./vad-sense-voice-c-api.c) combine VAD with offline

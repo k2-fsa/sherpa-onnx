@@ -199,10 +199,33 @@ class VoiceActivityDetector {
     c.ref.fireRedVad.minSpeechDuration = config.fireRedVad.minSpeechDuration;
     c.ref.fireRedVad.maxSpeechDuration = config.fireRedVad.maxSpeechDuration;
 
+    final nomo = config.nomoPvad;
+    final modelPtr = nomo.model.toNativeUtf8();
+    final filePtr = nomo.speakerEmbeddingFile.toNativeUtf8();
+    final dim = nomo.speakerEmbedding.length;
+    final Pointer<Float> embedding = dim == 0 ? nullptr : calloc<Float>(dim);
+    if (dim > 0) {
+      embedding.asTypedList(dim).setAll(0, nomo.speakerEmbedding);
+    }
+    c.ref.nomoPvad.model = modelPtr;
+    c.ref.nomoPvad.speakerEmbedding = embedding;
+    c.ref.nomoPvad.speakerEmbeddingDim = dim;
+    c.ref.nomoPvad.speakerEmbeddingFile = filePtr;
+    c.ref.nomoPvad.threshold = nomo.threshold;
+    c.ref.nomoPvad.minSilenceDuration = nomo.minSilenceDuration;
+    c.ref.nomoPvad.minSpeechDuration = nomo.minSpeechDuration;
+    c.ref.nomoPvad.maxSpeechDuration = nomo.maxSpeechDuration;
+    c.ref.nomoPvad.negThreshold = nomo.negThreshold;
+
     final ptr = SherpaOnnxBindings.createVoiceActivityDetector
             ?.call(c, bufferSizeInSeconds) ??
         nullptr;
 
+    if (embedding != nullptr) {
+      calloc.free(embedding);
+    }
+    calloc.free(filePtr);
+    calloc.free(modelPtr);
     calloc.free(fireRedVadModelPtr);
     calloc.free(providerPtr);
     calloc.free(tenVadModelPtr);

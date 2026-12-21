@@ -141,6 +141,12 @@ add_executable(online-punctuation-cxx-api ./online-punctuation-cxx-api.cc)
 target_link_libraries(online-punctuation-cxx-api sherpa-onnx-cxx-api)
 
 if(SHERPA_ONNX_ENABLE_PORTAUDIO)
+  add_executable(sherpa-onnx-nomo-pvad-microphone
+    ./nomo-pvad-microphone.cc
+    ${PROJECT_SOURCE_DIR}/sherpa-onnx/csrc/microphone.cc
+  )
+  target_link_libraries(sherpa-onnx-nomo-pvad-microphone sherpa-onnx-core portaudio_static)
+
   add_executable(sense-voice-simulate-streaming-microphone-cxx-api
     ./sense-voice-simulate-streaming-microphone-cxx-api.cc
     ${CMAKE_CURRENT_LIST_DIR}/../sherpa-onnx/csrc/microphone.cc
