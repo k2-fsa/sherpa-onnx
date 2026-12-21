@@ -53,4 +53,30 @@ TEST(SymbolTable, DecodeByteBpeKeepsEveryByteSymbol) {
             "HELLO kamiyoŋ");
 }
 
+TEST(SymbolTable, DecodeByteBpeWordBoundaries) {
+  SymbolTable table = MakeByteBpeTable();
+  ASSERT_TRUE(table.IsByteBpe());
+
+  // After a non-ASCII letter, a word boundary is a space
+  EXPECT_EQ(table.DecodeByteBpe(ByteEncode("ŋ") + "▁" + ByteEncode("a")),
+            "ŋ a");
+  EXPECT_EQ(table.DecodeByteBpe("▁" + ByteEncode("kamiyoŋ") + "▁" +
+                                ByteEncode("ak") + "▁" + ByteEncode("café") +
+                                "▁" + ByteEncode("noir")),
+            "kamiyoŋ ak café noir");
+
+  // After a CJK character it is not, as each one is a word of its own
+  EXPECT_EQ(table.DecodeByteBpe("▁" + ByteEncode("你") + "▁" +
+                                ByteEncode("好") + "▁" + ByteEncode("HELLO")),
+            "你好HELLO");
+  EXPECT_EQ(table.DecodeByteBpe("▁" + ByteEncode("HELLO") + "▁" +
+                                ByteEncode("你")),
+            "HELLO 你");
+
+  // No doubled space, and none at the start
+  EXPECT_EQ(table.DecodeByteBpe("▁▁" + ByteEncode("a") + "▁▁" +
+                                ByteEncode("a")),
+            "a a");
+}
+
 }  // namespace sherpa_onnx

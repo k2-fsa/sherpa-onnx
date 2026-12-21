@@ -10,6 +10,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -250,6 +251,33 @@ void SymbolTable::ApplyBase64Decode() {
   }
 }
 
+// Whether a word boundary after the text decoded so far becomes a space.
+// Not after a space or a control byte, and not after a CJK character: bbpe
+// models are trained on text in which each CJK character is a word of its own
+// (icefall's tokenize_by_CJK_char), so those boundaries are not real spaces.
+// After any other character, including non-ASCII letters such as ŋ or é, it
+// does.
+static bool NeedsSpaceBeforeNextWord(const std::string &decoded) {
+  if (decoded.empty()) {
+    return false;
+  }
+
+  // Start of the last UTF-8 character
+  size_t i = decoded.size() - 1;
+  while (i > 0 && (static_cast<uint8_t>(decoded[i]) & 0xc0) == 0x80) {
+    --i;
+  }
+
+  auto lead = static_cast<uint8_t>(decoded[i]);
+  if (lead < 0x80) {
+    return lead != ' ' && std::isprint(lead);
+  }
+
+  std::u32string last = Utf8ToUtf32(std::string_view(decoded).substr(i));
+  // An incomplete or invalid character gets no space, as before.
+  return last.size() == 1 && last[0] != 0xFFFD && !IsCJK(last[0]);
+}
+
 std::string SymbolTable::DecodeByteBpe(const std::string &text) const {
   if (!is_bbpe_) {
     return text;
@@ -268,12 +296,12 @@ std::string SymbolTable::DecodeByteBpe(const std::string &text) const {
 
     std::string s = Utf32ToUtf8(cp);
     if (s == "▁") {
-      if (!ans.empty() && ans.back() != ' ' && std::isprint(ans.back())) {
+      if (NeedsSpaceBeforeNextWord(ans)) {
         ans.push_back(' ');
       }
     } else if (bbpe_table.count(s)) {
       ans.push_back(bbpe_table.at(s));
-    } else if (std::isprint(s[0])) {
+    } else if (std::isprint(static_cast<uint8_t>(s[0]))) {
       ans.append(s);
     } else {
       // Should not happen
