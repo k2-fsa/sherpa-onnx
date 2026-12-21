@@ -12,7 +12,8 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
 
-import './model.dart' if (dart.library.js_interop) './model_web.dart' as m;
+import './model_web.dart'
+    if (dart.library.io) './model.dart' as m;
 import './worker_web.dart'
     if (dart.library.io) './worker_stub.dart'
     as worker_lib;
@@ -264,7 +265,6 @@ class VadMicManager {
                 threshold: threshold,
                 minSilenceDuration: minSilenceDuration,
                 minSpeechDuration: minSpeechDuration,
-                windowSize: baseConfig.sileroVad.windowSize,
                 maxSpeechDuration: maxSpeechDuration,
               ),
         tenVad: isTenVad
@@ -273,7 +273,6 @@ class VadMicManager {
                 threshold: threshold,
                 minSilenceDuration: minSilenceDuration,
                 minSpeechDuration: minSpeechDuration,
-                windowSize: baseConfig.tenVad.windowSize,
                 maxSpeechDuration: maxSpeechDuration,
               )
             : baseConfig.tenVad,
@@ -343,6 +342,7 @@ class VadMicManager {
     mainSendPort.send(receivePort.sendPort);
 
     sherpa_onnx.VoiceActivityDetector? vad;
+    sherpa_onnx.OnlineStream? vadStream;
     int segmentCount = 0;
     bool isSpeaking = false;
 
@@ -354,30 +354,34 @@ class VadMicManager {
             config: message,
             bufferSizeInSeconds: 30,
           );
+          vadStream = vad!.createStream();
           mainSendPort.send(_Ready());
         } catch (e) {
           mainSendPort.send(_WorkerError('$e'));
         }
       } else if (message is _AudioChunkRequest && vad != null) {
         try {
-          vad!.acceptWaveform(message.samples);
+          vadStream!.acceptWaveform(samples: message.samples, sampleRate: 16000);
+          while (vad!.isReady(vadStream!)) {
+            vad!.process(vadStream!);
 
-          // Update speech state.
-          final detected = vad!.isDetected();
-          if (detected != isSpeaking) {
-            isSpeaking = detected;
-            mainSendPort.send(_SpeechStateChanged(isSpeaking));
-          }
+            // Update speech state after processing each ready VAD window.
+            final detected = vad!.isDetected(vadStream!);
+            if (detected != isSpeaking) {
+              isSpeaking = detected;
+              mainSendPort.send(_SpeechStateChanged(isSpeaking));
+            }
 
-          // Collect completed segments (available after speech ends).
-          while (!vad!.isEmpty()) {
-            final seg = vad!.front();
-            final sampleRate = 16000; // Always 16kHz for VAD.
-            final startSec = seg.start / sampleRate;
-            final endSec = startSec + seg.samples.length / sampleRate;
-            mainSendPort.send(_SegmentDetected(startSec, endSec, seg.samples));
-            vad!.pop();
-            segmentCount++;
+            // Drain completed segments immediately after each process call.
+            while (!vad!.isEmpty(vadStream!)) {
+              final seg = vad!.front(vadStream!);
+              const sampleRate = 16000;
+              final startSec = seg.start / sampleRate;
+              final endSec = startSec + seg.samples.length / sampleRate;
+              mainSendPort.send(_SegmentDetected(startSec, endSec, seg.samples));
+              vad!.pop(vadStream!);
+              segmentCount++;
+            }
           }
           if (segmentCount > 0) {
             mainSendPort.send(_SegmentCountChanged(segmentCount));
@@ -386,6 +390,8 @@ class VadMicManager {
           mainSendPort.send(_WorkerError('$e'));
         }
       } else if (message is _DisposeRequest) {
+        vadStream?.free();
+        vadStream = null;
         vad?.free();
         vad = null;
         receivePort.close();

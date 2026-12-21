@@ -11,7 +11,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
-for group in misc asr-offline asr-streaming tts fa; do
+for group in misc asr-offline asr-streaming machine-translation tts fa; do
   log "================================================================"
   log "test group: $group"
   log "================================================================"

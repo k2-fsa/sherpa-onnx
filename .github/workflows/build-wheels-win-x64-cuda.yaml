@@ -25,6 +25,11 @@ jobs:
         onnxruntime_version: ["1.17.1", "1.24.4"]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - name: Update version

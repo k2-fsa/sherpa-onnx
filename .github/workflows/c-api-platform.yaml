@@ -60,6 +60,11 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -759,6 +764,11 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4

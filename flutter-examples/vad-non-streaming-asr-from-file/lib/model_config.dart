@@ -55,7 +55,6 @@ sherpa_onnx.VadModelConfig get defaultVadConfig {
         threshold: 0.25,
         minSilenceDuration: 0.25,
         minSpeechDuration: 0.25,
-        windowSize: 256,
         maxSpeechDuration: 5.0,
       ),
       sampleRate: 16000,

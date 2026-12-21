@@ -69,7 +69,6 @@ VadModelConfig get defaultVadConfig {
         threshold: 0.25,
         minSilenceDuration: 0.25,
         minSpeechDuration: 0.25,
-        windowSize: 256,
         maxSpeechDuration: 5.0,
       ),
       sampleRate: 16000,
@@ -84,7 +83,6 @@ VadModelConfig get defaultVadConfig {
       threshold: 0.5,
       minSilenceDuration: 0.5,
       minSpeechDuration: 0.25,
-      windowSize: 512,
       maxSpeechDuration: 12.0,
     ),
     sampleRate: 16000,
@@ -93,5 +91,3 @@ VadModelConfig get defaultVadConfig {
   );
 }
 
-/// Window size for the selected model.
-int get windowSize => selectedModelIndex == 1 ? 256 : 512;

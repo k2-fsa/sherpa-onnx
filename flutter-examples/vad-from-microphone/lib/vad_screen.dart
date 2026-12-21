@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 
 import './model_config.dart' as cfg;
-import './play_bytes.dart' if (dart.library.js_interop) './play_bytes_stub.dart'
+import './play_bytes_stub.dart'
+    if (dart.library.io) './play_bytes.dart'
     as play_bytes;
-import './save_file.dart' if (dart.library.js_interop) './save_file_stub.dart'
+import './save_file_stub.dart'
+    if (dart.library.io) './save_file.dart'
     as save_file;
 import './vad_controls.dart';
 import './vad_manager.dart';
@@ -44,9 +46,9 @@ class _VadScreenState extends State<VadScreen> {
   // Detected segments from VAD.
   final List<VadSegment> _segments = [];
 
-  // Simple sample buffer for feeding exact window-size chunks to VAD.
+  // Buffer microphone samples into 0.1-second chunks before feeding VAD.
   final List<double> _sampleBuffer = [];
-  int _windowSize = 512; // Updated based on selected model.
+  static const int _chunkSize = 1600;
 
   // Microphone selection.
   List<InputDevice> _devices = [];
@@ -242,7 +244,6 @@ class _VadScreenState extends State<VadScreen> {
     }
 
     // Set window size based on model.
-    _windowSize = cfg.windowSize;
     _sampleBuffer.clear();
 
     // Start recording with streaming (always mono, 16kHz).
@@ -290,10 +291,10 @@ class _VadScreenState extends State<VadScreen> {
           _sampleBuffer.addAll(samples);
 
           // Feed window-size chunks to VAD.
-          while (_sampleBuffer.length >= _windowSize) {
+          while (_sampleBuffer.length >= _chunkSize) {
             final chunk = Float32List.fromList(
-                _sampleBuffer.sublist(0, _windowSize));
-            _sampleBuffer.removeRange(0, _windowSize);
+                _sampleBuffer.sublist(0, _chunkSize));
+            _sampleBuffer.removeRange(0, _chunkSize);
             _manager!.acceptWaveform(chunk);
           }
         },

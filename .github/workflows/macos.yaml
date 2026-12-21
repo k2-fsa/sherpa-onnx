@@ -25,6 +25,7 @@ on:
       - '.github/scripts/test-speaker-diarization.sh'
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -52,6 +53,7 @@ on:
       - '.github/scripts/test-speaker-diarization.sh'
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -130,6 +132,19 @@ jobs:
             curl -fSL --retry 3 "$url/$model" -o "/tmp/$model"
           done
 
+      - name: Download T5Gemma 2 tokenizer test data
+        shell: bash
+        run: |
+          url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
+          curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
+            -o /tmp/gemma-tokenizer-test-data.json
+          model_url=https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          archive=/tmp/t5gemma2-tokenizer-model.tar.bz2
+          curl -fSL --retry 3 "$model_url" -o "$archive"
+          tar xvf "$archive" -C /tmp
+          cp /tmp/sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json \
+            /tmp/tokenizer.json
+
       - name: Build sherpa-onnx for macos
         shell: bash
         run: |
@@ -137,6 +152,8 @@ jobs:
 
           cd build
           make -j2
+          cp -av /tmp/gemma-tokenizer-test-data.json .
+          cp -av /tmp/tokenizer.json .
           make install
 
           ls -lh lib
@@ -163,12 +180,29 @@ jobs:
             rm -f "/tmp/$model"
           done
 
+      - name: Remove downloaded T5Gemma 2 tokenizer test data
+        shell: bash
+        run: |
+          rm -f /tmp/gemma-tokenizer-test-data.json
+          rm -f /tmp/tokenizer.json
+          rm -f /tmp/t5gemma2-tokenizer-model.tar.bz2
+          rm -rf /tmp/sherpa-onnx-voxnexus-mt-0.6b-int4
+
       - name: Display dependencies of sherpa-onnx for macos
         shell: bash
         run: |
           file bin/sherpa-onnx
           otool -L build/bin/sherpa-onnx
           otool -l build/bin/sherpa-onnx
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation
+
+          .github/scripts/test-offline-machine-translation.sh
 
       - name: Copy files
         if: matrix.build_type == 'Release'

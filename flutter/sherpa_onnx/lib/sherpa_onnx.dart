@@ -3,8 +3,8 @@ import 'dart:io' show Platform;
 import 'dart:isolate' show Isolate;
 
 // Conditional import: native uses dart:ffi, web uses dart:js_interop.
-import 'src/init_native.dart'
-    if (dart.library.js_interop) 'src/web/init.dart' as init;
+import 'src/web/init.dart'
+    if (dart.library.io) 'src/init_native.dart' as init;
 
 // Conditional import for web WASM loader.
 import 'package:sherpa_onnx_web/sherpa_onnx_web.dart'
@@ -55,62 +55,62 @@ import 'package:sherpa_onnx_web/sherpa_onnx_web.dart'
 /// - `speaker-diarization/` — speaker diarization
 
 export 'src/audio_tagging_config.dart';
-export 'src/audio_tagging.dart'
-    if (dart.library.js_interop) 'src/web/audio_tagging.dart';
+export 'src/web/audio_tagging.dart'
+    if (dart.library.io) 'src/audio_tagging.dart';
 export 'src/feature_config.dart';
 export 'src/forced_aligner_config.dart';
-export 'src/forced_aligner.dart'
-    if (dart.library.js_interop) 'src/web/forced_aligner.dart';
+export 'src/web/forced_aligner.dart'
+    if (dart.library.io) 'src/forced_aligner.dart';
 export 'src/homophone_replacer_config.dart';
 export 'src/kaldi_model_config.dart';
 export 'src/keyword_spotter_config.dart';
-export 'src/keyword_spotter.dart'
-    if (dart.library.js_interop) 'src/web/keyword_spotter.dart';
+export 'src/web/keyword_spotter.dart'
+    if (dart.library.io) 'src/keyword_spotter.dart';
 export 'src/offline_punctuation_config.dart';
-export 'src/offline_punctuation.dart'
-    if (dart.library.js_interop) 'src/web/offline_punctuation.dart';
+export 'src/web/offline_punctuation.dart'
+    if (dart.library.io) 'src/offline_punctuation.dart';
 export 'src/offline_recognizer_config.dart';
-export 'src/offline_recognizer.dart'
-    if (dart.library.js_interop) 'src/web/offline_recognizer.dart';
+export 'src/web/offline_recognizer.dart'
+    if (dart.library.io) 'src/offline_recognizer.dart';
 export 'src/offline_speaker_diarization_config.dart';
-export 'src/offline_speaker_diarization.dart'
-    if (dart.library.js_interop) 'src/web/offline_speaker_diarization.dart';
+export 'src/web/offline_speaker_diarization.dart'
+    if (dart.library.io) 'src/offline_speaker_diarization.dart';
 export 'src/offline_speech_denoiser_config.dart';
-export 'src/offline_speech_denoiser.dart'
-    if (dart.library.js_interop) 'src/web/offline_speech_denoiser.dart';
-export 'src/offline_stream.dart'
-    if (dart.library.js_interop) 'src/web/offline_stream.dart'
+export 'src/web/offline_speech_denoiser.dart'
+    if (dart.library.io) 'src/offline_speech_denoiser.dart';
+export 'src/web/offline_stream.dart'
+    if (dart.library.io) 'src/offline_stream.dart'
     show OfflineStream;
 export 'src/online_speech_denoiser_config.dart';
-export 'src/online_speech_denoiser.dart'
-    if (dart.library.js_interop) 'src/web/online_speech_denoiser.dart';
+export 'src/web/online_speech_denoiser.dart'
+    if (dart.library.io) 'src/online_speech_denoiser.dart';
 export 'src/online_punctuation_config.dart';
-export 'src/online_punctuation.dart'
-    if (dart.library.js_interop) 'src/web/online_punctuation.dart';
+export 'src/web/online_punctuation.dart'
+    if (dart.library.io) 'src/online_punctuation.dart';
 export 'src/online_recognizer_config.dart';
-export 'src/online_recognizer.dart'
-    if (dart.library.js_interop) 'src/web/online_recognizer.dart';
-export 'src/online_stream.dart'
-    if (dart.library.js_interop) 'src/web/online_stream.dart';
+export 'src/web/online_recognizer.dart'
+    if (dart.library.io) 'src/online_recognizer.dart';
+export 'src/web/online_stream.dart'
+    if (dart.library.io) 'src/online_stream.dart';
 export 'src/speaker_identification_config.dart';
-export 'src/speaker_identification.dart'
-    if (dart.library.js_interop) 'src/web/speaker_identification.dart';
+export 'src/web/speaker_identification.dart'
+    if (dart.library.io) 'src/speaker_identification.dart';
 export 'src/spoken_language_identification_config.dart';
-export 'src/spoken_language_identification.dart'
-    if (dart.library.js_interop) 'src/web/spoken_language_identification.dart';
+export 'src/web/spoken_language_identification.dart'
+    if (dart.library.io) 'src/spoken_language_identification.dart';
 export 'src/tts_config.dart';
-export 'src/tts.dart'
-    if (dart.library.js_interop) 'src/web/tts.dart';
+export 'src/web/tts.dart'
+    if (dart.library.io) 'src/tts.dart';
 export 'src/vad_config.dart';
-export 'src/vad.dart'
-    if (dart.library.js_interop) 'src/web/vad.dart';
-export 'src/version.dart'
-    if (dart.library.js_interop) 'src/web/version.dart';
+export 'src/web/vad.dart'
+    if (dart.library.io) 'src/vad.dart';
+export 'src/web/version.dart'
+    if (dart.library.io) 'src/version.dart';
 export 'src/wave_reader_config.dart';
-export 'src/wave_reader.dart'
-    if (dart.library.js_interop) 'src/web/wave_reader.dart';
-export 'src/wave_writer.dart'
-    if (dart.library.js_interop) 'src/web/wave_writer.dart';
+export 'src/web/wave_reader.dart'
+    if (dart.library.io) 'src/wave_reader.dart';
+export 'src/web/wave_writer.dart'
+    if (dart.library.io) 'src/wave_writer.dart';
 
 String? _path;
 

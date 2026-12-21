@@ -83,17 +83,65 @@ for details.
 - [./streaming-hlg-decoding](./streaming-hlg-decoding) It shows how to use a streaming
   model for streaming speech recognition with HLG decoding
 
-- [./vad](./vad) It shows how to use silero VAD with Golang.
+- [./vad](./vad) It shows how to save speech segments with Silero, TEN, or FireRed VAD.
 
-- [./vad-asr-paraformer](./vad-asr-paraformer) It shows how to use silero VAD + Paraformer
+- [./vad-asr-paraformer](./vad-asr-paraformer) It shows how to use Silero, TEN, or FireRed VAD + Paraformer
   for speech recognition.
 
-- [./vad-asr-whisper](./vad-asr-whisper) It shows how to use silero VAD + Whisper
+- [./vad-asr-whisper](./vad-asr-whisper) It shows how to use Silero, TEN, or FireRed VAD + Whisper
+  for speech recognition.
+
+- [./vad-asr-sense-voice](./vad-asr-sense-voice) It shows how to recognize a WAV
+  file using SenseVoice with Silero, TEN, or FireRed VAD.
 
 - [./vad-speaker-identification](./vad-speaker-identification) It shows how to use Go API for VAD + speaker identification.
-  for speech recognition.
 
-- [./vad-spoken-language-identification](./vad-spoken-language-identification) It shows how to use silero VAD + Whisper
+- [./vad-spoken-language-identification](./vad-spoken-language-identification) It shows how to use Silero, TEN, or FireRed VAD + Whisper
   for spoken language identification.
 
 [sherpa-onnx]: https://github.com/k2-fsa/sherpa-onnx
+
+## Voice activity detection
+
+All VAD examples use an independent `OnlineStream` created by the detector.
+They support these models (download **one** into the example directory):
+
+| Model | Download |
+|---|---|
+| Silero VAD | [silero_vad.onnx](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) |
+| TEN VAD | [ten-vad.onnx](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx) |
+| FireRed VAD | [fire_red_vad.onnx](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx) |
+
+Examples select the first model present, in the order Silero, TEN, FireRed.
+If none is present, `run.sh` downloads Silero VAD. To switch models, move the
+previous VAD model out of the example directory and download the desired one.
+`vad_config.go` and `vad_file.go` are shared using relative symbolic links.
+
+For example, to transcribe a WAV file using FireRed VAD and SenseVoice:
+
+```bash
+cd go-api-examples/vad-asr-sense-voice
+curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+./run.sh
+```
+
+The runner downloads SenseVoice and `lei-jun-test.wav`. Pass a filename to use
+another WAV file:
+
+```bash
+./run.sh /path/to/audio.wav
+```
+
+The other VAD examples also accept an optional WAV filename. Without one,
+`vad`, `vad-asr-whisper`, `vad-asr-paraformer`,
+`vad-spoken-language-identification`, and `vad-speaker-identification` capture
+audio from the microphone. The standalone `vad` example stops on Enter; the
+PortAudio examples stop on Ctrl+C. They flush pending speech before exiting.
+PortAudio examples require PortAudio development files (`portaudio19-dev` and
+`pkg-config` on Ubuntu, or `brew install portaudio pkg-config` on macOS).
+
+File input uses 0.2-second chunks, including the last short chunk. Examples
+check speech state and drain completed segments after each model window, then
+flush and drain any final segment. The input sample rate comes from the WAV
+file or capture device. Model sample rate and window size use defaults; segment
+samples and timestamps use `vad.SampleRate()`.

@@ -28,3 +28,14 @@ before freeing them, even if you stop waiting for the result in your UI.
 On web, `decodeAsync` reports an `UnsupportedError`. The synchronous
 `decode` method remains available.
 
+## Paraformer with VAD
+
+`./run-vad-with-paraformer.sh` accepts `silero` (default), `ten`, or `fire-red`:
+
+```bash
+./run-vad-with-paraformer.sh fire-red
+```
+
+The script downloads the selected VAD model and runs the stream-based example.
+See the [VAD guide](../vad/README.md#vad-models-and-stream-api) for model links,
+command-line options, and chunk/flush handling.

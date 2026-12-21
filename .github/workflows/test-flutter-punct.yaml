@@ -17,6 +17,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build_wasm:
+    name: Build Flutter WebAssembly module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cache Flutter WebAssembly module
+        id: cache-flutter-wasm
+        uses: actions/cache@v4
+        with:
+          path: build-wasm-simd-web/install/bin/wasm/web
+          key: flutter-wasm-web-emscripten-4.0.23-${{ hashFiles('build-wasm-simd-web.sh', 'CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**', 'wasm/**') }}
+
+      - name: Update version
+        if: steps.cache-flutter-wasm.outputs.cache-hit != 'true'
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Install Emscripten
+        if: steps.cache-flutter-wasm.outputs.cache-hit != 'true'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.23
+
+      - name: Build WASM module
+        if: steps.cache-flutter-wasm.outputs.cache-hit != 'true'
+        shell: bash
+        run: ./build-wasm-simd-web.sh
+
+      - name: Upload Flutter WebAssembly module
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-wasm-web-module
+          path: build-wasm-simd-web/install/bin/wasm/web
+          if-no-files-found: error
+
   macos:
     name: macOS (${{ matrix.demo }})
     runs-on: macos-latest
@@ -60,7 +98,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
-          key: macos-xcframework-${{ hashFiles('build-macos-shared-sherpa-with-static-onnxruntime.sh', 'CMakeLists.txt') }}
+          key: macos-xcframework-${{ hashFiles('build-macos-shared-sherpa-with-static-onnxruntime.sh', 'CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**') }}
           restore-keys: |
             macos-xcframework-
 
@@ -218,12 +256,20 @@ jobs:
           dart --version
           flutter doctor
 
+      - name: Cache native libraries
+        id: cache-native-libraries
+        uses: actions/cache@v4
+        with:
+          path: build/install
+          key: ${{ runner.os }}-flutter-native-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**') }}
+
       - name: Build sherpa-onnx from source
         shell: bash
+        if: steps.cache-native-libraries.outputs.cache-hit != 'true'
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          mkdir build
+          mkdir -p build
           cd build
           cmake \
             -DBUILD_SHARED_LIBS=ON \
@@ -364,10 +410,18 @@ jobs:
           dart --version
           flutter doctor
 
+      - name: Cache native libraries
+        id: cache-native-libraries
+        uses: actions/cache@v4
+        with:
+          path: build/install
+          key: ${{ runner.os }}-flutter-native-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**') }}
+
       - name: Build sherpa-onnx from source
         shell: bash
+        if: steps.cache-native-libraries.outputs.cache-hit != 'true'
         run: |
-          mkdir build
+          mkdir -p build
           cd build
           cmake \
             -DBUILD_SHARED_LIBS=ON \
@@ -529,8 +583,16 @@ jobs:
           dart --version
           flutter doctor
 
+      - name: Cache Android libraries
+        id: cache-android-libraries
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.build_dir }}/install
+          key: android-flutter-${{ matrix.abi }}-${{ hashFiles('build-android*.sh', 'CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**') }}
+
       - name: Build ${{ matrix.abi }} from source
         shell: bash
+        if: steps.cache-android-libraries.outputs.cache-hit != 'true'
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
@@ -620,6 +682,7 @@ jobs:
 
   web:
     name: Web (${{ matrix.demo }})
+    needs: [build_wasm]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -630,16 +693,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: flutter-wasm-web-module
+          path: build-wasm-simd-web/install/bin/wasm/web
+
       - name: Update version
         shell: bash
         run: |
           ./new-release.sh
           git diff .
-
-      - name: Install Emscripten
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 4.0.23
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -656,12 +719,9 @@ jobs:
           dart --version
           flutter doctor
 
-      - name: Build WASM module
-        shell: bash
-        run: |
-          ./build-wasm-simd-web.sh
-
       - name: Copy WASM assets to web plugin
+        env:
+          SHERPA_ONNX_SKIP_WASM_BUILD: 'true'
         shell: bash
         run: |
           ./build-flutter-web-wasm.sh

@@ -6,6 +6,7 @@ on:
       - master
       - jni-fa
       - java
+      - jni-mt
     paths:
       - '.github/workflows/java.yaml'
       - 'cmake/**'
@@ -44,6 +45,11 @@ jobs:
             arch: ARM64
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -55,7 +61,7 @@ jobs:
           git diff .
 
       - name: ccache
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-java
@@ -113,7 +119,7 @@ jobs:
               export CMAKE_C_COMPILER_LAUNCHER=sccache
               export CMAKE_CXX_COMPILER_LAUNCHER=sccache
             fi
-          else
+          elif [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
             export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           fi
 
@@ -156,6 +162,12 @@ jobs:
         run: |
           cd ./java-api-examples
           ./run-version-test.sh
+
+      - name: Run Java machine translation test
+        shell: bash
+        run: |
+          cd ./java-api-examples
+          ./run-offline-machine-translation.sh
 
       - name: Run java test (Vosk offline and streaming)
         shell: bash
@@ -612,6 +624,11 @@ jobs:
             native_lib: win-arm64
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -730,6 +747,11 @@ jobs:
             arch: "arm64"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -881,6 +903,11 @@ jobs:
             native_lib: win-arm64
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -1009,6 +1036,11 @@ jobs:
             arch: "arm64"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -1123,6 +1155,11 @@ jobs:
             arch: "arm64"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
