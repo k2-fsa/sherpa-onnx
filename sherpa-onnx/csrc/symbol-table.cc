@@ -254,11 +254,19 @@ std::string SymbolTable::DecodeByteBpe(const std::string &text) const {
   if (!is_bbpe_) {
     return text;
   }
-  auto v = SplitUtf8(text);
 
   const auto &bbpe_table = GetByteBpeTable();
   std::string ans;
-  for (const auto &s : v) {
+
+  // Look up one code point at a time. SplitUtf8() merges letters into words,
+  // and some of the letters byte-level BPE uses as byte symbols (e.g., ŋ, Ɛ)
+  // are letters it keeps inside words.
+  for (char32_t cp : Utf8ToUtf32(text)) {
+    if (cp < 0x80 && std::isspace(static_cast<int>(cp))) {
+      continue;
+    }
+
+    std::string s = Utf32ToUtf8(cp);
     if (s == "▁") {
       if (!ans.empty() && ans.back() != ' ' && std::isprint(ans.back())) {
         ans.push_back(' ');
