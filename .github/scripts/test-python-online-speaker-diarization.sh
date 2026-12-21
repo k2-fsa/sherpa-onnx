@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 
-set -e
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 log "test online Nemotron speaker diarization (Python API)"
 
-MODEL_ARCHIVE=sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
-MODEL_DIR="${MODEL_ARCHIVE%.tar.bz2}"
+MODEL_ARCHIVES=(
+  sherpa-onnx-nemotron-3-diarization-fp32-2026-12-21.tar.bz2
+  sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+)
 WAVS=(
   0-four-speakers-zh.wav
   1-two-speakers-en.wav
@@ -18,21 +20,32 @@ WAVS=(
 CHUNK_SIZES=(240 480 720 27200)
 
 trap 'rm -f "${WAVS[@]}"' EXIT
-download_and_extract \
-  "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$MODEL_ARCHIVE"
+for archive in "${MODEL_ARCHIVES[@]}"; do
+  download_and_extract \
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$archive"
+done
+
 for wav in "${WAVS[@]}"; do
   download \
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$wav" \
     "$wav"
 done
 
-export SHERPA_ONNX_NEMOTRON_MODEL="$PWD/$MODEL_DIR/nemotron-3-diarization.int8.onnx"
-for wav in "${WAVS[@]}"; do
-  for chunk_size in "${CHUNK_SIZES[@]}"; do
-    echo "Testing Python API with $wav (chunk-size-ms=$chunk_size)"
-    python3 ./python-api-examples/online-nemotron-3-speaker-diarization.py \
-      --model "$SHERPA_ONNX_NEMOTRON_MODEL" \
-      --wav "$PWD/$wav" \
-      --chunk-size-ms "$chunk_size"
+for precision in fp32 int8; do
+  model_dir="sherpa-onnx-nemotron-3-diarization-$precision-2026-12-21"
+  if [[ "$precision" == fp32 ]]; then
+    model="$model_dir/nemotron-3-diarization.onnx"
+  else
+    model="$model_dir/nemotron-3-diarization.int8.onnx"
+  fi
+
+  for wav in "${WAVS[@]}"; do
+    for chunk_size in "${CHUNK_SIZES[@]}"; do
+      echo "Testing Python API with $precision model $model, $wav (chunk-size-ms=$chunk_size)"
+      python3 ./python-api-examples/online-nemotron-3-speaker-diarization.py \
+        --model "$model" \
+        --wav "$PWD/$wav" \
+        --chunk-size-ms "$chunk_size"
+    done
   done
 done
