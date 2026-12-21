@@ -20,6 +20,7 @@ WAVS=(
   2-two-speakers-en.wav
   3-two-speakers-en.wav
 )
+CHUNK_SIZES=(240 480 720 27200)
 OUTPUT_FILE="$(mktemp)"
 trap 'rm -f "$OUTPUT_FILE" "${WAVS[@]}"' EXIT
 
@@ -43,16 +44,19 @@ for precision in fp32 int8; do
         "$wav"
     fi
 
-    echo "Testing $precision model $model with $wav"
-    if ! "$EXE" --model="$model" --num-threads=2 "$wav" >"$OUTPUT_FILE"; then
+    for chunk_size in "${CHUNK_SIZES[@]}"; do
+      echo "Testing $precision model $model with $wav (chunk-size-ms=$chunk_size)"
+      if ! "$EXE" --model="$model" --chunk-size-ms="$chunk_size" \
+        --num-threads=2 "$wav" >"$OUTPUT_FILE"; then
+        cat "$OUTPUT_FILE"
+        exit 1
+      fi
+      if ! grep -Eq '^[0-9]+([.][0-9]+)? -- [0-9]+([.][0-9]+)? speaker_0[0-7]$' "$OUTPUT_FILE"; then
+        cat "$OUTPUT_FILE"
+        echo "No valid speaker turns were produced for $precision model, $wav, and chunk-size-ms=$chunk_size" >&2
+        exit 1
+      fi
       cat "$OUTPUT_FILE"
-      exit 1
-    fi
-    if ! grep -Eq '^[0-9]+([.][0-9]+)? -- [0-9]+([.][0-9]+)? speaker_0[0-7]$' "$OUTPUT_FILE"; then
-      cat "$OUTPUT_FILE"
-      echo "No valid speaker turns were produced for $precision model and $wav" >&2
-      exit 1
-    fi
-    cat "$OUTPUT_FILE"
+    done
   done
 done
