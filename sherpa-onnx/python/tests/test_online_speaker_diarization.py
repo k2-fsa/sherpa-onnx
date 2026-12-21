@@ -1,3 +1,8 @@
+# sherpa-onnx/python/tests/test_online_speaker_diarization.py
+#
+# Copyright (c)  2026  Xiaomi Corporation
+# Copyright (c)  2026  Pingfeng Luo
+
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor

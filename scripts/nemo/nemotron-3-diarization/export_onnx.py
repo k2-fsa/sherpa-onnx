@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+#
+# Copyright (c)  2026  Xiaomi Corporation
+# Copyright (c)  2026  Pingfeng Luo
+
 """Export the pinned NVIDIA Nemotron 3 Diarization checkpoint to ONNX."""
 
 import argparse

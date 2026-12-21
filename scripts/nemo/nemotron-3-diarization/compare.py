@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+#
+# Copyright (c)  2026  Xiaomi Corporation
+# Copyright (c)  2026  Pingfeng Luo
+
 """Compare one sherpa-onnx CLI run with single-recording RTTMs, including overlap."""
 
 import argparse

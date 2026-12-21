@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+#
+# Copyright (c)  2026  Xiaomi Corporation
+# Copyright (c)  2026  Pingfeng Luo
+
 """Exercise the Nemotron CLI model contract without downloading weights."""
 
 import os

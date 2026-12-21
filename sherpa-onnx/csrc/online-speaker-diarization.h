@@ -1,4 +1,7 @@
 // sherpa-onnx/csrc/online-speaker-diarization.h
+//
+// Copyright (c)  2026  Xiaomi Corporation
+// Copyright (c)  2026  Pingfeng Luo
 
 #ifndef SHERPA_ONNX_CSRC_ONLINE_SPEAKER_DIARIZATION_H_
 #define SHERPA_ONNX_CSRC_ONLINE_SPEAKER_DIARIZATION_H_

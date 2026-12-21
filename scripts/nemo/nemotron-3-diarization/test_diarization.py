@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+#
+# Copyright (c)  2026  Xiaomi Corporation
+# Copyright (c)  2026  Pingfeng Luo
+
 """Test streaming speaker diarization with Nemotron 3."""
 
 import argparse

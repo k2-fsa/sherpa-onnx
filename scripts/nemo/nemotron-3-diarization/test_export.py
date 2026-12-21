@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+#
+# Copyright (c)  2026  Xiaomi Corporation
+# Copyright (c)  2026  Pingfeng Luo
+
 """Compare FP32 ONNX probabilities and optional CLI segments with PyTorch."""
 
 import argparse
