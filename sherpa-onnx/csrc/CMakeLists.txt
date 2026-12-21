@@ -196,6 +196,7 @@ list(APPEND sources
 )
 
 list(APPEND sources
+  litert-config.cc
   qnn-config.cc
 )
 
@@ -272,7 +273,8 @@ endif()
 
 if(SHERPA_ONNX_ENABLE_LITERT)
   list(APPEND sources
-    offline-w2v-bert-ctc-litert-model.cc
+    ./lite_rt/offline-w2v-bert-ctc-model-litert.cc
+    ./lite_rt/utils.cc
   )
 endif()
 

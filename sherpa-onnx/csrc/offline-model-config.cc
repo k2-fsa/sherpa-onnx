@@ -65,11 +65,8 @@ void OfflineModelConfig::Register(ParseOptions *po) {
                "the log probability, you can get it from the directory where "
                "your bpe model is generated. Only used when hotwords provided "
                "and the modeling unit is bpe, bbpe, or cjkchar+bpe");
-  po->Register(
-      "litert-dispatch-dir", &litert_dispatch_dir,
-      "Directory holding LiteRT's accelerator dispatch library, used with a "
-      ".tflite model and --provider=npu (e.g. libLiteRtDispatch_GoogleTensor.so"
-      " on Pixel Tensor).");
+
+  litert_config.Register(po);
 }
 
 // 'exists' resolves a path either against the file system or against a
@@ -212,16 +209,28 @@ static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
     return validate(config.qwen3_asr);
   }
 
-  if (EndsWith(config.w2v_bert_ctc.model, ".tflite")) {
-    // A LiteRT model may be several .tflite files, comma separated.
+  if (config.provider == "litert") {
+    if (!config.litert_config.Validate()) {
+      return false;
+    }
+
+    if (config.w2v_bert_ctc.model.empty()) {
+      SHERPA_ONNX_LOGE(
+          "Only --w2v-bert-ctc is supported for --provider=litert at present");
+      return false;
+    }
+
+    // A LiteRT model may be several .tflite files separated by commas.
     std::vector<std::string> paths;
     SplitStringToVector(config.w2v_bert_ctc.model, ",", true, &paths);
+
     for (const auto &path : paths) {
       if (!exists(path)) {
         SHERPA_ONNX_LOGE("w2v_bert_ctc: '%s' does not exist", path.c_str());
         return false;
       }
     }
+
     return true;
   }
 
@@ -276,12 +285,11 @@ bool OfflineModelConfig::Validate() const {
 
 template <typename Manager>
 bool OfflineModelConfig::Validate(Manager *mgr) const {
-  if (EndsWith(w2v_bert_ctc.model, ".tflite")) {
+  if (provider == "litert") {
     SHERPA_ONNX_LOGE(
-        "w2v_bert_ctc: a LiteRT model is read from the file system, not from "
-        "a resource manager. Copy '%s' to a file and create the recognizer "
-        "without a manager",
-        w2v_bert_ctc.model.c_str());
+        "A LiteRT model is read from the file system, not from a resource "
+        "manager. Please copy the model to a file and create the recognizer "
+        "without a manager");
     return false;
   }
 
@@ -330,7 +338,7 @@ std::string OfflineModelConfig::ToString() const {
   os << "model_type=\"" << model_type << "\", ";
   os << "modeling_unit=\"" << modeling_unit << "\", ";
   os << "bpe_vocab=\"" << bpe_vocab << "\", ";
-  os << "litert_dispatch_dir=\"" << litert_dispatch_dir << "\")";
+  os << "litert_config=" << litert_config.ToString() << ")";
 
   return os.str();
 }

@@ -87,7 +87,7 @@ option(SHERPA_ONNX_ENABLE_AXERA "Whether to build for Axera NPU " OFF)
 option(SHERPA_ONNX_ENABLE_AXCL "Whether to build for Axcl NPU " OFF)
 option(SHERPA_ONNX_ENABLE_ASCEND_NPU "Whether to build for Ascend NPU " OFF)
 option(SHERPA_ONNX_ENABLE_QNN "Whether to build for Qualcomm NPU" OFF)
-option(SHERPA_ONNX_ENABLE_LITERT "Whether to run .tflite acoustic models through LiteRT (for a phone's NPU)" OFF)
+option(SHERPA_ONNX_ENABLE_LITERT "Whether to build with LiteRT" OFF)
 option(SHERPA_ONNX_ENABLE_SPACEMIT "Whether to build for SpacemiT CPUs " OFF)
 set(SHERPA_ONNX_LINUX_ARM64_GPU_ONNXRUNTIME_VERSION "1.11.0" CACHE STRING "Used only for Linux ARM64 GPU. Set to 1.11.0 if you use CUDA 10.2 and cudnn8. Set it to 1.16.0 if you use CUDA 11.4 and cudnn8. Set it to 1.18.0 if you use CUDA 12.2 and cudnn8. Set it to 1.18.1 if you use CUDA 12.6 and cudnn9")
 

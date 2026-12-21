@@ -76,7 +76,17 @@ returning `log_probs` `(1, F, vocab_size)` float32 and `log_probs_lengths`
 
 Build sherpa-onnx with `-DSHERPA_ONNX_ENABLE_LITERT=ON` (and on host Linux,
 `-DSHERPA_ONNX_LITERT_LIBRARY=/path/to/libLiteRt.so` from the `ai-edge-litert`
-wheel) to decode with `sherpa-onnx-offline --w2v-bert-ctc=model.tflite`.
-For Google Tensor TPU AOT compilation (`ai_edge_litert.aot`), see the docstring
-in `export_tflite.py`; run compiled graphs with `--provider=npu` and
+wheel) and decode with
+
+```bash
+sherpa-onnx-offline \
+  --provider=litert \
+  --w2v-bert-ctc=./model.tflite \
+  --tokens=./tokens.txt \
+  ./0.wav
+```
+
+It uses the CPU by default. For Google Tensor TPU AOT compilation
+(`ai_edge_litert.aot`), see the docstring in `export_tflite.py`; run compiled
+graphs with `--provider=litert --litert-accelerator=npu` and
 `--litert-dispatch-dir=/path/to/dispatch/dir`.

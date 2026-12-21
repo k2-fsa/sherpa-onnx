@@ -241,6 +241,27 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
 #endif
   }
 
+  if (config.model_config.provider == "litert") {
+#if SHERPA_ONNX_ENABLE_LITERT
+    if (!config.model_config.w2v_bert_ctc.model.empty()) {
+      // OfflineCtcModel::Create() returns the LiteRT model
+      return std::make_unique<OfflineRecognizerCtcImpl>(config);
+    } else {
+      SHERPA_ONNX_LOGE(
+          "Only w2v-BERT CTC models are currently supported by LiteRT for "
+          "non-streaming ASR.");
+      SHERPA_ONNX_EXIT(-1);
+      return nullptr;
+    }
+#else
+    SHERPA_ONNX_LOGE(
+        "Please rebuild sherpa-onnx with -DSHERPA_ONNX_ENABLE_LITERT=ON if "
+        "you want to use litert.");
+    SHERPA_ONNX_EXIT(-1);
+    return nullptr;
+#endif
+  }
+
   if (!config.model_config.kaldi.model_dir.empty()) {
     return std::make_unique<OfflineRecognizerKaldiImpl>(config);
   }
@@ -618,6 +639,31 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
         "Please rebuild sherpa-onnx with -DSHERPA_ONNX_ENABLE_QNN=ON if "
         "you want to use qnn. See also "
         "https://k2-fsa.github.io/sherpa/onnx/qnn/build.html");
+    SHERPA_ONNX_EXIT(-1);
+    return nullptr;
+#endif
+  }
+
+  if (config.model_config.provider == "litert") {
+#if SHERPA_ONNX_ENABLE_LITERT
+    if (!config.model_config.w2v_bert_ctc.model.empty()) {
+      SHERPA_ONNX_LOGE(
+          "A LiteRT model is read from the file system, not from a resource "
+          "manager. Please copy the model to a file and create the recognizer "
+          "without a manager.");
+      SHERPA_ONNX_EXIT(-1);
+      return nullptr;
+    } else {
+      SHERPA_ONNX_LOGE(
+          "Only w2v-BERT CTC models are currently supported by LiteRT for "
+          "non-streaming ASR.");
+      SHERPA_ONNX_EXIT(-1);
+      return nullptr;
+    }
+#else
+    SHERPA_ONNX_LOGE(
+        "Please rebuild sherpa-onnx with -DSHERPA_ONNX_ENABLE_LITERT=ON if "
+        "you want to use litert.");
     SHERPA_ONNX_EXIT(-1);
     return nullptr;
 #endif

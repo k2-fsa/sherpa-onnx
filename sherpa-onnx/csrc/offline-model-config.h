@@ -7,6 +7,7 @@
 #include <string>
 
 #include "sherpa-onnx/csrc/kaldi-model-config.h"
+#include "sherpa-onnx/csrc/litert-config.h"
 #include "sherpa-onnx/csrc/offline-canary-model-config.h"
 #include "sherpa-onnx/csrc/offline-cohere-transcribe-model-config.h"
 #include "sherpa-onnx/csrc/offline-dolphin-model-config.h"
@@ -70,7 +71,9 @@ struct OfflineModelConfig {
 
   std::string modeling_unit = "cjkchar";
   std::string bpe_vocab;
-  std::string litert_dispatch_dir;
+
+  // Used only when provider is litert
+  LiteRtConfig litert_config;
 
   OfflineModelConfig() = default;
   OfflineModelConfig(const OfflineTransducerModelConfig &transducer,
@@ -99,7 +102,7 @@ struct OfflineModelConfig {
                      const std::string &provider, const std::string &model_type,
                      const std::string &modeling_unit,
                      const std::string &bpe_vocab,
-                     const std::string &litert_dispatch_dir = {})
+                     const LiteRtConfig &litert_config = {})
       : transducer(transducer),
         paraformer(paraformer),
         nemo_ctc(nemo_ctc),
@@ -128,7 +131,7 @@ struct OfflineModelConfig {
         model_type(model_type),
         modeling_unit(modeling_unit),
         bpe_vocab(bpe_vocab),
-        litert_dispatch_dir(litert_dispatch_dir) {}
+        litert_config(litert_config) {}
 
   void Register(ParseOptions *po);
   bool Validate() const;
