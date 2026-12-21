@@ -9,6 +9,9 @@ for details.
 
 ## File descriptions
 
+- [Offline speaker diarization](./offline-speaker-diarization-c-api.c) and
+  [streaming Nemotron 3 examples](../sherpa-onnx/c-api/docs/speaker-diarization.dox).
+
 - [vad-whisper-c-api.c](./vad-whisper-c-api.c),
   [vad-moonshine-c-api.c](./vad-moonshine-c-api.c), and
   [vad-sense-voice-c-api.c](./vad-sense-voice-c-api.c) combine VAD with offline

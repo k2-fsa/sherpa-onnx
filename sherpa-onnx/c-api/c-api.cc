@@ -47,8 +47,9 @@
 #include "sherpa-onnx/csrc/offline-tts.h"
 #endif
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 #include "sherpa-onnx/csrc/offline-speaker-diarization.h"
+#include "sherpa-onnx/csrc/online-speaker-diarization.h"
 #endif
 
 #define SHERPA_ONNX_OR(x, y) (x ? x : y)
@@ -277,9 +278,12 @@ void SherpaOnnxDestroyOnlineStream(const SherpaOnnxOnlineStream *stream) {
 
 void SherpaOnnxOnlineStreamAcceptWaveform(const SherpaOnnxOnlineStream *stream,
                                           int32_t sample_rate,
-                                          const float *samples, int32_t n) {
-  if (!stream) return;
-  stream->impl->AcceptWaveform(sample_rate, samples, n);
+                                          const float *samples, int32_t n) try {
+  if (stream) {
+    stream->impl->AcceptWaveform(sample_rate, samples, n);
+  }
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
 }
 
 int32_t SherpaOnnxIsOnlineStreamReady(
@@ -397,9 +401,13 @@ void SherpaOnnxOnlineStreamReset(const SherpaOnnxOnlineRecognizer *recognizer,
   recognizer->impl->Reset(stream->impl.get());
 }
 
-void SherpaOnnxOnlineStreamInputFinished(const SherpaOnnxOnlineStream *stream) {
-  if (!stream) return;
-  stream->impl->InputFinished();
+void SherpaOnnxOnlineStreamInputFinished(
+    const SherpaOnnxOnlineStream *stream) try {
+  if (stream) {
+    stream->impl->InputFinished();
+  }
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
 }
 
 void SherpaOnnxOnlineStreamSetOption(const SherpaOnnxOnlineStream *stream,
@@ -3602,7 +3610,117 @@ int32_t SherpaOnnxOnlineSpeechDenoiserSetVoiceSample(
   }
 }
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
+
+struct SherpaOnnxOnlineSpeakerDiarization {
+  sherpa_onnx::OnlineSpeakerDiarization impl;
+};
+
+const SherpaOnnxOnlineSpeakerDiarization *
+SherpaOnnxCreateOnlineSpeakerDiarization(
+    const SherpaOnnxOnlineSpeakerDiarizationConfig *config) try {
+  if (!config || !config->model) {
+    return nullptr;
+  }
+  sherpa_onnx::OnlineSpeakerDiarizationConfig settings;
+  settings.model = config->model;
+  settings.chunk_size_ms = config->chunk_size_ms;
+  settings.num_threads = SHERPA_ONNX_OR(config->num_threads, 1);
+  settings.debug = config->debug;
+  settings.provider = SHERPA_ONNX_OR(config->provider, "cpu");
+  if (!settings.Validate()) {
+    return nullptr;
+  }
+  return new SherpaOnnxOnlineSpeakerDiarization{
+      sherpa_onnx::OnlineSpeakerDiarization(settings)};
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
+  return nullptr;
+}
+
+void SherpaOnnxDestroyOnlineSpeakerDiarization(
+    const SherpaOnnxOnlineSpeakerDiarization *sd) {
+  delete sd;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationGetSampleRate(
+    const SherpaOnnxOnlineSpeakerDiarization *sd) {
+  return sd ? sd->impl.SampleRate() : 0;
+}
+
+const SherpaOnnxOnlineStream *SherpaOnnxOnlineSpeakerDiarizationCreateStream(
+    const SherpaOnnxOnlineSpeakerDiarization *sd) try {
+  if (!sd) {
+    return nullptr;
+  }
+  return new SherpaOnnxOnlineStream{sd->impl.CreateStream()};
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
+  return nullptr;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationIsReady(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream) try {
+  if (!sd || !stream) {
+    return -1;
+  }
+  return sd->impl.IsReady(stream->impl.get());
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
+  return -1;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationDecodeStream(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream) try {
+  if (!sd || !stream) {
+    return 0;
+  }
+  sd->impl.DecodeStream(stream->impl.get());
+  return 1;
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
+  return 0;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationReset(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream) try {
+  if (!sd || !stream) {
+    return 0;
+  }
+  sd->impl.Reset(stream->impl.get());
+  return 1;
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
+  return 0;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream,
+    SherpaOnnxOnlineSpeakerDiarizationResult *result) try {
+  if (!result) {
+    return 0;
+  }
+  *result = {};
+  if (!sd || !stream) {
+    return 0;
+  }
+  const auto &block = sd->impl.GetResultView(stream->impl.get());
+  result->start_frame = block.start_frame;
+  result->frame_shift = block.frame_shift;
+  result->num_speaker_slots = block.num_speaker_slots;
+  if (!block.speaker_activity.empty()) {
+    result->speaker_activity = block.speaker_activity.data();
+  }
+  result->num_frames = block.NumFrames();
+  return 1;
+} catch (const std::exception &error) {
+  SHERPA_ONNX_LOGE("%s", error.what());
+  return 0;
+}
 
 struct SherpaOnnxOfflineSpeakerDiarization {
   std::unique_ptr<sherpa_onnx::OfflineSpeakerDiarization> impl;
@@ -3847,6 +3965,53 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg(
       sd->impl->Process(stream->impl.get(), wrapper)};
 }
 #else
+
+const SherpaOnnxOnlineSpeakerDiarization *
+SherpaOnnxCreateOnlineSpeakerDiarization(
+    const SherpaOnnxOnlineSpeakerDiarizationConfig *config) {
+  return nullptr;
+}
+
+void SherpaOnnxDestroyOnlineSpeakerDiarization(
+    const SherpaOnnxOnlineSpeakerDiarization *sd) {}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationGetSampleRate(
+    const SherpaOnnxOnlineSpeakerDiarization *sd) {
+  return 0;
+}
+
+const SherpaOnnxOnlineStream *SherpaOnnxOnlineSpeakerDiarizationCreateStream(
+    const SherpaOnnxOnlineSpeakerDiarization *sd) {
+  return nullptr;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationIsReady(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream) {
+  return -1;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationDecodeStream(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream) {
+  return 0;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationReset(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream) {
+  return 0;
+}
+
+int32_t SherpaOnnxOnlineSpeakerDiarizationGetResult(
+    const SherpaOnnxOnlineSpeakerDiarization *sd,
+    const SherpaOnnxOnlineStream *stream,
+    SherpaOnnxOnlineSpeakerDiarizationResult *result) {
+  if (result) {
+    *result = {};
+  }
+  return 0;
+}
 
 const SherpaOnnxOfflineSpeakerDiarization *
 SherpaOnnxCreateOfflineSpeakerDiarization(
@@ -4297,7 +4462,7 @@ const SherpaOnnxOfflinePunctuation *SherpaOnnxCreateOfflinePunctuationOHOS(
   return punct;
 }
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 const SherpaOnnxOfflineSpeakerDiarization *
 SherpaOnnxCreateOfflineSpeakerDiarizationOHOS(
     const SherpaOnnxOfflineSpeakerDiarizationConfig *config,
@@ -4339,7 +4504,7 @@ SherpaOnnxCreateOfflineSpeakerDiarizationOHOS(
   return nullptr;
 }
 
-#endif  // #if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#endif  // #if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 
 const SherpaOnnxOfflineSourceSeparation *
 SherpaOnnxCreateOfflineSourceSeparationOHOS(

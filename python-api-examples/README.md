@@ -1,5 +1,8 @@
 # File description
 
+See [Nemotron 3 diarization](../scripts/nemo/nemotron-3-diarization/README.md)
+for model preparation and an end-to-end Python example.
+
 All VAD examples below, including VAD+ASR and speaker identification, use an
 explicit stream created with `vad.create_stream()`. Feed chunks with
 `vad_stream.accept_waveform(input_sample_rate, samples)`, process ready windows

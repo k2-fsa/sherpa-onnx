@@ -39,7 +39,7 @@ Each model family has its own documentation page with config examples:
 - @ref punctuation — Punctuation: Offline (CT-Transformer), Online (CNN-BiLSTM)
 - @ref speech_enhancement — Speech Enhancement: GTCRN, DPDFNet, VoxLock (offline and online)
 - @ref source_separation — Source Separation: Spleeter, UVR
-- @ref speaker_diarization — Speaker Diarization: Pyannote segmentation + embedding clustering
+- @ref speaker_diarization — Pyannote with embedding clustering and @ref online_diarization
 - @ref speaker_embedding — Speaker Embedding: extraction, enrollment, search, verification
 - @ref spoken_language_id — Spoken Language Identification: Whisper-based
 - @ref keyword_spotting — Keyword Spotting: Zipformer KWS

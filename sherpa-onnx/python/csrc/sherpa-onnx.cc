@@ -45,10 +45,11 @@
 #include "sherpa-onnx/python/csrc/sentence-piece-tokenizer.h"
 #endif
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 #include "sherpa-onnx/python/csrc/fast-clustering.h"
 #include "sherpa-onnx/python/csrc/offline-speaker-diarization-result.h"
 #include "sherpa-onnx/python/csrc/offline-speaker-diarization.h"
+#include "sherpa-onnx/python/csrc/online-speaker-diarization.h"
 #endif
 
 namespace sherpa_onnx {
@@ -109,10 +110,11 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   PybindSpeakerEmbeddingManager(&m);
   PybindSpokenLanguageIdentification(&m);
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
   PybindFastClustering(&m);
   PybindOfflineSpeakerDiarizationResult(&m);
   PybindOfflineSpeakerDiarization(&m);
+  PybindOnlineSpeakerDiarization(&m);
 #else
   /* Define "empty" diarization symbols */
   m.attr("FastClusteringConfig") = py::none();
@@ -123,6 +125,9 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   m.attr("OfflineSpeakerSegmentationModelConfig") = py::none();
   m.attr("OfflineSpeakerDiarizationConfig") = py::none();
   m.attr("OfflineSpeakerDiarization") = py::none();
+  m.attr("OnlineSpeakerDiarizationConfig") = py::none();
+  m.attr("OnlineSpeakerDiarizationResult") = py::none();
+  m.attr("OnlineSpeakerDiarization") = py::none();
 #endif
 
   PybindAlsa(&m);
