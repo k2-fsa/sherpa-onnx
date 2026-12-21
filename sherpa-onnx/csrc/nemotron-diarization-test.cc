@@ -521,6 +521,29 @@ TEST(NemotronDiarization, EmptyAndSilentRecordings) {
 }
 
 #if SHERPA_ONNX_ENABLE_C_API
+void CheckResultView(const cxx::OnlineSpeakerDiarization &api,
+                     const cxx::OnlineStream &stream,
+                     const cxx::OnlineSpeakerDiarizationResult &result) {
+  SherpaOnnxOnlineSpeakerDiarizationResult view{};
+  ASSERT_EQ(SherpaOnnxOnlineSpeakerDiarizationGetResult(api.Get(), stream.Get(),
+                                                        &view),
+            1);
+  EXPECT_EQ(view.start_frame, result.start_frame);
+  EXPECT_EQ(view.frame_shift, result.frame_shift);
+  ASSERT_EQ(view.num_speaker_slots, result.num_speaker_slots);
+  ASSERT_EQ(view.num_frames, result.num_frames);
+  if (view.num_frames == 0) {
+    EXPECT_EQ(view.speaker_activity, nullptr);
+    EXPECT_TRUE(result.speaker_activity.empty());
+    return;
+  }
+  ASSERT_NE(view.speaker_activity, nullptr);
+  const size_t stride = (view.num_speaker_slots + 7) / 8;
+  ASSERT_EQ(result.speaker_activity.size(), stride * view.num_frames);
+  EXPECT_TRUE(std::equal(result.speaker_activity.begin(),
+                         result.speaker_activity.end(), view.speaker_activity));
+}
+
 TEST(NemotronDiarization, OnlineCApiStreams) {
   EXPECT_EQ(SherpaOnnxCreateOnlineSpeakerDiarization(nullptr), nullptr);
   EXPECT_EQ(SherpaOnnxOnlineSpeakerDiarizationIsReady(nullptr, nullptr), -1);
@@ -558,6 +581,7 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   ASSERT_TRUE(api.IsReady(&stream));
   api.DecodeStream(&stream);
   auto first = api.GetResult(&stream);
+  CheckResultView(api, stream, first);
   EXPECT_EQ(first.start_frame, 0);
   EXPECT_EQ(first.num_frames, 24);
   EXPECT_EQ(first.num_speaker_slots, 8);
@@ -566,6 +590,7 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   ASSERT_TRUE(api.IsReady(&stream));
   api.DecodeStream(&stream);
   auto tail = api.GetResult(&stream);
+  CheckResultView(api, stream, tail);
   EXPECT_EQ(tail.start_frame, 24);
   ASSERT_EQ(tail.speaker_activity.size(), 9u);
   EXPECT_EQ(tail.speaker_activity.back(), 0);
@@ -573,12 +598,7 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   stream.AcceptWaveform(rate, audio.data(), 1);
   EXPECT_FALSE(api.IsReady(&stream));
   api.Reset(&stream);
-  SherpaOnnxOnlineSpeakerDiarizationResult view{};
-  ASSERT_EQ(SherpaOnnxOnlineSpeakerDiarizationGetResult(api.Get(), stream.Get(),
-                                                        &view),
-            1);
-  EXPECT_EQ(view.num_frames, 0);
-  EXPECT_EQ(view.speaker_activity, nullptr);
+  CheckResultView(api, stream, api.GetResult(&stream));
   stream.AcceptWaveform(rate, audio.data(), 5160);
   api.DecodeStream(&stream);
   EXPECT_EQ(api.GetResult(&stream).speaker_activity, first.speaker_activity);
@@ -586,6 +606,7 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   other_config.model = model;
   auto other = cxx::OnlineSpeakerDiarization::Create(other_config);
   ASSERT_NE(other.Get(), nullptr);
+  SherpaOnnxOnlineSpeakerDiarizationResult view{};
   ASSERT_EQ(SherpaOnnxOnlineSpeakerDiarizationGetResult(api.Get(), stream.Get(),
                                                         &view),
             1);
@@ -606,7 +627,9 @@ TEST(NemotronDiarization, OnlineCApiStreams) {
   other_stream.AcceptWaveform(rate, audio.data() + kDefaultWindow - 1, 1);
   ASSERT_TRUE(other.IsReady(&other_stream));
   other.DecodeStream(&other_stream);
-  EXPECT_EQ(other.GetResult(&other_stream).num_frames, 72);
+  auto block = other.GetResult(&other_stream);
+  CheckResultView(other, other_stream, block);
+  EXPECT_EQ(block.num_frames, 72);
 }
 #endif
 

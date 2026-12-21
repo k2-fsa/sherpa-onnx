@@ -23,7 +23,10 @@ namespace sherpa_onnx {
 
 struct TransducerKeywordResult;
 struct KaldiStreamState;
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 class DiarizationStreamState;
+#endif
+
 class OnlineStream {
  public:
   explicit OnlineStream(const FeatureExtractorConfig &config = {},
@@ -167,9 +170,11 @@ class OnlineStream {
   VadStreamState *GetVadStreamState() const;
 
  private:
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
   friend class OnlineSpeakerDiarization;
   void SetDiarizationStreamState(std::unique_ptr<DiarizationStreamState> state);
   DiarizationStreamState *GetDiarizationStreamState() const;
+#endif
 
   class Impl;
   std::unique_ptr<Impl> impl_;

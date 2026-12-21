@@ -44,7 +44,7 @@
 #include "sherpa-onnx/python/csrc/sentence-piece-tokenizer.h"
 #endif
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 #include "sherpa-onnx/python/csrc/fast-clustering.h"
 #include "sherpa-onnx/python/csrc/offline-speaker-diarization-result.h"
 #include "sherpa-onnx/python/csrc/offline-speaker-diarization.h"
@@ -108,7 +108,7 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   PybindSpeakerEmbeddingManager(&m);
   PybindSpokenLanguageIdentification(&m);
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
   PybindFastClustering(&m);
   PybindOfflineSpeakerDiarizationResult(&m);
   PybindOfflineSpeakerDiarization(&m);

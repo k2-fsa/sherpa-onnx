@@ -47,7 +47,7 @@
 #include "sherpa-onnx/csrc/offline-tts.h"
 #endif
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 #include "sherpa-onnx/csrc/offline-speaker-diarization.h"
 #include "sherpa-onnx/csrc/online-speaker-diarization.h"
 #endif
@@ -3610,7 +3610,7 @@ int32_t SherpaOnnxOnlineSpeechDenoiserSetVoiceSample(
   }
 }
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 
 struct SherpaOnnxOnlineSpeakerDiarization {
   sherpa_onnx::OnlineSpeakerDiarization impl;
@@ -4462,7 +4462,7 @@ const SherpaOnnxOfflinePunctuation *SherpaOnnxCreateOfflinePunctuationOHOS(
   return punct;
 }
 
-#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 const SherpaOnnxOfflineSpeakerDiarization *
 SherpaOnnxCreateOfflineSpeakerDiarizationOHOS(
     const SherpaOnnxOfflineSpeakerDiarizationConfig *config,
@@ -4504,7 +4504,7 @@ SherpaOnnxCreateOfflineSpeakerDiarizationOHOS(
   return nullptr;
 }
 
-#endif  // #if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION == 1
+#endif  // #if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
 
 const SherpaOnnxOfflineSourceSeparation *
 SherpaOnnxCreateOfflineSourceSeparationOHOS(
