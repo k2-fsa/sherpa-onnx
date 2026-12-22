@@ -19,6 +19,7 @@ on:
       - '.github/scripts/test-offline-cohere-transcribe.sh'
       - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       # - '.github/scripts/test-offline-diacritization.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'

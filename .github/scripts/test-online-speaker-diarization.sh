@@ -51,7 +51,7 @@ for precision in fp32 int8; do
         cat "$OUTPUT_FILE"
         exit 1
       fi
-      if ! grep -Eq '^[0-9]+([.][0-9]+)? -- [0-9]+([.][0-9]+)? speaker_0[0-7]$' "$OUTPUT_FILE"; then
+      if ! tr -d '\r' < "$OUTPUT_FILE" | grep -Eq '^[0-9]+([.][0-9]+)? -- [0-9]+([.][0-9]+)? speaker_0[0-7]$'; then
         cat "$OUTPUT_FILE"
         echo "No valid speaker turns were produced for $precision model, $wav, and chunk-size-ms=$chunk_size" >&2
         exit 1

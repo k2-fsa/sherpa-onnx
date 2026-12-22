@@ -120,7 +120,13 @@ int main(int argc, char **argv) {
   int32_t ok = 1;
   struct timespec start_time;
   struct timespec end_time;
-  timespec_get(&start_time, TIME_UTC);
+  if (timespec_get(&start_time, TIME_UTC) != TIME_UTC) {
+    fprintf(stderr, "Failed to read start time\n");
+    SherpaOnnxDestroyOnlineStream(stream);
+    SherpaOnnxFreeWave(wave);
+    SherpaOnnxDestroyOnlineSpeakerDiarization(diarizer);
+    return 1;
+  }
   const int32_t packet_size = wave->sample_rate / 50;
   for (int32_t offset = 0; ok && offset < wave->num_samples;
        offset += packet_size) {
@@ -139,7 +145,10 @@ int main(int argc, char **argv) {
     ok = Drain(diarizer, stream, &next_frame, &frame_shift, active_start,
                &num_turns);
   }
-  timespec_get(&end_time, TIME_UTC);
+  if (timespec_get(&end_time, TIME_UTC) != TIME_UTC) {
+    fprintf(stderr, "Failed to read end time\n");
+    ok = 0;
+  }
 
   if (ok) {
     const double elapsed =

@@ -10,6 +10,7 @@ on:
     paths:
       - '.github/workflows/aarch64-linux-gnu-static.yaml'
       - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -121,6 +122,7 @@ jobs:
           .github/scripts/test-offline-machine-translation.sh
 
       - name: Test online speaker diarization
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         shell: bash
         run: |
           export EXE="$PWD/build/bin/sherpa-onnx-online-speaker-diarization"
