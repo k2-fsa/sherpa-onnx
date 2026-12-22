@@ -1,0 +1,3 @@
+<full-backup-content>
+    <exclude domain="file" path="sherpa-onnx-voxnexus-mt-0.6b-int4" />
+</full-backup-content>
