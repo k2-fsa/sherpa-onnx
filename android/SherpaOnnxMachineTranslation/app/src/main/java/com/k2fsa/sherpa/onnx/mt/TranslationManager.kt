@@ -13,6 +13,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Runtime settings that control machine translation generation. */
+data class TranslationSettings(
+    val maxSourceTokens: Int = 64,
+    val maxNewTokens: Int = 128,
+    val numThreads: Int = 2,
+)
+
 /** Owns the model instance and performs translation away from the UI thread. */
 class TranslationManager(private val context: Context) {
     private val lock = Any()
@@ -20,6 +27,29 @@ class TranslationManager(private val context: Context) {
     private var translator: OfflineMachineTranslation? = null
     private var translationActive = false
     private var releaseRequested = false
+    private var settings = TranslationSettings()
+
+    fun getSettings(): TranslationSettings = synchronized(lock) { settings }
+
+    /** Update settings before the next translation. */
+    fun setSettings(newSettings: TranslationSettings) {
+        require(newSettings.maxSourceTokens >= 5) {
+            "Maximum source tokens must be at least 5"
+        }
+        require(newSettings.maxNewTokens >= 1) {
+            "Maximum new tokens must be positive"
+        }
+        require(newSettings.numThreads >= 1) { "Number of threads must be positive" }
+
+        synchronized(lock) {
+            check(!translationActive) { "Cannot change settings during translation" }
+            if (settings.numThreads != newSettings.numThreads) {
+                translator?.release()
+                translator = null
+            }
+            settings = newSettings
+        }
+    }
 
     /** Translate on an IO dispatcher and report each completed chunk immediately. */
     suspend fun translate(
@@ -43,6 +73,9 @@ class TranslationManager(private val context: Context) {
                     stream.setSourceText(text)
                     stream.setOption("source_language", sourceLanguage)
                     stream.setOption("target_language", targetLanguage)
+                    val currentSettings = getSettings()
+                    stream.setOption("max_source_tokens", currentSettings.maxSourceTokens.toString())
+                    stream.setOption("max_new_tokens", currentSettings.maxNewTokens.toString())
                     instance.translateStream(
                         stream,
                         object : OfflineTranslationCallback {
@@ -97,7 +130,7 @@ class TranslationManager(private val context: Context) {
                         decoder = File(modelDir, "decoder.onnx").absolutePath,
                         tokenizer = File(modelDir, "tokenizer.json").absolutePath,
                     ),
-                    numThreads = 2,
+                    numThreads = getSettings().numThreads,
                 ),
                 sourceLanguage = "en",
                 targetLanguage = "zh",

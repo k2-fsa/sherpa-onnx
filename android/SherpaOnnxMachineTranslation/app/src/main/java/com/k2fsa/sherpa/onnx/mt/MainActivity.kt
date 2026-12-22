@@ -124,13 +124,21 @@ private fun MachineTranslationApp(manager: TranslationManager, coroutineScope: C
                     icon = {},
                     label = { Text("Info") },
                 )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = {},
+                    label = { Text("Settings") },
+                )
             }
         },
     ) { padding ->
         if (selectedTab == 0) {
             TranslationScreen(manager, coroutineScope, Modifier.padding(padding))
-        } else {
+        } else if (selectedTab == 1) {
             InfoScreen(Modifier.padding(padding))
+        } else {
+            SettingsScreen(manager, Modifier.padding(padding))
         }
     }
 }
@@ -147,8 +155,8 @@ private fun TranslationScreen(
     }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var sourceText by remember { mutableStateOf("") }
-    var sourceLanguage by rememberSaveable { mutableStateOf("en") }
-    var targetLanguage by rememberSaveable { mutableStateOf("zh") }
+    var sourceLanguage by rememberSaveable { mutableStateOf("eng_Latn") }
+    var targetLanguage by rememberSaveable { mutableStateOf("zho_Hans") }
     var result by remember { mutableStateOf<OfflineTranslationResult?>(null) }
     var partialChunks by remember {
         mutableStateOf(listOf<OfflineTranslationChunkResult>())
@@ -157,6 +165,39 @@ private fun TranslationScreen(
     var status by remember { mutableStateOf("Ready to translate") }
     var error by remember { mutableStateOf<String?>(null) }
     var isTranslating by remember { mutableStateOf(false) }
+    var speedText by remember { mutableStateOf<String?>(null) }
+
+    fun clearResults() {
+        result = null
+        partialChunks = emptyList()
+        progress = null
+        error = null
+        status = "Ready to translate"
+        speedText = null
+    }
+
+    fun loadExample() {
+        try {
+            val resourceName = "example_${sourceLanguage.lowercase()}"
+            val resourceId = context.resources.getIdentifier(
+                resourceName,
+                "raw",
+                context.packageName,
+            )
+            if (resourceId == 0) {
+                error = "No example text is available for the selected source language."
+                return
+            }
+
+            sourceText = context.resources.openRawResource(resourceId)
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+                .trim()
+            clearResults()
+        } catch (e: Exception) {
+            error = "Could not load example text: ${e.message}"
+        }
+    }
 
     val openText = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -198,8 +239,10 @@ private fun TranslationScreen(
         result = null
         partialChunks = emptyList()
         error = null
+        speedText = null
         status = "Loading model and starting translation..."
         progress = 0f
+        val startTime = System.nanoTime()
         coroutineScope.launch {
             try {
                 val translated = manager.translate(
@@ -218,6 +261,15 @@ private fun TranslationScreen(
                 )
 
                 result = translated
+                val elapsedSeconds = (System.nanoTime() - startTime) / 1_000_000_000.0
+                if (elapsedSeconds > 0.0) {
+                    val inputSpeed = translated.inputTokens / elapsedSeconds
+                    val outputSpeed = translated.generatedTokens / elapsedSeconds
+                    speedText = "Input: %.2f tokens/s · Output: %.2f tokens/s".format(
+                        inputSpeed,
+                        outputSpeed,
+                    )
+                }
                 status = when {
                     translated.cancelled -> "Translation cancelled after the current chunk"
                     translated.complete -> "Translation complete"
@@ -291,14 +343,25 @@ private fun TranslationScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
+                        onClick = { loadExample() },
+                        enabled = !isTranslating,
+                    ) { Text("Example") }
+                    OutlinedButton(
                         onClick = {
                             openText.launch(arrayOf("text/plain", "text/markdown", "text/*"))
                         },
                         enabled = !isTranslating,
                     ) { Text("Import file") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { startTranslation() }, enabled = !isTranslating) {
                         Text("Translate")
                     }
+                    OutlinedButton(
+                        onClick = { clearResults() },
+                        enabled = !isTranslating &&
+                            (result != null || partialChunks.isNotEmpty() || error != null),
+                    ) { Text("Clear") }
                     if (isTranslating) {
                         OutlinedButton(
                             onClick = {
@@ -359,6 +422,7 @@ private fun TranslationScreen(
                     enabled = translated.chunks.isNotEmpty(),
                 ) { Text("Share") }
             }
+            speedText?.let { Text(it, fontSize = 13.sp) }
         }
 
         val visibleChunks = if (isTranslating) partialChunks else result?.chunks.orEmpty()
@@ -393,7 +457,11 @@ private fun LanguagePicker(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            if (language.code == recent) "${language.name} · recent" else language.name,
+                            if (language.code == recent) {
+                                "${language.name} · recent"
+                            } else {
+                                language.name
+                            },
                         )
                     },
                     onClick = {
@@ -452,6 +520,73 @@ private fun InfoScreen(modifier: Modifier = Modifier) {
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    manager: TranslationManager,
+    modifier: Modifier = Modifier,
+) {
+    val current = remember { manager.getSettings() }
+    var maxSourceTokens by rememberSaveable {
+        mutableStateOf(current.maxSourceTokens.toString())
+    }
+    var maxNewTokens by rememberSaveable {
+        mutableStateOf(current.maxNewTokens.toString())
+    }
+    var numThreads by rememberSaveable { mutableStateOf(current.numThreads.toString()) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        InfoCard("Translation settings") {
+            Text(
+                "These values apply to the next translation. Smaller token limits reduce " +
+                    "memory use and may create more chunks.",
+                fontSize = 13.sp,
+            )
+            OutlinedTextField(
+                value = maxSourceTokens,
+                onValueChange = { maxSourceTokens = it },
+                label = { Text("Maximum source tokens (minimum 5)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = maxNewTokens,
+                onValueChange = { maxNewTokens = it },
+                label = { Text("Maximum new tokens") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = numThreads,
+                onValueChange = { numThreads = it },
+                label = { Text("ONNX Runtime threads") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    try {
+                        manager.setSettings(
+                            TranslationSettings(
+                                maxSourceTokens = maxSourceTokens.toInt(),
+                                maxNewTokens = maxNewTokens.toInt(),
+                                numThreads = numThreads.toInt(),
+                            ),
+                        )
+                        message = "Settings saved"
+                    } catch (e: Exception) {
+                        message = e.message ?: "Invalid settings"
+                    }
+                },
+            ) { Text("Save settings") }
+            message?.let { Text(it, fontSize = 13.sp) }
+        }
     }
 }
 

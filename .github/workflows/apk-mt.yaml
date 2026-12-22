@@ -49,6 +49,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ runner.os }}-android-machine-translation-${{ matrix.abi }}
+          append-timestamp: false
 
       - name: Display NDK HOME
         shell: bash
