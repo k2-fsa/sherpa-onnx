@@ -46,7 +46,7 @@ apk_name={{ model.apk_name }}
 
 log "Prepare model $model_id"
 pushd "$asset_dir"
-wget -nv "https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/$archive"
+  wget -nv -O "$archive" "https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/$archive"
 tar xvf "$archive"
 rm -v "$archive"
 ls -lh "$model_dir"

@@ -108,17 +108,17 @@ class TranslationManager(private val context: Context) {
         cancellationRequested.set(true)
     }
 
-    private fun getTranslator(): OfflineMachineTranslation = synchronized(lock) {
-        translator?.let { return@synchronized it }
-        check(!releaseRequested) { "Translation manager has been released" }
+    private fun getTranslator(): OfflineMachineTranslation {
+        val modelAndThreads = synchronized(lock) {
+            translator?.let { return it }
+            check(!releaseRequested) { "Translation manager has been released" }
+            currentModel to settings.numThreads
+        }
+        val model = modelAndThreads.first
+        val numThreads = modelAndThreads.second
 
-        val model = currentModel
         val modelDir = File(context.filesDir, model.directory)
-        if (!File(modelDir, "encoder.onnx").isFile ||
-            !File(modelDir, "decoder.onnx").isFile ||
-            !File(modelDir, "shared_weights.data").isFile ||
-            !File(modelDir, "tokenizer.json").isFile
-        ) {
+        if (!isModelInstalled(modelDir)) {
             copyModelFromAssets(model.directory, modelDir)
         }
 
@@ -130,24 +130,56 @@ class TranslationManager(private val context: Context) {
                         decoder = File(modelDir, "decoder.onnx").absolutePath,
                         tokenizer = File(modelDir, "tokenizer.json").absolutePath,
                     ),
-                    numThreads = getSettings().numThreads,
+                    numThreads = numThreads,
                 ),
                 sourceLanguage = "en",
                 targetLanguage = "zh",
             )
         }
-        OfflineMachineTranslation(config = config).also { translator = it }
+        val newTranslator = OfflineMachineTranslation(config = config)
+
+        synchronized(lock) {
+            if (releaseRequested) {
+                newTranslator.release()
+                error("Translation manager has been released")
+            }
+
+            translator?.let {
+                newTranslator.release()
+                return it
+            }
+
+            translator = newTranslator
+            return newTranslator
+        }
+    }
+
+    private fun isModelInstalled(modelDir: File): Boolean {
+        return File(modelDir, ".complete").isFile &&
+            File(modelDir, "encoder.onnx").isFile &&
+            File(modelDir, "decoder.onnx").isFile &&
+            File(modelDir, "shared_weights.data").isFile &&
+            File(modelDir, "tokenizer.json").isFile
     }
 
     private fun copyModelFromAssets(assetDir: String, destination: File) {
-        destination.mkdirs()
+        val staging = File(destination.parentFile, ".${destination.name}.staging")
+        staging.deleteRecursively()
+        staging.mkdirs()
+
         val files = context.assets.list(assetDir)
             ?: error("Model assets are missing: $assetDir")
         for (name in files) {
-            val target = File(destination, name)
+            val target = File(staging, name)
             context.assets.open("$assetDir/$name").use { input ->
                 target.outputStream().buffered().use { output -> input.copyTo(output) }
             }
+        }
+
+        File(staging, ".complete").writeText("complete\n")
+        destination.deleteRecursively()
+        check(staging.renameTo(destination)) {
+            "Could not install model files in ${destination.absolutePath}"
         }
     }
 

@@ -57,7 +57,9 @@ import com.k2fsa.sherpa.onnx.OfflineTranslationResult
 import com.k2fsa.sherpa.onnx.OfflineTranslationChunkResult
 import com.k2fsa.sherpa.onnx.VersionInfo
 import java.io.File
+import java.io.IOException
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -223,10 +225,11 @@ private fun TranslationScreen(
     val openText = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
-                sourceText = context.contentResolver.openInputStream(uri)
+                val importedText = context.contentResolver.openInputStream(uri)
                     ?.bufferedReader(Charsets.UTF_8)
                     ?.use { it.readText() }
-                    ?: ""
+                    ?: throw IOException("Could not open the selected document")
+                sourceText = importedText
                 result = null
                 error = null
             } catch (e: Exception) {
@@ -240,8 +243,10 @@ private fun TranslationScreen(
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)
+                context.contentResolver.openOutputStream(uri)
+                    ?.bufferedWriter(Charsets.UTF_8)
                     ?.use { it.write(formatResult(result)) }
+                    ?: throw IOException("Could not open the selected output document")
                 Toast.makeText(context, "Translation saved", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(context, "Failed to save translation: ${e.message}", Toast.LENGTH_LONG)
@@ -263,13 +268,16 @@ private fun TranslationScreen(
         speedText = null
         status = "Loading model and starting translation..."
         progress = 0f
+        val requestSourceLanguage = sourceLanguage
+        val requestTargetLanguage = targetLanguage
+        val requestText = sourceText
         val startTime = System.nanoTime()
         coroutineScope.launch {
             try {
                 val translated = manager.translate(
-                    text = sourceText,
-                    sourceLanguage = sourceLanguage,
-                    targetLanguage = targetLanguage,
+                    text = requestText,
+                    sourceLanguage = requestSourceLanguage,
+                    targetLanguage = requestTargetLanguage,
                     onChunk = { chunk, fraction ->
                         mainHandler.post {
                             partialChunks = partialChunks + chunk
@@ -304,8 +312,8 @@ private fun TranslationScreen(
                 }
                 error = translated.error.ifEmpty { null }
                 preferences.edit()
-                    .putString("recent_source", sourceLanguage)
-                    .putString("recent_target", targetLanguage)
+                    .putString("recent_source", requestSourceLanguage)
+                    .putString("recent_target", requestTargetLanguage)
                     .apply()
             } catch (e: CancellationException) {
                 status = "Translation cancelled after the current chunk"
@@ -431,7 +439,10 @@ private fun TranslationScreen(
                 ) { Text("Save") }
                 OutlinedButton(
                     onClick = {
-                        val file = File(context.cacheDir, "shared/translation.txt")
+                        val file = File(
+                            context.cacheDir,
+                            "shared/translation-${UUID.randomUUID()}.txt",
+                        )
                         file.parentFile?.mkdirs()
                         file.writeText(formatResult(translated))
                         val uri = FileProvider.getUriForFile(
