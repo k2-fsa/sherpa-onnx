@@ -1637,36 +1637,6 @@ jobs:
           rm 0-four-speakers-zh.wav
           rm -v ./$name
 
-      - name: Test online speaker diarization
-        shell: bash
-        run: |
-          name=online-speaker-diarization-cxx-api
-          g++ -std=c++17 -o "$name" "./cxx-api-examples/$name.cc" \
-            -I ./build/install/include \
-            -L ./build/install/lib/ \
-            -l sherpa-onnx-cxx-api \
-            -l sherpa-onnx-c-api \
-            -l onnxruntime
-
-          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
-          tar xvf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
-          rm sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
-          for wav in \
-            0-four-speakers-zh.wav \
-            1-two-speakers-en.wav \
-            2-two-speakers-en.wav \
-            3-two-speakers-en.wav; do
-            curl -fSL --retry 3 -O \
-              "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$wav"
-            echo "Testing C++ API with $wav"
-            cp "$wav" 0-four-speakers-zh.wav
-            ./$name
-          done
-
-          rm -rf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21
-          rm -f 0-four-speakers-zh.wav 1-two-speakers-en.wav \
-            2-two-speakers-en.wav 3-two-speakers-en.wav "$name"
-
       - name: Test speaker identification
         shell: bash
         run: |
@@ -1714,6 +1684,55 @@ jobs:
 
           rm -rf sherpa-onnx-whisper-tiny
           rm -v ./$name
+
+  test-online-speaker-diarization:
+    name: Test Online Speaker Diarization ${{ inputs.os }}
+    needs: build
+    runs-on: ${{ inputs.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ inputs.os }}
+          path: build/install
+
+      - name: Set up library path
+        shell: bash
+        run: |
+          echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test online speaker diarization
+        shell: bash
+        run: |
+          name=online-speaker-diarization-cxx-api
+          g++ -std=c++17 -o "$name" "./cxx-api-examples/$name.cc" \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          tar xvf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          rm sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          for wav in \
+            0-four-speakers-zh.wav \
+            1-two-speakers-en.wav \
+            2-two-speakers-en.wav \
+            3-two-speakers-en.wav; do
+            curl -fSL --retry 3 -O \
+              "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$wav"
+            echo "Testing C++ API with $wav"
+            ./$name "$wav"
+          done
+
+          rm -rf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21
+          rm -f 0-four-speakers-zh.wav 1-two-speakers-en.wav \
+            2-two-speakers-en.wav 3-two-speakers-en.wav "$name"
+
 
   test-speech-enhancement:
     name: Test Speech Enhancement ${{ inputs.os }}

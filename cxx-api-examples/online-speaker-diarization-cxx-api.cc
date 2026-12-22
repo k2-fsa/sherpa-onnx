@@ -16,15 +16,19 @@
 // clang-format on
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
+#include <iomanip>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "sherpa-onnx/c-api/cxx-api.h"
 
-int32_t main() {
+int main(int argc, char **argv) {
   using namespace sherpa_onnx::cxx;  // NOLINT
 
   OnlineSpeakerDiarizationConfig config;
@@ -41,7 +45,8 @@ int32_t main() {
     return 1;
   }
 
-  const std::string wav_filename = "./0-four-speakers-zh.wav";
+  const std::string wav_filename =
+      argc > 1 ? argv[1] : "./0-four-speakers-zh.wav";
   Wave wave = ReadWave(wav_filename);
   if (wave.samples.empty()) {
     std::cerr << "Failed to read " << wav_filename << "\n";
@@ -58,25 +63,40 @@ int32_t main() {
     return 1;
   }
 
-  int64_t num_frames = 0;
-  int64_t active_frames = 0;
-  uint8_t active_speakers = 0;
+  std::array<double, 8> active_start;
+  active_start.fill(-1.0);
+  std::array<std::vector<std::pair<double, double>>, 8> turns;
+  int64_t next_frame = 0;
+  float frame_shift = 0;
   auto drain = [&]() {
     while (diarizer.IsReady(&stream)) {
       diarizer.DecodeStream(&stream);
       OnlineSpeakerDiarizationResult result = diarizer.GetResult(&stream);
       if (result.num_speaker_slots != 8 ||
           result.speaker_activity.size() !=
-              static_cast<size_t>(result.num_frames)) {
+              static_cast<size_t>(result.num_frames) ||
+          result.start_frame != next_frame || result.frame_shift <= 0) {
         throw std::runtime_error("Invalid online diarization result");
       }
-      for (uint8_t mask : result.speaker_activity) {
-        ++num_frames;
-        if (mask != 0) {
-          ++active_frames;
-          active_speakers |= mask;
+      if (frame_shift == 0) {
+        frame_shift = result.frame_shift;
+      } else if (frame_shift != result.frame_shift) {
+        throw std::runtime_error("Diarization frame shift changed");
+      }
+      for (int32_t i = 0; i < result.num_frames; ++i) {
+        const uint8_t mask = result.speaker_activity[i];
+        const double frame_start = (result.start_frame + i) * frame_shift;
+        for (int32_t speaker = 0; speaker < 8; ++speaker) {
+          const bool active = (mask & (1u << speaker)) != 0;
+          if (active && active_start[speaker] < 0) {
+            active_start[speaker] = frame_start;
+          } else if (!active && active_start[speaker] >= 0) {
+            turns[speaker].emplace_back(active_start[speaker], frame_start);
+            active_start[speaker] = -1;
+          }
         }
       }
+      next_frame += result.num_frames;
     }
   };
 
@@ -92,18 +112,29 @@ int32_t main() {
 
   stream.InputFinished();
   drain();
+  const double audio_duration =
+      static_cast<double>(wave.samples.size()) / wave.sample_rate;
+  const double final_time = next_frame * frame_shift;
+  for (int32_t speaker = 0; speaker < 8; ++speaker) {
+    if (active_start[speaker] >= 0) {
+      turns[speaker].emplace_back(active_start[speaker], final_time);
+    }
+  }
   const double elapsed = std::chrono::duration<double>(
                              std::chrono::steady_clock::now() - start_time)
                              .count();
-  const double audio_duration =
-      static_cast<double>(wave.samples.size()) / wave.sample_rate;
-
-  std::cout << "frames=" << num_frames << " active_frames=" << active_frames
-            << " speaker_mask=0x" << std::hex
-            << static_cast<int>(active_speakers) << std::dec << "\n";
+  int32_t num_turns = 0;
+  std::cout << std::fixed << std::setprecision(3);
+  for (int32_t speaker = 0; speaker < 8; ++speaker) {
+    for (const auto &turn : turns[speaker]) {
+      std::cout << turn.first << " -- " << turn.second << " speaker_"
+                << std::setw(2) << std::setfill('0') << speaker << "\n";
+      ++num_turns;
+    }
+  }
   std::cout << "Audio duration: " << audio_duration << " s\n";
   std::cout << "Elapsed seconds: " << elapsed << " s\n";
   std::cout << "Real time factor (RTF): " << elapsed << " / " << audio_duration
             << " = " << elapsed / audio_duration << "\n";
-  return num_frames > 0 && active_frames > 0 ? 0 : 1;
+  return num_turns > 0 ? 0 : 1;
 }

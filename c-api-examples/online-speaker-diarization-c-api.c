@@ -23,8 +23,9 @@
 #include "sherpa-onnx/c-api/c-api.h"
 
 static int32_t Drain(const SherpaOnnxOnlineSpeakerDiarization *diarizer,
-                     const SherpaOnnxOnlineStream *stream, int64_t *num_frames,
-                     int64_t *active_frames, uint8_t *active_speakers) {
+                     const SherpaOnnxOnlineStream *stream, int64_t *next_frame,
+                     float *frame_shift, double active_start[8],
+                     int64_t *num_turns) {
   int32_t ready = 0;
   while ((ready = SherpaOnnxOnlineSpeakerDiarizationIsReady(diarizer,
                                                             stream)) == 1) {
@@ -34,29 +35,43 @@ static int32_t Drain(const SherpaOnnxOnlineSpeakerDiarization *diarizer,
                                                      &result)) {
       return 0;
     }
-    if (result.num_speaker_slots != 8 ||
+    if (result.num_speaker_slots != 8 || result.start_frame != *next_frame ||
+        result.frame_shift <= 0 ||
         (result.num_frames > 0 && result.speaker_activity == NULL)) {
+      return 0;
+    }
+    if (*frame_shift == 0) {
+      *frame_shift = result.frame_shift;
+    } else if (*frame_shift != result.frame_shift) {
       return 0;
     }
 
     const int32_t bytes_per_frame = (result.num_speaker_slots + 7) / 8;
     for (int32_t i = 0; i < result.num_frames; ++i) {
       const uint8_t mask = result.speaker_activity[i * bytes_per_frame];
-      ++*num_frames;
-      if (mask != 0) {
-        ++*active_frames;
-        *active_speakers |= mask;
+      const double frame_start = (result.start_frame + i) * *frame_shift;
+      for (int32_t speaker = 0; speaker < 8; ++speaker) {
+        const int32_t active = (mask & (1u << speaker)) != 0;
+        if (active && active_start[speaker] < 0) {
+          active_start[speaker] = frame_start;
+        } else if (!active && active_start[speaker] >= 0) {
+          printf("%.3f -- %.3f speaker_%02d\n", active_start[speaker],
+                 frame_start, speaker);
+          active_start[speaker] = -1;
+          ++*num_turns;
+        }
       }
     }
+    *next_frame += result.num_frames;
   }
   return ready == 0;
 }
 
-int32_t main() {
+int main(int argc, char **argv) {
   // clang-format off
   const char *model = "./sherpa-onnx-nemotron-3-diarization-int8-2026-12-21/nemotron-3-diarization.int8.onnx";
   // clang-format on
-  const char *wav_filename = "./0-four-speakers-zh.wav";
+  const char *wav_filename = argc > 1 ? argv[1] : "./0-four-speakers-zh.wav";
 
   SherpaOnnxOnlineSpeakerDiarizationConfig config;
   memset(&config, 0, sizeof(config));
@@ -95,9 +110,13 @@ int32_t main() {
     return 1;
   }
 
-  int64_t num_frames = 0;
-  int64_t active_frames = 0;
-  uint8_t active_speakers = 0;
+  int64_t next_frame = 0;
+  int64_t num_turns = 0;
+  float frame_shift = 0;
+  double active_start[8];
+  for (int32_t i = 0; i < 8; ++i) {
+    active_start[i] = -1;
+  }
   int32_t ok = 1;
   struct timespec start_time;
   struct timespec end_time;
@@ -111,12 +130,14 @@ int32_t main() {
     }
     SherpaOnnxOnlineStreamAcceptWaveform(stream, wave->sample_rate,
                                          wave->samples + offset, count);
-    ok = Drain(diarizer, stream, &num_frames, &active_frames, &active_speakers);
+    ok = Drain(diarizer, stream, &next_frame, &frame_shift, active_start,
+               &num_turns);
   }
 
   if (ok) {
     SherpaOnnxOnlineStreamInputFinished(stream);
-    ok = Drain(diarizer, stream, &num_frames, &active_frames, &active_speakers);
+    ok = Drain(diarizer, stream, &next_frame, &frame_shift, active_start,
+               &num_turns);
   }
   timespec_get(&end_time, TIME_UTC);
 
@@ -125,14 +146,19 @@ int32_t main() {
         end_time.tv_sec - start_time.tv_sec +
         (end_time.tv_nsec - start_time.tv_nsec) / 1000000000.0;
     const double audio_duration = (double)wave->num_samples / wave->sample_rate;
-    printf("frames=%lld active_frames=%lld speaker_mask=0x%02x\n",
-           (long long)num_frames, (long long)active_frames,
-           (unsigned)active_speakers);
+    const double final_time = next_frame * frame_shift;
+    for (int32_t speaker = 0; speaker < 8; ++speaker) {
+      if (active_start[speaker] >= 0) {
+        printf("%.3f -- %.3f speaker_%02d\n", active_start[speaker],
+               final_time, speaker);
+        ++num_turns;
+      }
+    }
     printf("Audio duration: %.3f s\n", audio_duration);
     printf("Elapsed seconds: %.3f s\n", elapsed);
     printf("Real time factor (RTF): %.3f / %.3f = %.3f\n", elapsed,
            audio_duration, elapsed / audio_duration);
-    ok = num_frames > 0 && active_frames > 0;
+    ok = num_turns > 0;
   }
 
   SherpaOnnxDestroyOnlineStream(stream);

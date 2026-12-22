@@ -1956,6 +1956,42 @@ jobs:
           rm 3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
           rm 0-four-speakers-zh.wav
 
+      - name: Test ffmpeg
+        # if: inputs.os == 'macos-latest'
+        if: false
+        shell: bash
+        run: |
+          brew install ffmpeg
+
+          cd ffmpeg-examples
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2
+          tar xvf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2
+          rm sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2
+
+          make
+          ls -lh
+          ./run.sh
+          rm -rf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
+
+  test-online-speaker-diarization:
+    name: Test Online Speaker Diarization ${{ inputs.os }}
+    needs: build
+    runs-on: ${{ inputs.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ inputs.os }}
+          path: build/install
+
+      - name: Set up library path
+        shell: bash
+        run: |
+          echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
       - name: Test online speaker diarization
         shell: bash
         run: |
@@ -1977,30 +2013,13 @@ jobs:
             curl -fSL --retry 3 -O \
               "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$wav"
             echo "Testing C API with $wav"
-            cp "$wav" 0-four-speakers-zh.wav
-            ./$name
+            ./$name "$wav"
           done
 
           rm -rf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21
           rm -f 0-four-speakers-zh.wav 1-two-speakers-en.wav \
             2-two-speakers-en.wav 3-two-speakers-en.wav "$name"
 
-      - name: Test ffmpeg
-        # if: inputs.os == 'macos-latest'
-        if: false
-        shell: bash
-        run: |
-          brew install ffmpeg
-
-          cd ffmpeg-examples
-          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2
-          tar xvf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2
-          rm sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2
-
-          make
-          ls -lh
-          ./run.sh
-          rm -rf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
 
   test-speech-enhancement:
     name: Test Speech Enhancement ${{ inputs.os }}
