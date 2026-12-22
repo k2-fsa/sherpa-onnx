@@ -27,6 +27,11 @@ per-language examples. Follow nearby code and keep changes within the task.
 
 ## Bindings and configuration
 
+- C# binding code in `scripts/dotnet/` must remain compatible with
+  `.NET Standard 2.0` and the package's other older target frameworks. Avoid
+  APIs and language features unsupported by those targets; compile the generated
+  bindings for all declared target frameworks when local validation is allowed.
+
 - For every feature or API change, update all affected language bindings,
   including public types, exports, parsing, conversion, defaults, and cleanup.
   This applies to all functions and features: ASR, TTS, KWS, VAD, and others.
