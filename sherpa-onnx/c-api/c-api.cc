@@ -26,6 +26,7 @@
 #include "sherpa-onnx/csrc/keyword-spotter.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/offline-diacritization.h"
+#include "sherpa-onnx/csrc/offline-machine-translation.h"
 #include "sherpa-onnx/csrc/offline-punctuation.h"
 #include "sherpa-onnx/csrc/offline-recognizer.h"
 #include "sherpa-onnx/csrc/offline-source-separation.h"
@@ -4535,6 +4536,166 @@ SherpaOnnxCreateOfflineSourceSeparationOHOS(
 }
 
 #endif  // #ifdef __OHOS__
+
+struct SherpaOnnxOfflineMachineTranslation {
+  std::unique_ptr<sherpa_onnx::OfflineMachineTranslation> impl;
+};
+
+struct SherpaOnnxOfflineTextStream {
+  std::unique_ptr<sherpa_onnx::OfflineTextStream> impl;
+};
+
+static sherpa_onnx::OfflineMachineTranslationConfig
+GetOfflineMachineTranslationConfig(
+    const SherpaOnnxOfflineMachineTranslationConfig *config) {
+  sherpa_onnx::OfflineMachineTranslationConfig c;
+
+  c.model_config.voxnexus.encoder =
+      SHERPA_ONNX_OR(config->model.voxnexus.encoder, "");
+
+  c.model_config.voxnexus.decoder =
+      SHERPA_ONNX_OR(config->model.voxnexus.decoder, "");
+
+  c.model_config.voxnexus.tokenizer =
+      SHERPA_ONNX_OR(config->model.voxnexus.tokenizer, "");
+
+  c.model_config.num_threads = GetNumThreads(config->model.num_threads);
+
+  c.model_config.provider = SHERPA_ONNX_OR(config->model.provider, "cpu");
+
+  c.model_config.debug = config->model.debug != 0;
+
+  c.source_language = SHERPA_ONNX_OR(config->source_language, "");
+
+  c.target_language = SHERPA_ONNX_OR(config->target_language, "");
+
+  c.max_source_tokens = SHERPA_ONNX_OR(config->max_source_tokens, 64);
+
+  c.max_new_tokens = SHERPA_ONNX_OR(config->max_new_tokens, 128);
+
+  c.split_text = config->split_text >= 0;
+
+  return c;
+}
+
+const SherpaOnnxOfflineMachineTranslation *
+SherpaOnnxCreateOfflineMachineTranslation(
+    const SherpaOnnxOfflineMachineTranslationConfig *config) {
+  if (!config) {
+    return nullptr;
+  }
+
+  auto c = GetOfflineMachineTranslationConfig(config);
+
+  if (!c.Validate()) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
+  auto *ans = new SherpaOnnxOfflineMachineTranslation;
+  try {
+    ans->impl = std::make_unique<sherpa_onnx::OfflineMachineTranslation>(c);
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("Failed to create OfflineMachineTranslation: %s",
+                     e.what());
+    delete ans;
+    return nullptr;
+  }
+
+  return ans;
+}
+
+void SherpaOnnxDestroyOfflineMachineTranslation(
+    const SherpaOnnxOfflineMachineTranslation *translator) {
+
+  delete translator;
+}
+
+SherpaOnnxOfflineTextStream *SherpaOnnxOfflineMachineTranslationCreateStream(
+    const SherpaOnnxOfflineMachineTranslation *translator) {
+  if (!translator || !translator->impl) {
+    return nullptr;
+  }
+
+  auto *stream = new SherpaOnnxOfflineTextStream;
+
+  stream->impl = translator->impl->CreateStream();
+
+  return stream;
+}
+
+void SherpaOnnxOfflineMachineTranslationDestroyStream(
+    const SherpaOnnxOfflineTextStream *stream) {
+
+  delete stream;
+}
+
+void SherpaOnnxOfflineTextStreamSetSourceText(
+    const SherpaOnnxOfflineTextStream *stream, const char *text) {
+  if (!stream || !stream->impl || !text) {
+    return;
+  }
+
+  stream->impl->SetSourceText(text);
+}
+
+void SherpaOnnxOfflineTextStreamSetOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key,
+    const char *value) {
+  if (!stream || !stream->impl || !key || !value) {
+    return;
+  }
+
+  stream->impl->SetOption(key, value);
+}
+
+void SherpaOnnxOfflineMachineTranslationTranslateStream(
+    const SherpaOnnxOfflineMachineTranslation *translator,
+    const SherpaOnnxOfflineTextStream *stream,
+    SherpaOnnxOfflineMachineTranslationCallback callback, void *user_data) {
+  if (!translator || !translator->impl || !stream || !stream->impl) {
+    return;
+  }
+
+  sherpa_onnx::OfflineTranslationCallback cpp_callback;
+
+  if (callback) {
+    const std::string source_text = stream->impl->GetSourceText();
+
+    cpp_callback = [callback, user_data, source_text](
+                       const sherpa_onnx::OfflineTranslationChunkResult &chunk,
+                       float progress, void *) -> int32_t {
+      const std::string source_chunk = source_text.substr(
+          static_cast<size_t>(chunk.source_begin),
+          static_cast<size_t>(chunk.source_end - chunk.source_begin));
+
+      return callback(source_chunk.c_str(), chunk.text.c_str(),
+                      chunk.source_begin, chunk.source_end, chunk.input_tokens,
+                      chunk.generated_tokens, progress, user_data);
+    };
+  }
+
+  try {
+    translator->impl->TranslateStream(stream->impl.get(), cpp_callback,
+                                      nullptr);
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("Machine translation failed: %s", e.what());
+  }
+}
+
+const char *SherpaOnnxOfflineMachineTranslationGetResultAsJson(
+    const SherpaOnnxOfflineTextStream *stream) {
+  if (!stream || !stream->impl) {
+    return nullptr;
+  }
+
+  return CopyString(stream->impl->GetResult().AsJsonString());
+}
+
+void SherpaOnnxOfflineMachineTranslationFreeText(const char *text) {
+
+  delete[] text;
+}
 
 struct SherpaOnnxOfflineDiacritization {
   std::unique_ptr<sherpa_onnx::OfflineDiacritization> impl;

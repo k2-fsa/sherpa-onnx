@@ -30,6 +30,7 @@
  * - Linear resampling
  * - Offline speaker diarization
  * - Offline and online speech enhancement / denoising
+ * - Offline machine translation
  * - HarmonyOS-specific constructor variants
  *
  * Common ownership rules:
@@ -5713,6 +5714,125 @@ SherpaOnnxCreateOfflineSourceSeparationOHOS(
 SHERPA_ONNX_API SherpaOnnxForcedAligner *SherpaOnnxCreateForcedAlignerOHOS(
     const SherpaOnnxForcedAlignerConfig *config, NativeResourceManager *mgr);
 #endif
+
+// ============================================================
+// For offline machine translation
+// ============================================================
+
+/** @brief VoxNexus model files used by offline machine translation. */
+typedef struct SherpaOnnxOfflineMachineTranslationVoxNexusModelConfig {
+  /** Encoder ONNX graph. */
+  const char *encoder;
+
+  /** Decoder ONNX graph. */
+  const char *decoder;
+
+  /** Matching tokenizer.json file. */
+  const char *tokenizer;
+} SherpaOnnxOfflineMachineTranslationVoxNexusModelConfig;
+
+/** @brief Model and ONNX Runtime settings for machine translation. */
+typedef struct SherpaOnnxOfflineMachineTranslationModelConfig {
+  /** VoxNexus model files. */
+  SherpaOnnxOfflineMachineTranslationVoxNexusModelConfig voxnexus;
+
+  /** Number of ONNX Runtime threads. Use 1 when zero. */
+  int32_t num_threads;
+
+  /** Execution provider, for example `cpu`. */
+  const char *provider;
+
+  /** Non-zero to print diagnostic information. */
+  int32_t debug;
+} SherpaOnnxOfflineMachineTranslationModelConfig;
+
+/** @brief Configuration for one offline machine translation model. */
+typedef struct SherpaOnnxOfflineMachineTranslationConfig {
+  SherpaOnnxOfflineMachineTranslationModelConfig model;
+
+  /** Source language alias or model tag. */
+  const char *source_language;
+
+  /** Target language alias or model tag. */
+  const char *target_language;
+
+  /** Maximum source tokens per chunk. Use 64 when zero. */
+  int32_t max_source_tokens;
+
+  /** Maximum generated tokens per chunk. Use 128 when zero. */
+  int32_t max_new_tokens;
+
+  /** Split long source text into chunks. Zero uses the default (true); use a
+   * negative value to reject source text exceeding max_source_tokens. */
+  int32_t split_text;
+} SherpaOnnxOfflineMachineTranslationConfig;
+
+/** @brief Opaque offline machine translation handle. */
+typedef struct SherpaOnnxOfflineMachineTranslation
+    SherpaOnnxOfflineMachineTranslation;
+
+/** @brief Opaque text stream used by offline machine translation. */
+typedef struct SherpaOnnxOfflineTextStream
+    SherpaOnnxOfflineTextStream;
+
+/** Called after each decoded source chunk. Return zero to stop.
+ * A callback invocation means decoding for that chunk has ended; the chunk may
+ * still be incomplete when it reached max_new_tokens without producing EOS.
+ * Inspect the JSON result's chunk finish_reason to distinguish `eos` from
+ * `max_new_tokens`.
+ * The source_text and target_text pointers are valid only during the callback.
+ * source_begin and source_end are UTF-8 byte offsets into the stream's source
+ * text. user_data is passed through unchanged and is not owned by the library.
+ */
+typedef int32_t (*SherpaOnnxOfflineMachineTranslationCallback)(
+    const char *source_text, const char *target_text, int64_t source_begin,
+    int64_t source_end, int64_t input_tokens, int64_t generated_tokens,
+    float progress, void *user_data);
+
+/** Create an offline machine translation engine. Return NULL on failure. */
+SHERPA_ONNX_API const SherpaOnnxOfflineMachineTranslation *
+SherpaOnnxCreateOfflineMachineTranslation(
+    const SherpaOnnxOfflineMachineTranslationConfig *config);
+
+/** Destroy an engine returned by SherpaOnnxCreateOfflineMachineTranslation. */
+SHERPA_ONNX_API void SherpaOnnxDestroyOfflineMachineTranslation(
+    const SherpaOnnxOfflineMachineTranslation *translator);
+
+/** Create a stream for one translation request. */
+SHERPA_ONNX_API SherpaOnnxOfflineTextStream *
+SherpaOnnxOfflineMachineTranslationCreateStream(
+    const SherpaOnnxOfflineMachineTranslation *translator);
+
+/** Destroy a machine translation stream. */
+SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationDestroyStream(
+    const SherpaOnnxOfflineTextStream *stream);
+
+/** Set the source UTF-8 text and clear the previous result. */
+SHERPA_ONNX_API void SherpaOnnxOfflineTextStreamSetSourceText(
+    const SherpaOnnxOfflineTextStream *stream, const char *text);
+
+/** Set a string-valued per-request option. */
+SHERPA_ONNX_API void SherpaOnnxOfflineTextStreamSetOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key,
+    const char *value);
+
+/** Translate one stream and invoke the callback after each decoded chunk.
+ * A chunk that reaches max_new_tokens is reported too, even when it has no EOS.
+ */
+SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationTranslateStream(
+    const SherpaOnnxOfflineMachineTranslation *translator,
+    const SherpaOnnxOfflineTextStream *stream,
+    SherpaOnnxOfflineMachineTranslationCallback callback, void *user_data);
+
+/** Return the result as an allocated indented JSON string. Free it with
+ * SherpaOnnxOfflineMachineTranslationFreeText(). */
+SHERPA_ONNX_API const char *
+SherpaOnnxOfflineMachineTranslationGetResultAsJson(
+    const SherpaOnnxOfflineTextStream *stream);
+
+/** Free text returned by the machine translation C API. */
+SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationFreeText(
+    const char *text);
 
 // ============================================================
 // For diacritization
