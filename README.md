@@ -363,6 +363,13 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [localdive](https://github.com/EschatiaLabs/localdive)
+
+> The #1 fully local, free and open source alternative to OpenAI Skydive. A voice assistant for macOS, Windows
+> and Linux that uses sherpa-onnx for voice activity detection (Silero VAD), speech recognition (Moonshine,
+> Whisper, Parakeet) and text-to-speech (Kokoro, Piper), then answers and points at or clicks on-screen targets
+> with local models through Ollama.
+
 ### [Modelship](https://github.com/modelship-ai/modelship)
 
 > Self-hosted OpenAI-compatible inference server (Apache-2.0) that serves LLMs, embeddings, speech and
