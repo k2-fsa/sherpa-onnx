@@ -59,7 +59,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-release-shared
-          append-timestamp: false
 
       - name: Build sherpa-onnx
         shell: bash

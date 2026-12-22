@@ -46,7 +46,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-python-${{ matrix.python-version }}
-          append-timestamp: false
 
       - name: Setup Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5

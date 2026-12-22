@@ -91,7 +91,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-dart
-          append-timestamp: false
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

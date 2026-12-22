@@ -65,7 +65,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-${{ matrix.shared }}-rknn-linux-aarch64
-          append-timestamp: false
 
       - name: Download rknn-toolkit2
         shell: bash

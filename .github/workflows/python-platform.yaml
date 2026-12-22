@@ -62,7 +62,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-python-${{ inputs.python-version }}
-          append-timestamp: false
 
       # ilammy/msvc-dev-cmd is used at its latest release (v1.13.0)
       # below; that release still targets Node.js 20, so the runner's

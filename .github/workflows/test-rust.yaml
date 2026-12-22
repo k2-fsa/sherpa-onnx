@@ -46,7 +46,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-rust-${{ matrix.link_mode }}
-          append-timestamp: false
 
       # NOTE: caching build/install is disabled on purpose. The old cache key
       # only hashed CMakeLists.txt, so a struct/ABI change in c-api.h could

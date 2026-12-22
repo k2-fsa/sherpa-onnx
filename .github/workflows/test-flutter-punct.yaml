@@ -77,7 +77,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: macos-flutter-punct-${{ matrix.demo }}
-          append-timestamp: false
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -235,7 +234,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: linux-flutter-punct-${{ matrix.demo }}
-          append-timestamp: false
 
       - name: Install dependencies
         shell: bash
@@ -563,7 +561,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: android-flutter-punct-${{ matrix.demo }}-${{ matrix.abi }}
-          append-timestamp: false
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4

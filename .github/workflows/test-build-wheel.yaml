@@ -122,7 +122,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-${{ matrix.python_version }}
-          append-timestamp: false
 
       - name: Install python dependencies
         shell: bash

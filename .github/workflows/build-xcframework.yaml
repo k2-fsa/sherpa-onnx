@@ -30,7 +30,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ios-static
-          append-timestamp: false
 
       - name: Build iOS static
         shell: bash
@@ -86,7 +85,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ios-shared
-          append-timestamp: false
 
       - name: Build iOS shared
         shell: bash
@@ -142,7 +140,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: macos-static
-          append-timestamp: false
 
       - name: Build macOS static
         shell: bash
@@ -211,7 +208,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: macos-shared
-          append-timestamp: false
 
       - name: Build macOS shared
         shell: bash

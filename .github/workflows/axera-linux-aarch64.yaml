@@ -68,7 +68,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: axera-${{ matrix.soc }}-linux-aarch64
-          append-timestamp: false
 
       - name: Build sherpa-onnx
         shell: bash

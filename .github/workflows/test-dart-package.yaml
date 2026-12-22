@@ -158,7 +158,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-dart-xcframework
-          append-timestamp: false
 
       # see https://github.com/subosito/flutter-action/issues/345
       - name: Set up Flutter

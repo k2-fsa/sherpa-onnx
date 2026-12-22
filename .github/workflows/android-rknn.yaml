@@ -40,7 +40,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-android-rknn
-          append-timestamp: false
 
       - name: Update version
         shell: bash

@@ -47,7 +47,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-android-jni
-          append-timestamp: false
 
       - name: Display NDK HOME
         shell: bash

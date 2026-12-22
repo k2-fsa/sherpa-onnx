@@ -35,7 +35,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: macos-shared-onnxruntime-static
-          append-timestamp: false
 
       - name: Build macOS shared (onnxruntime static)
         shell: bash
@@ -123,7 +122,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ios-shared-onnxruntime-static
-          append-timestamp: false
 
       - name: Build iOS shared (onnxruntime static)
         shell: bash

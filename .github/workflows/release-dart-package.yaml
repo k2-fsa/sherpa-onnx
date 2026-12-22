@@ -603,7 +603,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: flutter-release-package-android-arm64
-          append-timestamp: false
 
       - name: Fix version
         shell: bash
@@ -731,7 +730,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: flutter-release-package-android-armeabi
-          append-timestamp: false
 
       - name: Fix version
         shell: bash
@@ -859,7 +857,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: flutter-release-package-android-x86
-          append-timestamp: false
 
       - name: Fix version
         shell: bash
@@ -987,7 +984,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: flutter-release-package-android-x86_64
-          append-timestamp: false
 
       - name: Fix version
         shell: bash
@@ -1231,7 +1227,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: release-wasm-web
-          append-timestamp: false
 
       - name: Install Emscripten
         uses: mymindstorm/setup-emsdk@v14

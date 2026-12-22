@@ -39,7 +39,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-${{ matrix.shared_lib }}-cmake-sub-project
-          append-timestamp: false
 
       - name: Display PWD
         shell: bash

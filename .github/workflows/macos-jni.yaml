@@ -43,7 +43,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-${{ matrix.arch }}
-          append-timestamp: false
 
       - name: Configure CMake
         shell: bash

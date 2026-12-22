@@ -48,7 +48,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-onnxruntime-${{ matrix.version }}
-          append-timestamp: false
 
       - name: Download onnxruntime ${{ matrix.version }}
         shell: bash

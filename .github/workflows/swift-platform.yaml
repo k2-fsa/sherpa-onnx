@@ -35,7 +35,6 @@ jobs:
         if: runner.os != 'Windows'
         with:
           key: ${{ inputs.os }}-swift
-          append-timestamp: false
 
       - name: Build on macOS
         if: startsWith(inputs.os, 'macos-') && steps.swift-build-cache.outputs.cache-hit != 'true'
