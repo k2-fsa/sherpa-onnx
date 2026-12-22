@@ -1,0 +1,97 @@
+// sherpa-onnx/csrc/offline-speaker-diarization-test.cc
+//
+// Copyright (c)  2026  Xiaomi Corporation
+
+#include "sherpa-onnx/csrc/offline-speaker-diarization.h"
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "gtest/gtest.h"
+#include "sherpa-onnx/csrc/file-utils.h"
+#include "sherpa-onnx/csrc/wave-reader.h"
+
+namespace sherpa_onnx {
+
+// Please see .github/scripts/test-speaker-diarization.sh for how to download
+// the following files.
+static constexpr const char *kSegmentationModel =
+    "/tmp/sherpa-onnx-pyannote-segmentation-3-0/model.onnx";
+static constexpr const char *kEmbeddingModel =
+    "/tmp/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx";
+static constexpr const char *kWave = "/tmp/0-four-speakers-zh.wav";
+
+class OfflineSpeakerDiarizationCallbackTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    for (const char *f : {kSegmentationModel, kEmbeddingModel, kWave}) {
+      if (!FileExists(f)) {
+        GTEST_SKIP() << "Test file not found: " << f;
+      }
+    }
+
+    OfflineSpeakerDiarizationConfig config;
+    config.segmentation.pyannote.model = kSegmentationModel;
+    config.embedding.model = kEmbeddingModel;
+    config.clustering.num_clusters = 4;
+    sd_ = std::make_unique<OfflineSpeakerDiarization>(config);
+
+    int32_t sample_rate = 0;
+    bool is_ok = false;
+    samples_ = ReadWave(kWave, &sample_rate, &is_ok);
+    ASSERT_TRUE(is_ok);
+    ASSERT_EQ(sample_rate, sd_->SampleRate());
+  }
+
+  // Return the number of segments. The callback returns 1 at call stop_at.
+  int32_t Run(int32_t stop_at) {
+    num_calls_ = 0;
+    auto callback = [this, stop_at](int32_t, int32_t total, void *) -> int32_t {
+      num_calls_ += 1;
+      num_total_ = total;
+      return num_calls_ == stop_at;
+    };
+
+    return sd_->Process(samples_.data(), samples_.size(), callback)
+        .NumSegments();
+  }
+
+  std::unique_ptr<OfflineSpeakerDiarization> sd_;
+  std::vector<float> samples_;
+  int32_t num_calls_ = 0;
+  int32_t num_total_ = 0;
+};
+
+TEST_F(OfflineSpeakerDiarizationCallbackTest, Stop) {
+  int32_t expected =
+      sd_->Process(samples_.data(), samples_.size()).NumSegments();
+  EXPECT_GT(expected, 0);
+
+  // never stop
+  EXPECT_EQ(Run(0), expected);
+  EXPECT_EQ(num_calls_, num_total_);
+  ASSERT_GT(num_total_, 2);
+
+  EXPECT_EQ(Run(1), 0);
+  EXPECT_EQ(num_calls_, 1);
+
+  // The remaining rows of the embedding matrix are uninitialized and must not
+  // be clustered.
+  int32_t half = num_total_ / 2;
+  EXPECT_EQ(Run(half), 0);
+  EXPECT_EQ(num_calls_, half);
+}
+
+TEST_F(OfflineSpeakerDiarizationCallbackTest, StopWithOneChunk) {
+  // shorter than the segmentation window
+  samples_.resize(5 * sd_->SampleRate());
+
+  EXPECT_GT(Run(0), 0);
+  EXPECT_EQ(num_total_, 1);
+
+  EXPECT_EQ(Run(1), 0);
+  EXPECT_EQ(num_calls_, 1);
+}
+
+}  // namespace sherpa_onnx

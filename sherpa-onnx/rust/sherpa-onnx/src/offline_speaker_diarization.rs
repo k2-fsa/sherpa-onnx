@@ -209,8 +209,8 @@ impl OfflineSpeakerDiarization {
     /// each speaker embedding is computed. Segmentation before that step and
     /// clustering after it report nothing. Audio that fits in one segmentation
     /// chunk computes no embedding; the callback then receives `(1, 1)` once,
-    /// before the result is built. The C API ignores the callback's
-    /// return value, so the callback cannot stop processing early.
+    /// before the result is built. The callback returns nothing, so it
+    /// cannot stop processing early.
     /// A panic in the callback aborts the process.
     pub fn process_with_callback<F>(
         &self,

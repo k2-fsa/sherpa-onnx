@@ -153,8 +153,8 @@ class OfflineSpeakerDiarizationPyannoteImpl
     segmentations.clear();
 
     if (labels.size() == 1) {
-      if (callback) {
-        callback(1, 1, callback_arg);
+      if (callback && callback(1, 1, callback_arg)) {
+        return {};
       }
 
       OfflineSpeakerDiarizationResult result =
@@ -191,10 +191,15 @@ class OfflineSpeakerDiarizationPyannoteImpl
     valid_indexes.reserve(chunk_speaker_samples_list_pair.second.size());
 
     Timer embedding_timer(config_.segmentation.debug);
-    Matrix2D embeddings =
-        ComputeEmbeddings(audio, n, chunk_speaker_samples_list_pair.second,
-                          &valid_indexes, std::move(callback), callback_arg);
+    bool stopped = false;
+    Matrix2D embeddings = ComputeEmbeddings(
+        audio, n, chunk_speaker_samples_list_pair.second, &valid_indexes,
+        std::move(callback), callback_arg, &stopped);
     embedding_timer.Log("OfflineSpeakerDiarization: embedding");
+
+    if (stopped) {
+      return {};
+    }
 
     if (valid_indexes.size() != chunk_speaker_samples_list_pair.second.size()) {
       std::vector<Int32Pair> chunk_speaker_pair;
@@ -619,6 +624,8 @@ class OfflineSpeakerDiarizationPyannoteImpl
   /**
    * @param sample_indexes[i] contains the sample segment start and end indexes
    *                          for the i-th (chunk, speaker) pair
+   * @param stopped Set to true if the callback returns non-zero; the returned
+   *                matrix is then empty.
    * @return Return a matrix of shape (sample_indexes.size(), embedding_dim)
    *         where ans.row[i] contains the embedding for the
    *         i-th (chunk, speaker) pair
@@ -627,8 +634,8 @@ class OfflineSpeakerDiarizationPyannoteImpl
       const float *audio, int32_t n,
       const std::vector<std::vector<Int32Pair>> &sample_indexes,
       std::vector<int32_t> *valid_indexes,
-      OfflineSpeakerDiarizationProgressCallback callback,
-      void *callback_arg) const {
+      OfflineSpeakerDiarizationProgressCallback callback, void *callback_arg,
+      bool *stopped) const {
     const auto &meta_data = segmentation_model_.GetModelMetaData();
     int32_t sample_rate = meta_data.sample_rate;
     Matrix2D ans(sample_indexes.size(), embedding_extractor_.Dim());
@@ -678,8 +685,9 @@ class OfflineSpeakerDiarizationPyannoteImpl
 
       k += 1;
 
-      if (callback) {
-        callback(k, ans.rows(), callback_arg);
+      if (callback && callback(k, ans.rows(), callback_arg)) {
+        *stopped = true;
+        return {};
       }
     }
 

@@ -35,6 +35,15 @@ $EXE \
   --embedding.model=./3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx \
   ./0-four-speakers-zh.wav
 
+# Available only if it is built with SHERPA_ONNX_ENABLE_TESTS=ON
+if command -v offline-speaker-diarization-test; then
+  log "stop from the progress callback"
+  cp -r sherpa-onnx-pyannote-segmentation-3-0 /tmp/
+  cp 3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx /tmp/
+  cp 0-four-speakers-zh.wav /tmp/
+  offline-speaker-diarization-test
+fi
+
 rm -rf sherpa-onnx-pyannote-*
 rm -fv *.onnx
 rm -fv *.wav
