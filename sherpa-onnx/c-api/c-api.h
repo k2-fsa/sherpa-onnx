@@ -5433,8 +5433,8 @@ SherpaOnnxOfflineSourceSeparationProcess(
 /**
  * @brief Progress callback for offline source separation.
  *
- * The current implementation reports progress but ignores the callback's
- * return value.
+ * Return 0 to continue. Return non-zero to stop early; the output then has no
+ * stems. Note that it is the opposite of the TTS callbacks, where 0 stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -5460,7 +5460,7 @@ typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallbackNoArg)(
  * @param num_samples   Number of samples per channel (all channels must have
  *                      the same length).
  * @param sample_rate   Input sample rate in Hz.
- * @param callback      Progress callback.
+ * @param callback      Progress callback. Return non-zero to stop early.
  * @param arg           User pointer forwarded to @p callback.
  * @return A newly allocated output on success, or NULL on error. Free it
  *         with SherpaOnnxDestroySourceSeparationOutput().
@@ -5468,7 +5468,7 @@ typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallbackNoArg)(
  * @code
  * static int32_t ProgressCallback(int32_t done, int32_t total, void *arg) {
  *   fprintf(stderr, "progress %.2f%%\n", 100.0f * done / total);
- *   return 0;
+ *   return 0;  // return non-zero to stop early
  * }
  * @endcode
  */
@@ -5490,7 +5490,7 @@ SherpaOnnxOfflineSourceSeparationProcessWithCallback(
  * @param num_samples   Number of samples per channel (all channels must have
  *                      the same length).
  * @param sample_rate   Input sample rate in Hz.
- * @param callback      Progress callback.
+ * @param callback      Progress callback. Return non-zero to stop early.
  * @return A newly allocated output on success, or NULL on error. Free it
  *         with SherpaOnnxDestroySourceSeparationOutput().
  */
