@@ -896,6 +896,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     session-test.cc
     slice-test.cc
     stack-test.cc
+    symbol-table-test.cc
     t5gemma2-tokenizer-test.cc
     text-utils-test.cc
     text2token-test.cc

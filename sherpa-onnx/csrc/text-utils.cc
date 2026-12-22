@@ -364,8 +364,48 @@ static bool IsFrenchDiacritic(const std::string &word) {
   return false;
 }
 
+// Letters that the Latin orthographies of Senegal's national languages
+// (Wolof, Pulaar, Serer, Mandinka, Soninke, Joola) add to ASCII and that the
+// German, Spanish and French lists above do not already cover. Without them,
+// MergeCharactersIntoWords() treats the letter as a word separator, so a word
+// such as the Wolof "kamiyoŋ" is cut into "kamiyo" and "ŋ" and the pieces are
+// dropped as OOV.
+//
+// ŋ U+014B 0xC5 0x8B   Ŋ U+014A 0xC5 0x8A
+// ƴ U+01B4 0xC6 0xB4   Ƴ U+01B3 0xC6 0xB3
+// ɓ U+0253 0xC9 0x93   Ɓ U+0181 0xC6 0x81
+// ɔ U+0254 0xC9 0x94   Ɔ U+0186 0xC6 0x86
+// ɗ U+0257 0xC9 0x97   Ɗ U+018A 0xC6 0x8A
+// ɛ U+025B 0xC9 0x9B   Ɛ U+0190 0xC6 0x90
+// ɲ U+0272 0xC9 0xB2   Ɲ U+019D 0xC6 0x9D
+//
+// (à é ë ñ ó, also used by these languages, are already accepted as French
+// or Spanish letters.)
+static bool IsSenegaleseLetter(const std::string &word) {
+  if (word.size() != 2) {
+    return false;
+  }
+
+  auto c0 = static_cast<uint8_t>(word[0]);
+  auto c1 = static_cast<uint8_t>(word[1]);
+
+  switch (c0) {
+    case 0xc5:  // ŋ Ŋ
+      return c1 == 0x8b || c1 == 0x8a;
+    case 0xc6:  // Ƴ ƴ Ɓ Ɔ Ɗ Ɛ Ɲ
+      return c1 == 0xb3 || c1 == 0xb4 || c1 == 0x81 || c1 == 0x86 ||
+             c1 == 0x8a || c1 == 0x90 || c1 == 0x9d;
+    case 0xc9:  // ɓ ɔ ɗ ɛ ɲ
+      return c1 == 0x93 || c1 == 0x94 || c1 == 0x97 || c1 == 0x9b ||
+             c1 == 0xb2;
+    default:
+      return false;
+  }
+}
+
 static bool IsSpecial(const std::string &w) {
-  bool ans = IsGermanUmlaut(w) || IsSpanishDiacritic(w) || IsFrenchDiacritic(w);
+  bool ans = IsGermanUmlaut(w) || IsSpanishDiacritic(w) ||
+             IsFrenchDiacritic(w) || IsSenegaleseLetter(w);
 
   // for french d’impossible
   // ’ 0xE2 0x80 0x99
