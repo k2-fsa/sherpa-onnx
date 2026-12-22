@@ -5772,13 +5772,12 @@ typedef struct SherpaOnnxOfflineMachineTranslation
     SherpaOnnxOfflineMachineTranslation;
 
 /** @brief Opaque text stream used by offline machine translation. */
-typedef struct SherpaOnnxOfflineTextStream
-    SherpaOnnxOfflineTextStream;
+typedef struct SherpaOnnxOfflineTextStream SherpaOnnxOfflineTextStream;
 
 /** Called after each decoded source chunk. Return zero to stop.
  * A callback invocation means decoding for that chunk has ended; the chunk may
  * still be incomplete when it reached max_new_tokens without producing EOS.
- * Inspect the JSON result's chunk finish_reason to distinguish `eos` from
+ * Inspect the result chunk's finish_reason to distinguish `eos` from
  * `max_new_tokens`.
  * The source_text and target_text pointers are valid only during the callback.
  * source_begin and source_end are UTF-8 byte offsets into the stream's source
@@ -5788,6 +5787,75 @@ typedef int32_t (*SherpaOnnxOfflineMachineTranslationCallback)(
     const char *source_text, const char *target_text, int64_t source_begin,
     int64_t source_end, int64_t input_tokens, int64_t generated_tokens,
     float progress, void *user_data);
+
+/** @brief Result for one decoded source chunk.
+ * All string and token pointers are owned by the containing result and remain
+ * valid until SherpaOnnxOfflineMachineTranslationDestroyResult() is called.
+ */
+typedef struct SherpaOnnxOfflineTranslationChunkResult {
+  /** Inclusive UTF-8 byte offset in the original source text. */
+  int64_t source_begin;
+
+  /** Exclusive UTF-8 byte offset in the original source text. */
+  int64_t source_end;
+
+  /** Source UTF-8 text corresponding to this chunk. */
+  const char *source_text;
+
+  /** Translated UTF-8 text for this chunk. */
+  const char *text;
+
+  /** Generated decoder token IDs. */
+  const int64_t *token_ids;
+
+  /** Number of entries in token_ids. */
+  int32_t num_token_ids;
+
+  /** Number of encoder input tokens. */
+  int64_t input_tokens;
+
+  /** Number of generated decoder tokens. */
+  int64_t generated_tokens;
+
+  /** `eos` or `max_new_tokens`. */
+  const char *finish_reason;
+} SherpaOnnxOfflineTranslationChunkResult;
+
+/** @brief Complete result for one machine translation request.
+ * All pointers are owned by this result and remain valid until
+ * SherpaOnnxOfflineMachineTranslationDestroyResult() is called.
+ */
+typedef struct SherpaOnnxOfflineTranslationResult {
+  /** Combined translated UTF-8 text. */
+  const char *text;
+
+  /** Resolved source language tag. */
+  const char *source_language;
+
+  /** Resolved target language tag. */
+  const char *target_language;
+
+  /** Results for decoded source chunks. */
+  const SherpaOnnxOfflineTranslationChunkResult *chunks;
+
+  /** Number of entries in chunks. */
+  int32_t num_chunks;
+
+  /** Sum of encoder input tokens. */
+  int64_t input_tokens;
+
+  /** Sum of generated decoder tokens. */
+  int64_t generated_tokens;
+
+  /** Nonzero when the complete source text was translated. */
+  int32_t complete;
+
+  /** Nonzero when a callback cancelled translation. */
+  int32_t cancelled;
+
+  /** Error description, or an empty string when there was no error. */
+  const char *error;
+} SherpaOnnxOfflineTranslationResult;
 
 /** Create an offline machine translation engine. Return NULL on failure. */
 SHERPA_ONNX_API const SherpaOnnxOfflineMachineTranslation *
@@ -5816,6 +5884,14 @@ SHERPA_ONNX_API void SherpaOnnxOfflineTextStreamSetOption(
     const SherpaOnnxOfflineTextStream *stream, const char *key,
     const char *value);
 
+/** Return nonzero when a string-valued request option has been assigned. */
+SHERPA_ONNX_API int32_t SherpaOnnxOfflineTextStreamHasOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key);
+
+/** Return a request option, or an empty string when it is absent. */
+SHERPA_ONNX_API const char *SherpaOnnxOfflineTextStreamGetOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key);
+
 /** Translate one stream and invoke the callback after each decoded chunk.
  * A chunk that reaches max_new_tokens is reported too, even when it has no EOS.
  */
@@ -5826,9 +5902,19 @@ SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationTranslateStream(
 
 /** Return the result as an allocated indented JSON string. Free it with
  * SherpaOnnxOfflineMachineTranslationFreeText(). */
-SHERPA_ONNX_API const char *
-SherpaOnnxOfflineMachineTranslationGetResultAsJson(
+SHERPA_ONNX_API const char *SherpaOnnxOfflineMachineTranslationGetResultAsJson(
     const SherpaOnnxOfflineTextStream *stream);
+
+/** Return an owned structured result snapshot, or NULL for an invalid stream.
+ * Release it with SherpaOnnxOfflineMachineTranslationDestroyResult(). */
+SHERPA_ONNX_API const SherpaOnnxOfflineTranslationResult *
+SherpaOnnxOfflineMachineTranslationGetResult(
+    const SherpaOnnxOfflineTextStream *stream);
+
+/** Release a result returned by SherpaOnnxOfflineMachineTranslationGetResult.
+ */
+SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationDestroyResult(
+    const SherpaOnnxOfflineTranslationResult *result);
 
 /** Free text returned by the machine translation C API. */
 SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationFreeText(

@@ -83,19 +83,36 @@ int32_t main() {
   SherpaOnnxOfflineTextStreamSetSourceText(
       stream,
       "Most of us take life for granted. We know that one day we must die, but "
-      "usually we picture that day as far in the future. When we are in buoyant "
-      "health, death is all but unimaginable. We seldom think of it. The days "
-      "stretch out in an endless vista. So we go about our petty tasks, hardly "
-      "aware of our listless attitude toward life.");
+      "usually we picture that day as far in the future. When we are in "
+      "buoyant health, death is all but unimaginable. We seldom think of it. "
+      "The days stretch out in an endless vista. So we go about our petty "
+      "tasks, hardly aware of our listless attitude toward life.");
   SherpaOnnxOfflineMachineTranslationTranslateStream(translator, stream,
                                                      ProgressCallback, NULL);
 
-  const char *json = SherpaOnnxOfflineMachineTranslationGetResultAsJson(stream);
-  if (json == NULL) {
+  const SherpaOnnxOfflineTranslationResult *result =
+      SherpaOnnxOfflineMachineTranslationGetResult(stream);
+  if (result == NULL) {
     fprintf(stderr, "Failed to get the translation result\n");
   } else {
-    puts(json);
-    SherpaOnnxOfflineMachineTranslationFreeText(json);
+    printf("Source language: %s\n", result->source_language);
+    printf("Target language: %s\n", result->target_language);
+    printf("Translation: %s\n", result->text);
+    printf("Complete: %s\n", result->complete ? "true" : "false");
+    printf("Cancelled: %s\n", result->cancelled ? "true" : "false");
+    printf("Input tokens: %lld\n", (long long)result->input_tokens);
+    printf("Generated tokens: %lld\n", (long long)result->generated_tokens);
+
+    for (int32_t i = 0; i < result->num_chunks; ++i) {
+      const SherpaOnnxOfflineTranslationChunkResult *chunk = &result->chunks[i];
+      printf(
+          "Chunk %d [%lld:%lld]\nSource: %s\nTarget: %s\n"
+          "Finish reason: %s\n",
+          i + 1, (long long)chunk->source_begin, (long long)chunk->source_end,
+          chunk->source_text, chunk->text, chunk->finish_reason);
+    }
+
+    SherpaOnnxOfflineMachineTranslationDestroyResult(result);
   }
 
   SherpaOnnxOfflineMachineTranslationDestroyStream(stream);

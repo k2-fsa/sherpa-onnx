@@ -105,7 +105,7 @@ model or runtime exceptions are logged and do not cross the C boundary.
 The callback is invoked after decoding each source chunk. A chunk can be
 reported with `finish_reason` equal to `max_new_tokens` when generation reaches
 the output limit before EOS; this is a decoded chunk, but its translation may be
-incomplete. Check the JSON result's `complete`, `cancelled`, `error`, and each
+incomplete. Check the result's `complete`, `cancelled`, `error`, and each
 chunk's `finish_reason` before treating the result as complete.
 
 The callback's source and target pointers are valid only during the callback.
@@ -115,17 +115,27 @@ byte offsets into the original source text, using the half-open range
 
 @section machine_translation_result Read and release the result
 
-After translation, retrieve an indented JSON snapshot. The JSON contains the
+After translation, retrieve an owned structured snapshot. It contains the
 combined translation, resolved languages, per-chunk results, token counts, and
-completion or cancellation status.
+completion or cancellation status. The result, its arrays, and its strings
+remain valid until the matching destroy function is called.
 
 @code
+SherpaOnnxOfflineTranslationResult *result =
+    SherpaOnnxOfflineMachineTranslationGetResult(stream);
+if (result) {
+  printf("%s\n", result->text);
+  for (int32_t i = 0; i < result->num_chunks; ++i) {
+    const SherpaOnnxOfflineTranslationChunkResult *chunk = &result->chunks[i];
+    printf("Source: %s\nTarget: %s\n", chunk->source_text, chunk->text);
+  }
+  SherpaOnnxOfflineMachineTranslationDestroyResult(result);
+}
+
+// Use the JSON accessor when a serialized result is preferred.
 const char *json =
     SherpaOnnxOfflineMachineTranslationGetResultAsJson(stream);
-if (json) {
-  puts(json);
-  SherpaOnnxOfflineMachineTranslationFreeText(json);
-}
+if (json) SherpaOnnxOfflineMachineTranslationFreeText(json);
 
 SherpaOnnxOfflineMachineTranslationDestroyStream(stream);
 SherpaOnnxDestroyOfflineMachineTranslation(translator);

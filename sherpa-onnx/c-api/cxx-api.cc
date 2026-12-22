@@ -1926,6 +1926,159 @@ std::string OfflineDiacritization::AddDiacritics(
   return ans;
 }
 
+// ============================================================================
+// Offline machine translation
+// ============================================================================
+
+static SherpaOnnxOfflineMachineTranslationConfig Convert(
+    const OfflineMachineTranslationConfig &config) {
+  SherpaOnnxOfflineMachineTranslationConfig c;
+  memset(&c, 0, sizeof(c));
+
+  c.model.voxnexus.encoder = config.model.voxnexus.encoder.c_str();
+  c.model.voxnexus.decoder = config.model.voxnexus.decoder.c_str();
+  c.model.voxnexus.tokenizer = config.model.voxnexus.tokenizer.c_str();
+  c.model.num_threads = config.model.num_threads;
+  c.model.provider = config.model.provider.c_str();
+  c.model.debug = config.model.debug;
+  c.source_language = config.source_language.c_str();
+  c.target_language = config.target_language.c_str();
+  c.max_source_tokens = config.max_source_tokens;
+  c.max_new_tokens = config.max_new_tokens;
+  c.split_text = config.split_text ? 1 : -1;
+
+  return c;
+}
+
+static OfflineTranslationChunkResult Convert(
+    const char *source_text, const char *target_text, int64_t source_begin,
+    int64_t source_end, int64_t input_tokens, int64_t generated_tokens) {
+  OfflineTranslationChunkResult ans;
+  ans.source_begin = source_begin;
+  ans.source_end = source_end;
+  ans.source_text = source_text ? source_text : "";
+  ans.text = target_text ? target_text : "";
+  ans.input_tokens = input_tokens;
+  ans.generated_tokens = generated_tokens;
+  return ans;
+}
+
+OfflineMachineTranslation OfflineMachineTranslation::Create(
+    const OfflineMachineTranslationConfig &config) {
+  auto c = Convert(config);
+  auto p = SherpaOnnxCreateOfflineMachineTranslation(&c);
+  return OfflineMachineTranslation(p);
+}
+
+OfflineMachineTranslation::OfflineMachineTranslation(
+    const SherpaOnnxOfflineMachineTranslation *p)
+    : MoveOnly<OfflineMachineTranslation, SherpaOnnxOfflineMachineTranslation>(
+          p) {}
+
+void OfflineMachineTranslation::Destroy(
+    const SherpaOnnxOfflineMachineTranslation *p) const {
+  SherpaOnnxDestroyOfflineMachineTranslation(p);
+}
+
+OfflineTextStream OfflineMachineTranslation::CreateStream() const {
+  auto p = SherpaOnnxOfflineMachineTranslationCreateStream(p_);
+  return OfflineTextStream(p);
+}
+
+void OfflineMachineTranslation::TranslateStream(
+    const OfflineTextStream *stream,
+    const OfflineTranslationCallback &callback /*= nullptr*/) const {
+  SherpaOnnxOfflineMachineTranslationCallback c_callback = nullptr;
+  OfflineTranslationCallback callback_copy = callback;
+
+  if (callback_copy) {
+    c_callback = [](const char *source_text, const char *target_text,
+                    int64_t source_begin, int64_t source_end,
+                    int64_t input_tokens, int64_t generated_tokens,
+                    float progress, void *arg) -> int32_t {
+      auto *cpp_callback = static_cast<const OfflineTranslationCallback *>(arg);
+      auto chunk = Convert(source_text, target_text, source_begin, source_end,
+                           input_tokens, generated_tokens);
+      return (*cpp_callback)(chunk, progress);
+    };
+  }
+
+  SherpaOnnxOfflineMachineTranslationTranslateStream(
+      p_, stream->Get(), c_callback, callback_copy ? &callback_copy : nullptr);
+}
+
+OfflineTextStream::OfflineTextStream(const SherpaOnnxOfflineTextStream *p)
+    : MoveOnly<OfflineTextStream, SherpaOnnxOfflineTextStream>(p) {}
+
+void OfflineTextStream::Destroy(const SherpaOnnxOfflineTextStream *p) const {
+  SherpaOnnxOfflineMachineTranslationDestroyStream(p);
+}
+
+void OfflineTextStream::SetSourceText(const std::string &text) const {
+  SherpaOnnxOfflineTextStreamSetSourceText(p_, text.c_str());
+}
+
+void OfflineTextStream::SetOption(const std::string &key,
+                                  const std::string &value) const {
+  SherpaOnnxOfflineTextStreamSetOption(p_, key.c_str(), value.c_str());
+}
+
+bool OfflineTextStream::HasOption(const std::string &key) const {
+  return SherpaOnnxOfflineTextStreamHasOption(p_, key.c_str()) != 0;
+}
+
+std::string OfflineTextStream::GetOption(const std::string &key) const {
+  const char *value = SherpaOnnxOfflineTextStreamGetOption(p_, key.c_str());
+  return value ? value : "";
+}
+
+OfflineTranslationResult OfflineTextStream::GetResult() const {
+  OfflineTranslationResult ans;
+  std::unique_ptr<const SherpaOnnxOfflineTranslationResult,
+                  decltype(&SherpaOnnxOfflineMachineTranslationDestroyResult)>
+      result(SherpaOnnxOfflineMachineTranslationGetResult(p_),
+             SherpaOnnxOfflineMachineTranslationDestroyResult);
+  if (!result) {
+    return ans;
+  }
+
+  ans.text = result->text ? result->text : "";
+  ans.source_language = result->source_language ? result->source_language : "";
+  ans.target_language = result->target_language ? result->target_language : "";
+  ans.input_tokens = result->input_tokens;
+  ans.generated_tokens = result->generated_tokens;
+  ans.complete = result->complete != 0;
+  ans.cancelled = result->cancelled != 0;
+  ans.error = result->error ? result->error : "";
+  ans.chunks.reserve(result->num_chunks);
+
+  for (int32_t i = 0; i < result->num_chunks; ++i) {
+    const auto &src = result->chunks[i];
+    OfflineTranslationChunkResult chunk;
+    chunk.source_begin = src.source_begin;
+    chunk.source_end = src.source_end;
+    chunk.source_text = src.source_text ? src.source_text : "";
+    chunk.text = src.text ? src.text : "";
+    chunk.input_tokens = src.input_tokens;
+    chunk.generated_tokens = src.generated_tokens;
+    chunk.finish_reason = src.finish_reason ? src.finish_reason : "";
+    if (src.token_ids && src.num_token_ids > 0) {
+      chunk.token_ids.assign(src.token_ids, src.token_ids + src.num_token_ids);
+    }
+    ans.chunks.push_back(std::move(chunk));
+  }
+
+  return ans;
+}
+
+std::string OfflineTextStream::GetResultAsJson() const {
+  std::unique_ptr<const char,
+                  decltype(&SherpaOnnxOfflineMachineTranslationFreeText)>
+      json(SherpaOnnxOfflineMachineTranslationGetResultAsJson(p_),
+           SherpaOnnxOfflineMachineTranslationFreeText);
+  return json ? json.get() : "";
+}
+
 // ============================================================
 // For forced alignment
 // ============================================================

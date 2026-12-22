@@ -96,6 +96,43 @@ jobs:
           name: build-${{ inputs.os }}
           path: build/install
 
+  test-machine-translation:
+    name: Test Machine Translation ${{ inputs.os }}
+    needs: build
+    runs-on: ${{ inputs.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ inputs.os }}
+          path: build/install
+
+      - name: Set up library path
+        shell: bash
+        run: |
+          echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test offline machine translation C++ API
+        shell: bash
+        run: |
+          name=offline-machine-translation-cxx-api
+          g++ -std=c++17 -o "$name" ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          tar xvf sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          ./$name
+          rm -rf sherpa-onnx-voxnexus-mt-0.6b-int4 \
+            sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2 "$name"
+
   test-asr-offline:
     name: Test ASR Offline ${{ inputs.os }}
     needs: build
