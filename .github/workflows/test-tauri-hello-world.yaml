@@ -55,6 +55,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-tauri-${{ matrix.link_mode }}
+          append-timestamp: false
 
       - name: Build sherpa-onnx from source
         shell: bash
@@ -202,6 +203,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ios-tauri
+          append-timestamp: false
 
       - name: Cache iOS xcframework
         id: cache-xcframework
@@ -378,6 +380,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-tauri-${{ matrix.link_mode }}
+          append-timestamp: false
 
       - name: Install dependencies
         shell: bash
@@ -533,6 +536,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-tauri-${{ matrix.link_mode }}
+          append-timestamp: false
 
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -717,6 +721,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: android-${{ matrix.abi }}-tauri
+          append-timestamp: false
 
       - name: Cache installed libs
         id: cache-libs

@@ -72,6 +72,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: macos-flutter-cocoapods
+          append-timestamp: false
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -172,6 +173,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: macos-flutter-spm
+          append-timestamp: false
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -274,6 +276,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ios-flutter-cocoapods
+          append-timestamp: false
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -358,6 +361,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ios-flutter-spm
+          append-timestamp: false
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4
@@ -449,6 +453,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-flutter
+          append-timestamp: false
 
       - name: Install dependencies
         shell: bash
@@ -661,6 +666,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: android-flutter-${{ matrix.abi }}
+          append-timestamp: false
 
       - name: Setup Flutter SDK
         uses: flutter-actions/setup-flutter@v4

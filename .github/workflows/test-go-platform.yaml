@@ -41,6 +41,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-${{ inputs.arch }}-go
+          append-timestamp: false
 
       - name: Set up MinGW for x64
         if: inputs.os == 'windows-2022' && inputs.arch == 'x64'

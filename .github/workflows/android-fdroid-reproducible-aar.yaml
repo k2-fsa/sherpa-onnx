@@ -37,6 +37,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: android-fdroid-reproducible-aar
+          append-timestamp: false
 
       # https://github.com/actions/setup-java
       - uses: actions/setup-java@v4

@@ -46,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import com.k2fsa.sherpa.onnx.OfflineTranslationResult
 import com.k2fsa.sherpa.onnx.OfflineTranslationChunkResult
 import com.k2fsa.sherpa.onnx.VersionInfo
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -133,12 +136,30 @@ private fun MachineTranslationApp(manager: TranslationManager, coroutineScope: C
             }
         },
     ) { padding ->
-        if (selectedTab == 0) {
-            TranslationScreen(manager, coroutineScope, Modifier.padding(padding))
-        } else if (selectedTab == 1) {
-            InfoScreen(Modifier.padding(padding))
-        } else {
-            SettingsScreen(manager, Modifier.padding(padding))
+        // Keep each screen in the composition so switching tabs does not lose
+        // the source text, partial chunks, or completed translation result.
+        androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
+            TranslationScreen(
+                manager,
+                coroutineScope,
+                Modifier
+                    .fillMaxSize()
+                    .alpha(if (selectedTab == 0) 1f else 0f)
+                    .zIndex(if (selectedTab == 0) 1f else 0f),
+            )
+            InfoScreen(
+                Modifier
+                    .fillMaxSize()
+                    .alpha(if (selectedTab == 1) 1f else 0f)
+                    .zIndex(if (selectedTab == 1) 1f else 0f),
+            )
+            SettingsScreen(
+                manager,
+                Modifier
+                    .fillMaxSize()
+                    .alpha(if (selectedTab == 2) 1f else 0f)
+                    .zIndex(if (selectedTab == 2) 1f else 0f),
+            )
         }
     }
 }
@@ -265,8 +286,14 @@ private fun TranslationScreen(
                 if (elapsedSeconds > 0.0) {
                     val inputSpeed = translated.inputTokens / elapsedSeconds
                     val outputSpeed = translated.generatedTokens / elapsedSeconds
-                    speedText = "Input: %.2f tokens/s · Output: %.2f tokens/s".format(
+                    speedText = String.format(
+                        Locale.US,
+                        "Translation time: %.2f s · Input: %d tokens (%.2f tokens/s) · " +
+                            "Output: %d tokens (%.2f tokens/s)",
+                        elapsedSeconds,
+                        translated.inputTokens,
                         inputSpeed,
+                        translated.generatedTokens,
                         outputSpeed,
                     )
                 }
@@ -422,7 +449,11 @@ private fun TranslationScreen(
                     enabled = translated.chunks.isNotEmpty(),
                 ) { Text("Share") }
             }
-            speedText?.let { Text(it, fontSize = 13.sp) }
+        }
+        speedText?.let {
+            InfoCard("Performance") {
+                Text(it, fontSize = 13.sp)
+            }
         }
 
         val visibleChunks = if (isTranslating) partialChunks else result?.chunks.orEmpty()
@@ -528,7 +559,18 @@ private fun SettingsScreen(
     manager: TranslationManager,
     modifier: Modifier = Modifier,
 ) {
-    val current = remember { manager.getSettings() }
+    val context = LocalContext.current
+    val preferences = remember {
+        context.getSharedPreferences("translation", android.content.Context.MODE_PRIVATE)
+    }
+    val current = remember {
+        val defaults = manager.getSettings()
+        TranslationSettings(
+            maxSourceTokens = preferences.getInt("max_source_tokens", defaults.maxSourceTokens),
+            maxNewTokens = preferences.getInt("max_new_tokens", defaults.maxNewTokens),
+            numThreads = preferences.getInt("num_threads", defaults.numThreads),
+        ).also(manager::setSettings)
+    }
     var maxSourceTokens by rememberSaveable {
         mutableStateOf(current.maxSourceTokens.toString())
     }
@@ -579,6 +621,11 @@ private fun SettingsScreen(
                                 numThreads = numThreads.toInt(),
                             ),
                         )
+                        preferences.edit()
+                            .putInt("max_source_tokens", maxSourceTokens.toInt())
+                            .putInt("max_new_tokens", maxNewTokens.toInt())
+                            .putInt("num_threads", numThreads.toInt())
+                            .apply()
                         message = "Settings saved"
                     } catch (e: Exception) {
                         message = e.message ?: "Invalid settings"

@@ -50,6 +50,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}
+          append-timestamp: false
 
       # See https://github.com/gcarreno/setup-lazarus
       - uses: gcarreno/setup-lazarus@v3.3.1

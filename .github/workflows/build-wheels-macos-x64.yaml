@@ -52,6 +52,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: macos-latest-sherpa-onnx-core-x64
+          append-timestamp: false
 
       - name: Configure CMake
         shell: bash

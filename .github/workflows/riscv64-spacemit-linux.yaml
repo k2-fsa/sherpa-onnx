@@ -49,6 +49,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-riscv64-spacemit-${{ matrix.lib_type }}
+          append-timestamp: false
 
       - name: cache-qemu
         id: cache-qemu

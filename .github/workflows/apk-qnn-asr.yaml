@@ -50,6 +50,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-android-qnn-asr
+          append-timestamp: false
 
       - name: Display NDK HOME
         shell: bash

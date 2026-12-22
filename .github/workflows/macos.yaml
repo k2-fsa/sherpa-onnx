@@ -94,6 +94,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-${{ matrix.build_type }}-${{ matrix.lib_type }}-tts-${{ matrix.with_tts }}
+          append-timestamp: false
 
       - name: Configure CMake
         shell: bash

@@ -65,6 +65,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-java
+          append-timestamp: false
 
       - name: sccache (Windows)
         # sccache is disabled on windows-11-arm: sccache-action extracts its
