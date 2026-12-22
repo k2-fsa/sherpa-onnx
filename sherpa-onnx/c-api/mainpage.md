@@ -24,6 +24,7 @@ The generated docs include the public APIs for:
 - linear resampling
 - offline speaker diarization
 - offline and online speech enhancement
+- offline machine translation
 
 ## Model-specific documentation
 
@@ -43,6 +44,10 @@ Each model family has its own documentation page with config examples:
 - @ref speaker_embedding — Speaker Embedding: extraction, enrollment, search, verification
 - @ref spoken_language_id — Spoken Language Identification: Whisper-based
 - @ref keyword_spotting — Keyword Spotting: Zipformer KWS
+- @ref machine_translation — Offline machine translation with VoxNexus-MT
+- Offline machine translation is available through
+  `SherpaOnnxCreateOfflineMachineTranslation()` and the
+  `offline-machine-translation-c-api.c` example.
 - @ref resampler — Linear Resampler
 
 The C API also includes HarmonyOS-specific constructor variants where
