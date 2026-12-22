@@ -8,6 +8,7 @@
 #define SHERPA_ONNX_CSRC_PARSE_OPTIONS_H_
 
 #include <cstdint>
+#include <cstdio>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -29,7 +30,9 @@ class ParseOptions {
     // This is just a convenient place to set the stderr to line
     // buffering mode, since it's called at program start.
     // This helps ensure different programs' output is not mixed up.
-    setlinebuf(stderr);
+    // setvbuf() is standard C; setlinebuf() is a BSD extension that some
+    // C libraries (QNX, for example) do not provide.
+    setvbuf(stderr, nullptr, _IOLBF, 0);
 #endif
     RegisterStandard("config", &config_,
                      "Configuration file to read (this "

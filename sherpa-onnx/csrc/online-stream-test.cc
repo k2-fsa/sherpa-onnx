@@ -11,6 +11,7 @@
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/online-recognizer.h"
+#include "sherpa-onnx/csrc/online-websocket-options.h"
 #include "sherpa-onnx/csrc/resample.h"
 
 namespace sherpa_onnx {
@@ -68,6 +69,28 @@ TEST(OnlineStream, FbankFlushesResamplerTail) {
   stream.InputFinished();
   ASSERT_EQ(stream.NumFramesReady(), 1);
   EXPECT_TRUE(stream.IsLastFrame(0));
+}
+
+TEST(OnlineStream, WebsocketOptionsArePerStream) {
+  OnlineStream a(FeatureExtractorConfig{});
+  OnlineStream b(FeatureExtractorConfig{});
+  ApplyWebsocketStreamOptions("keep_leading_punct=1&remove_cjk_space=0", &a);
+  ApplyWebsocketStreamOptions("", &b);
+  EXPECT_EQ(a.GetOption("keep_leading_punct"), "1");
+  EXPECT_EQ(a.GetOption("remove_cjk_space"), "0");
+  EXPECT_FALSE(b.HasOption("keep_leading_punct"));
+  EXPECT_FALSE(b.HasOption("remove_cjk_space"));
+}
+
+TEST(OnlineStream, WebsocketOptionsAcceptOnlySupportedFlags) {
+  OnlineStream stream(FeatureExtractorConfig{});
+  ApplyWebsocketStreamOptions(
+      "is_final=1&remove_cjk_space&remove_cjk_space=10&keep_leading_punct=1"
+      "&keep_leading_punct=0&keep_leading_punct=true",
+      &stream);
+  EXPECT_FALSE(stream.HasOption("is_final"));
+  EXPECT_FALSE(stream.HasOption("remove_cjk_space"));
+  EXPECT_EQ(stream.GetOption("keep_leading_punct"), "0");
 }
 
 TEST(OnlineStream, NemoAdditiveLogGuard) {

@@ -5,8 +5,14 @@ set -ex
 dart pub get
 
 
-if [[ ! -f ./silero_vad.onnx ]]; then
-  curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+case "${1:-silero}" in
+  silero) vad_option=--silero-vad; vad_model=silero_vad.onnx ;;
+  ten) vad_option=--ten-vad; vad_model=ten-vad.onnx ;;
+  fire-red) vad_option=--fire-red-vad; vad_model=fire_red_vad.onnx ;;
+  *) echo "Usage: $0 [silero|ten|fire-red]" >&2; exit 1 ;;
+esac
+if [[ ! -f "./$vad_model" ]]; then
+  curl -fSL -O "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$vad_model"
 fi
 
 if [[ ! -f ./lei-jun-test.wav ]]; then
@@ -15,8 +21,8 @@ fi
 
 dart run \
   ./bin/vad.dart \
-  --silero-vad ./silero_vad.onnx \
+  "$vad_option" "./$vad_model" \
   --input-wav ./lei-jun-test.wav \
-  --output-wav ./lei-jun-test-no-silence.wav
+  --output-wav "./lei-jun-test-${1:-silero}-no-silence.wav"
 
 ls -lh *.wav

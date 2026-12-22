@@ -51,6 +51,7 @@ jobs:
           git diff .
 
       - name: ccache
+        if: matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-tauri-${{ matrix.link_mode }}
@@ -58,8 +59,10 @@ jobs:
       - name: Build sherpa-onnx from source
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
           mkdir build
           cd build
           if [[ "${{ matrix.link_mode }}" == "shared" ]]; then
@@ -112,7 +115,7 @@ jobs:
         shell: bash
         run: |
           cd tauri-examples/hello_world/src-tauri
-          sed -i.bak 's/sherpa-onnx = "2.0.3"/sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }/' Cargo.toml
+          sed -i.bak 's/sherpa-onnx = "2.0.4"/sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }/' Cargo.toml
           rm -f Cargo.toml.bak
           cat Cargo.toml
 
@@ -439,7 +442,7 @@ jobs:
         shell: bash
         run: |
           cd tauri-examples/hello_world/src-tauri
-          sed -i.bak 's/sherpa-onnx = "2.0.3"/sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }/' Cargo.toml
+          sed -i.bak 's/sherpa-onnx = "2.0.4"/sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }/' Cargo.toml
           rm -f Cargo.toml.bak
           cat Cargo.toml
 
@@ -620,7 +623,7 @@ jobs:
         shell: bash
         run: |
           cd tauri-examples/hello_world/src-tauri
-          sed -i.bak 's/sherpa-onnx = "2.0.3"/sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }/' Cargo.toml
+          sed -i.bak 's/sherpa-onnx = "2.0.4"/sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }/' Cargo.toml
           rm -f Cargo.toml.bak
           cat Cargo.toml
 

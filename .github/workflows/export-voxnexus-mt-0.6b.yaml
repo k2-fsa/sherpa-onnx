@@ -1,0 +1,126 @@
+name: export-voxnexus-mt-0.6b
+
+on:
+  push:
+    branches:
+      - export-voxnexus-mt-0.6b
+  workflow_dispatch:
+
+concurrency:
+  group: export-voxnexus-mt-0.6b-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-voxnexus-mt-0-6b:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: export VoxNexus MT 0.6B
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          pip install -q torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q transformers==5.13.0 tokenizers==0.22.2 onnx==1.22.0 onnxruntime==1.27.0 onnx_ir==0.2.1 huggingface_hub safetensors numpy
+          pip freeze
+
+      - name: Free disk space and add swap
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+          df -h .
+          sudo fallocate -l 16G /mnt/voxnexus.swap
+          sudo chmod 600 /mnt/voxnexus.swap
+          sudo mkswap /mnt/voxnexus.swap
+          sudo swapon /mnt/voxnexus.swap
+
+      - name: Run export
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+        shell: bash
+        run: |
+          pushd scripts/voxnexus_mt
+          bash ./run.sh
+          popd
+          mv -v scripts/voxnexus_mt/*.tar.bz2 .
+          mv -v scripts/voxnexus_mt/sherpa-onnx-voxnexus-mt-0.6b-int8 ./
+          mv -v scripts/voxnexus_mt/sherpa-onnx-voxnexus-mt-0.6b ./
+          mv -v scripts/voxnexus_mt/sherpa-onnx-voxnexus-mt-0.6b-int4 ./
+
+      - name: Collect release assets smaller than 2 GiB
+        shell: bash
+        run: |
+          limit=$((2 * 1024 * 1024 * 1024))
+          mkdir -p release
+          for file in ./*.tar.bz2; do
+            if [[ ! -f "$file" ]]; then
+              continue
+            fi
+            size=$(stat -c %s "$file")
+            if (( size < limit )); then
+              echo "Including $file ($size bytes)"
+              cp -v "$file" release/
+            else
+              echo "Skipping $file ($size bytes; GitHub limit is less than $limit bytes)"
+            fi
+          done
+          ls -lh release/
+
+      - name: Release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./release/*.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: mt-models
+
+      - name: Publish to huggingface
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+        uses: nick-fields/retry@v3
+        with:
+          max_attempts: 20
+          timeout_seconds: 1200
+          shell: bash
+          command: |
+            set -e
+            git config --global user.email "csukuangfj@gmail.com"
+            git config --global user.name "Fangjun Kuang"
+            export GIT_LFS_SKIP_SMUDGE=1
+            HF_USER=csukuangfj
+            export GIT_CLONE_PROTECTION_ACTIVE=false
+            models=(
+              sherpa-onnx-voxnexus-mt-0.6b
+              sherpa-onnx-voxnexus-mt-0.6b-int8
+              sherpa-onnx-voxnexus-mt-0.6b-int4
+            )
+            for d in ${models[@]}; do
+              rm -rf huggingface
+              git clone "https://${HF_USER}:${HF_TOKEN}@huggingface.co/csukuangfj/$d" huggingface
+              cp -av "$d"/* huggingface
+              pushd huggingface
+              git lfs track "*.onnx"
+              git lfs track "*.data"
+              git lfs track "tokenizer.json"
+              git status
+              git add .
+              git diff --cached --quiet || git commit -m "add models"
+              git push "https://${HF_USER}:${HF_TOKEN}@huggingface.co/csukuangfj/$d" main
+              popd
+            done
+            rm -rf huggingface

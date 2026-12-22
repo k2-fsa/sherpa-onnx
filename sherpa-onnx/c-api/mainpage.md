@@ -24,23 +24,30 @@ The generated docs include the public APIs for:
 - linear resampling
 - offline speaker diarization
 - offline and online speech enhancement
+- offline machine translation
 
 ## Model-specific documentation
 
 Each model family has its own documentation page with config examples:
 
 - @ref offline_asr — Non-streaming ASR: Zipformer Transducer, Zipformer CTC, Whisper, SenseVoice, Paraformer, Moonshine, FireRedAsr, Dolphin, Canary, Cohere, WeNet, Omnilingual, FunASR Nano, Qwen3, MedASR, TeleSpeech, GigaAM v2, Parakeet TDT, NeMo CTC
-- @ref online_asr — Streaming ASR: Transducer (Zipformer), Nemotron, Paraformer, Zipformer2 CTC, T-One CTC
+- @ref online_asr — Streaming ASR: Transducer (Zipformer), Nemotron, Paraformer, Zipformer2 CTC, T-One CTC, NeMo CTC
 - @ref tts — Text-to-Speech: Kokoro, VITS (Piper), Matcha, Kitten, ZipVoice, Pocket, Supertonic
 - @ref vad — Voice Activity Detection: Silero VAD, Ten VAD
+  (see @ref vad_stream_usage for C stream lifecycle and
+  @ref vad_cpp_streams for C++/Python stream lifecycle and examples)
 - @ref audio_tagging — Audio Tagging: Zipformer, CED
 - @ref punctuation — Punctuation: Offline (CT-Transformer), Online (CNN-BiLSTM)
 - @ref speech_enhancement — Speech Enhancement: GTCRN, DPDFNet, VoxLock (offline and online)
 - @ref source_separation — Source Separation: Spleeter, UVR
-- @ref speaker_diarization — Speaker Diarization: Pyannote segmentation + embedding clustering
+- @ref speaker_diarization — Pyannote with embedding clustering and @ref online_diarization
 - @ref speaker_embedding — Speaker Embedding: extraction, enrollment, search, verification
 - @ref spoken_language_id — Spoken Language Identification: Whisper-based
 - @ref keyword_spotting — Keyword Spotting: Zipformer KWS
+- @ref machine_translation — Offline machine translation with VoxNexus-MT
+- Offline machine translation is available through
+  `SherpaOnnxCreateOfflineMachineTranslation()` and the
+  `offline-machine-translation-c-api.c` example.
 - @ref resampler — Linear Resampler
 
 The C API also includes HarmonyOS-specific constructor variants where
@@ -115,7 +122,7 @@ Useful examples include:
 - [`nemo-parakeet-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/nemo-parakeet-c-api.c)
 - [`nemo-giga-am-v2-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/nemo-giga-am-v2-c-api.c)
 - [`nemo-ctc-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/nemo-ctc-c-api.c)
-- [`cohere-transcribe-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/cohere-transcribe-c-api.c)
+- [`cohere-transcribe-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/cohere-transcribe-c-api.c) — see @ref offline_asr_cohere for v2 per-stream transcript modes.
 - [`dolphin-ctc-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/dolphin-ctc-c-api.c)
 
 **Streaming ASR (C API):**
@@ -124,6 +131,7 @@ Useful examples include:
 - [`streaming-zipformer-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-zipformer-c-api.c)
 - [`streaming-nemotron-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-nemotron-c-api.c)
 - [`streaming-paraformer-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-paraformer-c-api.c)
+- [`streaming-nemo-ctc-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-nemo-ctc-c-api.c)
 
 **TTS (C API):**
 - [`kokoro-tts-en-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/kokoro-tts-en-c-api.c)
@@ -132,7 +140,10 @@ Useful examples include:
 - [`offline-tts-piper-vi-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-tts-piper-vi-c-api.c)
 
 **Other features (C API):**
-- [`vad-whisper-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c)
+- [`online-speaker-diarization-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/online-speaker-diarization-c-api.c) (Nemotron 3)
+- [`vad-whisper-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c) (Silero, TEN, and FireRed VAD)
+- [`vad-sense-voice-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-sense-voice-c-api.c)
+- [`vad-moonshine-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-moonshine-c-api.c)
 - [`audio-tagging-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/audio-tagging-c-api.c)
 - [`speaker-identification-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/speaker-identification-c-api.c)
 - [`offline-speaker-diarization-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-speaker-diarization-c-api.c)
@@ -140,6 +151,7 @@ Useful examples include:
 - [`kws-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/kws-c-api.c)
 
 **C++ API examples:**
+- [`online-speaker-diarization-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/online-speaker-diarization-cxx-api.cc) (Nemotron 3)
 - [`vosk-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vosk-cxx-api.cc)
 - [`streaming-vosk-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/streaming-vosk-cxx-api.cc)
 - [`streaming-zipformer-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/streaming-zipformer-cxx-api.cc)
@@ -149,7 +161,8 @@ Useful examples include:
 - [`offline-tts-piper-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/offline-tts-piper-cxx-api.cc)
 - [`offline-tts-piper-vi-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/offline-tts-piper-vi-cxx-api.cc)
 - [`pocket-tts-en-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/pocket-tts-en-cxx-api.cc)
-- [`vad-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vad-cxx-api.cc)
+- [`vad-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vad-cxx-api.cc) (Silero, TEN, and FireRed VAD)
+- [`vad-sense-voice-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vad-sense-voice-cxx-api.cc)
 - [`offline-speaker-diarization-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/offline-speaker-diarization-cxx-api.cc)
 - [`speaker-identification-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/speaker-identification-cxx-api.cc)
 - [`spoken-language-identification-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/spoken-language-identification-cxx-api.cc)

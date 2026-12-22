@@ -271,6 +271,11 @@ type
     function ToString: AnsiString;
   end;
 
+  TSherpaOnnxKaldiModelConfig = record
+    ModelDir: AnsiString;
+    function ToString: AnsiString;
+  end;
+
   TSherpaOnnxOnlineModelConfig = record
     Transducer: TSherpaOnnxOnlineTransducerModelConfig;
     Paraformer: TSherpaOnnxOnlineParaformerModelConfig;
@@ -286,6 +291,7 @@ type
     TokensBufSize: Integer;
     NemoCtc: TSherpaOnnxOnlineNemoCtcModelConfig;
     ToneCtc: TSherpaOnnxOnlineToneCtcModelConfig;
+    Kaldi: TSherpaOnnxKaldiModelConfig;
     function ToString: AnsiString;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOnlineModelConfig);
   end;
@@ -550,6 +556,7 @@ type
     Qwen3Asr: TSherpaOnnxOfflineQwen3ASRModelConfig;
     CohereTranscribe: TSherpaOnnxOfflineCohereTranscribeModelConfig;
     W2vBertCtc: TSherpaOnnxOfflineW2vBertCtcModelConfig;
+    Kaldi: TSherpaOnnxKaldiModelConfig;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOfflineModelConfig);
     function ToString: AnsiString;
   end;
@@ -952,6 +959,8 @@ const
      {$linklib kaldi-decoder-core}
      {$linklib sherpa-onnx-kaldifst-core}
      {$linklib sherpa-onnx-fstfar}
+     {$linklib sherpa-onnx-fstlookahead}
+     {$linklib sherpa-onnx-fstngram}
      {$linklib sherpa-onnx-fst}
      {$linklib kissfft-float}
      {$linklib kaldi-native-fbank-core}
@@ -1005,6 +1014,10 @@ type
     Model: PAnsiChar;
   end;
 
+  SherpaOnnxKaldiModelConfig = record
+    ModelDir: PAnsiChar;
+  end;
+
   SherpaOnnxOnlineModelConfig= record
     Transducer: SherpaOnnxOnlineTransducerModelConfig;
     Paraformer: SherpaOnnxOnlineParaformerModelConfig;
@@ -1020,6 +1033,7 @@ type
     TokensBufSize: cint32;
     NemoCtc: SherpaOnnxOnlineNemoCtcModelConfig;
     ToneCtc: SherpaOnnxOnlineToneCtcModelConfig;
+    Kaldi: SherpaOnnxKaldiModelConfig;
   end;
   SherpaOnnxFeatureConfig = record
     SampleRate: cint32;
@@ -1191,6 +1205,7 @@ type
     Qwen3Asr: SherpaOnnxOfflineQwen3ASRModelConfig;
     CohereTranscribe: SherpaOnnxOfflineCohereTranscribeModelConfig;
     W2vBertCtc: SherpaOnnxOfflineW2vBertCtcModelConfig;
+    Kaldi: SherpaOnnxKaldiModelConfig;
   end;
 
   SherpaOnnxOfflineCtcFstDecoderConfig = record
@@ -1892,6 +1907,12 @@ begin
   [Self.Model]);
 end;
 
+function TSherpaOnnxKaldiModelConfig.ToString: AnsiString;
+begin
+  Result := Format('TSherpaOnnxKaldiModelConfig(ModelDir := %s)',
+  [Self.ModelDir]);
+end;
+
 function TSherpaOnnxOnlineModelConfig.ToString: AnsiString;
 begin
   Result := Format('TSherpaOnnxOnlineModelConfig(Transducer := %s, ' +
@@ -1905,12 +1926,13 @@ begin
     'ModelingUnit := %s, ' +
     'BpeVocab := %s, ' +
     'NemoCtc := %s, ' +
-    'ToneCtc := %s)',
+    'ToneCtc := %s, ' +
+    'Kaldi := %s)',
   [Self.Transducer.ToString, Self.Paraformer.ToString,
    Self.Zipformer2Ctc.ToString, Self.Tokens,
    Self.NumThreads, Self.Provider, Self.Debug.ToString,
    Self.ModelType, Self.ModelingUnit, Self.BpeVocab,
-   Self.NemoCtc.ToString, Self.ToneCtc.ToString
+   Self.NemoCtc.ToString, Self.ToneCtc.ToString, Self.Kaldi.ToString
   ]);
 end;
 
@@ -2015,8 +2037,6 @@ begin
   C.ModelConfig.Paraformer.Decoder := PAnsiChar(Config.ModelConfig.Paraformer.Decoder);
 
   C.ModelConfig.Zipformer2Ctc.Model := PAnsiChar(Config.ModelConfig.Zipformer2Ctc.Model);
-  C.ModelConfig.NemoCtc.Model := PAnsiChar(Config.ModelConfig.NemoCtc.Model);
-  C.ModelConfig.ToneCtc.Model := PAnsiChar(Config.ModelConfig.ToneCtc.Model);
 
   C.ModelConfig.Tokens := PAnsiChar(Config.ModelConfig.Tokens);
   C.ModelConfig.NumThreads := Config.ModelConfig.NumThreads;
@@ -2025,6 +2045,11 @@ begin
   C.ModelConfig.ModelType := PAnsiChar(Config.ModelConfig.ModelType);
   C.ModelConfig.ModelingUnit := PAnsiChar(Config.ModelConfig.ModelingUnit);
   C.ModelConfig.BpeVocab := PAnsiChar(Config.ModelConfig.BpeVocab);
+  C.ModelConfig.TokensBuf := PAnsiChar(Config.ModelConfig.TokensBuf);
+  C.ModelConfig.TokensBufSize := Config.ModelConfig.TokensBufSize;
+  C.ModelConfig.NemoCtc.Model := PAnsiChar(Config.ModelConfig.NemoCtc.Model);
+  C.ModelConfig.ToneCtc.Model := PAnsiChar(Config.ModelConfig.ToneCtc.Model);
+  C.ModelConfig.Kaldi.ModelDir := PAnsiChar(Config.ModelConfig.Kaldi.ModelDir);
 
   C.DecodingMethod := PAnsiChar(Config.DecodingMethod);
   C.MaxActivePaths := Config.MaxActivePaths;
@@ -2376,6 +2401,7 @@ begin
      ', Qwen3Asr := %s' +
      ', CohereTranscribe := %s' +
      ', W2vBertCtc := %s' +
+     ', Kaldi := %s' +
      ')',
     [Self.Transducer.ToString, Self.Paraformer.ToString,
      Self.NeMoCtc.ToString, Self.Whisper.ToString, Self.Tdnn.ToString,
@@ -2387,7 +2413,7 @@ begin
      Self.Omnilingual.ToString, Self.MedAsr.ToString,
      Self.FunAsrNano.ToString, Self.FireRedAsrCtc.ToString,
      Self.Qwen3Asr.ToString, Self.CohereTranscribe.ToString,
-     Self.W2vBertCtc.ToString
+     Self.W2vBertCtc.ToString, Self.Kaldi.ToString
       ]);
 end;
 
@@ -2508,6 +2534,7 @@ begin
   C.ModelConfig.CohereTranscribe.UseItn := Ord(Config.ModelConfig.CohereTranscribe.UseItn);
 
   C.ModelConfig.W2vBertCtc.Model := PAnsiChar(Config.ModelConfig.W2vBertCtc.Model);
+  C.ModelConfig.Kaldi.ModelDir := PAnsiChar(Config.ModelConfig.Kaldi.ModelDir);
 
   C.LMConfig.Model := PAnsiChar(Config.LMConfig.Model);
   C.LMConfig.Scale := Config.LMConfig.Scale;

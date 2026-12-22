@@ -8,9 +8,18 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/windows-arm64.yaml'
+      - '.github/scripts/test-offline-machine-translation.sh'
+      - 'CMakeLists.txt'
+      - '.github/scripts/test-rust-windows-arm64-static.sh'
+      - 'sherpa-onnx/rust/sherpa-onnx-sys/Cargo.toml'
+      - 'sherpa-onnx/rust/sherpa-onnx-sys/build.rs'
+      - 'sherpa-onnx/rust/sherpa-onnx-sys/src/*.rs'
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
+      - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       # - '.github/scripts/test-offline-diacritization.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
@@ -19,6 +28,8 @@ on:
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 
@@ -40,6 +51,11 @@ jobs:
         use_static_crt: [ON, OFF]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -65,6 +81,22 @@ jobs:
 
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64_arm64
+          # Keep static release archives linkable by VS 2022 consumers (#4428).
+          # CMake's generator/toolset below must select the same baseline.
+          # Let vswhere select the installed VS 2026 instance. The runner
+          # image includes the older 14.44 toolset needed for Rust consumers.
+          toolset: '14.44'
+
+      - name: Check MSVC compatibility baseline
+        shell: pwsh
+        run: |
+          if (-not $env:VCToolsVersion.StartsWith('14.44.')) {
+            throw "Expected MSVC 14.44, got $env:VCToolsVersion"
+          }
+          Write-Host "Building with MSVC $env:VCToolsVersion"
+          Get-Command cl.exe, link.exe | Select-Object Source
 
       - name: find dumpbin
         shell: bash
@@ -80,6 +112,8 @@ jobs:
 
           cd build
           cmake \
+            -G "Visual Studio 18 2026" \
+            -T "v143,host=x64,version=14.44" \
             -A ARM64 \
             -DSHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
             -DSHERPA_ONNX_USE_STATIC_CRT=${{ matrix.use_static_crt }} \
@@ -153,6 +187,30 @@ jobs:
         with:
           name: release-windows-arm64-${{ matrix.shared_lib }}-${{ matrix.with_tts }}-static-crt-${{ matrix.use_static_crt }}-${{ matrix.build_type }}
           path: build/install/*
+
+      # Windows ARM64 runners have limited disk. Remove debug symbols and
+      # install-only files before downloading the translation model.
+      - name: Free disk space before tests
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          echo "Disk space before cleanup:"
+          df -h .
+          rm -rf huggingface
+          rm -f build/bin/${{ matrix.build_type }}/*.pdb
+          rm -f build/install/bin/*.pdb
+          rm -rf build/install/share build/install/lib/pkgconfig
+          echo "Disk space after cleanup:"
+          df -h .
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation.exe
+
+          .github/scripts/test-offline-machine-translation.sh
 
       - name: Copy files
         shell: bash
@@ -242,6 +300,18 @@ jobs:
           echo "Freed PDB files. Disk now:"
           df -h .
 
+      - name: Set up Rust for static archive compatibility test
+        if: matrix.shared_lib == 'OFF' && matrix.with_tts == 'ON' && matrix.use_static_crt == 'ON' && matrix.build_type == 'Release'
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          target: aarch64-pc-windows-msvc
+
+      - name: Test packaged static libraries with Rust and MSVC 14.44
+        if: matrix.shared_lib == 'OFF' && matrix.with_tts == 'ON' && matrix.use_static_crt == 'ON' && matrix.build_type == 'Release'
+        shell: bash
+        run: .github/scripts/test-rust-windows-arm64-static.sh
+
       # https://huggingface.co/docs/hub/spaces-github-actions
       - name: Publish to huggingface
         if: (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -300,28 +370,6 @@ jobs:
           file_glob: true
           overwrite: true
           file: sherpa-onnx-*-win-arm64*.tar.bz2
-
-      # The release artifacts, the huggingface clone and the RelWithDebInfo/Debug
-      # PDB files are no longer needed once we get here (the Release steps above
-      # are tag-only and are skipped for branch builds). Windows arm64 runners
-      # have limited disk, and the tests below each download large ASR models,
-      # so free that space first or the model extraction fails with "no space
-      # left on device". Only the test binaries in build/bin/<build_type> and
-      # the shared libs they load are kept.
-      - name: Free disk space before tests
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          echo "Disk space before cleanup:"
-          df -h .
-          rm -rf huggingface
-          rm -rf sherpa-onnx-*-win-arm64*/
-          rm -f sherpa-onnx-*-win-arm64*.tar.bz2
-          rm -f build/bin/${{ matrix.build_type }}/*.pdb
-          rm -f build/install/bin/*.pdb
-          rm -rf build/install/share build/install/lib/pkgconfig
-          echo "Disk space after cleanup:"
-          df -h .
 
       - name: Test fa
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -400,6 +448,7 @@ jobs:
           export EXE=sherpa-onnx-offline.exe
 
           .github/scripts/test-offline-cohere-transcribe.sh
+          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
 
       - name: Test offline Moonshine for windows arm64
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -429,6 +478,15 @@ jobs:
           export EXE=sherpa-onnx-offline-speaker-diarization.exe
 
           .github/scripts/test-speaker-diarization.sh
+
+      - name: Test online speaker diarization
+        if: ${{ matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && matrix.with_tts == 'OFF' && matrix.use_static_crt == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export EXE=sherpa-onnx-online-speaker-diarization.exe
+
+          .github/scripts/test-online-speaker-diarization.sh
 
       - name: Test online punctuation
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

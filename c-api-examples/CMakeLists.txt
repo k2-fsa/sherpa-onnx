@@ -2,6 +2,10 @@ include_directories(${PROJECT_SOURCE_DIR})
 add_executable(version-c-api version-c-api.c)
 target_link_libraries(version-c-api sherpa-onnx-c-api)
 
+add_executable(offline-machine-translation-c-api
+               offline-machine-translation-c-api.c)
+target_link_libraries(offline-machine-translation-c-api sherpa-onnx-c-api)
+
 add_executable(decode-file-c-api decode-file-c-api.c)
 target_link_libraries(decode-file-c-api sherpa-onnx-c-api)
 
@@ -81,6 +85,9 @@ endif()
 if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
   add_executable(offline-speaker-diarization-c-api offline-speaker-diarization-c-api.c)
   target_link_libraries(offline-speaker-diarization-c-api sherpa-onnx-c-api)
+
+  add_executable(online-speaker-diarization-c-api online-speaker-diarization-c-api.c)
+  target_link_libraries(online-speaker-diarization-c-api sherpa-onnx-c-api)
 endif()
 
 add_executable(spoken-language-identification-c-api spoken-language-identification-c-api.c)
@@ -124,6 +131,9 @@ target_link_libraries(nemo-giga-am-v2-c-api sherpa-onnx-c-api)
 
 add_executable(nemo-ctc-c-api nemo-ctc-c-api.c)
 target_link_libraries(nemo-ctc-c-api sherpa-onnx-c-api)
+
+add_executable(streaming-nemo-ctc-c-api streaming-nemo-ctc-c-api.c)
+target_link_libraries(streaming-nemo-ctc-c-api sherpa-onnx-c-api)
 
 add_executable(sense-voice-c-api sense-voice-c-api.c)
 target_link_libraries(sense-voice-c-api sherpa-onnx-c-api)

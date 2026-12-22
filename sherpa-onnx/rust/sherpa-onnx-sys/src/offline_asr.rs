@@ -2,6 +2,7 @@
 #![allow(non_snake_case)]
 #![allow(non_upper_case_globals)]
 
+use crate::kaldi::KaldiModelConfig;
 use std::os::raw::{c_char, c_float};
 
 #[repr(C)]
@@ -201,6 +202,7 @@ pub struct OfflineModelConfig {
     pub qwen3_asr: OfflineQwen3ASRModelConfig,
     pub cohere_transcribe: OfflineCohereTranscribeModelConfig,
     pub w2v_bert_ctc: OfflineW2vBertCtcModelConfig,
+    pub kaldi: KaldiModelConfig,
 }
 
 #[repr(C)]

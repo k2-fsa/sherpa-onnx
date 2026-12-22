@@ -37,6 +37,37 @@ function testVersion() {
   java -Djava.library.path=../build/lib -jar $out_filename
 }
 
+function testVoskAsr() {
+  if [ ! -f vosk-model-small-en-us-0.15-onnx-int8/am/final.int8.onnx ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+    unzip -o vosk-model-small-en-us-0.15-onnx-int8.zip
+    rm vosk-model-small-en-us-0.15-onnx-int8.zip
+  fi
+
+  for mode in offline online; do
+    out_filename=test_${mode}_vosk.jar
+    if [[ "$mode" == "offline" ]]; then
+      recognizer=OfflineRecognizer.kt
+      stream=OfflineStream.kt
+    else
+      recognizer=OnlineRecognizer.kt
+      stream=OnlineStream.kt
+    fi
+    kotlinc-jvm -include-runtime -d "$out_filename" \
+      "test_${mode}_vosk.kt" \
+      "$recognizer" "$stream" \
+      KaldiModelConfig.kt \
+      FeatureConfig.kt \
+      HomophoneReplacerConfig.kt \
+      QnnConfig.kt \
+      WaveReader.kt \
+      faked-asset-manager.kt \
+      faked-log.kt
+
+    java -Djava.library.path=../build/lib -jar "$out_filename"
+  done
+}
+
 function testPocketTts() {
   if [ ! -f ./sherpa-onnx-pocket-tts-int8-2026-01-26/encoder.onnx ]; then
     curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2
@@ -55,6 +86,23 @@ function testPocketTts() {
   ls -lh $out_filename
 
   java -Djava.library.path=../build/lib -jar $out_filename
+}
+
+function testOfflineMachineTranslation() {
+  if [ ! -f ./sherpa-onnx-voxnexus-mt-0.6b-int4/encoder.onnx ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+    tar xvf sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+    rm sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+  fi
+
+  out_filename=test_offline_machine_translation.jar
+  kotlinc-jvm -include-runtime -d "$out_filename" \
+    test_offline_machine_translation.kt \
+    ../sherpa-onnx/kotlin-api/MachineTranslation.kt \
+    faked-asset-manager.kt
+
+  ls -lh "$out_filename"
+  java -Djava.library.path=../build/lib -jar "$out_filename"
 }
 
 function testZipVoiceTtsLexicon() {
@@ -171,6 +219,7 @@ function testOnlineAsr() {
     HomophoneReplacerConfig.kt \
     QnnConfig.kt \
     OnlineRecognizer.kt \
+    KaldiModelConfig.kt \
     OnlineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt \
@@ -483,6 +532,7 @@ function testOfflineAsr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -513,6 +563,7 @@ function testInverseTextNormalizationOfflineAsr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -543,6 +594,7 @@ function testInverseTextNormalizationOnlineAsr() {
     HomophoneReplacerConfig.kt \
     QnnConfig.kt \
     OnlineRecognizer.kt \
+    KaldiModelConfig.kt \
     OnlineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -736,6 +788,7 @@ function testOfflineSenseVoiceWithHr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -758,6 +811,7 @@ function testOfflineNeMoCanary() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -781,6 +835,7 @@ function testOfflineOmnilingualAsrCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -803,6 +858,7 @@ function testOfflineMedAsrCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -825,6 +881,7 @@ function testOfflineMoonshineAsrV2() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -847,6 +904,7 @@ function testOfflineFireRedAsrCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -869,6 +927,7 @@ function testOfflineFunAsrNano() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -891,6 +950,7 @@ function testOfflineQwen3Asr() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -900,10 +960,10 @@ function testOfflineQwen3Asr() {
 }
 
 function testOfflineCohereTranscribe() {
-  if [ ! -f ./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx ]; then
-    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-    tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-    rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+  if [ ! -f ./sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-encoder.int8.onnx ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+    tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+    rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
   fi
 
   out_filename=test_offline_cohere_transcribe.jar
@@ -913,6 +973,7 @@ function testOfflineCohereTranscribe() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -935,6 +996,7 @@ function testOfflineW2vBertCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -957,6 +1019,7 @@ function testOfflineWenetCtc() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -979,6 +1042,7 @@ function testOfflineZipformerCtcHlg() {
     QnnConfig.kt \
     HomophoneReplacerConfig.kt \
     OfflineRecognizer.kt \
+    KaldiModelConfig.kt \
     OfflineStream.kt \
     WaveReader.kt \
     faked-asset-manager.kt
@@ -1152,6 +1216,8 @@ function testForcedAlignmentChinese() {
 }
 
 testVersion
+testOfflineMachineTranslation
+testVoskAsr
 testForcedAlignmentEnglish
 testForcedAlignmentChinese
 testOfflineSpeechDenoiserVoxLock

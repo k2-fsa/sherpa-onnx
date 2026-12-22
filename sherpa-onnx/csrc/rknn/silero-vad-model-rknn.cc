@@ -4,9 +4,6 @@
 
 #include "sherpa-onnx/csrc/rknn/silero-vad-model-rknn.h"
 
-#include <memory>
-#include <string>
-#include <utility>
 #include <vector>
 
 #if __ANDROID_API__ >= 9
@@ -18,8 +15,8 @@
 #include "rawfile/raw_file_manager.h"
 #endif
 
-#include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/rknn/macros.h"
 #include "sherpa-onnx/csrc/rknn/utils.h"
 #include "sherpa-onnx/csrc/text-utils.h"
@@ -36,17 +33,11 @@ class SileroVadModelRknn::Impl {
   }
 
   explicit Impl(const VadModelConfig &config)
-      : config_(config), sample_rate_(config.sample_rate) {
+      : config_(config), sample_rate_(16000) {
     auto buf = ReadFile(config.silero_vad.model);
     Init(buf.data(), buf.size());
 
     SetCoreMask(ctx_, config_.num_threads);
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
 
     min_silence_samples_ =
         sample_rate_ * config_.silero_vad.min_silence_duration;
@@ -56,17 +47,11 @@ class SileroVadModelRknn::Impl {
 
   template <typename Manager>
   Impl(Manager *mgr, const VadModelConfig &config)
-      : config_(config), sample_rate_(config.sample_rate) {
+      : config_(config), sample_rate_(16000) {
     auto buf = ReadFile(mgr, config.silero_vad.model);
     Init(buf.data(), buf.size());
 
     SetCoreMask(ctx_, config_.num_threads);
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      exit(-1);
-    }
 
     min_silence_samples_ =
         sample_rate_ * config_.silero_vad.min_silence_duration;
@@ -74,83 +59,76 @@ class SileroVadModelRknn::Impl {
     min_speech_samples_ = sample_rate_ * config_.silero_vad.min_speech_duration;
   }
 
-  void Reset() {
-    for (auto &s : states_) {
-      std::fill(s.begin(), s.end(), 0);
-    }
-
-    triggered_ = false;
-    current_sample_ = 0;
-    temp_start_ = 0;
-    temp_end_ = 0;
+  float Compute(const float *samples, int32_t n, VadModelState *state) {
+    return Run(samples, n, state);
   }
 
-  bool IsSpeech(const float *samples, int32_t n) {
+  bool IsSpeech(const float *samples, int32_t n, VadModelState *state) {
     if (n != WindowSize()) {
       SHERPA_ONNX_LOGE("n: %d != window_size: %d", n, WindowSize());
       SHERPA_ONNX_EXIT(-1);
     }
 
-    float prob = Run(samples, n);
+    float prob = Compute(samples, n, state);
 
     float threshold = config_.silero_vad.threshold;
 
-    current_sample_ += config_.silero_vad.window_size;
+    state->current_sample += config_.silero_vad.window_size;
 
-    if (prob > threshold && temp_end_ != 0) {
-      temp_end_ = 0;
+    if (prob > threshold && state->temp_end != 0) {
+      state->temp_end = 0;
     }
 
-    if (prob > threshold && temp_start_ == 0) {
+    if (prob > threshold && state->temp_start == 0) {
       // start speaking, but we require that it must satisfy
       // min_speech_duration
-      temp_start_ = current_sample_;
+      state->temp_start = state->current_sample;
       return false;
     }
 
-    if (prob > threshold && temp_start_ != 0 && !triggered_) {
-      if (current_sample_ - temp_start_ < min_speech_samples_) {
+    if (prob > threshold && state->temp_start != 0 && !state->triggered) {
+      if (state->current_sample - state->temp_start < min_speech_samples_) {
         return false;
       }
 
-      triggered_ = true;
+      state->triggered = true;
 
       return true;
     }
 
-    if ((prob < threshold) && !triggered_) {
+    if ((prob < threshold) && !state->triggered) {
       // silence
-      temp_start_ = 0;
-      temp_end_ = 0;
+      state->temp_start = 0;
+      state->temp_end = 0;
       return false;
     }
 
-    if ((prob > threshold - 0.15) && triggered_) {
+    if ((prob > threshold - 0.15) && state->triggered) {
       // speaking
       return true;
     }
 
-    if ((prob > threshold) && !triggered_) {
+    if ((prob > threshold) && !state->triggered) {
       // start speaking
-      triggered_ = true;
+      state->triggered = true;
 
       return true;
     }
 
-    if ((prob < threshold) && triggered_) {
+    if ((prob < threshold) && state->triggered) {
       // stop to speak
-      if (temp_end_ == 0) {
-        temp_end_ = current_sample_;
+      if (state->temp_end == 0) {
+        state->temp_end = state->current_sample;
       }
 
-      if (current_sample_ - temp_end_ < min_silence_samples_) {
+      if (state->current_sample - state->temp_end < min_silence_samples_) {
         // continue speaking
         return true;
       }
       // stopped speaking
-      temp_start_ = 0;
-      temp_end_ = 0;
-      triggered_ = false;
+      state->temp_start = 0;
+      state->temp_end = 0;
+      state->triggered = false;
       return false;
     }
 
@@ -162,6 +140,8 @@ class SileroVadModelRknn::Impl {
   int32_t WindowSize() const {
     return config_.silero_vad.window_size + window_overlap_;
   }
+
+  int32_t SampleRate() const { return sample_rate_; }
 
   int32_t MinSilenceDurationSamples() const { return min_silence_samples_; }
 
@@ -175,7 +155,11 @@ class SileroVadModelRknn::Impl {
     config_.silero_vad.threshold = threshold;
   }
 
-  float Run(const float *samples, int32_t n) {
+  float Run(const float *samples, int32_t n, VadModelState *state) {
+    if (state->states.empty()) {
+      InitStates(state);
+    }
+
     std::vector<rknn_input> inputs(input_attrs_.size());
 
     for (int32_t i = 0; i < static_cast<int32_t>(inputs.size()); ++i) {
@@ -198,14 +182,14 @@ class SileroVadModelRknn::Impl {
         input.buf = reinterpret_cast<void *>(const_cast<float *>(samples));
         input.size = n * sizeof(float);
       } else {
-        input.buf = reinterpret_cast<void *>(states_[i - 1].data());
-        input.size = states_[i - 1].size() * sizeof(float);
+        input.buf = reinterpret_cast<void *>(state->states[i - 1].data());
+        input.size = state->states[i - 1].size() * sizeof(float);
       }
     }
 
     std::vector<float> out(output_attrs_[0].n_elems);
 
-    auto &next_states = states_;
+    auto &next_states = state->states;
 
     std::vector<rknn_output> outputs(output_attrs_.size());
 
@@ -281,18 +265,17 @@ class SileroVadModelRknn::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
-    if (meta.count("sample_rate") == 0) {
-      SHERPA_ONNX_LOGE("No sample_rate found in '%s'",
-                       config_.silero_vad.model.c_str());
+    auto sample_rate_meta = meta.find("sample_rate");
+    int32_t sample_rate = ToIntOrDefault(
+        sample_rate_meta == meta.end() ? "" : sample_rate_meta->second, 16000);
+    if (sample_rate <= 0) {
+      SHERPA_ONNX_LOGE(
+          "Invalid sample rate in '%s': '%s'", config_.silero_vad.model.c_str(),
+          sample_rate_meta == meta.end() ? ""
+                                         : sample_rate_meta->second.c_str());
       SHERPA_ONNX_EXIT(-1);
     }
-
-    if (meta.at("sample_rate") != "16000") {
-      SHERPA_ONNX_LOGE("Expect sample rate 16000 in '%s', given: '%s'",
-                       config_.silero_vad.model.c_str(),
-                       meta.at("sample_rate").c_str());
-      SHERPA_ONNX_EXIT(-1);
-    }
+    sample_rate_ = sample_rate;
 
     if (meta.count("version") == 0) {
       SHERPA_ONNX_LOGE("No version found in '%s'",
@@ -331,11 +314,22 @@ class SileroVadModelRknn::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
-    states_.resize(2);
-    states_[0].resize(h_shape[0] * h_shape[1] * h_shape[2]);
-    states_[1].resize(c_shape[0] * c_shape[1] * c_shape[2]);
+    state_shapes_ = {h_shape, c_shape};
+  }
 
-    Reset();
+  // The zeroed state tensors a fresh stream starts from, sized
+  // from the shapes the model reported at load time.
+  void InitStates(VadModelState *state) const {
+    state->states.clear();
+    state->state_shapes = state_shapes_;
+    state->states.reserve(state_shapes_.size());
+    for (const auto &shape : state_shapes_) {
+      int64_t n = 1;
+      for (int64_t d : shape) {
+        n *= d;
+      }
+      state->states.emplace_back(static_cast<size_t>(n), 0.0f);
+    }
   }
 
  private:
@@ -345,16 +339,11 @@ class SileroVadModelRknn::Impl {
   std::vector<rknn_tensor_attr> input_attrs_;
   std::vector<rknn_tensor_attr> output_attrs_;
 
-  std::vector<std::vector<float>> states_;
+  std::vector<std::vector<int64_t>> state_shapes_;
 
   int64_t sample_rate_;
   int32_t min_silence_samples_;
   int32_t min_speech_samples_;
-
-  bool triggered_ = false;
-  int32_t current_sample_ = 0;
-  int32_t temp_start_ = 0;
-  int32_t temp_end_ = 0;
 
   int32_t window_overlap_ = 0;
 };
@@ -369,13 +358,14 @@ SileroVadModelRknn::SileroVadModelRknn(Manager *mgr,
 
 SileroVadModelRknn::~SileroVadModelRknn() = default;
 
-void SileroVadModelRknn::Reset() { return impl_->Reset(); }
-
-bool SileroVadModelRknn::IsSpeech(const float *samples, int32_t n) {
-  return impl_->IsSpeech(samples, n);
+bool SileroVadModelRknn::IsSpeech(const float *samples, int32_t n,
+                                  VadModelState *state) {
+  return impl_->IsSpeech(samples, n, state);
 }
 
 int32_t SileroVadModelRknn::WindowSize() const { return impl_->WindowSize(); }
+
+int32_t SileroVadModelRknn::SampleRate() const { return impl_->SampleRate(); }
 
 int32_t SileroVadModelRknn::WindowShift() const { return impl_->WindowShift(); }
 
@@ -395,8 +385,9 @@ void SileroVadModelRknn::SetThreshold(float threshold) {
   impl_->SetThreshold(threshold);
 }
 
-float SileroVadModelRknn::Compute(const float *samples, int32_t n) {
-  return impl_->Run(samples, n);
+float SileroVadModelRknn::Compute(const float *samples, int32_t n,
+                                  VadModelState *state) {
+  return impl_->Run(samples, n, state);
 }
 
 #if __ANDROID_API__ >= 9

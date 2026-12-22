@@ -10,6 +10,20 @@ pushd version
 ./run.sh
 popd
 
+"$SCRIPT_DIR/test-dart-vad.sh"
+
+echo '----------Vosk non-streaming ASR----------'
+pushd non-streaming-asr
+./run-vosk.sh
+cleanup_model_files
+popd
+
+echo '----------Vosk streaming ASR----------'
+pushd streaming-asr
+./run-vosk.sh
+cleanup_model_files
+popd
+
 echo '----------Forced alignment (English)----------'
 pushd forced-alignment-english
 ./run.sh
@@ -212,10 +226,6 @@ echo '----------paraformer----------'
 ./run-paraformer.sh
 rm -rf sherpa-onnx-*
 
-echo '----------VAD with paraformer----------'
-./run-vad-with-paraformer.sh
-rm -rf sherpa-onnx-*
-
 popd # non-streaming-asr
 
 pushd speech-enhancement-gtcrn
@@ -276,12 +286,6 @@ rm -rf sherpa-onnx-*
 
 popd # streaming-asr
 
-pushd vad
-./run-ten-vad.sh
-./run.sh
-rm *.onnx
-popd
-
 pushd speaker-diarization
 echo '----------speaker diarization----------'
 ./run.sh
@@ -306,47 +310,6 @@ echo '----------zipformer----------'
 
 echo '----------ced----------'
 ./run-ced.sh
-popd
-
-pushd vad-with-non-streaming-asr
-
-echo '----------Zipformer CTC----------'
-./run-zipformer-ctc.sh
-rm -rf sherpa-onnx-*
-
-echo '----------Dolphin CTC----------'
-./run-dolphin-ctc.sh
-rm -rf sherpa-onnx-*
-
-echo '----------TeleSpeech CTC----------'
-./run-telespeech-ctc.sh
-rm -rf sherpa-onnx-*
-
-echo "----zipformer transducer----"
-./run-zipformer-transducer.sh
-rm -rf sherpa-onnx-*
-
-echo "----moonshine----"
-./run-moonshine.sh
-rm -rf sherpa-onnx-*
-
-echo "----whisper----"
-./run-whisper.sh
-rm -rf sherpa-onnx-*
-
-echo "----paraformer----"
-./run-paraformer.sh
-rm -rf sherpa-onnx-*
-
-echo "----SenseVoice zh----"
-./run-sense-voice-zh-2.sh
-./run-sense-voice-zh.sh
-rm -rf sherpa-onnx-*
-
-echo "----SenseVoice en----"
-./run-sense-voice-en.sh
-rm -rf sherpa-onnx-*
-
 popd
 
 pushd keyword-spotter

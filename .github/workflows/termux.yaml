@@ -28,6 +28,16 @@ jobs:
     name: termux aarch64 shared
 
     steps:
+      - name: Free disk space
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache
+          docker system prune -af
+          df -h
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -58,7 +68,7 @@ jobs:
               --user 0:0 \
               --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
               termux/termux-docker:aarch64 \
-            bash -c '
+            bash -e -o pipefail -c '
               id
               whoami
               pwd
@@ -74,6 +84,8 @@ jobs:
               apt install -y android-liblog || true
               apt install -y libandroid-dev || true
               apt install -y android-libandroid || true
+              apt clean
+              df -h /k2-fsa/sherpa-onnx
 
               echo "=== Available .so files in usr/lib ==="
               ls -lh /data/data/com.termux/files/usr/lib/*.so 2>/dev/null
@@ -262,6 +274,16 @@ jobs:
     name: termux aarch64 static
 
     steps:
+      - name: Free disk space
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache
+          docker system prune -af
+          df -h
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -292,7 +314,7 @@ jobs:
               --user 0:0 \
               --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
               termux/termux-docker:aarch64 \
-            bash -c '
+            bash -e -o pipefail -c '
               id
               whoami
               pwd
@@ -302,6 +324,8 @@ jobs:
               apt install -y android-liblog || true
               apt install -y libandroid-dev || true
               apt install -y android-libandroid || true
+              apt clean
+              df -h /k2-fsa/sherpa-onnx
 
               echo "=== Available .so files in usr/lib ==="
               ls -lh /data/data/com.termux/files/usr/lib/*.so 2>/dev/null
@@ -317,6 +341,7 @@ jobs:
               cmake \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DBUILD_SHARED_LIBS=OFF \
+                -DCMAKE_EXE_LINKER_FLAGS=-Wl,--strip-all \
                 -DCMAKE_INSTALL_PREFIX=./install \
                 -DSHERPA_ONNX_ENABLE_TTS=ON \
                 -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=ON \
@@ -329,14 +354,10 @@ jobs:
                 -DSHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY=OFF \
                 ..
 
-              make -j$(nproc) install
+              make -j$(nproc)
+              make install
 
-              echo "=== bin before strip ==="
-              ls -lh install/bin/
-
-              strip install/bin/*
-
-              echo "=== bin after strip ==="
+              echo "=== stripped bin ==="
               ls -lh install/bin/
 
               echo "=== readelf -d install/bin/sherpa-onnx ==="
@@ -505,7 +526,7 @@ jobs:
               --user 0:0 \
               --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
               termux/termux-docker:x86_64 \
-            bash -c '
+            bash -e -o pipefail -c '
               id
               whoami
               pwd
@@ -521,6 +542,8 @@ jobs:
               apt install -y android-liblog || true
               apt install -y libandroid-dev || true
               apt install -y android-libandroid || true
+              apt clean
+              df -h /k2-fsa/sherpa-onnx
 
               echo "=== Available .so files in usr/lib ==="
               ls -lh /data/data/com.termux/files/usr/lib/*.so 2>/dev/null
@@ -748,7 +771,7 @@ jobs:
               --user 0:0 \
               --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
               termux/termux-docker:x86_64 \
-            bash -c '
+            bash -e -o pipefail -c '
               id
               whoami
               pwd
@@ -758,6 +781,8 @@ jobs:
               apt install -y android-liblog || true
               apt install -y libandroid-dev || true
               apt install -y android-libandroid || true
+              apt clean
+              df -h /k2-fsa/sherpa-onnx
 
               echo "=== Available .so files in usr/lib ==="
               ls -lh /data/data/com.termux/files/usr/lib/*.so 2>/dev/null
@@ -773,6 +798,7 @@ jobs:
               cmake \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DBUILD_SHARED_LIBS=OFF \
+                -DCMAKE_EXE_LINKER_FLAGS=-Wl,--strip-all \
                 -DCMAKE_INSTALL_PREFIX=./install \
                 -DSHERPA_ONNX_ENABLE_TTS=ON \
                 -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=ON \
@@ -785,14 +811,10 @@ jobs:
                 -DSHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY=OFF \
                 ..
 
-              make -j$(nproc) install
+              make -j$(nproc)
+              make install
 
-              echo "=== bin before strip ==="
-              ls -lh install/bin/
-
-              strip install/bin/*
-
-              echo "=== bin after strip ==="
+              echo "=== stripped bin ==="
               ls -lh install/bin/
 
               echo "=== readelf -d install/bin/sherpa-onnx ==="
@@ -922,6 +944,11 @@ jobs:
     name: termux arm shared
 
     steps:
+      - name: Set up ARM emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - name: Free disk space
         shell: bash
         run: |
@@ -929,6 +956,7 @@ jobs:
           sudo rm -rf /usr/local/lib/android
           sudo rm -rf /opt/ghc
           sudo rm -rf /opt/hostedtoolcache
+          docker system prune -af
           df -h
 
       - uses: actions/checkout@v4
@@ -961,7 +989,7 @@ jobs:
               --user 0:0 \
               --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
               termux/termux-docker:arm \
-            bash -c '
+            bash -e -o pipefail -c '
               id
               whoami
               pwd
@@ -1166,6 +1194,21 @@ jobs:
     name: termux arm static
 
     steps:
+      - name: Set up ARM emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Free disk space
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache
+          docker system prune -af
+          df -h
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -1196,7 +1239,7 @@ jobs:
               --user 0:0 \
               --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
               termux/termux-docker:arm \
-            bash -c '
+            bash -e -o pipefail -c '
               id
               whoami
               pwd
@@ -1222,6 +1265,7 @@ jobs:
               cmake \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DBUILD_SHARED_LIBS=OFF \
+                -DCMAKE_EXE_LINKER_FLAGS=-Wl,--strip-all \
                 -DCMAKE_INSTALL_PREFIX=./install \
                 -DSHERPA_ONNX_ENABLE_TTS=ON \
                 -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=ON \
@@ -1234,14 +1278,10 @@ jobs:
                 -DSHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY=OFF \
                 ..
 
-              make -j$(nproc) install
+              make -j$(nproc)
+              make install
 
-              echo "=== bin before strip ==="
-              ls -lh install/bin/
-
-              strip install/bin/*
-
-              echo "=== bin after strip ==="
+              echo "=== stripped bin ==="
               ls -lh install/bin/
 
               echo "=== readelf -d install/bin/sherpa-onnx ==="

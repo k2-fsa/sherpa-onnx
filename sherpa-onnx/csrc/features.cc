@@ -66,7 +66,7 @@ std::string FeatureExtractorConfig::ToString() const {
 class FeatureExtractor::Impl {
  public:
   explicit Impl(const FeatureExtractorConfig &config) : config_(config) {
-    if (config_.nemo_buffered_capacity) {
+    if (config_.use_nemo_fbank || config_.nemo_buffered_capacity) {
       knf::NemoFbankOptions opts;
       opts.samp_freq = config_.sampling_rate;
       opts.frame_shift_ms = config_.frame_shift_ms;

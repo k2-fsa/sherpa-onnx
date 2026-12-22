@@ -19,6 +19,7 @@
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/offline-recognizer-impl.h"
 #include "sherpa-onnx/csrc/offline-stream.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 #include "sherpa-onnx/csrc/utils.h"
 
 namespace sherpa_onnx {
@@ -71,6 +72,11 @@ class OfflineRecognizerKaldiImpl : public OfflineRecognizerImpl {
       khg::FloatVector ivector = ComputeIvector(feats, T, feat_dim);
       Ort::Value log_probs = RunAm(feats, ivector, T, feat_dim);
       result.text = DecodeLogProbs(std::move(log_probs), T, s);
+      // Per-stream option "remove_cjk_space": use 1 or 0. 0 disables
+      // removing spaces between CJK characters; default is enabled.
+      if (s->GetOptionInt("remove_cjk_space", 1) != 0) {
+        result.text = RemoveSpaceBetweenCjk(result.text);
+      }
       result.text = ApplyInverseTextNormalization(std::move(result.text));
       result.text = ApplyHomophoneReplacer(std::move(result.text));
     }

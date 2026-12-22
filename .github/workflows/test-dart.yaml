@@ -5,10 +5,15 @@ on:
     branches:
       - master
       - dart-api
+      - dart-vosk
       - dart
     paths:
       - '.github/workflows/test-dart.yaml'
       - 'dart-api-examples/**'
+      - 'flutter/**'
+      - 'scripts/dart/**'
+      - '.github/scripts/test-dart.sh'
+      - '.github/scripts/test-dart-vad.sh'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
 
@@ -32,6 +37,16 @@ jobs:
             cmake_extra_args: ""
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: Enable symlinks on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.symlinks true
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

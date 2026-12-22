@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - pascal-api
+      - pascal-vosk
       - pascal
     paths:
       - '.github/workflows/pascal.yaml'
@@ -34,6 +35,11 @@ jobs:
         os: [ubuntu-latest, macos-latest, macos-15-intel, windows-2022, ubuntu-22.04-arm]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -45,6 +51,7 @@ jobs:
           git diff .
 
       - name: ccache
+        if: matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}
@@ -84,8 +91,10 @@ jobs:
       - name: Configure CMake
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
           cmake --version
 
           mkdir build
@@ -101,7 +110,9 @@ jobs:
       - name: Build sherpa-onnx
         shell: bash
         run: |
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
 
           cd build
           cmake --build . --target install --config Release
@@ -155,6 +166,22 @@ jobs:
 
           pushd version
           ./run.sh
+          popd
+
+      - name: Run Pascal test (Vosk ASR)
+        shell: bash
+        run: |
+          source .github/scripts/common.sh
+          cd ./pascal-api-examples
+
+          pushd non-streaming-asr
+          ./run-vosk.sh
+          cleanup_model_files
+          popd
+
+          pushd streaming-asr
+          ./run-vosk.sh
+          cleanup_model_files
           popd
 
       - name:  Run Pascal test (forced alignment)

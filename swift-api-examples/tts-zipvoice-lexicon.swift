@@ -6,7 +6,7 @@ class ZipVoiceTtsProgressHandler {
   }
 }
 
-func runZipVoiceTtsDemo() {
+func run() {
   let zipvoice = sherpaOnnxOfflineTtsZipvoiceModelConfig(
     tokens: "./sherpa-onnx-zipvoice-distill-int8-zh-en-emilia/tokens.txt",
     encoder: "./sherpa-onnx-zipvoice-distill-int8-zh-en-emilia/encoder.int8.onnx",
@@ -66,7 +66,8 @@ func runZipVoiceTtsDemo() {
       return 1
     }
 
-    generateAndSave(outputFile: "generated-zipvoice-lexicon-callback.wav", callback: callback, arg: arg)
+    generateAndSave(
+      outputFile: "generated-zipvoice-lexicon-callback.wav", callback: callback, arg: arg)
   } else {
     generateAndSave(outputFile: "generated-zipvoice-lexicon-direct.wav")
   }
@@ -75,6 +76,6 @@ func runZipVoiceTtsDemo() {
 @main
 struct App {
   static func main() {
-    runZipVoiceTtsDemo()
+    run()
   }
 }

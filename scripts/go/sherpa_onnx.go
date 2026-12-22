@@ -86,6 +86,11 @@ type OnlineToneCtcModelConfig struct {
 	Model string // Path to the onnx model
 }
 
+// Configuration for an exported Kaldi nnet3 model, such as Vosk ONNX.
+type KaldiModelConfig struct {
+	ModelDir string // Directory containing the exported Kaldi model files
+}
+
 // Configuration for online/streaming models
 //
 // Please refer to
@@ -107,6 +112,7 @@ type OnlineModelConfig struct {
 	BpeVocab      string // Optional.
 	TokensBuf     string // Optional.
 	TokensBufSize int    // Optional.
+	Kaldi         KaldiModelConfig
 }
 
 // Configuration for the feature extractor
@@ -230,6 +236,9 @@ func NewOnlineRecognizer(config *OnlineRecognizerConfig) *OnlineRecognizer {
 
 	c.model_config.tokens_buf_size = C.int(config.ModelConfig.TokensBufSize)
 
+	c.model_config.kaldi.model_dir = C.CString(config.ModelConfig.Kaldi.ModelDir)
+	defer C.free(unsafe.Pointer(c.model_config.kaldi.model_dir))
+
 	c.model_config.num_threads = C.int(config.ModelConfig.NumThreads)
 
 	c.model_config.provider = C.CString(config.ModelConfig.Provider)
@@ -313,6 +322,9 @@ func NewOnlineStream(recognizer *OnlineRecognizer) *OnlineStream {
 //
 // samples contains audio samples. Each sample is in the range [-1, 1]
 func (s *OnlineStream) AcceptWaveform(sampleRate int, samples []float32) {
+	if len(samples) == 0 {
+		return
+	}
 	C.SherpaOnnxOnlineStreamAcceptWaveform(s.impl, C.int(sampleRate), (*C.float)(&samples[0]), C.int(len(samples)))
 }
 
@@ -617,6 +629,7 @@ type OfflineModelConfig struct {
 	ModelingUnit  string // Optional. cjkchar, bpe, cjkchar+bpe
 	BpeVocab      string // Optional.
 	TeleSpeechCtc string // Optional.
+	Kaldi         KaldiModelConfig
 }
 
 // Configuration for the offline/non-streaming recognizer.
@@ -760,6 +773,7 @@ func newCOfflineRecognizerConfig(config *OfflineRecognizerConfig) *C.struct_Sher
 	c.model_config.bpe_vocab = C.CString(config.ModelConfig.BpeVocab)
 
 	c.model_config.telespeech_ctc = C.CString(config.ModelConfig.TeleSpeechCtc)
+	c.model_config.kaldi.model_dir = C.CString(config.ModelConfig.Kaldi.ModelDir)
 
 	c.lm_config.model = C.CString(config.LmConfig.Model)
 	c.lm_config.scale = C.float(config.LmConfig.Scale)
@@ -837,6 +851,7 @@ func freeCOfflineRecognizerConfig(c *C.struct_SherpaOnnxOfflineRecognizerConfig)
 		&c.model_config.modeling_unit,
 		&c.model_config.bpe_vocab,
 		&c.model_config.telespeech_ctc,
+		&c.model_config.kaldi.model_dir,
 		&c.lm_config.model,
 		&c.decoding_method,
 		&c.hotwords_file,
@@ -1749,13 +1764,25 @@ type TenVadModelConfig struct {
 	MaxSpeechDuration  float32
 }
 
+type FireRedVadModelConfig struct {
+	Model              string
+	Threshold          float32
+	MinSilenceDuration float32
+	MinSpeechDuration  float32
+	MaxSpeechDuration  float32
+}
+
+// VadModelConfig configures exactly one of SileroVad, TenVad, or FireRedVad.
+// Zero window sizes use the model defaults; input chunks need not match them.
 type VadModelConfig struct {
-	SileroVad  SileroVadModelConfig
-	TenVad     TenVadModelConfig
+	SileroVad SileroVadModelConfig
+	TenVad    TenVadModelConfig
+	// Deprecated: SampleRate is ignored. Use VoiceActivityDetector.SampleRate.
 	SampleRate int
 	NumThreads int
 	Provider   string
 	Debug      int
+	FireRedVad FireRedVadModelConfig
 }
 
 type CircularBuffer struct {
@@ -1813,7 +1840,8 @@ type SpeechSegment struct {
 }
 
 type VoiceActivityDetector struct {
-	impl *C.struct_SherpaOnnxVoiceActivityDetector
+	impl          *C.struct_SherpaOnnxVoiceActivityDetector
+	defaultStream *OnlineStream
 }
 
 func NewVoiceActivityDetector(config *VadModelConfig, bufferSizeInSeconds float32) *VoiceActivityDetector {
@@ -1837,72 +1865,194 @@ func NewVoiceActivityDetector(config *VadModelConfig, bufferSizeInSeconds float3
 	c.ten_vad.window_size = C.int(config.TenVad.WindowSize)
 	c.ten_vad.max_speech_duration = C.float(config.TenVad.MaxSpeechDuration)
 
-	c.sample_rate = C.int(config.SampleRate)
 	c.num_threads = C.int(config.NumThreads)
 	c.provider = C.CString(config.Provider)
 	defer C.free(unsafe.Pointer(c.provider))
 
 	c.debug = C.int(config.Debug)
 
+	c.fire_red_vad.model = C.CString(config.FireRedVad.Model)
+	defer C.free(unsafe.Pointer(c.fire_red_vad.model))
+	c.fire_red_vad.threshold = C.float(config.FireRedVad.Threshold)
+	c.fire_red_vad.min_silence_duration = C.float(config.FireRedVad.MinSilenceDuration)
+	c.fire_red_vad.min_speech_duration = C.float(config.FireRedVad.MinSpeechDuration)
+	c.fire_red_vad.max_speech_duration = C.float(config.FireRedVad.MaxSpeechDuration)
+
 	impl := C.SherpaOnnxCreateVoiceActivityDetector(&c, C.float(bufferSizeInSeconds))
 	if impl == nil {
 		return nil
 	}
-	vad := &VoiceActivityDetector{}
-	vad.impl = impl
+	vad := &VoiceActivityDetector{impl: impl}
+	vad.defaultStream = vad.CreateStream()
+	if vad.defaultStream == nil {
+		C.SherpaOnnxDestroyVoiceActivityDetector(impl)
+		return nil
+	}
 	return vad
 }
 
 func DeleteVoiceActivityDetector(vad *VoiceActivityDetector) {
+	if vad.defaultStream != nil {
+		DeleteOnlineStream(vad.defaultStream)
+		vad.defaultStream = nil
+	}
 	C.SherpaOnnxDestroyVoiceActivityDetector(vad.impl)
 	vad.impl = nil
 }
 
+// AcceptWaveform processes samples at the model sample rate using the detector's
+// private default stream. Consume queued segments through Front and Pop.
+// For independent audio sources, use OnlineStream.AcceptWaveform on a stream
+// returned by CreateStream instead.
 func (vad *VoiceActivityDetector) AcceptWaveform(samples []float32) {
-	C.SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad.impl, (*C.float)(&samples[0]), C.int(len(samples)))
+	// Bound the pending input when callers pass an entire recording at once.
+	sampleRate := vad.SampleRate()
+	chunkSize := sampleRate / 5
+	if chunkSize < 1 {
+		chunkSize = 1
+	}
+	for start := 0; start < len(samples); start += chunkSize {
+		end := start + chunkSize
+		if end > len(samples) {
+			end = len(samples)
+		}
+		vad.defaultStream.AcceptWaveform(sampleRate, samples[start:end])
+		for vad.IsReady(vad.defaultStream) {
+			vad.Process(vad.defaultStream)
+		}
+	}
 }
 
+// IsEmpty uses the detector's private default stream.
+// For independent audio sources, use IsEmptyWithStream instead.
 func (vad *VoiceActivityDetector) IsEmpty() bool {
-	return int(C.SherpaOnnxVoiceActivityDetectorEmpty(vad.impl)) == 1
+	return vad.IsEmptyWithStream(vad.defaultStream)
 }
 
+// IsSpeech uses the detector's private default stream.
+// For independent audio sources, use IsSpeechWithStream instead.
 func (vad *VoiceActivityDetector) IsSpeech() bool {
-	return int(C.SherpaOnnxVoiceActivityDetectorDetected(vad.impl)) == 1
+	return vad.IsSpeechWithStream(vad.defaultStream)
 }
 
+// Pop uses the detector's private default stream.
+// For independent audio sources, use PopWithStream instead.
 func (vad *VoiceActivityDetector) Pop() {
-	C.SherpaOnnxVoiceActivityDetectorPop(vad.impl)
+	vad.PopWithStream(vad.defaultStream)
 }
 
+// Clear uses the detector's private default stream.
+// For independent audio sources, use ClearWithStream instead.
 func (vad *VoiceActivityDetector) Clear() {
-	C.SherpaOnnxVoiceActivityDetectorClear(vad.impl)
+	vad.ClearWithStream(vad.defaultStream)
 }
 
+// Front uses the detector's private default stream.
+// For independent audio sources, use FrontWithStream instead.
 func (vad *VoiceActivityDetector) Front() *SpeechSegment {
-	f := C.SherpaOnnxVoiceActivityDetectorFront(vad.impl)
+	return vad.FrontWithStream(vad.defaultStream)
+}
+
+func copySpeechSegment(f *C.struct_SherpaOnnxSpeechSegment) *SpeechSegment {
+	if f == nil {
+		return nil
+	}
 	defer C.SherpaOnnxDestroySpeechSegment(f)
 
-	ans := &SpeechSegment{}
-	ans.Start = int64(f.start)
-
-	n := int(f.n)
-	ans.Samples = make([]float32, n)
-
-	samples := unsafe.Slice(f.samples, n)
-
-	for i := 0; i < n; i++ {
-		ans.Samples[i] = float32(samples[i])
+	ans := &SpeechSegment{Start: int64(f.start), Samples: make([]float32, int(f.n))}
+	for i, value := range unsafe.Slice(f.samples, int(f.n)) {
+		ans.Samples[i] = float32(value)
 	}
-
 	return ans
 }
 
+// Reset uses the detector's private default stream.
+// For independent audio sources, use ResetWithStream instead.
 func (vad *VoiceActivityDetector) Reset() {
-	C.SherpaOnnxVoiceActivityDetectorReset(vad.impl)
+	vad.ResetWithStream(vad.defaultStream)
 }
 
+// Flush finishes input and finalizes speech on the private default stream.
+// Consume any remaining segments; call Reset before accepting more input.
+// For independent audio sources, use FlushWithStream instead.
 func (vad *VoiceActivityDetector) Flush() {
-	C.SherpaOnnxVoiceActivityDetectorFlush(vad.impl)
+	vad.FlushWithStream(vad.defaultStream)
+}
+
+// SampleRate returns the loaded model's sample rate. Segment samples and start
+// indices use this rate, even when input audio has a different sample rate.
+func (vad *VoiceActivityDetector) SampleRate() int {
+	return int(C.SherpaOnnxVoiceActivityDetectorSampleRate(vad.impl))
+}
+
+// CreateStream creates an independent VAD stream sharing this detector's model.
+// Feed it using OnlineStream.AcceptWaveform with the input audio's sample rate.
+// Destroy it with DeleteOnlineStream before destroying the detector. Only pass
+// it to the detector that created it, and synchronize access to the same stream.
+func (vad *VoiceActivityDetector) CreateStream() *OnlineStream {
+	impl := C.SherpaOnnxVoiceActivityDetectorCreateStream(vad.impl)
+	if impl == nil {
+		return nil
+	}
+	return &OnlineStream{impl: impl}
+}
+
+// IsReady reports whether the stream has a model window ready to process.
+func (vad *VoiceActivityDetector) IsReady(stream *OnlineStream) bool {
+	return C.SherpaOnnxVoiceActivityDetectorIsReady(vad.impl, stream.impl) != 0
+}
+
+// Process processes one ready window. After EVERY call, check IsSpeechWithStream
+// and drain FrontWithStream/PopWithStream while !IsEmptyWithStream, inside the
+// IsReady loop, before processing the next window. After the final input chunk,
+// call FlushWithStream and drain the queue even if IsReady returns false.
+func (vad *VoiceActivityDetector) Process(stream *OnlineStream) {
+	C.SherpaOnnxVoiceActivityDetectorProcess(vad.impl, stream.impl)
+}
+
+// IsEmptyWithStream reports whether the completed segment queue is empty.
+func (vad *VoiceActivityDetector) IsEmptyWithStream(stream *OnlineStream) bool {
+	return C.SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad.impl, stream.impl) != 0
+}
+
+// IsSpeechWithStream reports the stream's current speech activity.
+func (vad *VoiceActivityDetector) IsSpeechWithStream(stream *OnlineStream) bool {
+	return C.SherpaOnnxVoiceActivityDetectorDetectedWithStream(vad.impl, stream.impl) != 0
+}
+
+// PopWithStream removes the first completed segment from the stream's queue.
+func (vad *VoiceActivityDetector) PopWithStream(stream *OnlineStream) {
+	C.SherpaOnnxVoiceActivityDetectorPopWithStream(vad.impl, stream.impl)
+}
+
+// ClearWithStream clears queued segments without resetting speech detection.
+func (vad *VoiceActivityDetector) ClearWithStream(stream *OnlineStream) {
+	C.SherpaOnnxVoiceActivityDetectorClearWithStream(vad.impl, stream.impl)
+}
+
+// FrontWithStream copies the first completed segment, or returns nil if empty.
+// The returned samples remain valid after popping or destroying the stream.
+func (vad *VoiceActivityDetector) FrontWithStream(stream *OnlineStream) *SpeechSegment {
+	return copySpeechSegment(C.SherpaOnnxVoiceActivityDetectorFrontWithStream(vad.impl, stream.impl))
+}
+
+// CurrentSegmentWithStream copies the ongoing speech, or returns nil if none.
+// This does not pop a completed segment.
+func (vad *VoiceActivityDetector) CurrentSegmentWithStream(stream *OnlineStream) *SpeechSegment {
+	return copySpeechSegment(C.SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(vad.impl, stream.impl))
+}
+
+// ResetWithStream clears detection state, queued segments, and input-finished
+// state so the stream can accept a new recording.
+func (vad *VoiceActivityDetector) ResetWithStream(stream *OnlineStream) {
+	C.SherpaOnnxVoiceActivityDetectorResetWithStream(vad.impl, stream.impl)
+}
+
+// FlushWithStream finishes input, processes remaining windows, and finalizes
+// ongoing speech. Drain the queue afterward, even when IsReady is false.
+// Further input is ignored until ResetWithStream is called.
+func (vad *VoiceActivityDetector) FlushWithStream(stream *OnlineStream) {
+	C.SherpaOnnxVoiceActivityDetectorFlushWithStream(vad.impl, stream.impl)
 }
 
 // Spoken language identification

@@ -29,6 +29,13 @@ jobs:
         with:
           key: ${{ inputs.os }}-cxx-api-shared
 
+      - name: Install ALSA headers
+        if: startsWith(inputs.os, 'ubuntu-')
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev
+
       - name: Build sherpa-onnx
         shell: bash
         run: |
@@ -64,6 +71,26 @@ jobs:
             otool -L ./install/lib/libsherpa-onnx-cxx-api.dylib
           fi
 
+      - name: Compile VAD microphone examples
+        shell: bash
+        run: |
+          mkdir -p build/vad-microphone-include
+          curl -fSL https://raw.githubusercontent.com/PortAudio/portaudio/v19.7.0/include/portaudio.h \
+            -o build/vad-microphone-include/portaudio.h
+          for source in cxx-api-examples/*simulate-streaming-microphone-cxx-api.cc; do
+            g++ -std=c++17 -fsyntax-only "$source" \
+              -I . -I build/install/include -I build/vad-microphone-include
+          done
+          if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+            for source in cxx-api-examples/*simulate-streaming-alsa-cxx-api.cc; do
+              g++ -std=c++17 -fsyntax-only "$source" \
+                -I . -I build/install/include \
+                -I build/_deps/kaldi_native_fbank-src \
+                -I build/_deps/eigen-src
+            done
+          fi
+          rm -rf build/vad-microphone-include
+
       - uses: actions/upload-artifact@v4
         with:
           name: build-${{ inputs.os }}
@@ -75,6 +102,11 @@ jobs:
     runs-on: ${{ inputs.os }}
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -243,13 +275,13 @@ jobs:
 
           ls -lh $name
 
-          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-          tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-          rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+          tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+          rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 
           ./$name
 
-          rm -rf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01
+          rm -rf sherpa-onnx-cohere-transcribe-2.0-nano-int8
           rm $name
 
       - name: Test Qwen3 ASR
@@ -714,6 +746,11 @@ jobs:
     runs-on: ${{ inputs.os }}
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -1219,6 +1256,35 @@ jobs:
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
 
+      - name: Test VAD + SenseVoice streams
+        shell: bash
+        run: |
+          name=vad-sense-voice-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          mkdir vad-sense-voice-test
+          cp $name vad-sense-voice-test/
+          cd vad-sense-voice-test
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          tar xf sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+          for vad_model in silero_vad.onnx ten-vad.onnx fire_red_vad.onnx; do
+            curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$vad_model
+            ./$name | tee "$vad_model.txt"
+            # Fail if the run produced no completed speech segments.
+            test -s "$vad_model.txt"
+            grep -E '^[0-9]+\.[0-9]+ -- [0-9]+\.[0-9]+: .+' "$vad_model.txt"
+            rm "$vad_model"
+          done
+          cd ..
+          rm -rf vad-sense-voice-test
+          rm "$name"
+
       - name: Test silero-vad
         shell: bash
         run: |
@@ -1282,6 +1348,29 @@ jobs:
         with:
           name: ten-vad-test-wavs-cxx-${{ inputs.os }}
           path: ./vad-test-ten-vad/*.wav
+
+      - name: Test FireRed VAD
+        shell: bash
+        run: |
+          name=vad-cxx-api
+          g++ -std=c++17 -o $name ./cxx-api-examples/$name.cc \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          ./$name
+          test -s lei-jun-test-no-silence.wav
+          mkdir vad-test-fire-red-vad
+          cp -v lei-jun-test-no-silence.wav vad-test-fire-red-vad/
+          rm -f $name *.onnx *.wav
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fire-red-vad-test-wavs-cxx-${{ inputs.os }}
+          path: ./vad-test-fire-red-vad/*.wav
 
       - name: Test Online punctuation
         shell: bash
@@ -1595,6 +1684,55 @@ jobs:
 
           rm -rf sherpa-onnx-whisper-tiny
           rm -v ./$name
+
+  test-online-speaker-diarization:
+    name: Test Online Speaker Diarization ${{ inputs.os }}
+    needs: build
+    runs-on: ${{ inputs.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ inputs.os }}
+          path: build/install
+
+      - name: Set up library path
+        shell: bash
+        run: |
+          echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test online speaker diarization
+        shell: bash
+        run: |
+          name=online-speaker-diarization-cxx-api
+          g++ -std=c++17 -o "$name" "./cxx-api-examples/$name.cc" \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-cxx-api \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          tar xvf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          rm sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          for wav in \
+            0-four-speakers-zh.wav \
+            1-two-speakers-en.wav \
+            2-two-speakers-en.wav \
+            3-two-speakers-en.wav; do
+            curl -fSL --retry 3 -O \
+              "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$wav"
+            echo "Testing C++ API with $wav"
+            ./$name "$wav"
+          done
+
+          rm -rf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21
+          rm -f 0-four-speakers-zh.wav 1-two-speakers-en.wav \
+            2-two-speakers-en.wav 3-two-speakers-en.wav "$name"
+
 
   test-speech-enhancement:
     name: Test Speech Enhancement ${{ inputs.os }}

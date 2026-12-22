@@ -40,7 +40,7 @@ inline OfflineRecognitionResult Convert(
     auto sym = sym_table[src.tokens[i]];
     r.tokens.push_back(sym);
 
-    if ((sym.back() != '@') || (sym.size() > 2 && sym[sym.size() - 2] != '@')) {
+    if (sym.size() < 2 || sym.back() != '@' || sym[sym.size() - 2] != '@') {
       // sym does not end with "@@"
       const uint8_t *p = reinterpret_cast<const uint8_t *>(sym.c_str());
       if (p[0] < 0x80) {

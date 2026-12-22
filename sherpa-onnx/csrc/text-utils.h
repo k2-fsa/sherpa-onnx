@@ -7,8 +7,12 @@
 #include <errno.h>
 #include <stdlib.h>
 
+#include <cctype>
+#include <cstdint>
+#include <istream>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -218,8 +222,10 @@ std::vector<std::string> SplitString(const std::string &s, int32_t chunk_size);
 std::string Join(const std::vector<std::string> &ss,
                  const std::string &delim = "");
 
-// Converts a UTF-8 std::string to a UTF-32 std::u32string
-std::u32string Utf8ToUtf32(const std::string &str);
+// Converts a UTF-8 string view to a UTF-32 std::u32string without first
+// copying the input into an owning std::string. std::string callers are
+// accepted through the implicit string_view conversion.
+std::u32string Utf8ToUtf32(std::string_view str);
 
 // Converts a UTF-8 std::string to a UTF-16 std::u16string. A code point
 // above U+FFFF becomes a surrogate pair; invalid bytes become U+FFFD.

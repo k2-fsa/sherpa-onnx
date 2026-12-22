@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1081,7 +1082,13 @@ VoiceActivityDetector VoiceActivityDetector::Create(
   c.ten_vad.window_size = config.ten_vad.window_size;
   c.ten_vad.max_speech_duration = config.ten_vad.max_speech_duration;
 
-  c.sample_rate = config.sample_rate;
+  c.fire_red_vad.model = config.fire_red_vad.model.c_str();
+  c.fire_red_vad.threshold = config.fire_red_vad.threshold;
+  c.fire_red_vad.min_silence_duration =
+      config.fire_red_vad.min_silence_duration;
+  c.fire_red_vad.min_speech_duration = config.fire_red_vad.min_speech_duration;
+  c.fire_red_vad.max_speech_duration = config.fire_red_vad.max_speech_duration;
+
   c.num_threads = config.num_threads;
   c.provider = config.provider.c_str();
   c.debug = config.debug;
@@ -1094,11 +1101,77 @@ VoiceActivityDetector::VoiceActivityDetector(
     const SherpaOnnxVoiceActivityDetector *p)
     : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(p) {}
 
+int32_t VoiceActivityDetector::SampleRate() const {
+  return SherpaOnnxVoiceActivityDetectorSampleRate(p_);
+}
+
+OnlineStream VoiceActivityDetector::CreateStream() const {
+  return OnlineStream{SherpaOnnxVoiceActivityDetectorCreateStream(p_)};
+}
+
+bool VoiceActivityDetector::IsReady(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorIsReady(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Process(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorProcess(p_, stream->Get());
+}
+
+bool VoiceActivityDetector::IsEmpty(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorEmptyWithStream(p_, stream->Get());
+}
+
+bool VoiceActivityDetector::IsDetected(const OnlineStream *stream) const {
+  return SherpaOnnxVoiceActivityDetectorDetectedWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Pop(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorPopWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Clear(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorClearWithStream(p_, stream->Get());
+}
+
+static SpeechSegment GetSpeechSegment(const SherpaOnnxSpeechSegment *segment) {
+  SpeechSegment ans;
+  if (segment) {
+    ans.start = segment->start;
+    ans.samples.assign(segment->samples, segment->samples + segment->n);
+    SherpaOnnxDestroySpeechSegment(segment);
+  }
+  return ans;
+}
+
+SpeechSegment VoiceActivityDetector::Front(const OnlineStream *stream) const {
+  return GetSpeechSegment(
+      SherpaOnnxVoiceActivityDetectorFrontWithStream(p_, stream->Get()));
+}
+
+SpeechSegment VoiceActivityDetector::CurrentSegment(
+    const OnlineStream *stream) const {
+  return GetSpeechSegment(
+      SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(p_,
+                                                              stream->Get()));
+}
+
+void VoiceActivityDetector::Reset(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorResetWithStream(p_, stream->Get());
+}
+
+void VoiceActivityDetector::Flush(const OnlineStream *stream) const {
+  SherpaOnnxVoiceActivityDetectorFlushWithStream(p_, stream->Get());
+}
+
 void VoiceActivityDetector::Destroy(
     const SherpaOnnxVoiceActivityDetector *p) const {
   SherpaOnnxDestroyVoiceActivityDetector(p);
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 void VoiceActivityDetector::AcceptWaveform(const float *samples,
                                            int32_t n) const {
   SherpaOnnxVoiceActivityDetectorAcceptWaveform(p_, samples, n);
@@ -1145,6 +1218,9 @@ void VoiceActivityDetector::Reset() const {
 void VoiceActivityDetector::Flush() const {
   SherpaOnnxVoiceActivityDetectorFlush(p_);
 }
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 LinearResampler LinearResampler::Create(int32_t samp_rate_in_hz,
                                         int32_t samp_rate_out_hz,
@@ -1623,6 +1699,79 @@ std::vector<float> SpeakerEmbeddingManager::GetEmbedding(
   std::vector<float> ans(v, v + dim);
   SherpaOnnxSpeakerEmbeddingManagerDestroyEmbedding(v);
   return ans;
+}
+
+// ============================================================================
+// Online Speaker Diarization
+// ============================================================================
+
+OnlineSpeakerDiarization OnlineSpeakerDiarization::Create(
+    const OnlineSpeakerDiarizationConfig &config) {
+  SherpaOnnxOnlineSpeakerDiarizationConfig settings{};
+  settings.model = config.model.c_str();
+  settings.chunk_size_ms = config.chunk_size_ms;
+  settings.num_threads = config.num_threads;
+  settings.debug = config.debug;
+  settings.provider = config.provider.c_str();
+  return OnlineSpeakerDiarization(
+      SherpaOnnxCreateOnlineSpeakerDiarization(&settings));
+}
+
+void OnlineSpeakerDiarization::Destroy(
+    const SherpaOnnxOnlineSpeakerDiarization *sd) const {
+  SherpaOnnxDestroyOnlineSpeakerDiarization(sd);
+}
+
+int32_t OnlineSpeakerDiarization::GetSampleRate() const {
+  return SherpaOnnxOnlineSpeakerDiarizationGetSampleRate(p_);
+}
+
+OnlineStream OnlineSpeakerDiarization::CreateStream() const {
+  return OnlineStream(SherpaOnnxOnlineSpeakerDiarizationCreateStream(p_));
+}
+
+bool OnlineSpeakerDiarization::IsReady(const OnlineStream *stream) const {
+  int32_t ready = SherpaOnnxOnlineSpeakerDiarizationIsReady(
+      p_, stream ? stream->Get() : nullptr);
+  if (ready < 0) {
+    throw std::runtime_error("Invalid diarization stream");
+  }
+  return ready != 0;
+}
+
+void OnlineSpeakerDiarization::DecodeStream(const OnlineStream *stream) const {
+  if (!SherpaOnnxOnlineSpeakerDiarizationDecodeStream(
+          p_, stream ? stream->Get() : nullptr)) {
+    throw std::runtime_error("Failed to decode diarization stream");
+  }
+}
+
+OnlineSpeakerDiarizationResult OnlineSpeakerDiarization::GetResult(
+    const OnlineStream *stream) const {
+  SherpaOnnxOnlineSpeakerDiarizationResult block{};
+  if (!SherpaOnnxOnlineSpeakerDiarizationGetResult(
+          p_, stream ? stream->Get() : nullptr, &block)) {
+    throw std::runtime_error("Failed to read diarization result");
+  }
+  OnlineSpeakerDiarizationResult result;
+  result.start_frame = block.start_frame;
+  result.frame_shift = block.frame_shift;
+  result.num_speaker_slots = block.num_speaker_slots;
+  result.num_frames = block.num_frames;
+  if (block.num_frames > 0) {
+    const size_t stride = (block.num_speaker_slots + 7) / 8;
+    const size_t size = stride * block.num_frames;
+    result.speaker_activity.assign(block.speaker_activity,
+                                   block.speaker_activity + size);
+  }
+  return result;
+}
+
+void OnlineSpeakerDiarization::Reset(const OnlineStream *stream) const {
+  if (!SherpaOnnxOnlineSpeakerDiarizationReset(
+          p_, stream ? stream->Get() : nullptr)) {
+    throw std::runtime_error("Failed to reset diarization stream");
+  }
 }
 
 // ============================================================================

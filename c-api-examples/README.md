@@ -9,6 +9,27 @@ for details.
 
 ## File descriptions
 
+- [Offline speaker diarization](./offline-speaker-diarization-c-api.c) and
+  [streaming Nemotron 3 examples](../sherpa-onnx/c-api/docs/speaker-diarization.dox).
+
+- [vad-whisper-c-api.c](./vad-whisper-c-api.c),
+  [vad-moonshine-c-api.c](./vad-moonshine-c-api.c), and
+  [vad-sense-voice-c-api.c](./vad-sense-voice-c-api.c) combine VAD with offline
+  ASR. Each creates an independent VAD stream, feeds arbitrary audio chunks,
+  processes ready windows, and consumes copied speech segments at the VAD
+  sample rate. At EOF, `SherpaOnnxVoiceActivityDetectorFlushWithStream()` finishes
+  the input and queues the final speech segment. The stream resamples internally;
+  no separate resampling or model-window slicing is needed. See the
+  [VAD stream usage guide](https://k2-fsa.github.io/sherpa/onnx/c-api/vad.html#vad_stream_usage)
+  for the lifecycle, ownership rules, and sharing a detector between streams.
+
+  A C++ counterpart is available for
+  [SenseVoice](../cxx-api-examples/vad-sense-voice-cxx-api.cc).
+  [vad-cxx-api.cc](../cxx-api-examples/vad-cxx-api.cc) removes silence from a
+  file. The C++ microphone examples also use independent VAD streams and
+  snapshots of ongoing speech for partial recognition.
+
+
 - [vosk-c-api.c](./vosk-c-api.c) demonstrates non-streaming recognition with
   an exported Vosk ONNX model.
 
@@ -23,6 +44,11 @@ for details.
 
 - [offline-tts-c-api.c](./offline-tts-c-api.c) This file shows how to use the C API
   to convert text to speech with a non-streaming model.
+
+- [offline-machine-translation-c-api.c](./offline-machine-translation-c-api.c)
+  shows how to configure the VoxNexus offline machine translation C API, set
+  source text and stream options, receive chunk callbacks, and retrieve the
+  result as JSON.
 
 - [speech-enhancement-gtcrn-c-api.c](./speech-enhancement-gtcrn-c-api.c)
   This file shows how to use the C API for speech enhancement with GTCRN

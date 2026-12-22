@@ -16,9 +16,9 @@
 |------------------|-----------------|--------------------|
 |     ✔️            |       ✔️         |      ✔️             |
 
-| Forced alignment |  |  |
-|------------------|-----------------|--------------------|
-|     ✔️            |                 |                    |
+| Forced alignment | [Machine translation][mt-url] |
+|------------------|-----------------|
+|     ✔️            |       ✔️         |
 
 
 ### Supported platforms
@@ -109,6 +109,7 @@ This repository supports running the following functions **locally**
   - Source separation (e.g., [spleeter][spleeter], [UVR][UVR])
   - Forced alignment (i.e., computing word-level timestamps given an audio
     and its transcript)
+  - [Offline machine translation][mt-url]
 
 on the following platforms and operating systems:
 
@@ -361,6 +362,20 @@ https://k2-fsa.github.io/sherpa/social-groups.html
 for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
+
+### [localdive](https://github.com/EschatiaLabs/localdive)
+
+> The #1 fully local, free and open source alternative to OpenAI Skydive. A voice assistant for macOS, Windows
+> and Linux that uses sherpa-onnx for voice activity detection (Silero VAD), speech recognition (Moonshine,
+> Whisper, Parakeet) and text-to-speech (Kokoro, Piper), then answers and points at or clicks on-screen targets
+> with local models through Ollama.
+
+### [Modelship](https://github.com/modelship-ai/modelship)
+
+> Self-hosted OpenAI-compatible inference server (Apache-2.0) that serves LLMs, embeddings, speech and
+> images behind one `/v1` API. It runs sherpa-onnx in-process on CPU for text-to-speech with Kokoro,
+> offline speech-to-text with Parakeet and streaming speech-to-text with Nemotron, and wires them into its
+> realtime voice endpoint (VAD → STT → LLM → TTS).
 
 ### [multi-speaker-agent-demo](https://github.com/nia-teams/multi-speaker-agent-demo)
 
@@ -932,6 +947,7 @@ bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1
 [kws-url]: https://k2-fsa.github.io/sherpa/onnx/kws/index.html
 [punct-url]: https://k2-fsa.github.io/sherpa/onnx/punctuation/index.html
 [se-url]: https://k2-fsa.github.io/sherpa/onnx/speech-enhancement/index.html
+[mt-url]: https://k2-fsa.github.io/sherpa/onnx/machine-translation/index.html
 [rknpu-doc]: https://k2-fsa.github.io/sherpa/onnx/rknn/index.html
 [qnn-doc]: https://k2-fsa.github.io/sherpa/onnx/qnn/index.html
 [ascend-doc]: https://k2-fsa.github.io/sherpa/onnx/ascend/index.html

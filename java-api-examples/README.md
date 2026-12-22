@@ -15,6 +15,17 @@ This directory contains examples for the JAVA API of sherpa-onnx.
 
 # Usage
 
+## Offline machine translation
+
+```bash
+./run-offline-machine-translation.sh
+```
+
+The example downloads the INT4 VoxNexus-MT archive from the `mt-models`
+release, translates a sample English sentence to Chinese, and prints the source
+and translated text for each chunk. See
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models for other models.
+
 ## Non-streaming speech enhancement
 
 ```bash
@@ -44,6 +55,7 @@ downstream ASR and `dpdfnet2_48khz_hr.onnx` for 48 kHz enhancement output.
 ./run-streaming-decode-file-paraformer.sh
 ./run-streaming-decode-file-tone-ctc.sh
 ./run-streaming-decode-file-transducer.sh
+./run-streaming-decode-file-vosk.sh
 ```
 
 ## Non-Streaming Speech recognition
@@ -65,6 +77,7 @@ downstream ASR and `dpdfnet2_48khz_hr.onnx` for 48 kHz enhancement output.
 ./run-non-streaming-decode-file-tele-speech-ctc.sh
 ./run-non-streaming-decode-file-transducer-hotwords.sh
 ./run-non-streaming-decode-file-transducer.sh
+./run-non-streaming-decode-file-vosk.sh
 ./run-non-streaming-decode-file-w2v-bert-ctc.sh
 ./run-non-streaming-decode-file-wenet-ctc.sh
 ./run-non-streaming-decode-file-whisper-multiple.sh

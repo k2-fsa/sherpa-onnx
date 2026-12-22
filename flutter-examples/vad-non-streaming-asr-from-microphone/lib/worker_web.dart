@@ -43,8 +43,10 @@ class VadAsrMicWorker {
     final vadConfig = await m.prepareModelConfig();
 
     // Load ASR model files.
-    final asrModelDir = cfg.selectedAsrModel.assetFiles[0]
-        .substring(0, cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'));
+    final asrModelDir = cfg.selectedAsrModel.assetFiles[0].substring(
+      0,
+      cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'),
+    );
     final asrModelFiles = <String, Uint8List>{};
     final assetManifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final allAssets = assetManifest.listAssets();
@@ -61,7 +63,12 @@ class VadAsrMicWorker {
 
     // Override VAD params.
     final jsVadConfig = m.configToJs(vadConfig);
-    final sileroVad = jsVadConfig.getProperty('sileroVad'.toJS) as JSObject?;
+    final vadKey = [
+      'sileroVad',
+      'tenVad',
+      'fireRedVad',
+    ][cfg.selectedVadModelIndex];
+    final sileroVad = jsVadConfig.getProperty(vadKey.toJS) as JSObject?;
     if (sileroVad != null) {
       sileroVad['threshold'] = threshold.toJS;
       sileroVad['minSilenceDuration'] = minSilenceDuration.toJS;
@@ -82,13 +89,20 @@ class VadAsrMicWorker {
 
     // Load JS sources and WASM binary.
     final jsGlueSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.js',
+    );
     final vadJsSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-vad.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-vad.js',
+    );
+    final onlineStreamJsSource = await _loadAssetAsString(
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-online-stream.js',
+    );
     final asrJsSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-asr.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-asr.js',
+    );
     final wasmData = await _loadAssetBytes(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.wasm');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.wasm',
+    );
 
     // Build model file maps.
     final jsVadModelFiles = JSObject();
@@ -105,6 +119,7 @@ class VadAsrMicWorker {
     initMsg['type'] = 'init'.toJS;
     initMsg['jsGlueSource'] = jsGlueSource.toJS;
     initMsg['vadJsSource'] = vadJsSource.toJS;
+    initMsg['onlineStreamJsSource'] = onlineStreamJsSource.toJS;
     initMsg['asrJsSource'] = asrJsSource.toJS;
     initMsg['wasmBinary'] = wasmData.buffer.toJS;
     initMsg['vadModelFiles'] = jsVadModelFiles;
@@ -137,13 +152,13 @@ class VadAsrMicWorker {
   static Future<String> _loadAssetAsString(String assetPath) async {
     final data = await rootBundle.load(assetPath);
     return utf8.decode(
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
   }
 
   static Future<Uint8List> _loadAssetBytes(String assetPath) async {
     final data = await rootBundle.load(assetPath);
-    return data.buffer
-        .asUint8List(data.offsetInBytes, data.lengthInBytes);
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
   /// Build ASR config as a JS object for the worker.
@@ -158,8 +173,10 @@ class VadAsrMicWorker {
 
     // Model config — only set the active model's fields.
     final modelConfig = JSObject();
-    final modelDir = cfg.selectedAsrModel.assetFiles[0]
-        .substring(0, cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'));
+    final modelDir = cfg.selectedAsrModel.assetFiles[0].substring(
+      0,
+      cfg.selectedAsrModel.assetFiles[0].lastIndexOf('/'),
+    );
 
     switch (cfg.selectedModelIndex) {
       case 0: // Zipformer CTC
@@ -211,7 +228,8 @@ class VadAsrMicWorker {
         break;
       case 7: // FunASR Nano
         final funasrNano = JSObject();
-        funasrNano['encoderAdaptor'] = '$modelDir/encoder_adaptor.int8.onnx'.toJS;
+        funasrNano['encoderAdaptor'] =
+            '$modelDir/encoder_adaptor.int8.onnx'.toJS;
         funasrNano['llm'] = '$modelDir/llm.int8.onnx'.toJS;
         funasrNano['embedding'] = '$modelDir/embedding.int8.onnx'.toJS;
         funasrNano['tokenizer'] = '$modelDir/Qwen3-0.6B'.toJS;
@@ -244,22 +262,19 @@ class VadAsrMicWorker {
           (data.getProperty('isSpeaking'.toJS)! as JSBoolean).toDart;
       onSpeechStateChanged(isSpeaking);
     } else if (type == 'segmentDetected') {
-      final index =
-          (data.getProperty('index'.toJS)! as JSNumber).toDartInt;
-      final start =
-          (data.getProperty('start'.toJS)! as JSNumber).toDartDouble;
-      final end =
-          (data.getProperty('end'.toJS)! as JSNumber).toDartDouble;
-      final text =
-          (data.getProperty('text'.toJS) as JSString?)?.toDart ?? '';
+      final index = (data.getProperty('index'.toJS)! as JSNumber).toDartInt;
+      final start = (data.getProperty('start'.toJS)! as JSNumber).toDartDouble;
+      final end = (data.getProperty('end'.toJS)! as JSNumber).toDartDouble;
+      final text = (data.getProperty('text'.toJS) as JSString?)?.toDart ?? '';
       final elapsedSeconds =
-          (data.getProperty('elapsedSeconds'.toJS) as JSNumber?)?.toDartDouble ?? 0;
+          (data.getProperty('elapsedSeconds'.toJS) as JSNumber?)
+              ?.toDartDouble ??
+          0;
 
       final samplesRaw = data.getProperty('samples'.toJS)!;
       Float32List samples;
       if (samplesRaw.isA<JSFloat32Array>()) {
-        samples =
-            Float32List.fromList((samplesRaw as JSFloat32Array).toDart);
+        samples = Float32List.fromList((samplesRaw as JSFloat32Array).toDart);
       } else {
         final arr = samplesRaw as JSArray;
         final list = List<double>.filled(arr.length, 0);
@@ -269,17 +284,18 @@ class VadAsrMicWorker {
         samples = Float32List.fromList(list);
       }
 
-      onSegmentDetected(VadAsrSegment(
-        index: index,
-        start: start,
-        end: end,
-        samples: samples,
-        text: text,
-        elapsedSeconds: elapsedSeconds,
-      ));
+      onSegmentDetected(
+        VadAsrSegment(
+          index: index,
+          start: start,
+          end: end,
+          samples: samples,
+          text: text,
+          elapsedSeconds: elapsedSeconds,
+        ),
+      );
     } else if (type == 'error') {
-      final msg =
-          (data.getProperty('message'.toJS)! as JSString).toDart;
+      final msg = (data.getProperty('message'.toJS)! as JSString).toDart;
       onError(msg);
     }
   }

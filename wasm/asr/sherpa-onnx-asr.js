@@ -1,3 +1,12 @@
+// This wrapper is loaded beside the VAD wrapper as a classic browser script.
+// Classic scripts share their top-level lexical scope, so the VAD wrapper
+// deliberately uses `VadOnlineStreamClass` instead of redeclaring this
+// `OnlineStreamClass` const. A duplicate declaration would stop the second
+// wrapper before its browser exports are installed.
+const OnlineStreamClass = typeof require == 'function' ?
+    require('./sherpa-onnx-online-stream.js').OnlineStream :
+    globalThis.SherpaOnnxOnlineStream;
+
 function freeConfig(config, Module) {
   if ('buffer' in config) {
     Module._free(config.buffer);
@@ -1025,8 +1034,8 @@ function initSherpaOnnxOfflineQwen3AsrModelConfig(config, Module) {
   const tokenizerLen = Module.lengthBytesUTF8(config.tokenizer || '') + 1;
   const hotwordsLen = Module.lengthBytesUTF8(config.hotwords || '') + 1;
 
-  const n = convFrontendLen + encoderLen + decoderLen + tokenizerLen +
-      hotwordsLen;
+  const n =
+      convFrontendLen + encoderLen + decoderLen + tokenizerLen + hotwordsLen;
   const buffer = Module._malloc(n);
 
   const len = 10 * 4;
@@ -1796,7 +1805,8 @@ function initSherpaOnnxOfflineRecognizerConfig(config, Module) {
   const ctcFstDecoder = initSherpaOnnxOfflineCtcFstDecoderConfig(
       config.ctcFstDecoderConfig, Module);
 
-  const len = feat.len + model.len + lm.len + 7 * 4 + hr.len + ctcFstDecoder.len;
+  const len =
+      feat.len + model.len + lm.len + 7 * 4 + hr.len + ctcFstDecoder.len;
   const ptr = Module._malloc(len);
 
   let offset = 0;
@@ -1998,91 +2008,6 @@ class OfflineRecognizer {
   }
 };
 
-class OnlineStream {
-  constructor(handle, Module) {
-    this.handle = handle;
-    this.pointer = null;  // buffer
-    this.n = 0;           // buffer size
-    this.Module = Module;
-  }
-
-  free() {
-    if (this.handle) {
-      this.Module._SherpaOnnxDestroyOnlineStream(this.handle);
-      this.handle = null;
-      this.Module._free(this.pointer);
-      this.pointer = null;
-      this.n = 0;
-    }
-  }
-
-  /**
-   * @param sampleRate {Number}
-   * @param samples {Float32Array} Containing samples in the range [-1, 1]
-   */
-  acceptWaveform(sampleRate, samples) {
-    if (this.n < samples.length) {
-      this.Module._free(this.pointer);
-      this.pointer =
-          this.Module._malloc(samples.length * samples.BYTES_PER_ELEMENT);
-      this.n = samples.length
-    }
-
-    this.Module.HEAPF32.set(samples, this.pointer / samples.BYTES_PER_ELEMENT);
-    this.Module._SherpaOnnxOnlineStreamAcceptWaveform(
-        this.handle, sampleRate, this.pointer, samples.length);
-  }
-
-  inputFinished() {
-    this.Module._SherpaOnnxOnlineStreamInputFinished(this.handle);
-  }
-
-  /**
-   * @param key {String} The option name
-   * @param value {String} The option value
-   */
-  setOption(key, value) {
-    const keyLen = this.Module.lengthBytesUTF8(key) + 1;
-    const valueLen = this.Module.lengthBytesUTF8(value) + 1;
-    const pKey = this.Module._malloc(keyLen);
-    const pValue = this.Module._malloc(valueLen);
-    this.Module.stringToUTF8(key, pKey, keyLen);
-    this.Module.stringToUTF8(value, pValue, valueLen);
-    this.Module._SherpaOnnxOnlineStreamSetOption(this.handle, pKey, pValue);
-    this.Module._free(pKey);
-    this.Module._free(pValue);
-  }
-
-  /**
-   * @param key {String} The option name
-   * @returns {String} The option value, or empty string if not set
-   */
-  getOption(key) {
-    const keyLen = this.Module.lengthBytesUTF8(key) + 1;
-    const pKey = this.Module._malloc(keyLen);
-    this.Module.stringToUTF8(key, pKey, keyLen);
-    const pValue =
-        this.Module._SherpaOnnxOnlineStreamGetOption(this.handle, pKey);
-    const value = this.Module.UTF8ToString(pValue);
-    this.Module._free(pKey);
-    return value;
-  }
-
-  /**
-   * @param key {String} The option name
-   * @returns {Number} 1 if the option exists, 0 otherwise
-   */
-  hasOption(key) {
-    const keyLen = this.Module.lengthBytesUTF8(key) + 1;
-    const pKey = this.Module._malloc(keyLen);
-    this.Module.stringToUTF8(key, pKey, keyLen);
-    const ans =
-        this.Module._SherpaOnnxOnlineStreamHasOption(this.handle, pKey);
-    this.Module._free(pKey);
-    return ans;
-  }
-};
-
 class OnlineRecognizer {
   constructor(configObj, Module) {
     this.config = configObj;
@@ -2108,7 +2033,7 @@ class OnlineRecognizer {
 
   createStream() {
     const handle = this.Module._SherpaOnnxCreateOnlineStream(this.handle);
-    return new OnlineStream(handle, this.Module);
+    return new OnlineStreamClass(handle, this.Module);
   }
 
   isReady(stream) {
@@ -2138,6 +2063,16 @@ class OnlineRecognizer {
 
     return ans;
   }
+}
+
+if (typeof globalThis == 'object') {
+  globalThis[Symbol.for('sherpaOnnx.OfflineRecognizer')] = OfflineRecognizer;
+  globalThis.SherpaOnnx = globalThis.SherpaOnnx || {};
+  globalThis.SherpaOnnx.OfflineRecognizer = OfflineRecognizer;
+  globalThis.createOnlineRecognizer = createOnlineRecognizer;
+  globalThis.SherpaOnnxOfflineRecognizer = OfflineRecognizer;
+  globalThis.OfflineRecognizer = OfflineRecognizer;
+  globalThis.OfflineStream = OfflineStream;
 }
 
 if (typeof process == 'object' && typeof process.versions == 'object' &&

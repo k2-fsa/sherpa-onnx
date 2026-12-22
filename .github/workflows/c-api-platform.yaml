@@ -55,11 +55,51 @@ jobs:
           name: build-${{ inputs.os }}
           path: build/install
 
+  test-machine-translation:
+    name: Test Machine Translation ${{ inputs.os }}
+    needs: build
+    runs-on: ${{ inputs.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ inputs.os }}
+          path: build/install
+
+      - name: Set up library path
+        shell: bash
+        run: |
+          echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test offline machine translation C API
+        shell: bash
+        run: |
+          name=offline-machine-translation-c-api
+          gcc -o "$name" ./c-api-examples/$name.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          tar xvf sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          ./$name
+          rm -rf sherpa-onnx-voxnexus-mt-0.6b-int4 \
+            sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2 "$name"
+
   test-asr-offline:
     name: Test ASR Offline ${{ inputs.os }}
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -223,9 +263,9 @@ jobs:
 
           ls -lh $name
 
-          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-          tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-          rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+          tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+          rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 
           export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
           export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
@@ -233,7 +273,7 @@ jobs:
           ./$name
 
           rm $name
-          rm -rf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01
+          rm -rf sherpa-onnx-cohere-transcribe-2.0-nano-int8
 
       - name: Test Qwen3 ASR
         if: inputs.os != 'ubuntu-latest'
@@ -759,6 +799,11 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -771,6 +816,29 @@ jobs:
         run: |
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test streaming NeMo CTC
+        shell: bash
+        run: |
+          gcc -o streaming-nemo-ctc-c-api ./c-api-examples/streaming-nemo-ctc-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh streaming-nemo-ctc-c-api
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8.tar.bz2
+          tar xvf sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8.tar.bz2
+          rm sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8.tar.bz2
+
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+
+          ./streaming-nemo-ctc-c-api
+
+          rm -rf sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8
+          rm streaming-nemo-ctc-c-api
 
       - name: Test streaming-vosk-c-api
         shell: bash
@@ -1408,6 +1476,24 @@ jobs:
           rm -rf *.onnx
           rm *.wav
 
+      - name: Test FireRed VAD + Whisper tiny.en
+        shell: bash
+        run: |
+          gcc -o vad-whisper-c-api ./c-api-examples/vad-whisper-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/Obama.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
+          tar xf sherpa-onnx-whisper-tiny.en.tar.bz2
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+          ./vad-whisper-c-api
+          rm -rf sherpa-onnx-* *.onnx *.wav vad-whisper-c-api
+
       - name: Test silero-vad + Moonshine
         shell: bash
         run: |
@@ -1461,6 +1547,24 @@ jobs:
           rm -rf sherpa-onnx-*
           rm -rf *.onnx
           rm *.wav
+
+      - name: Test FireRed VAD + Moonshine
+        shell: bash
+        run: |
+          gcc -o vad-moonshine-c-api ./c-api-examples/vad-moonshine-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/Obama.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+          tar xf sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+          ./vad-moonshine-c-api
+          rm -rf sherpa-onnx-* *.onnx *.wav vad-moonshine-c-api
 
       - name: Test silero-vad + sense-voice
         shell: bash
@@ -1527,6 +1631,24 @@ jobs:
           rm -rf sherpa-onnx-sense-voice-*
           rm -rf *.onnx
           rm *.wav
+
+      - name: Test FireRed VAD + SenseVoice C API
+        shell: bash
+        run: |
+          gcc -o vad-sense-voice-c-api ./c-api-examples/vad-sense-voice-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          tar xf sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+          ./vad-sense-voice-c-api
+          rm -rf sherpa-onnx-sense-voice-* *.onnx *.wav vad-sense-voice-c-api
 
       - name: Test online punctuation
         shell: bash
@@ -1885,6 +2007,54 @@ jobs:
           ls -lh
           ./run.sh
           rm -rf sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
+
+  test-online-speaker-diarization:
+    name: Test Online Speaker Diarization ${{ inputs.os }}
+    needs: build
+    runs-on: ${{ inputs.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ inputs.os }}
+          path: build/install
+
+      - name: Set up library path
+        shell: bash
+        run: |
+          echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+
+      - name: Test online speaker diarization
+        shell: bash
+        run: |
+          name=online-speaker-diarization-c-api
+          gcc -o "$name" "./c-api-examples/$name.c" \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          curl -fSL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          tar xvf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          rm sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2
+          for wav in \
+            0-four-speakers-zh.wav \
+            1-two-speakers-en.wav \
+            2-two-speakers-en.wav \
+            3-two-speakers-en.wav; do
+            curl -fSL --retry 3 -O \
+              "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/$wav"
+            echo "Testing C API with $wav"
+            ./$name "$wav"
+          done
+
+          rm -rf sherpa-onnx-nemotron-3-diarization-int8-2026-12-21
+          rm -f 0-four-speakers-zh.wav 1-two-speakers-en.wav \
+            2-two-speakers-en.wav 3-two-speakers-en.wav "$name"
+
 
   test-speech-enhancement:
     name: Test Speech Enhancement ${{ inputs.os }}

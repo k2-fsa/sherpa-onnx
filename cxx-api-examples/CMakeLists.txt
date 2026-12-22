@@ -128,6 +128,10 @@ add_executable(offline-speaker-diarization-cxx-api
                ./offline-speaker-diarization-cxx-api.cc)
 target_link_libraries(offline-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
 
+add_executable(online-speaker-diarization-cxx-api
+               ./online-speaker-diarization-cxx-api.cc)
+target_link_libraries(online-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
+
 add_executable(cohere-transcribe-cxx-api ./cohere-transcribe-cxx-api.cc)
 target_link_libraries(cohere-transcribe-cxx-api sherpa-onnx-cxx-api)
 
@@ -268,6 +272,9 @@ target_link_libraries(dolphin-ctc-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(vad-cxx-api ./vad-cxx-api.cc)
 target_link_libraries(vad-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(vad-sense-voice-cxx-api ./vad-sense-voice-cxx-api.cc)
+target_link_libraries(vad-sense-voice-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(funasr-nano-cxx-api ./funasr-nano-cxx-api.cc)
 target_link_libraries(funasr-nano-cxx-api sherpa-onnx-cxx-api)
