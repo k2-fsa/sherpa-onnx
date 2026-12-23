@@ -72,6 +72,7 @@ python3 ./python-api-examples/online-zipformer-ctc-graph-per-stream.py \
 mkdir -p /tmp/icefall-models
 rm -rf /tmp/icefall-models/$repo
 mv $repo /tmp/icefall-models/
+_sherpa_register_cleanup /tmp/icefall-models/$repo
 python3 sherpa-onnx/python/tests/test_online_recognizer.py --verbose \
   TestOnlineRecognizer.test_ctc_graph_per_stream
 rm -rf /tmp/icefall-models/$repo

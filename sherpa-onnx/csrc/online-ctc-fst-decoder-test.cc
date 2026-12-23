@@ -68,8 +68,9 @@ TEST_F(OnlineCtcFstDecoderTest, EachStreamUsesItsGraph) {
   graph.reset();
   ASSERT_FALSE(watch.expired());
 
-  std::vector<float> log_probs = MakeLogProbs();
-  log_probs.insert(log_probs.end(), log_probs.begin(), log_probs.end());
+  const std::vector<float> one_stream = MakeLogProbs();
+  std::vector<float> log_probs = one_stream;
+  log_probs.insert(log_probs.end(), one_stream.begin(), one_stream.end());
 
   OnlineStream *ss[] = {&a, &b};
   std::vector<OnlineCtcDecoderResult> results(2);

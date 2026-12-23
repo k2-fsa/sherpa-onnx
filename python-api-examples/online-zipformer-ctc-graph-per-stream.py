@@ -226,6 +226,7 @@ def main():
         bpe_model=args.bpe_model,
         output_ids=True,
     )
+    assert all(phrases), "Each phrase must contain at least one token"
 
     with tempfile.TemporaryDirectory() as d:
         filename = f"{d}/phrases.fst"

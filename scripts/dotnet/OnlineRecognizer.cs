@@ -35,7 +35,8 @@ namespace SherpaOnnx
         {
             IntPtr p = SherpaOnnxCreateOnlineStreamWithCtcGraph(_handle.Handle, graph.Handle);
 
-            // Don't let the finalizer free the graph during the above call
+            // Don't let the finalizers free them during the above call
+            GC.KeepAlive(this);
             GC.KeepAlive(graph);
 
             if (p == IntPtr.Zero)
