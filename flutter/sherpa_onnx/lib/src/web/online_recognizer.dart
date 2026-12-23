@@ -3,6 +3,7 @@
 // TODO: implement using dart:js_interop and the corresponding JS wrapper.
 
 import '../online_recognizer_config.dart';
+import 'ctc_graph.dart';
 import 'online_stream.dart';
 
 export '../online_recognizer_config.dart';
@@ -19,7 +20,7 @@ class OnlineRecognizer {
   }
 
   void free() {}
-  OnlineStream createStream({String hotwords = ''}) =>
+  OnlineStream createStream({String hotwords = '', CtcGraph? graph}) =>
       throw UnsupportedError('OnlineRecognizer is not yet supported on web');
   bool isReady(OnlineStream stream) => false;
   OnlineRecognizerResult getResult(OnlineStream stream) =>

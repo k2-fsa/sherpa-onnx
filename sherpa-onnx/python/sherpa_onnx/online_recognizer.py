@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from sherpa_onnx.lib._sherpa_onnx import (
+    CtcGraph,
     CudaConfig,
     EndpointConfig,
     FeatureExtractorConfig,
@@ -1120,7 +1121,11 @@ class OnlineRecognizer(object):
         self.config = recognizer_config
         return self
 
-    def create_stream(self, hotwords: Optional[str] = None):
+    def create_stream(
+        self,
+        hotwords: Optional[str] = None,
+        graph: Optional[CtcGraph] = None,
+    ) -> OnlineStream:
         """Create a new online stream for streaming recognition.
 
         Args:
@@ -1128,10 +1133,22 @@ class OnlineRecognizer(object):
             Optional hotwords string. Each word/phrase is separated by a
             space, and the tokens within a phrase are separated by the
             modeling unit separator.
+          graph:
+            Optional decoding graph for this stream, used instead of the graph
+            of the recognizer. Streams with different graphs can share one
+            recognizer, and so one copy of the model. A ``ValueError`` is raised
+            if the recognizer was not created with a graph, e.g., ``ctc_graph``
+            of :meth:`from_zipformer2_ctc`, or if ``hotwords`` is also given.
 
         Returns:
           A new ``OnlineStream`` instance.
         """
+        if graph is not None:
+            if hotwords is not None:
+                raise ValueError("Please provide only one of hotwords and graph")
+
+            return self.recognizer.create_stream(graph)
+
         if hotwords is None:
             return self.recognizer.create_stream()
         else:

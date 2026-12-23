@@ -26,6 +26,9 @@ class OnlineCtcFstDecoder : public OnlineCtcDecoder {
   std::unique_ptr<kaldi_decoder::FasterDecoder> CreateFasterDecoder()
       const override;
 
+  std::unique_ptr<kaldi_decoder::FasterDecoder> CreateFasterDecoder(
+      const fst::Fst<fst::StdArc> &graph) const override;
+
  private:
   OnlineCtcFstDecoderConfig config_;
   kaldi_decoder::FasterDecoderOptions options_;

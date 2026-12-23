@@ -863,6 +863,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     cpu-limit-test.cc
     fa-lexicon-test.cc
     forced-aligner-test.cc
+    fst-utils-test.cc
     kaldi-decoder-test.cc
     kaldi-ivector-test.cc
     kaldi-model-config-test.cc
@@ -889,6 +890,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     packed-sequence-test.cc
     pad-sequence-test.cc
     online-ctc-fst-decoder-config-test.cc
+    online-ctc-fst-decoder-test.cc
     online-stream-test.cc
     online-recognizer-result-test.cc
     online-recognizer-transducer-impl-test.cc

@@ -7,6 +7,7 @@
 #  ctest --verbose -R  test_online_recognizer_py
 
 import re
+import tempfile
 import unittest
 import wave
 from pathlib import Path
@@ -320,6 +321,66 @@ class TestOnlineRecognizer(unittest.TestCase):
             for wave_filename, result in zip(waves, results):
                 print(f"{wave_filename}\n{result}")
                 print("-" * 10)
+
+    def test_ctc_graph_per_stream(self):
+        m = "sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18"
+        model = f"{d}/{m}/ctc-epoch-30-avg-3-chunk-16-left-128.int8.onnx"
+        tokens = f"{d}/{m}/tokens.txt"
+        hlg = f"{d}/{m}/HLG.fst"
+        if not Path(model).is_file():
+            print("skipping test_ctc_graph_per_stream()")
+            return
+
+        import kaldifst
+
+        # It accepts only blanks
+        fst = kaldifst.StdVectorFst()
+        state = fst.add_state()
+        fst.start = state
+        fst.set_final(state, 0)
+        fst.add_arc(
+            state, kaldifst.StdArc(ilabel=1, olabel=0, weight=0, nextstate=state)
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            filename = f"{tmp}/blank.fst"
+            fst.write(filename)
+            graph = sherpa_onnx.CtcGraph(filename)
+
+        with self.assertRaises(ValueError):
+            sherpa_onnx.CtcGraph(f"{d}/{m}/no-such-file.fst")
+
+        with self.assertRaises(ValueError):
+            sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
+                model=model, tokens=tokens
+            ).create_stream(graph=graph)
+
+        recognizer = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
+            model=model, tokens=tokens, ctc_graph=hlg
+        )
+        with self.assertRaises(ValueError):
+            recognizer.create_stream(hotwords="HELLO", graph=graph)
+
+        streams = [recognizer.create_stream(), recognizer.create_stream(graph=graph)]
+
+        # The stream keeps the graph alive
+        del graph
+
+        samples, sample_rate = read_wave(f"{d}/{m}/test_wavs/8k.wav")
+        tail_paddings = np.zeros(int(0.66 * sample_rate), dtype=np.float32)
+        for s in streams:
+            s.accept_waveform(sample_rate, samples)
+            s.accept_waveform(sample_rate, tail_paddings)
+            s.input_finished()
+
+        while True:
+            ready = [s for s in streams if recognizer.is_ready(s)]
+            if len(ready) == 0:
+                break
+            recognizer.decode_streams(ready)
+
+        results = [recognizer.get_result(s) for s in streams]
+        self.assertIn("THOUGHTS AFFECTED HESTER", results[0])
+        self.assertEqual(results[1], "")
 
     def test_nemo_ctc_timestamps_and_endpoint(self):
         m = "sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms"

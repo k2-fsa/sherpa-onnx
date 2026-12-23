@@ -314,6 +314,49 @@ func NewOnlineStream(recognizer *OnlineRecognizer) *OnlineStream {
 	return stream
 }
 
+// A decoding graph for CTC models. It wraps a pointer from C.
+type CtcGraph struct {
+	impl *C.struct_SherpaOnnxCtcGraph
+}
+
+// Free the internal pointer inside the graph to avoid memory leak.
+// Streams created with the graph stay valid.
+func DeleteCtcGraph(graph *CtcGraph) {
+	C.SherpaOnnxDestroyCtcGraph(graph.impl)
+	graph.impl = nil
+}
+
+// Load a decoding graph, e.g., an HLG.fst. It returns nil if the file cannot
+// be read.
+//
+// The user is responsible to invoke [DeleteCtcGraph]() to free
+// the returned graph to avoid memory leak
+func NewCtcGraph(filename string) *CtcGraph {
+	s := C.CString(filename)
+	defer C.free(unsafe.Pointer(s))
+
+	impl := C.SherpaOnnxCreateCtcGraph(s)
+	if impl == nil {
+		return nil
+	}
+	return &CtcGraph{impl: impl}
+}
+
+// Create a stream that is decoded with its own graph, so that streams with
+// different graphs can share one recognizer and its model. It returns nil
+// unless the recognizer uses a CTC model and was created with
+// CtcFstDecoderConfig.Graph.
+//
+// The user is responsible to invoke [DeleteOnlineStream]() to free
+// the returned stream to avoid memory leak
+func NewOnlineStreamWithCtcGraph(recognizer *OnlineRecognizer, graph *CtcGraph) *OnlineStream {
+	impl := C.SherpaOnnxCreateOnlineStreamWithCtcGraph(recognizer.impl, graph.impl)
+	if impl == nil {
+		return nil
+	}
+	return &OnlineStream{impl: impl}
+}
+
 // Input audio samples for the stream.
 //
 // sampleRate is the actual sample rate of the input audio samples. If it

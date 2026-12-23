@@ -34,7 +34,8 @@ export { Samples,
   OfflineRecognizer,
 } from './src/main/ets/components/NonStreamingAsr';
 
-export { OnlineStream,
+export { CtcGraph,
+  OnlineStream,
   OnlineNemoCtcModelConfig,
   OnlineParaformerModelConfig,
   OnlineToneCtcModelConfig,

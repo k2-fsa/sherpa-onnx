@@ -26,6 +26,7 @@ const externalBuffer = require('./external-buffer.js');
 
 module.exports = {
   OnlineRecognizer : streaming_asr.OnlineRecognizer,
+  CtcGraph : streaming_asr.CtcGraph,
   OfflineRecognizer : non_streaming_asr.OfflineRecognizer,
   OfflineTts : non_streaming_tts.OfflineTts,
   GenerationConfig : non_streaming_tts.GenerationConfig,

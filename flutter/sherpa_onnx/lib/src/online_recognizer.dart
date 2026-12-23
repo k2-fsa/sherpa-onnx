@@ -4,6 +4,7 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
+import './ctc_graph.dart';
 import './online_recognizer_config.dart';
 import './online_stream.dart';
 import './sherpa_onnx_bindings.dart';
@@ -167,7 +168,20 @@ class OnlineRecognizer {
   ///
   /// If [hotwords] is provided, the stream uses those per-stream hotwords in
   /// addition to any recognizer-wide settings.
-  OnlineStream createStream({String hotwords = ''}) {
+  ///
+  /// If [graph] is provided, the stream is decoded with it instead of with the
+  /// graph of the recognizer. Streams with different graphs can share one
+  /// recognizer, and so one copy of the model. The recognizer must use a CTC
+  /// model and be created with [OnlineCtcFstDecoderConfig.graph]. You cannot
+  /// provide both [hotwords] and [graph].
+  OnlineStream createStream({String hotwords = '', CtcGraph? graph}) {
+    if (graph != null) {
+      if (hotwords != '') {
+        throw ArgumentError('Please provide only one of hotwords and graph');
+      }
+      return _createStreamWithCtcGraph(graph);
+    }
+
     if (hotwords == '') {
       if (SherpaOnnxBindings.createOnlineStream == null) {
         throw Exception("Please initialize sherpa-onnx first");
@@ -198,6 +212,27 @@ class OnlineRecognizer {
 
     if (p == nullptr) {
       throw Exception("Failed to create online stream");
+    }
+
+    return OnlineStream(ptr: p);
+  }
+
+  OnlineStream _createStreamWithCtcGraph(CtcGraph graph) {
+    if (SherpaOnnxBindings.createOnlineStreamWithCtcGraph == null) {
+      throw Exception("Please initialize sherpa-onnx first");
+    }
+
+    if (ptr == nullptr || graph.ptr == nullptr) {
+      throw Exception("Failed to create online stream");
+    }
+
+    final p = SherpaOnnxBindings.createOnlineStreamWithCtcGraph
+            ?.call(ptr, graph.ptr) ??
+        nullptr;
+
+    if (p == nullptr) {
+      throw Exception("Failed to create online stream. The recognizer must use "
+          "a CTC model and be created with a decoding graph");
     }
 
     return OnlineStream(ptr: p);

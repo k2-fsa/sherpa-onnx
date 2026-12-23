@@ -23,6 +23,7 @@
 #include "sherpa-onnx/csrc/display.h"
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/forced-aligner.h"
+#include "sherpa-onnx/csrc/fst-utils.h"
 #include "sherpa-onnx/csrc/keyword-spotter.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/offline-diacritization.h"
@@ -93,6 +94,11 @@ struct SherpaOnnxOnlineStream {
   std::unique_ptr<sherpa_onnx::OnlineStream> impl;
   explicit SherpaOnnxOnlineStream(std::unique_ptr<sherpa_onnx::OnlineStream> p)
       : impl(std::move(p)) {}
+};
+
+struct SherpaOnnxCtcGraph {
+  // Shared with each stream created with the graph. It is never empty.
+  std::shared_ptr<const fst::Fst<fst::StdArc>> impl;
 };
 
 struct SherpaOnnxDisplay {
@@ -270,6 +276,38 @@ const SherpaOnnxOnlineStream *SherpaOnnxCreateOnlineStreamWithHotwords(
   SherpaOnnxOnlineStream *stream =
       new SherpaOnnxOnlineStream(recognizer->impl->CreateStream(hotwords));
   return stream;
+}
+
+const SherpaOnnxCtcGraph *SherpaOnnxCreateCtcGraph(const char *filename) {
+  if (!filename) {
+    return nullptr;
+  }
+
+  auto graph = sherpa_onnx::ReadCtcGraph(filename);
+  if (!graph) {
+    return nullptr;
+  }
+
+  return new SherpaOnnxCtcGraph{std::move(graph)};
+}
+
+void SherpaOnnxDestroyCtcGraph(const SherpaOnnxCtcGraph *graph) {
+  delete graph;
+}
+
+const SherpaOnnxOnlineStream *SherpaOnnxCreateOnlineStreamWithCtcGraph(
+    const SherpaOnnxOnlineRecognizer *recognizer,
+    const SherpaOnnxCtcGraph *graph) {
+  if (!recognizer || !graph) {
+    return nullptr;
+  }
+
+  auto stream = recognizer->impl->CreateStream(graph->impl);
+  if (!stream) {
+    return nullptr;
+  }
+
+  return new SherpaOnnxOnlineStream(std::move(stream));
 }
 
 void SherpaOnnxDestroyOnlineStream(const SherpaOnnxOnlineStream *stream) {

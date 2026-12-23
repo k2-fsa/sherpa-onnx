@@ -381,6 +381,31 @@ class SHERPA_ONNX_API OnlineStream
 };
 
 /**
+ * @brief RAII wrapper for a decoding graph for CTC models.
+ *
+ * It is read-only, so many streams can share it, even across threads. Each
+ * stream created with it keeps it alive.
+ *
+ * @see OnlineRecognizer::CreateStream(const CtcGraph &) const
+ */
+class SHERPA_ONNX_API CtcGraph : public MoveOnly<CtcGraph, SherpaOnnxCtcGraph> {
+ public:
+  /**
+   * @brief Load a decoding graph.
+   *
+   * @param filename Path to an H.fst, HL.fst, or HLG.fst.
+   * @return The graph. Its Get() returns nullptr if the file cannot be read.
+   */
+  static CtcGraph Create(const std::string &filename);
+
+  /** @brief Destroy the wrapped C handle. */
+  void Destroy(const SherpaOnnxCtcGraph *p) const;
+
+ private:
+  explicit CtcGraph(const SherpaOnnxCtcGraph *p);
+};
+
+/**
  * @brief RAII wrapper for a streaming recognizer.
  *
  * Example:
@@ -411,6 +436,25 @@ class SHERPA_ONNX_API OnlineRecognizer
 
   /** @brief Create a stream with inline hotwords. */
   OnlineStream CreateStream(const std::string &hotwords) const;
+
+  /**
+   * @brief Create a stream that is decoded with its own graph.
+   *
+   * Streams with different graphs can share one recognizer, and so one copy of
+   * the model. The recognizer must use a CTC model and be created with
+   * ctc_fst_decoder_config.graph. ctc_fst_decoder_config.max_active also
+   * applies to this stream.
+   *
+   * @param graph The decoding graph. It can be destroyed before the stream.
+   * @return The stream. Its Get() returns nullptr if the recognizer does not
+   *         decode with a graph.
+   *
+   * @code
+   * CtcGraph graph = CtcGraph::Create("./HLG-2.fst");
+   * OnlineStream stream = recognizer.CreateStream(graph);
+   * @endcode
+   */
+  OnlineStream CreateStream(const CtcGraph &graph) const;
 
   /** @brief Check whether the given stream has enough data to decode. */
   bool IsReady(const OnlineStream *s) const;

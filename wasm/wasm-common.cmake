@@ -16,9 +16,12 @@ set(exported_functions
   SherpaOnnxOfflineTtsSampleRate
   SherpaOnnxWriteWave
   # streaming asr
+  SherpaOnnxCreateCtcGraph
   SherpaOnnxCreateOnlineRecognizer
   SherpaOnnxCreateOnlineStream
+  SherpaOnnxCreateOnlineStreamWithCtcGraph
   SherpaOnnxDecodeOnlineStream
+  SherpaOnnxDestroyCtcGraph
   SherpaOnnxDestroyOnlineRecognizer
   SherpaOnnxDestroyOnlineRecognizerResult
   SherpaOnnxDestroyOnlineStream

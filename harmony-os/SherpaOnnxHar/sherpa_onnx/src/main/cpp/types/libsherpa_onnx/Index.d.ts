@@ -37,6 +37,8 @@ export const getOfflineStreamResultAsJson: (streamHandle: object) => string;
 
 export const createOnlineRecognizer: (config: object, mgr?: object) => object;
 export const createOnlineStream: (handle: object) => object;
+export const createCtcGraph: (filename: string) => object;
+export const createOnlineStreamWithCtcGraph: (handle: object, graphHandle: object) => object;
 export const acceptWaveformOnline: (handle: object, audio: object) => void;
 export const onlineStreamSetOption: (handle: object, key: string, value: string) => void;
 export const onlineStreamGetOption: (handle: object, key: string) => string;

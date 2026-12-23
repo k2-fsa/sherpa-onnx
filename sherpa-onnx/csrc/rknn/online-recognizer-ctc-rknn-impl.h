@@ -69,6 +69,23 @@ class OnlineRecognizerCtcRknnImpl : public OnlineRecognizerImpl {
     return stream;
   }
 
+  std::unique_ptr<OnlineStream> CreateStream(
+      std::shared_ptr<const fst::Fst<fst::StdArc>> graph) const override {
+    auto decoder = decoder_->CreateFasterDecoder(*graph);
+    if (!decoder) {
+      SHERPA_ONNX_LOGE(
+          "Please set ctc_fst_decoder_config.graph of the recognizer to use a "
+          "decoding graph per stream.");
+      return nullptr;
+    }
+
+    auto stream = std::make_unique<OnlineStreamRknn>(config_.feat_config);
+    stream->SetZipformerEncoderStates(model_->GetInitStates());
+    stream->SetFasterDecoder(std::move(decoder), std::move(graph));
+
+    return stream;
+  }
+
   bool IsReady(OnlineStream *s) const override {
     return s->GetNumProcessedFrames() + model_->ChunkSize() <
            s->NumFramesReady();

@@ -27,7 +27,13 @@ OnlineCtcFstDecoder::OnlineCtcFstDecoder(
 
 std::unique_ptr<kaldi_decoder::FasterDecoder>
 OnlineCtcFstDecoder::CreateFasterDecoder() const {
-  return std::make_unique<kaldi_decoder::FasterDecoder>(*fst_, options_);
+  return CreateFasterDecoder(*fst_);
+}
+
+std::unique_ptr<kaldi_decoder::FasterDecoder>
+OnlineCtcFstDecoder::CreateFasterDecoder(
+    const fst::Fst<fst::StdArc> &graph) const {
+  return std::make_unique<kaldi_decoder::FasterDecoder>(graph, options_);
 }
 
 static void DecodeOne(const float *log_probs, int32_t num_rows,

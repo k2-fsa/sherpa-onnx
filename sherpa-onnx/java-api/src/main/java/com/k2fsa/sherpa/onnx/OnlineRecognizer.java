@@ -46,6 +46,28 @@ public class OnlineRecognizer {
         return new OnlineStream(p);
     }
 
+    /**
+     * Create a stream that is decoded with its own graph.
+     *
+     * <p>Streams with different graphs can share one recognizer, and so one copy of the model. The
+     * recognizer must use a CTC model and be created with the graph of OnlineCtcFstDecoderConfig,
+     * whose maxActive also applies to this stream.
+     *
+     * @param graph The decoding graph. It can be released before the stream.
+     * @throws IllegalArgumentException if the recognizer does not decode with a graph or graph has
+     *     been released
+     */
+    public OnlineStream createStream(CtcGraph graph) {
+        if (graph.getPtr() == 0) {
+            throw new IllegalArgumentException("The decoding graph has been released");
+        }
+        long p = createStreamWithCtcGraph(ptr, graph);
+        if (p == 0) {
+            throw new IllegalArgumentException("The recognizer must use a CTC model and be created with a decoding graph");
+        }
+        return new OnlineStream(p);
+    }
+
     @Override
     protected void finalize() throws Throwable {
         release();
@@ -73,6 +95,8 @@ public class OnlineRecognizer {
     private native long newFromFile(OnlineRecognizerConfig config);
 
     private native long createStream(long ptr, String hotwords);
+
+    private native long createStreamWithCtcGraph(long ptr, CtcGraph graph);
 
     private native void reset(long ptr, long streamPtr);
 

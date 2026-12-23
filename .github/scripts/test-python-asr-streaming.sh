@@ -56,7 +56,25 @@ python3 ./python-api-examples/online-zipformer-ctc-hlg-decode-file.py \
   --model ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/ctc-epoch-30-avg-3-chunk-16-left-128.int8.onnx \
   ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/test_wavs/0.wav
 
-rm -rf sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18
+log "test streaming zipformer2 ctc with a graph per stream"
+
+python3 -m pip install --prefer-binary kaldifst pypinyin sentencepiece
+
+python3 ./python-api-examples/online-zipformer-ctc-graph-per-stream.py \
+  --tokens ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/tokens.txt \
+  --bpe-model ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/bpe.model \
+  --graph ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/HLG.fst \
+  --model ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/ctc-epoch-30-avg-3-chunk-16-left-128.int8.onnx \
+  --phrases "YET THESE THOUGHTS" "AFTER EARLY NIGHTFALL" \
+  -- \
+  ./sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18/test_wavs/8k.wav
+
+mkdir -p /tmp/icefall-models
+rm -rf /tmp/icefall-models/$repo
+mv $repo /tmp/icefall-models/
+python3 sherpa-onnx/python/tests/test_online_recognizer.py --verbose \
+  TestOnlineRecognizer.test_ctc_graph_per_stream
+rm -rf /tmp/icefall-models/$repo
 
 log "test offline zipformer ctc HLG decoding"
 

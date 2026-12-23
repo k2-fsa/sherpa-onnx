@@ -241,8 +241,11 @@ class OnlineStream::Impl {
     return default_value;
   }
 
-  void SetFasterDecoder(std::unique_ptr<kaldi_decoder::FasterDecoder> decoder) {
+  void SetFasterDecoder(std::unique_ptr<kaldi_decoder::FasterDecoder> decoder,
+                        std::shared_ptr<const fst::Fst<fst::StdArc>> graph) {
+    // The old decoder must be destroyed before the graph it refers to
     faster_decoder_ = std::move(decoder);
+    graph_ = std::move(graph);
   }
 
   kaldi_decoder::FasterDecoder *GetFasterDecoder() const {
@@ -295,6 +298,9 @@ class OnlineStream::Impl {
 #if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
   std::unique_ptr<DiarizationStreamState> diarization_stream_state_;
 #endif
+
+  // faster_decoder_ may refer to graph_, so graph_ must be declared first
+  std::shared_ptr<const fst::Fst<fst::StdArc>> graph_;
   std::unique_ptr<kaldi_decoder::FasterDecoder> faster_decoder_;
   int32_t faster_decoder_processed_frames_ = 0;
   std::shared_ptr<KaldiStreamState> kaldi_state_;
@@ -430,8 +436,9 @@ const ContextGraphPtr &OnlineStream::GetContextGraph() const {
 }
 
 void OnlineStream::SetFasterDecoder(
-    std::unique_ptr<kaldi_decoder::FasterDecoder> decoder) {
-  impl_->SetFasterDecoder(std::move(decoder));
+    std::unique_ptr<kaldi_decoder::FasterDecoder> decoder,
+    std::shared_ptr<const fst::Fst<fst::StdArc>> graph /*= nullptr*/) {
+  impl_->SetFasterDecoder(std::move(decoder), std::move(graph));
 }
 
 kaldi_decoder::FasterDecoder *OnlineStream::GetFasterDecoder() const {

@@ -26,6 +26,10 @@ function createOnlineRecognizer(config) {
   return sherpa_onnx_asr.createOnlineRecognizer(wasmModule, config);
 }
 
+function createCtcGraph(filename) {
+  return sherpa_onnx_asr.createCtcGraph(wasmModule, filename);
+}
+
 function createOfflineRecognizer(config) {
   return new sherpa_onnx_asr.OfflineRecognizer(config, wasmModule);
 }
@@ -109,6 +113,7 @@ function getOnnxruntimeVersion() {
 // Note: online means streaming and offline means non-streaming here.
 // Both of them don't require internet connection.
 module.exports = {
+  createCtcGraph,
   createOnlineRecognizer,
   createOfflineRecognizer,
   createOfflineTts,

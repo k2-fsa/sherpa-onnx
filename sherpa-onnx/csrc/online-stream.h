@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "fst/fst.h"
 #include "kaldi-decoder/csrc/faster-decoder.h"
 #include "onnxruntime_cxx_api.h"  // NOLINT
 #include "sherpa-onnx/csrc/context-graph.h"
@@ -134,7 +135,12 @@ class OnlineStream {
   const ContextGraphPtr &GetContextGraph() const;
 
   // for online ctc decoder
-  void SetFasterDecoder(std::unique_ptr<kaldi_decoder::FasterDecoder> decoder);
+  //
+  // graph is kept alive as long as decoder. Leave it empty if the graph of
+  // decoder is owned by the recognizer.
+  void SetFasterDecoder(
+      std::unique_ptr<kaldi_decoder::FasterDecoder> decoder,
+      std::shared_ptr<const fst::Fst<fst::StdArc>> graph = nullptr);
   kaldi_decoder::FasterDecoder *GetFasterDecoder() const;
   int32_t &GetFasterDecoderProcessedFrames();
 

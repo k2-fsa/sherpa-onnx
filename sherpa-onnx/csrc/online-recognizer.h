@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "fst/fst.h"
 #include "sherpa-onnx/csrc/endpoint.h"
 #include "sherpa-onnx/csrc/features.h"
 #include "sherpa-onnx/csrc/homophone-replacer.h"
@@ -205,6 +206,22 @@ class OnlineRecognizer {
    *         "▁I ▁LOVE ▁YOU/▁HE LL O ▁WORLD"
    */
   std::unique_ptr<OnlineStream> CreateStream(const std::string &hotwords) const;
+
+  /** Create a stream that is decoded with its own graph.
+   *
+   *  Streams with different graphs can share one recognizer, and so one copy of
+   *  the model. The recognizer must use a CTC model and be created with
+   *  ctc_fst_decoder_config.graph. ctc_fst_decoder_config.max_active also
+   *  applies to this stream.
+   *
+   *  @param graph The decoding graph, e.g., from ReadCtcGraph(). The stream
+   *               shares its ownership.
+   *
+   *  @return Return nullptr if graph is empty or the recognizer does not decode
+   *          with a graph.
+   */
+  std::unique_ptr<OnlineStream> CreateStream(
+      std::shared_ptr<const fst::Fst<fst::StdArc>> graph) const;
 
   /**
    * Return true if the given stream has enough frames for decoding.
