@@ -9,6 +9,7 @@
 #include <map>
 #include <random>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -76,36 +77,58 @@ TEST(ContextGraph, TestCustomizeNonStrict) {
   TestHelper(queries, 5, false);
 }
 
-// In non-strict mode, a phrase that is a prefix of another one must not stop
-// the longer one from matching.
-TEST(ContextGraph, TestPrefixNonStrict) {
-  std::vector<std::string> contexts_str({"CAT", "CATCH"});
+// A decoder that emits several tokens on one frame (TDT tokens with duration
+// 0) must not let a phrase earn its bonus again and again without consuming
+// frames. In a query, '|' starts a new frame.
+TEST(ContextGraph, TestOneBonusPerFrame) {
+  std::vector<std::string> contexts_str({"ABCD"});
   std::vector<std::vector<int32_t>> contexts;
   for (const auto &c : contexts_str) {
     contexts.emplace_back(c.begin(), c.end());
   }
   auto context_graph = ContextGraph(contexts, 1);
 
-  auto score = [&context_graph](const std::string &query, bool strict_mode) {
+  auto score = [&context_graph](const std::string &query, bool per_frame) {
     float total_scores = 0;
+    float withheld = 0;
+    bool first_on_frame = true;
     auto state = context_graph.Root();
     for (auto q : query) {
-      auto res = context_graph.ForwardOneStep(state, q, strict_mode);
+      if (q == '|') {
+        first_on_frame = true;
+        continue;
+      }
+      auto res = per_frame ? context_graph.ForwardOneStepOnFrame(
+                                 state, q, first_on_frame, &withheld, false)
+                           : context_graph.ForwardOneStep(state, q, false);
       total_scores += std::get<0>(res);
       state = std::get<1>(res);
+      first_on_frame = false;
     }
-    return total_scores + context_graph.Finalize(state).first;
+    return total_scores + context_graph.Finalize(state).first + withheld;
   };
 
-  // CATCH gets its own bonus (5) on top of CAT's (3). An unfinished CATCH
-  // keeps only CAT's bonus, and so does CAT followed by something else.
-  auto queries = std::map<std::string, float>{
-      {"CAT", 3}, {"CATS", 3}, {"CATC", 3}, {"CATCH", 8}, {"CATCHES", 8}};
-  for (const auto &iter : queries) {
-    EXPECT_EQ(score(iter.first, false), iter.second) << iter.first;
-    EXPECT_EQ(score(iter.first, true), iter.second) << iter.first;
+  // {query, score with ForwardOneStep, score with ForwardOneStepOnFrame}
+  std::vector<std::tuple<std::string, float, float>> queries = {
+      {"A|B|C|D", 4, 4},
+      {"A|B|C|D|A|B|C|D", 8, 8},
+      {"ABCD", 4, 1},
+      {"ABCDABCDABCD", 12, 1},
+      {"ABCD|ABCD", 8, 2},
+      {"ABC", 0, 0},
+      {"ABCX", 0, 0},
+      {"A|BC", 0, 0},
+  };
+  for (const auto &q : queries) {
+    EXPECT_EQ(score(std::get<0>(q), false), std::get<1>(q)) << std::get<0>(q);
+    EXPECT_EQ(score(std::get<0>(q), true), std::get<2>(q)) << std::get<0>(q);
   }
 }
+
+// In non-strict mode, a phrase that is a prefix of another one must not stop
+// the longer one from matching.
+TEST(ContextGraph, TestPrefixNonStrict) {
+  std::vector<std::string> contexts_str({"CAT", "CATCH"});
 
 TEST(ContextGraph, Benchmark) {
   std::random_device rd;
