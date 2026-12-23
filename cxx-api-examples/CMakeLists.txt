@@ -80,6 +80,9 @@ target_link_libraries(fire-red-asr-cxx-api sherpa-onnx-cxx-api)
 add_executable(fire-red-asr-ctc-cxx-api ./fire-red-asr-ctc-cxx-api.cc)
 target_link_libraries(fire-red-asr-ctc-cxx-api sherpa-onnx-cxx-api)
 
+add_executable(w2v-bert-ctc-cxx-api ./w2v-bert-ctc-cxx-api.cc)
+target_link_libraries(w2v-bert-ctc-cxx-api sherpa-onnx-cxx-api)
+
 add_executable(moonshine-cxx-api ./moonshine-cxx-api.cc)
 target_link_libraries(moonshine-cxx-api sherpa-onnx-cxx-api)
 
@@ -125,6 +128,10 @@ add_executable(offline-speaker-diarization-cxx-api
                ./offline-speaker-diarization-cxx-api.cc)
 target_link_libraries(offline-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
 
+add_executable(online-speaker-diarization-cxx-api
+               ./online-speaker-diarization-cxx-api.cc)
+target_link_libraries(online-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
+
 add_executable(cohere-transcribe-cxx-api ./cohere-transcribe-cxx-api.cc)
 target_link_libraries(cohere-transcribe-cxx-api sherpa-onnx-cxx-api)
 
@@ -133,6 +140,10 @@ target_link_libraries(offline-diacritization-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(offline-punctuation-cxx-api ./offline-punctuation-cxx-api.cc)
 target_link_libraries(offline-punctuation-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(offline-machine-translation-cxx-api
+               ./offline-machine-translation-cxx-api.cc)
+target_link_libraries(offline-machine-translation-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(online-punctuation-cxx-api ./online-punctuation-cxx-api.cc)
 target_link_libraries(online-punctuation-cxx-api sherpa-onnx-cxx-api)
@@ -152,6 +163,15 @@ if(SHERPA_ONNX_ENABLE_PORTAUDIO)
     ${CMAKE_CURRENT_LIST_DIR}/../sherpa-onnx/csrc/microphone.cc
   )
   target_link_libraries(fire-red-asr-ctc-simulate-streaming-microphone-cxx-api
+    sherpa-onnx-cxx-api
+    portaudio_static
+  )
+
+  add_executable(w2v-bert-ctc-simulate-streaming-microphone-cxx-api
+    ./w2v-bert-ctc-simulate-streaming-microphone-cxx-api.cc
+    ${CMAKE_CURRENT_LIST_DIR}/../sherpa-onnx/csrc/microphone.cc
+  )
+  target_link_libraries(w2v-bert-ctc-simulate-streaming-microphone-cxx-api
     sherpa-onnx-cxx-api
     portaudio_static
   )
@@ -219,6 +239,14 @@ if(SHERPA_ONNX_HAS_ALSA)
     sherpa-onnx-cxx-api
   )
 
+  add_executable(w2v-bert-ctc-simulate-streaming-alsa-cxx-api
+    ./w2v-bert-ctc-simulate-streaming-alsa-cxx-api.cc
+    ${CMAKE_CURRENT_LIST_DIR}/../sherpa-onnx/csrc/alsa.cc
+  )
+  target_link_libraries(w2v-bert-ctc-simulate-streaming-alsa-cxx-api
+    sherpa-onnx-cxx-api
+  )
+
   add_executable(zipformer-ctc-simulate-streaming-alsa-cxx-api
     ./zipformer-ctc-simulate-streaming-alsa-cxx-api.cc
     ${CMAKE_CURRENT_LIST_DIR}/../sherpa-onnx/csrc/alsa.cc
@@ -230,10 +258,12 @@ if(SHERPA_ONNX_HAS_ALSA)
   if(DEFINED ENV{SHERPA_ONNX_ALSA_LIB_DIR})
     target_link_libraries(sense-voice-simulate-streaming-alsa-cxx-api -L$ENV{SHERPA_ONNX_ALSA_LIB_DIR} -lasound)
     target_link_libraries(fire-red-asr-ctc-simulate-streaming-alsa-cxx-api -L$ENV{SHERPA_ONNX_ALSA_LIB_DIR} -lasound)
+    target_link_libraries(w2v-bert-ctc-simulate-streaming-alsa-cxx-api -L$ENV{SHERPA_ONNX_ALSA_LIB_DIR} -lasound)
     target_link_libraries(zipformer-ctc-simulate-streaming-alsa-cxx-api -L$ENV{SHERPA_ONNX_ALSA_LIB_DIR} -lasound)
   else()
     target_link_libraries(sense-voice-simulate-streaming-alsa-cxx-api asound)
     target_link_libraries(fire-red-asr-ctc-simulate-streaming-alsa-cxx-api asound)
+    target_link_libraries(w2v-bert-ctc-simulate-streaming-alsa-cxx-api asound)
     target_link_libraries(zipformer-ctc-simulate-streaming-alsa-cxx-api asound)
   endif()
 endif()
@@ -246,6 +276,9 @@ target_link_libraries(dolphin-ctc-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(vad-cxx-api ./vad-cxx-api.cc)
 target_link_libraries(vad-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(vad-sense-voice-cxx-api ./vad-sense-voice-cxx-api.cc)
+target_link_libraries(vad-sense-voice-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(funasr-nano-cxx-api ./funasr-nano-cxx-api.cc)
 target_link_libraries(funasr-nano-cxx-api sherpa-onnx-cxx-api)
@@ -280,6 +313,9 @@ if(SHERPA_ONNX_ENABLE_TTS)
 
   add_executable(offline-tts-piper-cxx-api ./offline-tts-piper-cxx-api.cc)
   target_link_libraries(offline-tts-piper-cxx-api sherpa-onnx-cxx-api)
+
+  add_executable(offline-tts-piper-vi-cxx-api ./offline-tts-piper-vi-cxx-api.cc)
+  target_link_libraries(offline-tts-piper-vi-cxx-api sherpa-onnx-cxx-api)
 endif()
 
 add_executable(forced-alignment-en-cxx-api ./forced-alignment-en-cxx-api.cc)
@@ -287,3 +323,9 @@ target_link_libraries(forced-alignment-en-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(forced-alignment-zh-cxx-api ./forced-alignment-zh-cxx-api.cc)
 target_link_libraries(forced-alignment-zh-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(vosk-cxx-api ./vosk-cxx-api.cc)
+target_link_libraries(vosk-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(streaming-vosk-cxx-api ./streaming-vosk-cxx-api.cc)
+target_link_libraries(streaming-vosk-cxx-api sherpa-onnx-cxx-api)

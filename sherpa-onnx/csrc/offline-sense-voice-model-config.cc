@@ -28,34 +28,41 @@ void OfflineSenseVoiceModelConfig::Register(ParseOptions *po) {
   qnn_config.Register(&p);
 }
 
-bool OfflineSenseVoiceModelConfig::Validate() const {
-  if (qnn_config.context_binary.empty()) {
-    if (model.empty()) {
+// 'exists' resolves a path either against the file system or against a
+// resource manager. 'validate_qnn' validates the QNN config.
+template <typename Exists, typename ValidateQnn>
+static bool ValidateOfflineSenseVoiceModelConfig(
+    const OfflineSenseVoiceModelConfig &config, const Exists &exists,
+    const ValidateQnn &validate_qnn) {
+  if (config.qnn_config.context_binary.empty()) {
+    if (config.model.empty()) {
       SHERPA_ONNX_LOGE("Please provide a senseVoice model");
       return false;
     }
 
-    if (!FileExists(model)) {
-      SHERPA_ONNX_LOGE("SenseVoice model '%s' does not exist", model.c_str());
+    if (!exists(config.model)) {
+      SHERPA_ONNX_LOGE("SenseVoice model '%s' does not exist",
+                       config.model.c_str());
       return false;
     }
   }
 
-  if (!language.empty()) {
-    if (language != "auto" && language != "zh" && language != "en" &&
-        language != "ja" && language != "ko" && language != "yue") {
+  if (!config.language.empty()) {
+    if (config.language != "auto" && config.language != "zh" &&
+        config.language != "en" && config.language != "ja" &&
+        config.language != "ko" && config.language != "yue") {
       SHERPA_ONNX_LOGE(
           "Invalid sense-voice-language: '%s'. Valid values are: auto, zh, en, "
           "ja, ko, yue. Or you can leave it empty to use 'auto'",
-          language.c_str());
+          config.language.c_str());
 
       return false;
     }
   }
 
-  if (model.empty() && !qnn_config.context_binary.empty()) {
+  if (config.model.empty() && !config.qnn_config.context_binary.empty()) {
     // we require that the context_binary exists
-    if (!FileExists(qnn_config.context_binary)) {
+    if (!FileExists(config.qnn_config.context_binary)) {
       SHERPA_ONNX_LOGE(
           "Model is empty, but you provide a context binary that does not "
           "exist");
@@ -63,13 +70,38 @@ bool OfflineSenseVoiceModelConfig::Validate() const {
     }
   }
 
-  if (EndsWith(model, ".so") || EndsWith(model, ".bin") ||
-      (model.empty() && !qnn_config.context_binary.empty())) {
-    return qnn_config.Validate();
+  if (EndsWith(config.model, ".so") || EndsWith(config.model, ".bin") ||
+      (config.model.empty() && !config.qnn_config.context_binary.empty())) {
+    return validate_qnn();
   }
 
   return true;
 }
+
+bool OfflineSenseVoiceModelConfig::Validate() const {
+  return ValidateOfflineSenseVoiceModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); },
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+template <typename Manager>
+bool OfflineSenseVoiceModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineSenseVoiceModelConfig(
+      *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
+      // QNN models are not supported from a resource manager: their files
+      // are always read from the file system, so the QNN config is checked
+      // against the file system in both cases.
+      [this]() -> bool { return qnn_config.Validate(); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineSenseVoiceModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineSenseVoiceModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineSenseVoiceModelConfig::ToString() const {
   std::ostringstream os;

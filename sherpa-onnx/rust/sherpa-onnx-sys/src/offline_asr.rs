@@ -2,6 +2,7 @@
 #![allow(non_snake_case)]
 #![allow(non_upper_case_globals)]
 
+use crate::kaldi::KaldiModelConfig;
 use std::os::raw::{c_char, c_float};
 
 #[repr(C)]
@@ -165,6 +166,12 @@ pub struct OfflineCohereTranscribeModelConfig {
 
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
+pub struct OfflineW2vBertCtcModelConfig {
+    pub model: *const c_char,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
 pub struct OfflineModelConfig {
     pub transducer: OfflineTransducerModelConfig,
     pub paraformer: OfflineParaformerModelConfig,
@@ -194,6 +201,8 @@ pub struct OfflineModelConfig {
     pub fire_red_asr_ctc: OfflineFireRedAsrCtcModelConfig,
     pub qwen3_asr: OfflineQwen3ASRModelConfig,
     pub cohere_transcribe: OfflineCohereTranscribeModelConfig,
+    pub w2v_bert_ctc: OfflineW2vBertCtcModelConfig,
+    pub kaldi: KaldiModelConfig,
 }
 
 #[repr(C)]

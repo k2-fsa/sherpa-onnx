@@ -1,42 +1,136 @@
-# CLAUDE.md
+# Repository guidance
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+sherpa-onnx has a C++ core in `sherpa-onnx/csrc/`, language bindings, and
+per-language examples. Follow nearby code and keep changes within the task.
 
-## What this is
+## Working rules
 
-sherpa-onnx: offline/streaming ASR, TTS, VAD, speaker diarization/ID, KWS, punctuation, speech enhancement, etc., running on ONNX Runtime (plus RKNN/QNN/Axera/Ascend/etc. backends). The core is C++; every other language binding wraps it.
+- Re-read the current `todo.md` when asked to work on it.
+- Do not commit or push unless requested. Stage only task-related files.
+- Always use braces for `if`, `for`, and `while` statements, including single-line
+  bodies.
+- Follow existing examples; use fixed model/audio paths unless arguments are
+  requested. Update existing READMEs rather than adding new ones unnecessarily.
+- Keep model, token, and audio paths as single string literals in examples;
+  do not split a path across adjacent literals. If a long path would be
+  reformatted, surround that small block with `clang-format off` and
+  `clang-format on`.
+- Run new CI tests first after setup/version checks; avoid unrelated job waits.
+- Respect requests to leave testing to CI. Otherwise run focused checks and
+  report what was actually tested.
+- Before implementing, read comparable existing headers, implementations, and
+  build entries. Use their organization and conventions as the starting point.
+  A formatter or successful build is not a substitute for this comparison.
+- When the user identifies a style or design issue, audit all files in the
+  current change for the same issue and fix every applicable occurrence.
+  Do not make the user repeat a correction for each struct or function.
 
-## Build
+## Bindings and configuration
 
-CMake project; the root `CMakeLists.txt` options are `SHERPA_ONNX_*` (e.g. `SHERPA_ONNX_ENABLE_TESTS`, `SHERPA_ONNX_ENABLE_PYTHON`, `SHERPA_ONNX_ENABLE_GPU`, `SHERPA_ONNX_ENABLE_TTS`, `SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION`, `BUILD_SHARED_LIBS`). `build/` is the local build dir (tests and Python are OFF in it by default).
+- For every feature or API change, update all affected language bindings,
+  including public types, exports, parsing, conversion, defaults, and cleanup.
+  This applies to all functions and features: ASR, TTS, KWS, VAD, and others.
+  Keep assignments in declaration order and check that no fields are skipped.
+- New core models need configuration, implementation, dispatch registration,
+  and entries in `sherpa-onnx/csrc/CMakeLists.txt`.
+- Put each model-specific config in its own `*-model-config.h` and `.cc`,
+  included by the aggregate config. Put stream types in their own stream files.
+  Use PImpl and filesystem/resource-manager construction paths as in the
+  corresponding ASR implementation; document external-weight restrictions.
+- Prefix model-specific command-line options with the model name, for example
+  `--zipformer-ctc-model`. Update registration, diagnostics, help, and examples
+  together. Keep CMake source/test lists and binary package lists alphabetical
+  within their existing groups; check `cmake/cmake_extension.py` for new CLIs.
+- Share filesystem/resource-manager validation through helpers parameterized by
+  lambdas, following `offline-model-config.cc` and `online-model-config.cc`.
+  Do not duplicate validation checks or silently ignore the resource manager.
+- Node.js addon sources in `scripts/node-addon-api/src/` are symlinks to
+  `harmony-os/SherpaOnnxHar/sherpa_onnx/src/main/cpp/`. Update and stage the
+  actual shared sources. Also update:
+  - `scripts/node-addon-api/lib/types.js`;
+  - all affected ETS classes under
+    `harmony-os/SherpaOnnxHar/sherpa_onnx/src/main/ets/components/`;
+  - public exports in `harmony-os/SherpaOnnxHar/sherpa_onnx/Index.ets`.
+  Keep property names consistent and document filesystem/resource-manager limits.
+- WASM JavaScript manually packs C structs: update allocation sizes, offsets,
+  cleanup, and size assertions when changing shared C configurations.
+- When adding or changing a JavaScript wrapper under `wasm/`, update the Flutter
+  Web package when it consumes that wrapper: add its asset to
+  `flutter/sherpa_onnx_web/pubspec.yaml`, create its asset link in
+  `build-flutter-web-wasm.sh`, load it in
+  `flutter/sherpa_onnx_web/lib/sherpa_onnx_web.dart` in dependency order, and
+  update custom Flutter Web workers that load wrappers directly. Check whether
+  the wrapper depends on shared scripts such as
+  `wasm/nodejs/sherpa-onnx-online-stream.js` and bundle/load those as well.
+- New shared Kotlin files need symlinks in every affected Android app/AAR
+  and example source set; update explicit Kotlin compilation lists too.
 
-```bash
-mkdir -p build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release -DSHERPA_ONNX_ENABLE_TESTS=ON ..
-make -j$(nproc)
-```
+## API documentation
 
-- Cross-compile / platform builds are the top-level `build-*.sh` scripts (android, ios, wasm, aarch64, riscv64, rknn, ...).
-- Python wheel: `python setup.py install` (or `pip install .`); `SHERPA_ONNX_CMAKE_ARGS` passes extra cmake flags.
-- Tests are GoogleTest, built only with `SHERPA_ONNX_ENABLE_TESTS=ON`. Each `*-test.cc` becomes its own executable named after the file, registered with ctest. Add new test files to `sherpa_onnx_test_srcs` in `sherpa-onnx/csrc/CMakeLists.txt`.
-  ```bash
-  cd build && ctest -R circular-buffer-test --output-on-failure   # single test
-  ./bin/circular-buffer-test --gtest_filter='Suite.Case'            # single case (check build/bin or build/sherpa-onnx/csrc)
-  ```
-- Python tests: `sherpa-onnx/python/tests/` (pytest style; some need downloaded models).
-- Lint: cpplint 2.0.2 via `./scripts/check_style_cpplint.sh` (no arg = last commit, `1` = uncommitted changes, `2` = whole repo). Config in `CPPLINT.cfg`; CI is `.github/workflows/style_check.yaml`. Headers use `SHERPA_ONNX_CSRC_<NAME>_H_` guards and a `// sherpa-onnx/csrc/<file>` + copyright header comment.
+For public C/C++ API or model changes, update header Doxygen comments, the
+relevant `sherpa-onnx/c-api/docs/*.dox` guide, and example links in
+`sherpa-onnx/c-api/mainpage.md` and existing example READMEs. When local validation
+is allowed and Doxygen is available, run `doxygen Doxyfile` from
+`sherpa-onnx/c-api/`; check new warnings and do not stage generated HTML.
 
-## Architecture
+- Document every added struct and every member, not only the member singled out
+  during review. Explain units, defaults, valid values, boundary conventions,
+  special-token counts, partial results, errors, and cancellation where relevant.
+- Document reference/view lifetimes, invalidation, ownership, and restrictions
+  on mutation during decoding or callbacks. Document callback arguments,
+  return values, and caller-owned `void *user_data` lifetimes.
+- CLI help must contain copy-and-paste examples using real released model
+  paths: a single-line GitHub `wget` URL, `tar xvf`, and one option per line.
+  Link the relevant model release page. Do not abbreviate model directories.
 
-- `sherpa-onnx/csrc/` — all core C++ (~600 files), plus the CLI executables (`sherpa-onnx.cc`, `sherpa-onnx-offline.cc`, `*-microphone*.cc`, websocket servers, ...). `csrc/README.md` lists the binaries.
-- Language bindings are thin layers over core, and a new config field/feature usually has to be mirrored in each: `sherpa-onnx/c-api` (C API + `cxx-api`), `sherpa-onnx/python/csrc` (pybind11) and `python/sherpa_onnx`, `sherpa-onnx/jni` + `java-api` + `kotlin-api`, `rust`, `pascal-api`, and the wrappers in `swift-api-examples`, `dotnet-examples`, `go-api-examples`, `nodejs-addon-examples`, `flutter`, `dart-api-examples`, `harmony-os`, `wasm`. Each language has a `*-examples` dir that CI tests.
-- When a new class is added to `kotlin-api` (e.g. the forced aligner),
-  also add a symlink in `android/SherpaOnnxAar/sherpa_onnx/src/main/java/com/k2fsa/sherpa/onnx/`
-  pointing at the new `.kt` file: the Android AAR packages the
-  `kotlin-api` sources via relative symlinks, and a missing link means
-  the class is absent from the AAR.
-- **Model-dispatch pattern**: public facades (`OnlineRecognizer`, `OfflineRecognizer`, `OfflineTts`, ...) hold a `*Impl` created by `*Impl::Create(config)` in `*-impl.cc`, which inspects the config / model metadata to pick a concrete implementation (`offline-recognizer-<model>-impl.h`, `online-recognizer-{transducer,ctc,paraformer}-impl.h`). Each model family has its own `*-model.{h,cc}`, `*-model-config.{h,cc}` and `*-model-meta-data.h`. Adding a model = new model + config + impl + registration in the dispatcher + `sources` in `csrc/CMakeLists.txt` + `Config` plumbing in every binding.
-- Configs are structs with `Register(ParseOptions*)`, `Validate()`, `ToString()`; CLI flags come from `Register`, and bindings expose the same fields.
-- VAD: `VadModel` (`silero-vad-model`, `ten-vad-model`) behind `VoiceActivityDetector`, which segments speech using a `CircularBuffer`.
-- `cmake/` holds per-dependency fetch scripts (onnxruntime, kaldi-native-fbank, etc.); dependencies are downloaded at configure time.
-- `scripts/` contains per-model export/conversion scripts (not part of the build); `.github/workflows/` has the large CI matrix (per-platform builds, per-language tests, model export).
+## Build and style
+
+- CMake options are in the root `CMakeLists.txt`; inspect the existing build
+  configuration before reusing `build/`. Platform builds use `build-*.sh`.
+- When updating ONNX Runtime, inspect the relevant tagged release metadata for
+  both `microsoft/onnxruntime` and `csukuangfj/onnxruntime-libs` without
+  downloading library archives. Update only platforms and variants that have a
+  matching release asset, and use each asset's published SHA-256 digest in
+  CMake `URL_HASH` values. Also check `Package.swift`, `cmake/`, platform
+  `build-*.sh` defaults, CUDA build and wheel matrix generators, and CI version
+  matrices. Keep older pins for variants without a matching release asset and
+  verify that URLs, archive names, hashes, and extracted directory names agree.
+- Typical native build: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`, then
+  `cmake --build build -j 6`. C++ tests require `SHERPA_ONNX_ENABLE_TESTS=ON`;
+  register new tests in `sherpa_onnx_test_srcs` and run focused `ctest -R` checks.
+- Python: `pip install .`; pass CMake options through `SHERPA_ONNX_CMAKE_ARGS`.
+  Tests live in `sherpa-onnx/python/tests/`; format Python with Black (88 columns).
+- When adding/changing static libraries, update CMake install/link rules, Apple
+  archive lists (`build-ios*.sh`, `build-macos*.sh`), static pkg-config templates,
+  C example Makefiles, Pascal/Rust link lists, and MFC dependency props. Keep
+  dependencies after their users; check registration objects survive static linking.
+  Search the whole repo for other link/package lists, including CI.
+- Follow existing C/C++ formatting, header guards, and copyright headers.
+  Use blank lines generously to separate logical steps, branches, and groups of
+  related members, following nearby files. In every struct, put a blank line
+  between each documented member and the next member so that each field and its
+  comment form a separate, readable group.
+  Prefer Eigen operations over handwritten element-wise loops when practical.
+  `./scripts/check_style_cpplint.sh 1` checks uncommitted changes.
+  After changing C++ code, run both `./scripts/check_style_cpplint.sh 1` and
+  the clang-tidy check (`cmake` with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`, then
+  `cmake --build build --target check`).
+- Use `int32_t`/`int64_t` instead of plain `int`. Initialize primitive members
+  with `= value` at their declarations. Leave containers and strings to their
+  default constructors instead of adding redundant `= {}` initializers.
+  Reset an existing result with `= {};` when all fields need their defaults.
+- In `ToString()`, use separate `os <<` statements for the type name and each
+  field, in declaration order. Put blank lines after the stream declaration
+  and before the return, as in existing config files.
+- In out-of-line definitions, show declared default arguments as comments,
+  for example `void *user_data /*= nullptr*/`; keep actual defaults in headers.
+- Quote paths in diagnostics, for example `"Model '%s' does not exist"`.
+- Reuse `text-utils.h` and other existing helpers before writing equivalents.
+  Use `std::string_view` for temporary slices and `std::move()` for ownership
+  transfers only when lifetimes and later uses permit. Preserve return-value
+  optimization; do not add `std::move()` to local return values unnecessarily.
+- Before reporting completion, review the complete diff, including untracked
+  files, against these rules and the chosen existing examples. Check braces,
+  blank lines, file organization, all struct members, manager overloads,
+  default comments, quoted diagnostics, and build/package registration.
+  Do not claim that lint or formatting proves the code follows repository style.

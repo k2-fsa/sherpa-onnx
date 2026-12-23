@@ -8,6 +8,7 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/windows-x86.yaml'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-transducer.sh'
@@ -15,7 +16,8 @@ on:
       - '.github/scripts/test-offline-tts.sh'
       - '.github/scripts/test-online-ctc.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
 
   workflow_dispatch:
 
@@ -37,6 +39,11 @@ jobs:
         use_static_crt: [ON, OFF]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -46,6 +53,19 @@ jobs:
         run: |
           ./new-release.sh
           git diff .
+
+      - name: Free disk space
+        shell: bash
+        run: |
+          # The Debug/RelWithDebInfo matrix jobs ran out of disk while
+          # linking (LNK1180/LNK1116 error 112). The .pdb/.ilk debug info
+          # is large; drop the debugging/development toolchains this job
+          # never uses to make room for it.
+          rm -rf /c/Android "/c/Program Files/Android" "/c/Program Files (x86)/Android"
+          rm -rf /c/ghcup /c/mingw64 /c/Miniconda /c/Strawberry /c/R
+          rm -rf "/c/Program Files/LLVM" "/c/Program Files/MongoDB"
+          rm -rf "/c/Program Files/MySQL" "/c/Program Files/dotnet"
+          df -h .
 
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -131,6 +151,15 @@ jobs:
         with:
           name: release-windows-x86-${{ matrix.shared_lib }}-${{ matrix.with_tts }}-static-crt-${{ matrix.use_static_crt }}-${{ matrix.build_type }}
           path: build/install/*
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation.exe
+
+          .github/scripts/test-offline-machine-translation.sh
 
       - name: Copy files
         shell: bash
@@ -286,6 +315,24 @@ jobs:
           export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
 
           .github/scripts/test-fa.sh
+
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export SHERPA_ONNX_KALDI_SKIP_LARGE=1
+
+          .github/scripts/test-kaldi-offline.sh
+
+      - name: Test kaldi online (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export SHERPA_ONNX_KALDI_SKIP_LARGE=1
+
+          .github/scripts/test-kaldi-online.sh
 
       - name: Show fa result zh-aishell3-pinyin
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

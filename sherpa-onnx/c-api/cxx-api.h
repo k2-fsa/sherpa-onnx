@@ -29,6 +29,7 @@
  * - Version/file/WAVE helpers
  * - Offline and online punctuation
  * - Audio tagging
+ * - Offline machine translation
  *
  * Typical usage pattern:
  *
@@ -94,6 +95,19 @@ struct OnlineToneCtcModelConfig {
 };
 
 /**
+ * @brief Exported Kaldi nnet3 (Vosk ONNX) model, shared by online/offline ASR.
+ *
+ * Feature settings, decoder options, and word symbols come from the exported
+ * directory. No tokens file or decoding_method setting is needed.
+ * @see online_asr_kaldi, offline_asr_kaldi
+ */
+struct KaldiModelConfig {
+  /** Directory exported with scripts/vosk, containing am/, conf/, ivector/,
+   * and graph/. A native Vosk model must first be exported to ONNX. */
+  std::string model_dir;
+};
+
+/**
  * @brief Acoustic model configuration for streaming ASR.
  *
  * Configure exactly one model family. If multiple model families are set, one
@@ -146,11 +160,13 @@ struct OnlineModelConfig {
   /** Optional in-memory token content. If non-empty, it is used instead of a
    * file. */
   std::string tokens_buf;
+  /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
+  KaldiModelConfig kaldi;
 };
 
 /** @brief Feature extraction settings shared by ASR and KWS wrappers. */
 struct FeatureConfig {
-  /** Input sample rate in Hz. */
+  /** Sample rate used for feature extraction. */
   int32_t sample_rate = 16000;
   /** Number of features per frame. */
   int32_t feature_dim = 80;
@@ -504,6 +520,12 @@ struct OfflineFireRedAsrCtcModelConfig {
   std::string model;
 };
 
+/** @brief Offline w2v-BERT 2.0 CTC model file. */
+struct OfflineW2vBertCtcModelConfig {
+  /** Model ONNX file. */
+  std::string model;
+};
+
 /** @brief Offline TDNN model file. */
 struct OfflineTdnnModelConfig {
   /** Model ONNX file. */
@@ -679,6 +701,10 @@ struct OfflineModelConfig {
   OfflineQwen3ASRModelConfig qwen3_asr;
   /** Cohere Transcribe configuration. */
   OfflineCohereTranscribeModelConfig cohere_transcribe;
+  /** w2v-BERT 2.0 CTC configuration. */
+  OfflineW2vBertCtcModelConfig w2v_bert_ctc;
+  /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
+  KaldiModelConfig kaldi;
 };
 
 /** @brief Optional language-model rescoring configuration for offline ASR. */
@@ -1310,7 +1336,9 @@ struct GenerationConfig {
    * the resulting codepoints here. When set, it is used in place of the `text`
    * argument. Leave empty to use `text` with a lexicon.
    *
-   * Each inner vector is one sentence.
+   * Each inner vector is one sentence. Kokoro splits long sentences around
+   * 400 tokens, preferring word or punctuation boundaries. It skips unknown
+   * codepoints and logs them only when debug is enabled.
    */
   std::vector<std::vector<int32_t>> phoneme_codepoints;
 
@@ -1676,6 +1704,20 @@ struct TenVadModelConfig {
   float max_speech_duration = 20;
 };
 
+/** @brief FireRed VAD model configuration. */
+struct FireRedVadModelConfig {
+  /** Model ONNX file. */
+  std::string model;
+  /** Detection threshold. */
+  float threshold = 0.5;
+  /** Minimum silence duration in seconds. */
+  float min_silence_duration = 0.25;
+  /** Minimum speech duration in seconds. */
+  float min_speech_duration = 0.25;
+  /** Maximum speech duration in seconds before forced split. */
+  float max_speech_duration = 20;
+};
+
 /**
  * @brief VAD model configuration.
  *
@@ -1687,8 +1729,13 @@ struct VadModelConfig {
   SileroVadModelConfig silero_vad;
   /** Ten VAD configuration. */
   TenVadModelConfig ten_vad;
+  /** FireRed VAD configuration. */
+  FireRedVadModelConfig fire_red_vad;
 
-  /** Input sample rate in Hz. */
+  /**
+   * @deprecated The loaded VAD model determines its sample rate from metadata;
+   * this field is retained for source compatibility and ignored.
+   */
   int32_t sample_rate = 16000;
   /** Number of inference threads. */
   int32_t num_threads = 1;
@@ -1744,8 +1791,36 @@ class SHERPA_ONNX_API CircularBuffer
 /**
  * @brief RAII wrapper for voice activity detection.
  *
- * The wrapper collects detected speech segments internally. Use `IsEmpty()`,
- * `Front()`, and `Pop()` to consume them.
+ * Create an `OnlineStream` for each audio stream. Feed it with
+ * `OnlineStream::AcceptWaveform()`, process ready windows, and drain completed
+ * segments with the overloads that take the stream. `Process()` updates the
+ * detection state and segment queue, so query `IsDetected()` and drain segments
+ * after each `Process()` call:
+ *
+ * @code
+ * auto stream = vad.CreateStream();
+ * stream.AcceptWaveform(sample_rate, samples, n);
+ * while (vad.IsReady(&stream)) {
+ *   vad.Process(&stream);
+ *   while (!vad.IsEmpty(&stream)) {
+ *     auto segment = vad.Front(&stream);
+ *     vad.Pop(&stream);
+ *   }
+ * }
+ * vad.Flush(&stream);
+ * while (vad.IsReady(&stream) || !vad.IsEmpty(&stream)) {
+ *   if (vad.IsReady(&stream)) {
+ *     vad.Process(&stream);
+ *   }
+ *   while (!vad.IsEmpty(&stream)) {
+ *     auto segment = vad.Front(&stream);
+ *     vad.Pop(&stream);
+ *   }
+ * }
+ * @endcode
+ *
+ * `Flush()` on the stream finalizes any remaining speech and queued segments
+ * can then be drained the same way.
  */
 class SHERPA_ONNX_API VoiceActivityDetector
     : public MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector> {
@@ -1754,35 +1829,100 @@ class SHERPA_ONNX_API VoiceActivityDetector
   static VoiceActivityDetector Create(const VadModelConfig &config,
                                       float buffer_size_in_seconds);
 
+  /** @brief Get the loaded VAD model's sample rate in Hz. */
+  int32_t SampleRate() const;
+
+  /** @brief Create an independent stream for VAD processing. */
+  OnlineStream CreateStream() const;
+
+  /** @brief Check whether the stream has a VAD model window ready. */
+  bool IsReady(const OnlineStream *stream) const;
+
+  /** @brief Process one ready model window. */
+  void Process(const OnlineStream *stream) const;
+
+  /** @brief Check whether the stream has no completed segments queued. */
+  bool IsEmpty(const OnlineStream *stream) const;
+
+  /** @brief Check whether speech is currently active in the stream. */
+  bool IsDetected(const OnlineStream *stream) const;
+
+  /** @brief Remove the first completed segment from the stream queue. */
+  void Pop(const OnlineStream *stream) const;
+
+  /** @brief Remove all completed segments from the stream queue. */
+  void Clear(const OnlineStream *stream) const;
+
+  /** @brief Copy the first completed segment, or return an empty segment. */
+  SpeechSegment Front(const OnlineStream *stream) const;
+
+  /** @brief Copy the ongoing segment, or return an empty segment. */
+  SpeechSegment CurrentSegment(const OnlineStream *stream) const;
+
+  /** @brief Reset detection state for the stream. */
+  void Reset(const OnlineStream *stream) const;
+
+  /** @brief Finish input and finalize the last segment in the stream. */
+  void Flush(const OnlineStream *stream) const;
+
   /** @brief Destroy the wrapped C handle. */
   void Destroy(const SherpaOnnxVoiceActivityDetector *p) const;
 
-  /** @brief Feed more audio samples to the detector. */
+  /**
+   * @brief Feed audio to the legacy detector-owned stream.
+   * @deprecated Use `OnlineStream::AcceptWaveform()` with `CreateStream()`.
+   */
+  [[deprecated("Use OnlineStream::AcceptWaveform() with CreateStream()")]]
   void AcceptWaveform(const float *samples, int32_t n) const;
 
-  /** @brief Check whether no speech segments are currently queued. */
-  bool IsEmpty() const;
+  /**
+   * @brief Check the legacy detector-owned segment queue.
+   * @deprecated Use `IsEmpty(stream)`.
+   */
+  [[deprecated("Use IsEmpty(stream)")]] bool IsEmpty() const;
 
-  /** @brief Check whether speech is currently detected. */
-  bool IsDetected() const;
+  /**
+   * @brief Check activity in the legacy detector-owned stream.
+   * @deprecated Use `IsDetected(stream)`.
+   */
+  [[deprecated("Use IsDetected(stream)")]] bool IsDetected() const;
 
-  /** @brief Remove the front queued speech segment. */
-  void Pop() const;
+  /**
+   * @brief Remove a segment from the legacy detector-owned queue.
+   * @deprecated Use `Pop(stream)`.
+   */
+  [[deprecated("Use Pop(stream)")]] void Pop() const;
 
-  /** @brief Remove all queued speech segments. */
-  void Clear() const;
+  /**
+   * @brief Clear the legacy detector-owned segment queue.
+   * @deprecated Use `Clear(stream)`.
+   */
+  [[deprecated("Use Clear(stream)")]] void Clear() const;
 
-  /** @brief Return the front queued speech segment. */
-  SpeechSegment Front() const;
+  /**
+   * @brief Return a segment from the legacy detector-owned queue.
+   * @deprecated Use `Front(stream)`.
+   */
+  [[deprecated("Use Front(stream)")]] SpeechSegment Front() const;
 
-  /** @brief Like Front(), but returns the segment in a shared pointer. */
+  /**
+   * @brief Return the front legacy segment in a shared pointer.
+   * @deprecated Use `Front(stream)` and manage the returned value directly.
+   */
+  [[deprecated("Use Front(stream)")]]
   std::shared_ptr<SpeechSegment> FrontPtr() const;
 
-  /** @brief Reset the detector state. */
-  void Reset() const;
+  /**
+   * @brief Reset the legacy detector-owned stream.
+   * @deprecated Use `Reset(stream)`.
+   */
+  [[deprecated("Use Reset(stream)")]] void Reset() const;
 
-  /** @brief Flush buffered context at end of input. */
-  void Flush() const;
+  /**
+   * @brief Flush the legacy detector-owned stream.
+   * @deprecated Use `Flush(stream)`.
+   */
+  [[deprecated("Use Flush(stream)")]] void Flush() const;
 
  private:
   explicit VoiceActivityDetector(const SherpaOnnxVoiceActivityDetector *p);
@@ -2040,6 +2180,14 @@ struct SourceSeparationOutput {
   int32_t sample_rate = 0;
 };
 
+/**
+ * @brief Progress callback for offline source separation.
+ *
+ * Called as (num_processed_chunks, num_total_chunks).
+ */
+using OfflineSourceSeparationProgressCallback =
+    std::function<void(int32_t, int32_t)>;  // NOLINT
+
 /** @brief RAII wrapper for offline source separation. */
 class SHERPA_ONNX_API OfflineSourceSeparation
     : public MoveOnly<OfflineSourceSeparation,
@@ -2064,6 +2212,12 @@ class SHERPA_ONNX_API OfflineSourceSeparation
   SourceSeparationOutput Process(const float *const *samples,
                                  int32_t num_channels, int32_t num_samples,
                                  int32_t sample_rate) const;
+
+  /** @brief Run source separation with a progress callback. */
+  SourceSeparationOutput Process(
+      const float *const *samples, int32_t num_channels, int32_t num_samples,
+      int32_t sample_rate,
+      const OfflineSourceSeparationProgressCallback &callback) const;
 
   /** @brief Return the output sample rate. */
   int32_t GetOutputSampleRate() const;
@@ -2241,6 +2395,58 @@ class SHERPA_ONNX_API SpeakerEmbeddingManager
 };
 
 // ============================================================================
+// Online Speaker Diarization
+// ============================================================================
+
+/** @brief Settings for a streaming diarization model. */
+struct OnlineSpeakerDiarizationConfig {
+  std::string model;
+  /** Audio advanced per full step in ms, excluding lookahead. Zero selects
+   * the model default. For Nemotron 3, latency_ms = chunk_size_ms + 80 *
+   * right_context_frames. See @ref online_diarization for the four presets. */
+  int32_t chunk_size_ms = 0;
+  int32_t num_threads = 1;
+  bool debug = false;
+  std::string provider = "cpu";
+};
+
+/** @brief A copy of one block of speaker activity. */
+struct OnlineSpeakerDiarizationResult {
+  int64_t start_frame = 0;
+  float frame_shift = 0;
+  int32_t num_speaker_slots = 0;
+  int32_t num_frames = 0;
+  /** Packed activity, (num_speaker_slots + 7) / 8 bytes per frame.
+   * Slot i uses bit i % 8 of byte i / 8, least significant bit first. */
+  std::vector<uint8_t> speaker_activity;
+};
+
+/** @brief Streaming diarizer sharing one model across independent streams. */
+class SHERPA_ONNX_API OnlineSpeakerDiarization
+    : public MoveOnly<OnlineSpeakerDiarization,
+                      SherpaOnnxOnlineSpeakerDiarization> {
+ public:
+  using MoveOnly::MoveOnly;
+  /** @brief Create a diarizer. Check Get() for a null handle on failure. */
+  static OnlineSpeakerDiarization Create(
+      const OnlineSpeakerDiarizationConfig &config);
+  void Destroy(const SherpaOnnxOnlineSpeakerDiarization *sd) const;
+  /** @brief Return the required input sample rate in Hz. */
+  int32_t GetSampleRate() const;
+  /** @brief Create a stream for a new recording. Supply finite samples at
+   * GetSampleRate(). Invalid packets are logged and discarded in full. */
+  OnlineStream CreateStream() const;
+  /** @brief Return true if a window can be decoded. */
+  bool IsReady(const OnlineStream *stream) const;
+  /** @brief Decode one ready window. */
+  void DecodeStream(const OnlineStream *stream) const;
+  /** @brief Copy the latest decoded block. */
+  OnlineSpeakerDiarizationResult GetResult(const OnlineStream *stream) const;
+  /** @brief Clear all state, including speaker slots and the frame index. */
+  void Reset(const OnlineStream *stream) const;
+};
+
+// ============================================================================
 // Offline Speaker Diarization
 // ============================================================================
 
@@ -2333,8 +2539,8 @@ class SHERPA_ONNX_API OfflineSpeakerDiarization
   void SetConfig(const OfflineSpeakerDiarizationConfig &config) const;
 
   /** @brief Run offline speaker diarization. */
-  std::vector<OfflineSpeakerDiarizationSegment> Process(
-      const float *samples, int32_t n) const;
+  std::vector<OfflineSpeakerDiarizationSegment> Process(const float *samples,
+                                                        int32_t n) const;
 
   /** @brief Run offline speaker diarization with a progress callback. */
   std::vector<OfflineSpeakerDiarizationSegment> Process(
@@ -2385,6 +2591,175 @@ class SHERPA_ONNX_API OfflineDiacritization
 
  private:
   explicit OfflineDiacritization(const SherpaOnnxOfflineDiacritization *diacrt);
+};
+
+// ============================================================================
+// Offline machine translation
+// ============================================================================
+
+/** @brief VoxNexus model files for offline machine translation. */
+struct OfflineMachineTranslationVoxNexusModelConfig {
+  /** Encoder ONNX model. */
+  std::string encoder;
+
+  /** Decoder ONNX model. */
+  std::string decoder;
+
+  /** Matching tokenizer.json file. */
+  std::string tokenizer;
+};
+
+/** @brief Model and runtime settings for offline machine translation. */
+struct OfflineMachineTranslationModelConfig {
+  /** VoxNexus model files. */
+  OfflineMachineTranslationVoxNexusModelConfig voxnexus;
+
+  /** Number of ONNX Runtime threads. */
+  int32_t num_threads = 1;
+
+  /** Execution provider such as `"cpu"`. */
+  std::string provider = "cpu";
+
+  /** Enable verbose debug logging. */
+  bool debug = false;
+};
+
+/** @brief Configuration for offline machine translation. */
+struct OfflineMachineTranslationConfig {
+  /** Model and runtime configuration. */
+  OfflineMachineTranslationModelConfig model;
+
+  /** Source language alias or model tag. */
+  std::string source_language;
+
+  /** Target language alias or model tag. */
+  std::string target_language;
+
+  /** Maximum encoder tokens per source chunk. */
+  int32_t max_source_tokens = 64;
+
+  /** Maximum generated decoder tokens per source chunk. */
+  int32_t max_new_tokens = 128;
+
+  /** Split long source text into chunks. */
+  bool split_text = true;
+};
+
+/** @brief Result for one translated source chunk. */
+struct OfflineTranslationChunkResult {
+  /** Inclusive UTF-8 byte offset in the original source text. */
+  int64_t source_begin = 0;
+
+  /** Exclusive UTF-8 byte offset in the original source text. */
+  int64_t source_end = 0;
+
+  /** Source UTF-8 text for this chunk. */
+  std::string source_text;
+
+  /** Translated UTF-8 text for this chunk. */
+  std::string text;
+
+  /** Generated decoder token IDs. */
+  std::vector<int64_t> token_ids;
+
+  /** Number of encoder input tokens. */
+  int64_t input_tokens = 0;
+
+  /** Number of generated decoder tokens. */
+  int64_t generated_tokens = 0;
+
+  /** Reason generation ended. */
+  std::string finish_reason;
+};
+
+/** @brief Complete result for one machine translation request. */
+struct OfflineTranslationResult {
+  /** Combined translated UTF-8 text. */
+  std::string text;
+
+  /** Resolved source language. */
+  std::string source_language;
+
+  /** Resolved target language. */
+  std::string target_language;
+
+  /** Results for successfully processed source chunks. */
+  std::vector<OfflineTranslationChunkResult> chunks;
+
+  /** Sum of encoder input tokens across chunks. */
+  int64_t input_tokens = 0;
+
+  /** Sum of generated decoder tokens across chunks. */
+  int64_t generated_tokens = 0;
+
+  /** True when the complete source text was translated. */
+  bool complete = false;
+
+  /** True when a callback stopped translation. */
+  bool cancelled = false;
+
+  /** Error description, or an empty string when there was no error. */
+  std::string error;
+};
+
+/** @brief Called after each completed source chunk. Return zero to stop. */
+using OfflineTranslationCallback =
+    std::function<int32_t(const OfflineTranslationChunkResult &, float)>;
+
+/** @brief RAII wrapper for an offline machine translation text stream. */
+class SHERPA_ONNX_API OfflineTextStream
+    : public MoveOnly<OfflineTextStream, SherpaOnnxOfflineTextStream> {
+ public:
+  /** @brief Replace the source text and clear the previous result. */
+  void SetSourceText(const std::string &text) const;
+
+  /** @brief Set a string-valued option for this request. */
+  void SetOption(const std::string &key, const std::string &value) const;
+
+  /** @brief Return whether a request option has been assigned. */
+  bool HasOption(const std::string &key) const;
+
+  /** @brief Return a request option, or an empty string when absent. */
+  std::string GetOption(const std::string &key) const;
+
+  /** @brief Return the result most recently produced for this stream. */
+  OfflineTranslationResult GetResult() const;
+
+  /** @brief Return the result as an indented JSON string. */
+  std::string GetResultAsJson() const;
+
+  /** @brief Destroy the wrapped C handle. */
+  void Destroy(const SherpaOnnxOfflineTextStream *p) const;
+
+ private:
+  explicit OfflineTextStream(const SherpaOnnxOfflineTextStream *p);
+
+  friend class OfflineMachineTranslation;
+};
+
+/** @brief RAII wrapper for offline machine translation. */
+class SHERPA_ONNX_API OfflineMachineTranslation
+    : public MoveOnly<OfflineMachineTranslation,
+                      SherpaOnnxOfflineMachineTranslation> {
+ public:
+  /** @brief Create an offline machine translation pipeline. */
+  static OfflineMachineTranslation Create(
+      const OfflineMachineTranslationConfig &config);
+
+  /** @brief Destroy the wrapped C handle. */
+  void Destroy(const SherpaOnnxOfflineMachineTranslation *p) const;
+
+  /** @brief Create a stream for one translation request. */
+  OfflineTextStream CreateStream() const;
+
+  /** @brief Translate one stream and invoke the callback after each chunk. */
+  void TranslateStream(
+      const OfflineTextStream *stream,
+      const OfflineTranslationCallback &callback = nullptr) const;
+
+ private:
+  explicit OfflineMachineTranslation(
+      const SherpaOnnxOfflineMachineTranslation *p);
 };
 
 }  // namespace sherpa_onnx::cxx

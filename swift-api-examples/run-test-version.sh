@@ -2,27 +2,20 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
-if [ ! -e ./test-version ] || [ ../build-macos/install/lib/libsherpa-onnx-c-api.a -nt ./test-version ]; then
-  # Note: We use -lc++ to link against libc++ instead of libstdc++
+if [ ! -e ./test-version ] || [ "$sherpa_onnx_library" -nt ./test-version ]; then
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    "${sherpa_onnx_link_flags[@]}" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
-    ./test-version.swift  ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    ./test-version.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o ./test-version
-
-  strip ./test-version
 else
   echo "./test-version exists - skip building"
 fi
 
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./test-version

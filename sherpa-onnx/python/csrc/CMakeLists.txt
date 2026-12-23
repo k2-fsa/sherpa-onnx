@@ -9,6 +9,7 @@ set(srcs
   features.cc
   forced-aligner.cc
   homophone-replacer.cc
+  kaldi-model-config.cc
   keyword-spotter.cc
   offline-canary-model-config.cc
   offline-cohere-transcribe-model-config.cc
@@ -20,6 +21,9 @@ set(srcs
   offline-funasr-nano-model-config.cc
   offline-qwen3-asr-model-config.cc
   offline-lm-config.cc
+  offline-machine-translation-model-config.cc
+  offline-machine-translation-voxnexus-model-config.cc
+  offline-machine-translation.cc
   offline-medasr-ctc-model-config.cc
   offline-model-config.cc
   offline-moonshine-model-config.cc
@@ -41,6 +45,7 @@ set(srcs
   offline-stream.cc
   offline-tdnn-model-config.cc
   offline-transducer-model-config.cc
+  offline-w2v-bert-ctc-model-config.cc
   offline-wenet-ctc-model-config.cc
   offline-whisper-model-config.cc
   offline-zipformer-ctc-model-config.cc
@@ -97,6 +102,7 @@ if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     fast-clustering.cc
     offline-speaker-diarization-result.cc
     offline-speaker-diarization.cc
+    online-speaker-diarization.cc
   )
 endif()
 

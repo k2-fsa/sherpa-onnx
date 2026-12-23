@@ -28,7 +28,7 @@ class VadControls extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               children: [
-                _buildField('Threshold (0.0–1.0)', thresholdController, '0.1'),
+                _buildField('Threshold (0.0–1.0)', thresholdController, '0.5'),
                 _buildField(
                     'Min Silence Duration (s)', minSilenceController, '0.5'),
                 _buildField(

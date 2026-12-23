@@ -1,0 +1,1 @@
+../../../../go-api-examples/vad-asr-sense-voice/vad_file.go

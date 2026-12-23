@@ -13,6 +13,7 @@ on:
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
@@ -22,11 +23,16 @@ on:
       - '.github/scripts/test-offline-punctuation.sh'
       - '.github/scripts/test-online-punctuation.sh'
       - '.github/scripts/test-speaker-diarization.sh'
+      - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
   pull_request:
     branches:
       - master
@@ -37,6 +43,7 @@ on:
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-cohere-transcribe.sh'
+      - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-offline-transducer.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
@@ -46,11 +53,16 @@ on:
       - '.github/scripts/test-offline-punctuation.sh'
       - '.github/scripts/test-online-punctuation.sh'
       - '.github/scripts/test-speaker-diarization.sh'
+      - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
 
@@ -107,11 +119,35 @@ jobs:
 
           cmake \
             -DSHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
+            -DSHERPA_ONNX_ENABLE_TESTS=ON \
             -D BUILD_SHARED_LIBS=$BUILD_SHARED_LIBS \
             -D CMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             -D CMAKE_OSX_ARCHITECTURES="$arch" \
             -D CMAKE_INSTALL_PREFIX=./install \
             ..
+
+      - name: Download VAD unit test models
+        shell: bash
+        run: |
+          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+          for model in silero_vad.onnx silero_vad_v5.onnx \
+            ten-vad.onnx ten-vad.int8.onnx \
+            fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            curl -fSL --retry 3 "$url/$model" -o "/tmp/$model"
+          done
+
+      - name: Download T5Gemma 2 tokenizer test data
+        shell: bash
+        run: |
+          url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
+          curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
+            -o /tmp/gemma-tokenizer-test-data.json
+          model_url=https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          archive=/tmp/t5gemma2-tokenizer-model.tar.bz2
+          curl -fSL --retry 3 "$model_url" -o "$archive"
+          tar xvf "$archive" -C /tmp
+          cp /tmp/sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json \
+            /tmp/tokenizer.json
 
       - name: Build sherpa-onnx for macos
         shell: bash
@@ -120,6 +156,8 @@ jobs:
 
           cd build
           make -j2
+          cp -av /tmp/gemma-tokenizer-test-data.json .
+          cp -av /tmp/tokenizer.json .
           make install
 
           ls -lh lib
@@ -128,12 +166,47 @@ jobs:
           file ./bin/sherpa-onnx
           rm -rfv ./install/lib/pkgconfig
 
+      - name: Run long-running VAD unit tests
+        shell: bash
+        run: ctest --test-dir build --verbose --no-tests=error -R '^vad-model-test$'
+
+      - name: Run remaining unit tests
+        shell: bash
+        run: ctest --test-dir build --output-on-failure --no-tests=error -E '^vad-model-test$'
+
+      - name: Remove downloaded VAD unit test models
+        if: always()
+        shell: bash
+        run: |
+          for model in silero_vad.onnx silero_vad_v5.onnx \
+            ten-vad.onnx ten-vad.int8.onnx \
+            fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            rm -f "/tmp/$model"
+          done
+
+      - name: Remove downloaded T5Gemma 2 tokenizer test data
+        shell: bash
+        run: |
+          rm -f /tmp/gemma-tokenizer-test-data.json
+          rm -f /tmp/tokenizer.json
+          rm -f /tmp/t5gemma2-tokenizer-model.tar.bz2
+          rm -rf /tmp/sherpa-onnx-voxnexus-mt-0.6b-int4
+
       - name: Display dependencies of sherpa-onnx for macos
         shell: bash
         run: |
           file bin/sherpa-onnx
           otool -L build/bin/sherpa-onnx
           otool -l build/bin/sherpa-onnx
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation
+
+          .github/scripts/test-offline-machine-translation.sh
 
       - name: Copy files
         if: matrix.build_type == 'Release'
@@ -253,6 +326,22 @@ jobs:
 
           .github/scripts/test-fa.sh
 
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-offline.sh
+
+      - name: Test kaldi online (vosk ONNX models)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-online.sh
+
       - name: Show fa result zh-aishell3-pinyin
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         shell: bash
@@ -306,6 +395,7 @@ jobs:
           export EXE=sherpa-onnx-offline
 
           .github/scripts/test-offline-cohere-transcribe.sh
+          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
 
       - name: Test offline FireRedASR
         if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
@@ -315,6 +405,15 @@ jobs:
           export EXE=sherpa-onnx-offline
 
           .github/scripts/test-offline-fire-red-asr.sh
+
+      - name: Test offline w2v-BERT CTC
+        if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-w2v-bert-ctc.sh
 
       - name: Test offline CTC
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -375,6 +474,15 @@ jobs:
           export EXE=sherpa-onnx-offline-speaker-diarization
 
           .github/scripts/test-speaker-diarization.sh
+
+      - name: Test online speaker diarization
+        if: ${{ matrix.build_type == 'Release' && matrix.lib_type == 'static' && matrix.with_tts == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-online-speaker-diarization
+
+          .github/scripts/test-online-speaker-diarization.sh
 
       - name: Test offline transducer
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

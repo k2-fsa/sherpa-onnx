@@ -9,6 +9,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -41,6 +42,8 @@ class QwenAsrTokenizer {
   template <typename Manager>
   void Init(Manager *mgr, const std::string &tokenizer_dir);
 
+  bool IsSpecialToken(const std::string &token) const;
+
   int64_t eos_token_id_ = -1;
   int64_t pad_token_id_ = -1;
   int64_t im_end_token_id_ = -1;
@@ -49,6 +52,7 @@ class QwenAsrTokenizer {
   std::unordered_map<std::string, int32_t> token2id_;
   std::vector<std::string> id2token_;
 
+  std::unordered_set<std::string> special_token_set_;
   std::vector<std::pair<std::string, int32_t>> special_tokens_;
 
   std::array<std::string, 256> byte_to_unicode_;

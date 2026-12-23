@@ -53,11 +53,28 @@ Java_com_k2fsa_sherpa_onnx_SpeakerEmbeddingExtractor_newFromAsset(
 
   SHERPA_ONNX_LOGE("new config:\n%s", config.ToString().c_str());
 
-  auto extractor = new sherpa_onnx::SpeakerEmbeddingExtractor(
 #if __ANDROID_API__ >= 9
-      mgr,
+  const bool valid = config.Validate(mgr);
+#else
+  const bool valid = config.Validate();
 #endif
-      config);
+  if (!valid) {
+    SHERPA_ONNX_LOGE("Errors found in config!");
+    return 0;
+  }
+
+  sherpa_onnx::SpeakerEmbeddingExtractor *extractor = nullptr;
+  try {
+    extractor = new sherpa_onnx::SpeakerEmbeddingExtractor(
+#if __ANDROID_API__ >= 9
+        mgr,
+#endif
+        config);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e,
+                              "Failed to create SpeakerEmbeddingExtractor");
+    return 0;
+  }
 
   return (jlong)extractor;
 }
@@ -82,7 +99,14 @@ Java_com_k2fsa_sherpa_onnx_SpeakerEmbeddingExtractor_newFromFile(
     return 0;
   }
 
-  auto extractor = new sherpa_onnx::SpeakerEmbeddingExtractor(config);
+  sherpa_onnx::SpeakerEmbeddingExtractor *extractor = nullptr;
+  try {
+    extractor = new sherpa_onnx::SpeakerEmbeddingExtractor(config);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e,
+                              "Failed to create SpeakerEmbeddingExtractor");
+    return 0;
+  }
 
   return (jlong)extractor;
 }

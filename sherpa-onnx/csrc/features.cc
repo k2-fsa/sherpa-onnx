@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -54,7 +55,10 @@ std::string FeatureExtractorConfig::ToString() const {
   os << "high_freq=" << high_freq << ", ";
   os << "dither=" << dither << ", ";
   os << "normalize_samples=" << (normalize_samples ? "True" : "False") << ", ";
-  os << "snip_edges=" << (snip_edges ? "True" : "False") << ")";
+  os << "snip_edges=" << (snip_edges ? "True" : "False") << ", ";
+  os << "is_mfcc=" << (is_mfcc ? "True" : "False") << ", ";
+  os << "num_ceps=" << num_ceps << ", ";
+  os << "use_energy=" << (use_energy ? "True" : "False") << ")";
 
   return os.str();
 }
@@ -62,7 +66,7 @@ std::string FeatureExtractorConfig::ToString() const {
 class FeatureExtractor::Impl {
  public:
   explicit Impl(const FeatureExtractorConfig &config) : config_(config) {
-    if (config_.nemo_buffered_capacity) {
+    if (config_.use_nemo_fbank || config_.nemo_buffered_capacity) {
       knf::NemoFbankOptions opts;
       opts.samp_freq = config_.sampling_rate;
       opts.frame_shift_ms = config_.frame_shift_ms;
@@ -98,6 +102,11 @@ class FeatureExtractor::Impl {
 
   void AcceptWaveformImpl(int32_t sampling_rate, const float *waveform,
                           int32_t n) {
+    // nothing to accept; never feed an empty waveform to the resampler
+    if (n <= 0) {
+      return;
+    }
+
     std::scoped_lock lock(mutex_);
 
     if (resampler_) {
@@ -348,6 +357,12 @@ class FeatureExtractor::Impl {
     opts_.mel_opts.low_freq = config_.low_freq;
 
     opts_.mel_opts.is_librosa = config_.is_librosa;
+
+    if (config_.use_nemo_log_guard) {
+      // Same as the offline NeMo features; see offline-stream.cc
+      opts_.use_log_floor = false;
+      opts_.eps = std::numeric_limits<float>::epsilon() / 2;
+    }
 
     fbank_ = std::make_unique<knf::OnlineFbank>(opts_);
   }

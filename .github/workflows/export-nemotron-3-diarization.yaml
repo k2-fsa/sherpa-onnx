@@ -1,0 +1,94 @@
+name: export-nemotron-3-diarization
+
+on:
+  push:
+    branches:
+      - nemotron-3
+  workflow_dispatch:
+
+concurrency:
+  group: export-nemotron-3-diarization-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-nemotron-3-diarization:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: export Nemotron 3 diarization models to ONNX
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          python3 -m pip install -r scripts/nemo/nemotron-3-diarization/requirements.txt
+
+      - name: Export FP32 and INT8 models
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd scripts/nemo/nemotron-3-diarization
+          python3 ./export_onnx.py \
+            --precision fp32 \
+            --output "$GITHUB_WORKSPACE/nemotron-3-diarization.onnx"
+          python3 ./export_onnx.py \
+            --precision int8 \
+            --output "$GITHUB_WORKSPACE/nemotron-3-diarization.int8.onnx"
+
+      - name: Validate FP32 ONNX against PyTorch
+        shell: bash
+        run: |
+          set -euxo pipefail
+          wav="$RUNNER_TEMP/0-four-speakers-zh.wav"
+          curl -fSL \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/0-four-speakers-zh.wav \
+            -o "$wav"
+          python3 scripts/nemo/nemotron-3-diarization/test_export.py \
+            --model "$GITHUB_WORKSPACE/nemotron-3-diarization.onnx" \
+            --wav "$wav" \
+            --chunk-size-ms 720
+
+      - name: Package models
+        shell: bash
+        run: |
+          set -euxo pipefail
+          date=2026-12-21
+
+          for precision in fp32 int8; do
+            name="sherpa-onnx-nemotron-3-diarization-${precision}-${date}"
+            mkdir -p "$name"
+            if [ "$precision" = fp32 ]; then
+              cp -v nemotron-3-diarization.onnx "$name/"
+            else
+              cp -v nemotron-3-diarization.int8.onnx "$name/"
+            fi
+            cat >"$name/README.md" <<EOF
+          # Nemotron 3 Diarization
+
+          This model is converted from [NVIDIA Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization).
+
+          It is an online, eight-speaker diarization model for 16 kHz mono audio.
+          See the sherpa-onnx export and usage instructions in
+          scripts/nemo/nemotron-3-diarization/README.md.
+          EOF
+            ls -lh "$name"
+            tar cjvf "$name.tar.bz2" "$name"
+          done
+
+          ls -lh ./*.tar.bz2
+
+      - name: Release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./*.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: speaker-segmentation-models

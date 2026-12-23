@@ -3,7 +3,7 @@
 # Test group: speech enhancement, source separation, speaker
 # recognition/diarization, text post-processing, audio tagging.
 #
-# One of several groups run in parallel by .github/workflows/run-python-test.yaml.
+# One of several groups run in parallel by .github/workflows/python.yaml.
 # Run .github/scripts/test-python.sh to run every group sequentially.
 
 set -e
@@ -15,6 +15,9 @@ export GIT_CLONE_PROTECTION_ACTIVE=false
 
 log "test version"
 python3 ./python-api-examples/version-test.py
+
+log "test VAD stream file examples"
+bash "$SCRIPT_DIR/test-python-vad.sh"
 
 log "test offline speech enhancement (VoxLock)"
 
@@ -30,6 +33,11 @@ mkdir -p offline-speech-enhancement-voxlock-with-voice-sample
 mv voxlock-enhanced-with-voice-sample-16k.wav offline-speech-enhancement-voxlock-with-voice-sample/
 cp sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav offline-speech-enhancement-voxlock-with-voice-sample/
 
+python3 ./python-api-examples/offline-speech-enhancement-voxlock-set-voice-sample.py
+mkdir -p offline-speech-enhancement-voxlock-set-voice-sample
+mv voxlock-enhanced-set-voice-sample-16k.wav offline-speech-enhancement-voxlock-set-voice-sample/
+cp sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav offline-speech-enhancement-voxlock-set-voice-sample/
+
 python3 ./python-api-examples/online-speech-enhancement-voxlock.py
 mkdir -p online-speech-enhancement-voxlock
 mv voxlock-enhanced-online-16k.wav online-speech-enhancement-voxlock/
@@ -40,7 +48,12 @@ mkdir -p online-speech-enhancement-voxlock-with-voice-sample
 mv voxlock-enhanced-online-with-voice-sample-16k.wav online-speech-enhancement-voxlock-with-voice-sample/
 cp sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav online-speech-enhancement-voxlock-with-voice-sample/
 
-ls -lh offline-speech-enhancement-voxlock offline-speech-enhancement-voxlock-with-voice-sample online-speech-enhancement-voxlock online-speech-enhancement-voxlock-with-voice-sample
+python3 ./python-api-examples/online-speech-enhancement-voxlock-set-voice-sample.py
+mkdir -p online-speech-enhancement-voxlock-set-voice-sample
+mv voxlock-enhanced-online-set-voice-sample-16k.wav online-speech-enhancement-voxlock-set-voice-sample/
+cp sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav sherpa-onnx-voxlock-int8/test_wavs/en-voice-sample-f.wav online-speech-enhancement-voxlock-set-voice-sample/
+
+ls -lh offline-speech-enhancement-voxlock offline-speech-enhancement-voxlock-with-voice-sample offline-speech-enhancement-voxlock-set-voice-sample online-speech-enhancement-voxlock online-speech-enhancement-voxlock-with-voice-sample online-speech-enhancement-voxlock-set-voice-sample
 
 rm -rf sherpa-onnx-voxlock-int8
 

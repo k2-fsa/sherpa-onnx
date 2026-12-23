@@ -90,6 +90,20 @@ struct FeatureExtractorConfig {
   // buffer. Capacity is in feature frames; 0 disables this internal mode.
   int32_t nemo_buffered_capacity = 0;
 
+  // Use the NeMo-compatible extractor for an offline feature stream. This
+  // applies waveform-level pre-emphasis, centered constant-padded STFT, and
+  // a symmetric Hann window. It is separate from nemo_buffered_capacity so
+  // offline models can use the same extractor without a frame cap.
+  bool use_nemo_fbank = false;
+
+  // Use sample variance (N-1 denominator) for per-feature normalization.
+  bool nemo_sample_variance = false;
+
+  // For streaming NeMo models. Set internally; not exposed to users.
+  // If true, use NeMo's additive log-zero guard log(x + 2^-24) instead of
+  // the default hard floor log(max(x, FLT_EPSILON)).
+  bool use_nemo_log_guard = false;
+
   std::string ToString() const;
 
   void Register(ParseOptions *po);

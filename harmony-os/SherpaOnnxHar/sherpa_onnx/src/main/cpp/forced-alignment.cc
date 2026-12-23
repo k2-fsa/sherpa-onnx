@@ -120,7 +120,8 @@ static Napi::External<SherpaOnnxForcedAligner> CreateForcedAlignerWrapper(
   FreeForcedAlignerConfig(c);
 
   if (!aligner) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create forced alignment."))
         .ThrowAsJavaScriptException();
 
     return {};
@@ -136,15 +137,17 @@ class CreateForcedAlignerAsyncWorker : public Napi::AsyncWorker {
  public:
   CreateForcedAlignerAsyncWorker(const Napi::Env &env,
                                  const SherpaOnnxForcedAlignerConfig &cfg,
-                                 const Napi::Promise::Deferred &deferred)
-      : Napi::AsyncWorker(env), cfg_(cfg), deferred_(deferred) {}
+                                 const Napi::Promise::Deferred &deferred,
+                                 const std::string &error_message)
+      : Napi::AsyncWorker(env), cfg_(cfg), deferred_(deferred),
+        error_message_(error_message) {}
 
   void Execute() override {
     aligner_ = SherpaOnnxCreateForcedAligner(&cfg_);
     FreeForcedAlignerConfig(cfg_);
 
     if (!aligner_) {
-      SetError("Failed to create the forced aligner");
+      SetError(error_message_);
     }
   }
 
@@ -164,6 +167,7 @@ class CreateForcedAlignerAsyncWorker : public Napi::AsyncWorker {
   SherpaOnnxForcedAlignerConfig cfg_;
   const SherpaOnnxForcedAligner *aligner_ = nullptr;
   Napi::Promise::Deferred deferred_;
+  std::string error_message_;
 };
 
 static Napi::Value CreateForcedAlignerAsyncWrapper(
@@ -176,12 +180,15 @@ static Napi::Value CreateForcedAlignerAsyncWrapper(
     return env.Null();
   }
 
+  const std::string error_message = ConfigErrorMessage(
+      info[0], "Failed to create forced aligner.");
+
   SherpaOnnxForcedAlignerConfig c =
       GetForcedAlignerConfig(info[0].As<Napi::Object>());
 
   Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
 
-  auto *worker = new CreateForcedAlignerAsyncWorker(env, c, deferred);
+  auto *worker = new CreateForcedAlignerAsyncWorker(env, c, deferred, error_message);
   worker->Queue();
 
   return deferred.Promise();

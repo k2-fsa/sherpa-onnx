@@ -55,8 +55,9 @@ TEST(ContextGraph, TestBasic) {
 
 TEST(ContextGraph, TestBasicNonStrict) {
   auto queries = std::map<std::string, float>{
-      {"HEHERSHE", 7}, {"HERSHE", 5}, {"HISHE", 5},   {"SHED", 3}, {"SHELF", 3},
-      {"HELL", 2},     {"HELLO", 2},  {"DHRHISQ", 3}, {"THEN", 2}};
+      {"HEHERSHE", 10}, {"HERSHE", 8},  {"HISHE", 5},
+      {"SHED", 6},      {"SHELF", 6},   {"HELL", 2},
+      {"HELLO", 7},     {"DHRHISQ", 3}, {"THEN", 2}};
   TestHelper(queries, 0, false);
 }
 
@@ -70,9 +71,9 @@ TEST(ContextGraph, TestCustomize) {
 
 TEST(ContextGraph, TestCustomizeNonStrict) {
   auto queries = std::map<std::string, float>{
-      {"HEHERSHE", 20}, {"HERSHE", 15},    {"HISHE", 10.84},
-      {"SHED", 10},     {"SHELF", 10},     {"HELL", 5},
-      {"HELLO", 5},     {"DHRHISQ", 5.84}, {"THEN", 5}};
+      {"HEHERSHE", 22.5}, {"HERSHE", 17.5},  {"HISHE", 10.84},
+      {"SHED", 18.34},    {"SHELF", 18.34},  {"HELL", 5},
+      {"HELLO", 13},      {"DHRHISQ", 5.84}, {"THEN", 5}};
   TestHelper(queries, 5, false);
 }
 
@@ -109,15 +110,11 @@ TEST(ContextGraph, TestOneBonusPerFrame) {
 
   // {query, score with ForwardOneStep, score with ForwardOneStepOnFrame}
   std::vector<std::tuple<std::string, float, float>> queries = {
-      // One token per frame: the same as before.
       {"A|B|C|D", 4, 4},
       {"A|B|C|D|A|B|C|D", 8, 8},
-      // A phrase repeated on one frame earns its bonus per token, without
-      // consuming frames; now only the first token of the frame gets one.
       {"ABCD", 4, 1},
       {"ABCDABCDABCD", 12, 1},
       {"ABCD|ABCD", 8, 2},
-      // An unfinished match still adds up to 0.
       {"ABC", 0, 0},
       {"ABCX", 0, 0},
       {"A|BC", 0, 0},
@@ -127,6 +124,11 @@ TEST(ContextGraph, TestOneBonusPerFrame) {
     EXPECT_EQ(score(std::get<0>(q), true), std::get<2>(q)) << std::get<0>(q);
   }
 }
+
+// In non-strict mode, a phrase that is a prefix of another one must not stop
+// the longer one from matching.
+TEST(ContextGraph, TestPrefixNonStrict) {
+  std::vector<std::string> contexts_str({"CAT", "CATCH"});
 
 TEST(ContextGraph, Benchmark) {
   std::random_device rd;

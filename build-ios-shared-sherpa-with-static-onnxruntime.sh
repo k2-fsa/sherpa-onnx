@@ -26,7 +26,7 @@ dir=build-ios-shared-sherpa-with-static-onnxruntime
 mkdir -p $dir
 cd $dir
 
-onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.28.2}
+onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.32.0}
 onnxruntime_dir=ios-onnxruntime/$onnxruntime_version
 
 CMAKE_VERBOSE_MAKEFILE=${CMAKE_VERBOSE_MAKEFILE:-OFF}
@@ -38,8 +38,17 @@ if [ ! -f $onnxruntime_dir/onnxruntime.xcframework/ios-arm64/onnxruntime.framewo
   unzip onnxruntime-ios-static-xcframework-${onnxruntime_version}.xcframework.zip
   rm onnxruntime-ios-static-xcframework-${onnxruntime_version}.xcframework.zip
   cd ..
-  ln -sf $onnxruntime_version/onnxruntime.xcframework .
   popd
+fi
+
+ln -sfn "$onnxruntime_version/onnxruntime.xcframework" ios-onnxruntime/onnxruntime.xcframework
+
+build_version_file=build/onnxruntime-version
+if [ ! -f "$build_version_file" ] || [ "$(cat "$build_version_file")" != "$onnxruntime_version" ]; then
+  echo "ONNX Runtime version changed; rebuilding iOS libraries for $onnxruntime_version"
+  rm -rf build/simulator_x86_64 build/simulator_arm64 build/os64
+  mkdir -p build
+  echo "$onnxruntime_version" > "$build_version_file"
 fi
 
 # First, for simulator (x86_64)
@@ -201,9 +210,9 @@ MEOF
   <key>CFBundleExecutable</key>
   <string>SherpaOnnxC</string>
   <key>CFBundleVersion</key>
-  <string>20261122</string>
+  <string>20261209</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.0.3</string>
+  <string>2.0.4</string>
   <key>MinimumOSVersion</key>
   <string>13.0</string>
   <key>CFBundleSupportedPlatforms</key>

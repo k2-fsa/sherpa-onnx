@@ -2,7 +2,7 @@
 #
 # Test group: offline (non-streaming) ASR model zoo.
 #
-# One of several groups run in parallel by .github/workflows/run-python-test.yaml.
+# One of several groups run in parallel by .github/workflows/python.yaml.
 # Run .github/scripts/test-python.sh to run every group sequentially.
 
 set -e
@@ -10,11 +10,17 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
+log "test kaldi nnet3 (vosk ONNX)"
+
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+python3 ./python-api-examples/offline-kaldi-decode-files.py
+rm -rf vosk-model-small-en-us-0.15-onnx-int8
+
 log "test Cohere Transcribe"
 
-download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 python3 ./python-api-examples/offline-cohere-transcribe-decode-files.py
-rm -rf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01
+rm -rf sherpa-onnx-cohere-transcribe-2.0-nano-int8
 
 log "test Qwen3 ASR"
 
@@ -56,6 +62,14 @@ download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr
 python3 ./python-api-examples/offline-fire-red-asr-ctc-decode-files.py
 
 rm -rf sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25
+
+log "test w2v-BERT CTC"
+
+download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20.tar.bz2
+
+python3 ./python-api-examples/offline-w2v-bert-ctc-decode-files.py
+
+rm -rf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20
 
 log "test FireRedASR AED"
 

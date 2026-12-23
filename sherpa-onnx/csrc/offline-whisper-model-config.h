@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -73,6 +74,12 @@ struct OfflineWhisperModelConfig {
   void Register(ParseOptions *po);
   bool Validate() const;
 
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
+
   std::string ToString() const;
 };
 
@@ -134,6 +141,7 @@ bool IsMultilingual(WhisperModelType model_type);
 WhisperModelType ParseWhisperModelType(const std::string &name);
 int32_t GetWhisperLanguageTokenId(const std::string &lang);
 std::string GetWhisperLanguageCode(int32_t token_id);
+const std::unordered_map<int32_t, std::string> &GetWhisperId2Lang();
 const std::vector<int32_t> &GetAllWhisperLanguageTokenIds();
 const std::vector<std::string> &GetAllWhisperLanguageCodes();
 

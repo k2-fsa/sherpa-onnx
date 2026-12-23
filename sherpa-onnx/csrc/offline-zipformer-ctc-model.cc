@@ -59,7 +59,7 @@ class OfflineZipformerCtcModel::Impl {
   }
 
   int32_t VocabSize() const { return vocab_size_; }
-  int32_t SubsamplingFactor() const { return 4; }
+  int32_t SubsamplingFactor() const { return subsampling_factor_; }
 
   OrtAllocator *Allocator() { return allocator_; }
 
@@ -94,6 +94,16 @@ class OfflineZipformerCtcModel::Impl {
     // get vocab size from the output[0].shape, which is (N, T, vocab_size)
     vocab_size_ =
         sess_->GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape()[2];
+
+    // A model without this key is assumed to have a subsampling factor of 4,
+    // as before. A model with a different factor declares it here so that
+    // token timestamps are right.
+    Ort::AllocatorWithDefaultOptions allocator;  // used in the macro below
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(subsampling_factor_,
+                                            "subsampling_factor", 4);
+    if (subsampling_factor_ == 0) {
+      subsampling_factor_ = 4;
+    }
   }
 
  private:
@@ -111,6 +121,7 @@ class OfflineZipformerCtcModel::Impl {
   std::vector<const char *> output_names_ptr_;
 
   int32_t vocab_size_ = 0;
+  int32_t subsampling_factor_ = 4;
 };
 
 OfflineZipformerCtcModel::OfflineZipformerCtcModel(

@@ -18,14 +18,39 @@ void OfflineWenetCtcModelConfig::Register(ParseOptions *po) {
       "https://github.com/k2-fsa/sherpa-onnx/pull/425 for available models");
 }
 
-bool OfflineWenetCtcModelConfig::Validate() const {
-  if (!FileExists(model)) {
-    SHERPA_ONNX_LOGE("WeNet model: '%s' does not exist", model.c_str());
+// 'exists' resolves a path either against the file system or against a
+// resource manager.
+template <typename Exists>
+static bool ValidateOfflineWenetCtcModelConfig(
+    const OfflineWenetCtcModelConfig &config, const Exists &exists) {
+  if (!exists(config.model)) {
+    SHERPA_ONNX_LOGE("WeNet model: '%s' does not exist", config.model.c_str());
     return false;
   }
 
   return true;
 }
+
+bool OfflineWenetCtcModelConfig::Validate() const {
+  return ValidateOfflineWenetCtcModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); });
+}
+
+template <typename Manager>
+bool OfflineWenetCtcModelConfig::Validate(Manager *mgr) const {
+  return ValidateOfflineWenetCtcModelConfig(
+      *this,
+      [mgr](const std::string &p) -> bool { return FileExists(mgr, p); });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineWenetCtcModelConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineWenetCtcModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineWenetCtcModelConfig::ToString() const {
   std::ostringstream os;

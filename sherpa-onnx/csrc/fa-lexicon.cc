@@ -60,7 +60,10 @@ FaLexicon FaLexicon::LoadFromString(const std::string &contents) {
     std::string tok;
     while (iss >> tok) {
       // Skip optional probability columns between the key and the phones.
-      if (IsNumericToken(tok)) {
+      // The first token is the key itself and is never skipped: a word may
+      // parse as a number (e.g. "2000", "nan", "inf") and must still be
+      // used as the key.
+      if (!tokens.empty() && IsNumericToken(tok)) {
         continue;
       }
       tokens.push_back(tok);

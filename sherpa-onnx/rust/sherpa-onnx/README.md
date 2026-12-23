@@ -8,7 +8,7 @@ For most users, this is enough:
 
 ```toml
 [dependencies]
-sherpa-onnx = "2.0.3"
+sherpa-onnx = "2.0.4"
 ```
 
 The default Rust configuration uses **static** linking.
@@ -20,13 +20,32 @@ for the build.
 The downloader also honors standard proxy environment variables such as
 `HTTPS_PROXY`, `HTTP_PROXY`, and `NO_PROXY` (including lowercase variants).
 
+## Windows ARM64 toolset compatibility
+
+Static native libraries must be linked with an MSVC toolset at least as new as
+the toolset used to build them. The original v2.0.3 Windows ARM64 static archive
+requires MSVC 14.52; MSVC 14.44 and 14.51 can fail with unresolved `__std_*`
+STL helper symbols. See [issue #4428](https://github.com/k2-fsa/sherpa-onnx/issues/4428).
+
+If you need to use MSVC 14.44 with v2.0.3, use the shared feature below, or build
+the native static libraries with MSVC 14.44 and set `SHERPA_ONNX_LIB_DIR` to the
+resulting `install/lib` directory.
+
+The Windows ARM64 release workflow selects MSVC 14.44 (the v143 toolset)
+explicitly, using the older toolset installed alongside Visual Studio 2026.
+Before publishing the static MT Release archive, CI extracts that archive and
+links and runs a Rust program with the same toolset. The probe
+references the offline recognizer as well as the version API so it exercises
+the C++ core and its bundled dependencies. This does not change archives that
+have already been published.
+
 ## Use shared libraries
 
 To use **shared** libraries instead of the default static mode:
 
 ```toml
 [dependencies]
-sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }
+sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }
 ```
 
 When shared libraries are used:

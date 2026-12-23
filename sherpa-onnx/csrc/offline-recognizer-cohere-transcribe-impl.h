@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,6 +50,59 @@ inline bool CohereHasSignal(const float *features, int32_t n) {
   return abs_max > kCohereSilenceFeatureAbsMax;
 }
 
+inline std::vector<std::string> CohereTranscribePromptStrings(
+    bool is_v2, const std::string &language, bool use_punct, bool use_itn,
+    const std::string &transcript_mode = "verbatim") {
+  std::vector<std::string> prompt_str;
+  if (is_v2) {
+    // v2 prompt, see prompt_template/prompt_slots in the checkpoint's
+    // processor_config.json: <|pnc|> is a fixed literal; transcript_mode
+    // selects <|verbatim|> or <|clean|>; there is no punctuation or ITN slot,
+    // so use_punct/use_itn cannot change the v2 prompt. The language
+    // slot maps "auto" to <|unklang|>.
+    if (transcript_mode != "verbatim" && transcript_mode != "clean") {
+      return prompt_str;
+    }
+    prompt_str.reserve(6);
+    prompt_str.emplace_back("\xe2\x96\x81");
+    prompt_str.emplace_back("<|startofcontext|>");
+    prompt_str.emplace_back("<|startoftranscript|>");
+    prompt_str.emplace_back("<|pnc|>");
+    prompt_str.push_back(std::string("<|") + transcript_mode + "|>");
+    if (language == "auto") {
+      prompt_str.emplace_back("<|unklang|>");
+    } else {
+      prompt_str.push_back(std::string("<|") + language + "|>");
+    }
+  } else {
+    if (language == "auto") {
+      // "auto" has no v1 language token; return an empty prompt
+      // instead of templating <|auto|>.
+      return prompt_str;
+    }
+    prompt_str.reserve(9);
+    prompt_str.emplace_back("<|startofcontext|>");
+    prompt_str.emplace_back("<|startoftranscript|>");
+    prompt_str.emplace_back("<|emo:undefined|>");
+    prompt_str.push_back(std::string("<|") + language + "|>");
+    prompt_str.push_back(std::string("<|") + language + "|>");
+    if (use_punct) {
+      prompt_str.emplace_back("<|pnc|>");
+    } else {
+      prompt_str.emplace_back("<|nopnc|>");
+    }
+    if (use_itn) {
+      prompt_str.emplace_back("<|itn|>");
+    } else {
+      prompt_str.emplace_back("<|noitn|>");
+    }
+    prompt_str.emplace_back("<|notimestamp|>");
+    prompt_str.emplace_back("<|nodiarize|>");
+  }
+
+  return prompt_str;
+}
+
 class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
  public:
   explicit OfflineRecognizerCohereTranscribeImpl(
@@ -85,8 +139,15 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
     }
 
     config_.feat_config.feature_dim = 128;
-    config_.feat_config.nemo_normalize_type = "per_feature";
     config_.feat_config.low_freq = 0;
+    config_.feat_config.high_freq = 8000;
+    config_.feat_config.use_nemo_fbank = true;
+    config_.feat_config.nemo_sample_variance = true;
+    config_.feat_config.nemo_normalize_type = "per_feature";
+    // Match the original centered STFT and sample-variance normalization.
+    // Dither is omitted for deterministic inference.
+    config_.feat_config.dither = 0;
+    config_.feat_config.normalize_samples = true;
     config_.feat_config.remove_dc_offset = false;
     config_.feat_config.window_type = "hann";
     config_.feat_config.is_librosa = true;
@@ -121,7 +182,7 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
       SHERPA_ONNX_LOGE(
           "Invalid language: '%s'. "
           "Supported values: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, "
-          "vi, zh",
+          "vi, zh, auto (v2 only)",
           language.c_str());
       return;
     }
@@ -132,33 +193,68 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
     bool use_punct = s->GetOptionInt(
         "use_punct", config_.model_config.cohere_transcribe.use_punct);
 
-    std::vector<std::string> prompt_str;
-    prompt_str.reserve(9);
-    prompt_str.emplace_back("<|startofcontext|>");
-    prompt_str.emplace_back("<|startoftranscript|>");
-    prompt_str.emplace_back("<|emo:undefined|>");
-    prompt_str.push_back(std::string("<|") + language + "|>");
-    prompt_str.push_back(std::string("<|") + language + "|>");
-    if (use_punct) {
-      prompt_str.emplace_back("<|pnc|>");
-    } else {
-      prompt_str.emplace_back("<|nopnc|>");
+    if (!model_->IsV2() && language == "auto") {
+      SHERPA_ONNX_LOGE(
+          "Language 'auto' is not supported by Cohere Transcribe v1");
+      return;
     }
 
-    if (use_itn) {
-      prompt_str.emplace_back("<|itn|>");
-    } else {
-      prompt_str.emplace_back("<|noitn|>");
+    std::string transcript_mode = "verbatim";
+    // Cohere Transcribe v2 supports the per-stream transcript_mode option.
+    // The original processor accepts only "verbatim" and "clean"; v1 has
+    // no transcript-mode slot and always uses the legacy prompt.
+    if (model_->IsV2() && s->HasOption("transcript_mode")) {
+      transcript_mode = s->GetOption("transcript_mode");
+      if (transcript_mode != "verbatim" && transcript_mode != "clean") {
+        SHERPA_ONNX_LOGE(
+            "Invalid Cohere Transcribe v2 transcript_mode: '%s'. "
+            "Expected verbatim or clean",
+            transcript_mode.c_str());
+        s->SetResult(OfflineRecognitionResult());
+        return;
+      }
     }
-    prompt_str.emplace_back("<|notimestamp|>");
-    prompt_str.emplace_back("<|nodiarize|>");
+
+    auto prompt_str = CohereTranscribePromptStrings(
+        model_->IsV2(), language, use_punct, use_itn, transcript_mode);
+
+    if (model_->IsV2()) {
+      if (!use_punct) {
+        static std::once_flag punct_flag;
+        std::call_once(punct_flag, []() {
+          SHERPA_ONNX_LOGE(
+              "use_punct has no effect on the Cohere Transcribe v2 prompt");
+        });
+      }
+      if (!use_itn) {
+        static std::once_flag itn_flag;
+        std::call_once(itn_flag, []() {
+          SHERPA_ONNX_LOGE(
+              "use_itn has no effect on the Cohere Transcribe v2 prompt");
+        });
+      }
+    }
 
     std::vector<int64_t> prompt_ids;
     prompt_ids.reserve(prompt_str.size());
     for (const auto &str : prompt_str) {
+      if (!symbol_table_.Contains(str)) {
+        SHERPA_ONNX_LOGE(
+            "Cohere Transcribe cannot find prompt token '%s' in tokens",
+            str.c_str());
+        s->SetResult(OfflineRecognitionResult());
+        return;
+      }
       prompt_ids.push_back(symbol_table_[str]);
     }
 
+    if (!symbol_table_.Contains("<|endoftext|>")) {
+      SHERPA_ONNX_LOGE(
+          "Cohere Transcribe cannot find prompt token '<|endoftext|>' in "
+          "tokens");
+      s->SetResult(OfflineRecognitionResult());
+      return;
+    }
     int64_t eos = symbol_table_["<|endoftext|>"];
 
     auto memory_info =

@@ -18,6 +18,7 @@ struct OfflineCohereTranscribeModelConfig {
   // This model supports 14 languages:
   // ar, de, el, en, es, fr, it
   // ja, ko, nl, pl, pt, vi, zh
+  // plus auto (v2 models only) for automatic language detection
   std::string language;
 
   // true to enable punctuations. false to disable punctuations
@@ -40,6 +41,12 @@ struct OfflineCohereTranscribeModelConfig {
 
   void Register(ParseOptions *po);
   bool Validate() const;
+
+  // Like Validate(), for files given by a resource manager (Android asset
+  // manager / OHOS native resource manager): paths are relative to the
+  // resource root.
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
 
   std::string ToString() const;
 };

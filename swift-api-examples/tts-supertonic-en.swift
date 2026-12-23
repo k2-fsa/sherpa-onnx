@@ -6,9 +6,10 @@ class SupertonicTtsProgressHandler {
   }
 }
 
-func runSupertonicTtsDemo() {
+func run() {
   let supertonic = sherpaOnnxOfflineTtsSupertonicModelConfig(
-    durationPredictor: "./sherpa-onnx-supertonic-3-tts-int8-2026-05-11/duration_predictor.int8.onnx",
+    durationPredictor:
+      "./sherpa-onnx-supertonic-3-tts-int8-2026-05-11/duration_predictor.int8.onnx",
     textEncoder: "./sherpa-onnx-supertonic-3-tts-int8-2026-05-11/text_encoder.int8.onnx",
     vectorEstimator: "./sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vector_estimator.int8.onnx",
     vocoder: "./sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vocoder.int8.onnx",
@@ -84,6 +85,6 @@ func runSupertonicTtsDemo() {
 @main
 struct App {
   static func main() {
-    runSupertonicTtsDemo()
+    run()
   }
 }

@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/python/csrc/online-stream.h"
 
+#include <stdexcept>
 #include <vector>
 
 #include "sherpa-onnx/csrc/online-stream.h"
@@ -11,7 +12,7 @@
 namespace sherpa_onnx {
 
 static constexpr const char *kOnlineStreamClassDoc = R"doc(
-Represents a stream for the online (streaming) recognizer.
+Represents one online audio stream.
 
 An ``OnlineStream`` manages the input audio features for a single decoding
 session. Use ``accept_waveform`` to feed audio and ``input_finished`` to
@@ -23,13 +24,12 @@ Process audio samples.
 
 Args:
   sample_rate:
-    Sample rate of the input samples. If it is different from the one
-    expected by the model, we will do resampling inside.
+    Sample rate of the input samples. Diarization requires the model sample
+    rate. ASR and VAD resample the input when needed.
   waveform:
     A 1-D float32 tensor containing audio samples. It must be normalized
     to the range [-1, 1].
 )";
-
 
 static constexpr const char *kInputFinishedDoc = R"doc(
 Signal that no more audio will be fed into the stream. After calling this,
@@ -60,20 +60,23 @@ void PybindOnlineStream(py::module *m) {
           "accept_waveform",
           [](PyClass &self, float sample_rate,
              const std::vector<float> &waveform) {
+            if (waveform.size() > INT32_MAX) {
+              throw std::length_error("Audio packet too large");
+            }
             self.AcceptWaveform(sample_rate, waveform.data(), waveform.size());
           },
           py::arg("sample_rate"), py::arg("waveform"), kAcceptWaveformUsage,
           py::call_guard<py::gil_scoped_release>())
       .def("input_finished", &PyClass::InputFinished, kInputFinishedDoc,
            py::call_guard<py::gil_scoped_release>())
-      .def("set_option", &PyClass::SetOption, py::arg("key"),
-           py::arg("value"), py::call_guard<py::gil_scoped_release>())
+      .def("set_option", &PyClass::SetOption, py::arg("key"), py::arg("value"),
+           py::call_guard<py::gil_scoped_release>())
       .def("has_option", &PyClass::HasOption, py::arg("key"),
            py::call_guard<py::gil_scoped_release>())
       .def("get_option", &PyClass::GetOption, py::arg("key"),
            py::call_guard<py::gil_scoped_release>())
-      .def("get_frames", &PyClass::GetFrames,
-           py::arg("frame_index"), py::arg("n"), kGetFramesUsage,
+      .def("get_frames", &PyClass::GetFrames, py::arg("frame_index"),
+           py::arg("n"), kGetFramesUsage,
            py::call_guard<py::gil_scoped_release>());
 }
 

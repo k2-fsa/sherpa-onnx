@@ -469,10 +469,12 @@ static SherpaOnnxOfflineTtsModelConfig GetOfflineTtsModelConfig(
 class CreateOfflineTtsAsyncWorker : public Napi::AsyncWorker {
  public:
   CreateOfflineTtsAsyncWorker(Napi::Env env,
-                              const SherpaOnnxOfflineTtsConfig &config)
+                              const SherpaOnnxOfflineTtsConfig &config,
+                              const std::string &error_message)
       : Napi::AsyncWorker(env),
+        config_(config),
         deferred_(Napi::Promise::Deferred::New(env)),
-        config_(config) {}
+        error_message_(error_message) {}
 
   Napi::Promise Promise() { return deferred_.Promise(); }
 
@@ -481,7 +483,7 @@ class CreateOfflineTtsAsyncWorker : public Napi::AsyncWorker {
     // Create OfflineTts
     tts_ = SherpaOnnxCreateOfflineTts(&config_);
     if (!tts_) {
-      SetError("Failed to create OfflineTts. Check your config!");
+      SetError(error_message_);
     }
   }
 
@@ -506,6 +508,7 @@ class CreateOfflineTtsAsyncWorker : public Napi::AsyncWorker {
   SherpaOnnxOfflineTtsConfig config_;
   const SherpaOnnxOfflineTts *tts_ = nullptr;
   Napi::Promise::Deferred deferred_;
+  std::string error_message_;
 };
 
 // JS wrapper
@@ -519,6 +522,9 @@ static Napi::Value CreateOfflineTtsAsyncWrapper(
     return env.Null();
   }
 
+  const std::string error_message =
+      ConfigErrorMessage(info[0], "Failed to create offline TTS.");
+
   Napi::Object o = info[0].As<Napi::Object>();
 
   SherpaOnnxOfflineTtsConfig c;
@@ -527,7 +533,7 @@ static Napi::Value CreateOfflineTtsAsyncWrapper(
   c.model = GetOfflineTtsModelConfig(o);
   SHERPA_ONNX_ASSIGN_TTS_ATTR();
 
-  auto *worker = new CreateOfflineTtsAsyncWorker(env, c);
+  auto *worker = new CreateOfflineTtsAsyncWorker(env, c, error_message);
   worker->Queue();
   return worker->Promise();
 }
@@ -603,7 +609,8 @@ static Napi::External<SherpaOnnxOfflineTts> CreateOfflineTtsWrapper(
   SHERPA_ONNX_DELETE_TTS_C_STR();
 
   if (!tts) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create offline TTS."))
         .ThrowAsJavaScriptException();
 
     return {};

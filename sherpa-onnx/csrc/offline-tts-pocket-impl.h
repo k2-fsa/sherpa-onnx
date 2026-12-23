@@ -230,6 +230,19 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
 
     sentences = std::move(final_chunks);
 
+    // Each chunk is generated on its own. Without an upper-case first letter
+    // and a final period, the model often drops the first word or repeats
+    // and garbles the last one.
+    std::vector<std::string> prepared;
+    prepared.reserve(sentences.size());
+    for (const auto &s : sentences) {
+      std::string p = PreparePocketTtsText(s);
+      if (!p.empty()) {
+        prepared.push_back(std::move(p));
+      }
+    }
+    sentences = std::move(prepared);
+
     Ort::Value voice_embedding = GetVoiceEmbedding(gen_config);
     if (!voice_embedding) {
       return {};
@@ -480,11 +493,13 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
     const float *p_audio = nullptr;
     int32_t num_samples = 0;
     if (gen_config.reference_sample_rate != SampleRate()) {
-      SHERPA_ONNX_LOGE(
-          "Creating a resampler:\n"
-          "   in_sample_rate: %d\n"
-          "   output_sample_rate: %d",
-          gen_config.reference_sample_rate, SampleRate());
+      if (config_.model.debug) {
+        SHERPA_ONNX_LOGE(
+            "Creating a resampler:\n"
+            "   in_sample_rate: %d\n"
+            "   output_sample_rate: %d",
+            gen_config.reference_sample_rate, SampleRate());
+      }
 
       float min_freq =
           std::min<int32_t>(gen_config.reference_sample_rate, SampleRate());

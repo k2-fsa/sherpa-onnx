@@ -298,9 +298,9 @@ class OfflineTtsKittenImpl : public OfflineTtsImpl {
           if (IsPunctuation(punct) && !ids.empty() &&
               !ids.back().tokens.empty()) {
             auto it = token_str2id_.find(punct);
-            if (it != token_str2id_.end() &&
-                ids.back().tokens.back() != it->second) {
-              ids.back().tokens.push_back(it->second);
+            if (it != token_str2id_.end()) {
+              EnsureTrailingPunctuation(&ids.back().tokens, it->second,
+                                        meta_data.add_pad_after_end != 0);
             }
           }
         }
@@ -353,6 +353,14 @@ class OfflineTtsKittenImpl : public OfflineTtsImpl {
     }
 
     auto audio = Process(batch_x, sid, speed, gen_config.silence_scale);
+
+    // All sentences are generated in one batch, so the callback is invoked
+    // once with the whole audio. Its return value cannot stop anything here.
+    if (callback && !audio.samples.empty()) {
+      callback(audio.samples.data(), static_cast<int32_t>(audio.samples.size()),
+               1.0f);
+    }
+
     return audio;
   }
 
@@ -365,6 +373,24 @@ class OfflineTtsKittenImpl : public OfflineTtsImpl {
     gen_config.speed = speed;
     gen_config.silence_scale = config_.silence_scale;
     return Generate(text, gen_config, std::move(callback));
+  }
+
+  // tokens is wrapped as [start_id, ..., end_id] or
+  // [start_id, ..., end_id, pad_id]. Check the last content token before that
+  // suffix and insert punct_id before the suffix rather than after it.
+  static void EnsureTrailingPunctuation(std::vector<int64_t> *tokens,
+                                        int64_t punct_id,
+                                        bool add_pad_after_end) {
+    const size_t suffix_len = add_pad_after_end ? 2 : 1;
+    if (tokens->size() <= suffix_len) {
+      return;
+    }
+
+    if (tokens->size() == suffix_len + 1 ||
+        (*tokens)[tokens->size() - suffix_len - 1] != punct_id) {
+      tokens->insert(tokens->end() - static_cast<ptrdiff_t>(suffix_len),
+                     punct_id);
+    }
   }
 
  private:

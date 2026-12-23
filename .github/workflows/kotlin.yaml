@@ -6,13 +6,16 @@ on:
       - master
       - jni-fa
       - kotlin
+      - jni-mt
     paths:
       - '.github/workflows/kotlin.yaml'
       - 'cmake/**'
       - 'kotlin-api-examples/**'
       - 'sherpa-onnx/kotlin-api/**'
-      - 'sherpa-onnx/csrc/*'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/jni/*'
+      - 'android/SherpaOnnxAar/**'
 
   workflow_dispatch:
 
@@ -43,6 +46,7 @@ jobs:
           git diff .
 
       - name: ccache
+        if: matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}
@@ -67,8 +71,10 @@ jobs:
       - name:  Run JNI test
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
           cmake --version
 
           cd ./kotlin-api-examples

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "sherpa-onnx/csrc/offline-model-config.h"
+#include "sherpa-onnx/csrc/offline-whisper-decode-params.h"
 
 namespace sherpa_onnx {
 
@@ -23,10 +24,17 @@ class OfflineWhisperModelAscend {
 
   /**
    * @param features A tensor of shape (1, num_frames, feat_dim)
+   * @param params   Per-call inputs. Only params.language is used at
+   *                 present. language_candidate_ids and
+   *                 max_tokens_per_second are ignored.
    */
-  OfflineWhisperDecoderResult Run(std::vector<float> features) const;
+  OfflineWhisperDecoderResult Run(
+    std::vector<float> features,
+    const OfflineWhisperDecodeParams &params) const;
 
   int32_t FeatureDim() const;
+
+  bool IsMultiLingual() const;
 
  private:
   class Impl;

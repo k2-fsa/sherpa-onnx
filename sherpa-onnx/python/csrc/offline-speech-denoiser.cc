@@ -42,6 +42,21 @@ Returns:
   A DenoisedAudio object containing the denoised audio.
 )doc";
 
+static constexpr const char *kOfflineSpeechDenoiserSetVoiceSampleDoc = R"doc(
+Set the voice sample of the target speaker for a VoxLock model.
+
+Args:
+  samples:
+    A 1-D float32 array of audio samples in the range [-1, 1]. The clip
+    must be at least 3 seconds long after resampling to the model sample rate.
+  sample_rate:
+    The sample rate of the voice sample.
+
+Returns:
+  True on success. False if the model is not a VoxLock model or the clip is
+  too short, in which case the previous voice sample is kept.
+)doc";
+
 void PybindOfflineSpeechDenoiserConfig(py::module *m) {
   PybindOfflineSpeechDenoiserModelConfig(m);
 
@@ -56,7 +71,9 @@ void PybindOfflineSpeechDenoiserConfig(py::module *m) {
            }),
            py::arg("model") = OfflineSpeechDenoiserModelConfig{})
       .def_readwrite("model", &PyClass::model)
-      .def("validate", &PyClass::Validate)
+      .def("validate",
+           static_cast<bool (OfflineSpeechDenoiserConfig::*)() const>(
+               &PyClass::Validate))
       .def("__str__", &PyClass::ToString);
 }
 
@@ -84,7 +101,8 @@ void PybindOfflineSpeechDenoiser(py::module *m) {
             return self.Run(samples.data(), samples.size(), sample_rate);
           },
           py::arg("samples"), py::arg("sample_rate"),
-          py::call_guard<py::gil_scoped_release>(), kOfflineSpeechDenoiserRunDoc)
+          py::call_guard<py::gil_scoped_release>(),
+          kOfflineSpeechDenoiserRunDoc)
       .def(
           "run",
           [](const PyClass &self, const std::vector<float> &samples,
@@ -92,7 +110,18 @@ void PybindOfflineSpeechDenoiser(py::module *m) {
             return self.Run(samples.data(), samples.size(), sample_rate);
           },
           py::arg("samples"), py::arg("sample_rate"),
-          py::call_guard<py::gil_scoped_release>(), kOfflineSpeechDenoiserRunDoc)
+          py::call_guard<py::gil_scoped_release>(),
+          kOfflineSpeechDenoiserRunDoc)
+      .def(
+          "set_voice_sample",
+          [](PyClass &self, const std::vector<float> &samples,
+             int32_t sample_rate) {
+            return self.SetVoiceSample(samples.data(), samples.size(),
+                                       sample_rate);
+          },
+          py::arg("samples"), py::arg("sample_rate"),
+          py::call_guard<py::gil_scoped_release>(),
+          kOfflineSpeechDenoiserSetVoiceSampleDoc)
       .def_property_readonly("sample_rate", &PyClass::GetSampleRate);
 }
 

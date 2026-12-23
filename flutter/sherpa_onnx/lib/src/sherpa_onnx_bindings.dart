@@ -422,6 +422,10 @@ final class SherpaOnnxOfflineFireRedAsrCtcModelConfig extends Struct {
   external Pointer<Utf8> model;
 }
 
+final class SherpaOnnxOfflineW2vBertCtcModelConfig extends Struct {
+  external Pointer<Utf8> model;
+}
+
 final class SherpaOnnxOfflineFunAsrNanoModelConfig extends Struct {
   external Pointer<Utf8> encoderAdaptor;
   external Pointer<Utf8> llm;
@@ -544,6 +548,10 @@ final class SherpaOnnxOfflineLMConfig extends Struct {
   external double scale;
 }
 
+final class SherpaOnnxKaldiModelConfig extends Struct {
+  external Pointer<Utf8> modelDir;
+}
+
 final class SherpaOnnxOfflineModelConfig extends Struct {
   external SherpaOnnxOfflineTransducerModelConfig transducer;
   external SherpaOnnxOfflineParaformerModelConfig paraformer;
@@ -579,6 +587,8 @@ final class SherpaOnnxOfflineModelConfig extends Struct {
   external SherpaOnnxOfflineFireRedAsrCtcModelConfig fireRedAsrCtc;
   external SherpaOnnxOfflineQwen3AsrModelConfig qwen3Asr;
   external SherpaOnnxOfflineCohereTranscribeModelConfig cohereTranscribe;
+  external SherpaOnnxOfflineW2vBertCtcModelConfig w2vBertCtc;
+  external SherpaOnnxKaldiModelConfig kaldi;
 }
 
 final class SherpaOnnxOfflineRecognizerConfig extends Struct {
@@ -663,6 +673,7 @@ final class SherpaOnnxOnlineModelConfig extends Struct {
   external SherpaOnnxOnlineNemoCtcModelConfig nemoCtc;
 
   external SherpaOnnxOnlineToneCtcModelConfig toneCtc;
+  external SherpaOnnxKaldiModelConfig kaldi;
 }
 
 final class SherpaOnnxOnlineCtcFstDecoderConfig extends Struct {
@@ -756,6 +767,22 @@ final class SherpaOnnxTenVadModelConfig extends Struct {
   external double maxSpeechDuration;
 }
 
+final class SherpaOnnxFireRedVadModelConfig extends Struct {
+  external Pointer<Utf8> model;
+
+  @Float()
+  external double threshold;
+
+  @Float()
+  external double minSilenceDuration;
+
+  @Float()
+  external double minSpeechDuration;
+
+  @Float()
+  external double maxSpeechDuration;
+}
+
 final class SherpaOnnxVadModelConfig extends Struct {
   external SherpaOnnxSileroVadModelConfig sileroVad;
 
@@ -771,6 +798,8 @@ final class SherpaOnnxVadModelConfig extends Struct {
   external int debug;
 
   external SherpaOnnxTenVadModelConfig tenVad;
+
+  external SherpaOnnxFireRedVadModelConfig fireRedVad;
 }
 
 final class SherpaOnnxSpeechSegment extends Struct {
@@ -1212,6 +1241,37 @@ typedef SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg =
         >
       >,
     );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStreamNative =
+    Pointer<SherpaOnnxOfflineStream> Function(
+      Pointer<SherpaOnnxOfflineSpeakerDiarization>,
+    );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream =
+    SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStreamNative;
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStreamNative =
+    Pointer<SherpaOnnxOfflineSpeakerDiarizationResult> Function(
+      Pointer<SherpaOnnxOfflineSpeakerDiarization>,
+      Pointer<SherpaOnnxOfflineStream>,
+    );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStream =
+    SherpaOnnxOfflineSpeakerDiarizationProcessStreamNative;
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArgNative =
+    Pointer<SherpaOnnxOfflineSpeakerDiarizationResult> Function(
+      Pointer<SherpaOnnxOfflineSpeakerDiarization>,
+      Pointer<SherpaOnnxOfflineStream>,
+      Pointer<
+        NativeFunction<
+          SherpaOnnxOfflineSpeakerDiarizationProgressCallbackNoArgNative
+        >
+      >,
+    );
+
+typedef SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg =
+    SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArgNative;
 
 typedef SherpaOnnxOfflineSpeakerDiarizationDestroyResultNative =
     Void Function(Pointer<SherpaOnnxOfflineSpeakerDiarizationResult>);
@@ -1669,6 +1729,42 @@ typedef DestroyOnlineStreamResultJsonNative = Void Function(Pointer<Utf8>);
 
 typedef DestroyOnlineStreamResultJson = void Function(Pointer<Utf8>);
 
+typedef SherpaOnnxVoiceActivityDetectorSampleRateNative = Int32 Function(Pointer<SherpaOnnxVoiceActivityDetector>);
+typedef SherpaOnnxVoiceActivityDetectorSampleRate = int Function(Pointer<SherpaOnnxVoiceActivityDetector>);
+
+typedef SherpaOnnxVoiceActivityDetectorCreateStreamNative = Pointer<SherpaOnnxOnlineStream> Function(Pointer<SherpaOnnxVoiceActivityDetector>);
+typedef SherpaOnnxVoiceActivityDetectorCreateStream = Pointer<SherpaOnnxOnlineStream> Function(Pointer<SherpaOnnxVoiceActivityDetector>);
+
+typedef SherpaOnnxVoiceActivityDetectorIsReadyNative = Int32 Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorIsReady = int Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorProcessNative = Void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorProcess = void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorEmptyWithStreamNative = Int32 Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorEmptyWithStream = int Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorDetectedWithStreamNative = Int32 Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorDetectedWithStream = int Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorPopWithStreamNative = Void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorPopWithStream = void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorClearWithStreamNative = Void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorClearWithStream = void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorFrontWithStreamNative = Pointer<SherpaOnnxSpeechSegment> Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorFrontWithStream = Pointer<SherpaOnnxSpeechSegment> Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStreamNative = Pointer<SherpaOnnxSpeechSegment> Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream = Pointer<SherpaOnnxSpeechSegment> Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorResetWithStreamNative = Void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorResetWithStream = void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
+typedef SherpaOnnxVoiceActivityDetectorFlushWithStreamNative = Void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+typedef SherpaOnnxVoiceActivityDetectorFlushWithStream = void Function(Pointer<SherpaOnnxVoiceActivityDetector>, Pointer<SherpaOnnxOnlineStream>);
+
 typedef SherpaOnnxCreateVoiceActivityDetectorNative =
     Pointer<SherpaOnnxVoiceActivityDetector> Function(
       Pointer<SherpaOnnxVadModelConfig>,
@@ -2100,6 +2196,12 @@ class SherpaOnnxBindings {
   sherpaOnnxOfflineSpeakerDiarizationDestroyResult;
   static SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg?
   sherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg;
+  static SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream?
+  sherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream;
+  static SherpaOnnxOfflineSpeakerDiarizationProcessStream?
+  sherpaOnnxOfflineSpeakerDiarizationProcessStream;
+  static SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg?
+  sherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg;
 
   static SherpaOnnxCreateForcedAligner? sherpaOnnxCreateForcedAligner;
 
@@ -2213,6 +2315,19 @@ class SherpaOnnxBindings {
   static SherpaOnnxDestroySpeechSegment? destroySpeechSegment;
 
   static SherpaOnnxVoiceActivityDetectorReset? voiceActivityDetectorReset;
+
+  static SherpaOnnxVoiceActivityDetectorSampleRate? voiceActivityDetectorSampleRate;
+  static SherpaOnnxVoiceActivityDetectorCreateStream? voiceActivityDetectorCreateStream;
+  static SherpaOnnxVoiceActivityDetectorIsReady? voiceActivityDetectorIsReady;
+  static SherpaOnnxVoiceActivityDetectorProcess? voiceActivityDetectorProcess;
+  static SherpaOnnxVoiceActivityDetectorEmptyWithStream? voiceActivityDetectorEmptyWithStream;
+  static SherpaOnnxVoiceActivityDetectorDetectedWithStream? voiceActivityDetectorDetectedWithStream;
+  static SherpaOnnxVoiceActivityDetectorPopWithStream? voiceActivityDetectorPopWithStream;
+  static SherpaOnnxVoiceActivityDetectorClearWithStream? voiceActivityDetectorClearWithStream;
+  static SherpaOnnxVoiceActivityDetectorFrontWithStream? voiceActivityDetectorFrontWithStream;
+  static SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream? voiceActivityDetectorCurrentSegmentWithStream;
+  static SherpaOnnxVoiceActivityDetectorResetWithStream? voiceActivityDetectorResetWithStream;
+  static SherpaOnnxVoiceActivityDetectorFlushWithStream? voiceActivityDetectorFlushWithStream;
 
   static SherpaOnnxVoiceActivityDetectorFlush? voiceActivityDetectorFlush;
 
@@ -2486,6 +2601,31 @@ class SherpaOnnxBindings {
                 SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArgNative
               >
             >('SherpaOnnxOfflineSpeakerDiarizationProcessWithCallbackNoArg')
+            .asFunction();
+
+    sherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream ??= dynamicLibrary
+        .lookup<
+          NativeFunction<
+            SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStreamNative
+          >
+        >('SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream')
+        .asFunction();
+
+    sherpaOnnxOfflineSpeakerDiarizationProcessStream ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxOfflineSpeakerDiarizationProcessStreamNative>
+        >('SherpaOnnxOfflineSpeakerDiarizationProcessStream')
+        .asFunction();
+
+    sherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg ??=
+        dynamicLibrary
+            .lookup<
+              NativeFunction<
+                SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArgNative
+              >
+            >(
+              'SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallbackNoArg',
+            )
             .asFunction();
 
     sherpaOnnxOfflineSpeakerDiarizationDestroyResult ??= dynamicLibrary
@@ -2905,6 +3045,19 @@ class SherpaOnnxBindings {
           'SherpaOnnxVoiceActivityDetectorReset',
         )
         .asFunction();
+
+    voiceActivityDetectorSampleRate ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorSampleRateNative, SherpaOnnxVoiceActivityDetectorSampleRate>('SherpaOnnxVoiceActivityDetectorSampleRate');
+    voiceActivityDetectorCreateStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorCreateStreamNative, SherpaOnnxVoiceActivityDetectorCreateStream>('SherpaOnnxVoiceActivityDetectorCreateStream');
+    voiceActivityDetectorIsReady ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorIsReadyNative, SherpaOnnxVoiceActivityDetectorIsReady>('SherpaOnnxVoiceActivityDetectorIsReady');
+    voiceActivityDetectorProcess ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorProcessNative, SherpaOnnxVoiceActivityDetectorProcess>('SherpaOnnxVoiceActivityDetectorProcess');
+    voiceActivityDetectorEmptyWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorEmptyWithStreamNative, SherpaOnnxVoiceActivityDetectorEmptyWithStream>('SherpaOnnxVoiceActivityDetectorEmptyWithStream');
+    voiceActivityDetectorDetectedWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorDetectedWithStreamNative, SherpaOnnxVoiceActivityDetectorDetectedWithStream>('SherpaOnnxVoiceActivityDetectorDetectedWithStream');
+    voiceActivityDetectorPopWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorPopWithStreamNative, SherpaOnnxVoiceActivityDetectorPopWithStream>('SherpaOnnxVoiceActivityDetectorPopWithStream');
+    voiceActivityDetectorClearWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorClearWithStreamNative, SherpaOnnxVoiceActivityDetectorClearWithStream>('SherpaOnnxVoiceActivityDetectorClearWithStream');
+    voiceActivityDetectorFrontWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorFrontWithStreamNative, SherpaOnnxVoiceActivityDetectorFrontWithStream>('SherpaOnnxVoiceActivityDetectorFrontWithStream');
+    voiceActivityDetectorCurrentSegmentWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStreamNative, SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream>('SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream');
+    voiceActivityDetectorResetWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorResetWithStreamNative, SherpaOnnxVoiceActivityDetectorResetWithStream>('SherpaOnnxVoiceActivityDetectorResetWithStream');
+    voiceActivityDetectorFlushWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorFlushWithStreamNative, SherpaOnnxVoiceActivityDetectorFlushWithStream>('SherpaOnnxVoiceActivityDetectorFlushWithStream');
 
     voiceActivityDetectorFlush ??= dynamicLibrary
         .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorFlushNative>>(

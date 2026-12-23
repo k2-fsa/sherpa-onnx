@@ -1,12 +1,13 @@
 export { listRawfileDir, readWave, readWaveFromBinary, readWaveMultiChannel, writeWaveMultiChannel, } from "libsherpa_onnx.so";
 
-export { CircularBuffer, SileroVadConfig, TenVadConfig, SpeechSegment, Vad, VadConfig, } from './src/main/ets/components/Vad';
+export { CircularBuffer, SileroVadConfig, TenVadConfig, FireRedVadConfig, SpeechSegment, Vad, VadConfig, } from './src/main/ets/components/Vad';
 
 
 export { Samples,
   OfflineStream,
   FeatureConfig,
   HomophoneReplacerConfig,
+  KaldiModelConfig,
   OfflineCanaryModelConfig,
   OfflineDolphinModelConfig,
   OfflineFireRedAsrCtcModelConfig,
@@ -22,6 +23,7 @@ export { Samples,
   OfflineTdnnModelConfig,
   OfflineMoonshineModelConfig,
   OfflineSenseVoiceModelConfig,
+  OfflineW2vBertCtcModelConfig,
   OfflineWenetCtcModelConfig,
   OfflineZipformerCtcModelConfig,
   OfflineModelConfig,

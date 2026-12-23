@@ -5,7 +5,6 @@
 #include "sherpa-onnx/csrc/offline-stream.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <iomanip>
 #include <limits>
@@ -29,14 +28,19 @@ class OfflineStream::Impl {
   explicit Impl(const FeatureExtractorConfig &config,
                 ContextGraphPtr context_graph)
       : config_(config), context_graph_(std::move(context_graph)) {
-    if (config.is_mfcc) {
+    if (config.use_nemo_fbank) {
+      nemo_fbank_ = std::make_unique<FeatureExtractor>(config);
+    } else if (config.is_mfcc) {
       mfcc_opts_.frame_opts.dither = config_.dither;
       mfcc_opts_.frame_opts.snip_edges = config_.snip_edges;
       mfcc_opts_.frame_opts.samp_freq = config_.sampling_rate;
       mfcc_opts_.frame_opts.frame_shift_ms = config_.frame_shift_ms;
       mfcc_opts_.frame_opts.frame_length_ms = config_.frame_length_ms;
       mfcc_opts_.frame_opts.remove_dc_offset = config_.remove_dc_offset;
+      mfcc_opts_.frame_opts.preemph_coeff = config_.preemph_coeff;
       mfcc_opts_.frame_opts.window_type = config_.window_type;
+      mfcc_opts_.frame_opts.round_to_power_of_two =
+          config_.round_to_power_of_two;
 
       mfcc_opts_.mel_opts.num_bins = config_.feature_dim;
 
@@ -56,7 +60,9 @@ class OfflineStream::Impl {
       opts_.frame_opts.frame_shift_ms = config.frame_shift_ms;
       opts_.frame_opts.frame_length_ms = config.frame_length_ms;
       opts_.frame_opts.remove_dc_offset = config.remove_dc_offset;
+      opts_.frame_opts.preemph_coeff = config.preemph_coeff;
       opts_.frame_opts.window_type = config.window_type;
+      opts_.frame_opts.round_to_power_of_two = config.round_to_power_of_two;
 
       opts_.mel_opts.num_bins = config.feature_dim;
 
@@ -181,6 +187,10 @@ class OfflineStream::Impl {
 
       if (keep_samples_) {
         samples_.insert(samples_.end(), samples.begin(), samples.end());
+      } else if (nemo_fbank_) {
+        nemo_fbank_->AcceptWaveform(config_.sampling_rate, samples.data(),
+                                  samples.size());
+        nemo_fbank_->InputFinished();
       } else if (fbank_) {
         fbank_->AcceptWaveform(config_.sampling_rate, samples.data(),
                                samples.size());
@@ -198,6 +208,9 @@ class OfflineStream::Impl {
 
     if (keep_samples_) {
       samples_.insert(samples_.end(), waveform, waveform + n);
+    } else if (nemo_fbank_) {
+      nemo_fbank_->AcceptWaveform(sampling_rate, waveform, n);
+      nemo_fbank_->InputFinished();
     } else if (fbank_) {
       fbank_->AcceptWaveform(sampling_rate, waveform, n);
       fbank_->InputFinished();
@@ -234,6 +247,9 @@ class OfflineStream::Impl {
   }
 
   int32_t FeatureDim() const {
+    if (nemo_fbank_) {
+      return nemo_fbank_->FeatureDim();
+    }
     if (fa_) {
       return fa_->FeatureDim();
     }
@@ -252,10 +268,26 @@ class OfflineStream::Impl {
       return samples_;
     }
 
+    if (nemo_fbank_) {
+      int32_t n = nemo_fbank_->NumFramesReady();
+      // Sample variance needs at least two frames. Too-short clips have
+      // no usable normalized features.
+      if (n < 2) {
+        return {};
+      }
+      auto features = nemo_fbank_->GetBufferedFeatures(0, n, true, nullptr);
+      NemoNormalizeFeatures(features.data(), n, FeatureDim());
+      return features;
+    }
+
     int32_t n = fbank_  ? fbank_->NumFramesReady()
                 : mfcc_ ? mfcc_->NumFramesReady()
                         : whisper_fbank_->NumFramesReady();
-    assert(n > 0 && "Please first call AcceptWaveform()");
+    // Audio shorter than one frame (25 ms with snip_edges) has none; the
+    // recognizer decides what an empty stream gives.
+    if (n <= 0) {
+      return {};
+    }
 
     if (whisper_align_to_stft_center_) {
       // The half-shift lead-in padding yields extra trailing frames
@@ -372,12 +404,14 @@ class OfflineStream::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
-    NemoNormalizePerFeature(p, num_frames, feature_dim);
+    NemoNormalizePerFeature(p, num_frames, feature_dim,
+                            config_.nemo_sample_variance);
   }
 
  private:
   FeatureExtractorConfig config_;
   std::unique_ptr<knf::OnlineFbank> fbank_;
+  std::unique_ptr<FeatureExtractor> nemo_fbank_;
   std::unique_ptr<knf::OnlineMfcc> mfcc_;
   std::unique_ptr<knf::OnlineWhisperFbank> whisper_fbank_;
   std::unique_ptr<FaFeatureExtractor> fa_;

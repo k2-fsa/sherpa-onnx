@@ -7,6 +7,14 @@ on:
       # - ohos-har
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
+    paths:
+      - '.github/workflows/har.yaml'
+      - 'cmake/**'
+      - 'sherpa-onnx/csrc/*.h'
+      - 'sherpa-onnx/csrc/*.cc'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
+      - 'sherpa-onnx/jni/**'
 
   workflow_dispatch:
 

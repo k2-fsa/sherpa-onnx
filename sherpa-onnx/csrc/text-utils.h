@@ -7,8 +7,12 @@
 #include <errno.h>
 #include <stdlib.h>
 
+#include <cctype>
+#include <cstdint>
+#include <istream>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -218,8 +222,10 @@ std::vector<std::string> SplitString(const std::string &s, int32_t chunk_size);
 std::string Join(const std::vector<std::string> &ss,
                  const std::string &delim = "");
 
-// Converts a UTF-8 std::string to a UTF-32 std::u32string
-std::u32string Utf8ToUtf32(const std::string &str);
+// Converts a UTF-8 string view to a UTF-32 std::u32string without first
+// copying the input into an owning std::string. std::string callers are
+// accepted through the implicit string_view conversion.
+std::u32string Utf8ToUtf32(std::string_view str);
 
 // Converts a UTF-8 std::string to a UTF-16 std::u16string. A code point
 // above U+FFFF becomes a surrogate pair; invalid bytes become U+FFFD.
@@ -298,7 +304,16 @@ std::vector<std::string> MergeShortSentences(
     const std::vector<std::string> &sentences, size_t min_chars);
 std::vector<std::string> SplitLongSentence(const std::string &sentence,
                                            size_t max_chars);
+// Split text into chunks of up to max_len codepoints for Supertonic, like
+// chunk_text() in the reference: by paragraph, then by sentence. A sentence
+// longer than max_len is split further.
 std::vector<std::string> ChunkText(const std::string &text, size_t max_len);
+
+// Prepare a sentence for PocketTTS like the reference implementation does
+// before tokenizing it: trim it, append a period if it ends with a letter or
+// a digit, and upper-case its first character. See _tokenize() in
+// https://huggingface.co/KevinAHM/pocket-tts-onnx/blob/355aac5178/pocket_tts_onnx.py
+std::string PreparePocketTtsText(const std::string &text);
 
 // Count words in text. Each CJK character counts as one word.
 // English words are sequences of non-CJK, non-space, non-punctuation chars.

@@ -253,6 +253,11 @@ jobs:
             tests: "forced-alignment-english forced-alignment-chinese"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

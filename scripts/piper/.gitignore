@@ -1,4 +1,5 @@
 *.sh
+!en/run.sh
 *.onnx
 *.json
 MODEL_CARD
