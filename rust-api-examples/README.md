@@ -105,10 +105,11 @@ in your own Cargo project, see
 | 62 | [medasr_ctc](#example-62-asr-with-non-streaming-medasr-ctc-english) | Non-streaming ASR with MedASR CTC (English) |
 | 63 | [telespeech_ctc](#example-63-asr-with-non-streaming-telespeech-ctc-chinese) | Non-streaming ASR with TeleSpeech CTC (Chinese) |
 | 64 | [omnilingual_asr_ctc](#example-64-asr-with-non-streaming-omnilingual-asr-ctc-1600-languages) | Non-streaming ASR with Omnilingual ASR CTC (1600 languages) |
-| 65 | [nemo_canary](#example-65-asr-with-non-streaming-nemo-canary) | Non-streaming ASR with Nemo Canary (multilingual) |
-| 66 | [vits_tts_lexicon (Vietnamese)](#example-66-tts-with-vits-vietnamese-piper-lexicon-and-text-normalization) | Text-to-speech with a standalone VITS Piper model (Vietnamese, lexicon + text normalization) |
-| 67 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
-| 68 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
+| 65 | [wenet_ctc](#example-65-asr-with-non-streaming-wenet-ctc) | Non-streaming ASR with WeNet CTC (Chinese, English, and Cantonese) |
+| 66 | [nemo_canary](#example-65-asr-with-non-streaming-nemo-canary) | Non-streaming ASR with Nemo Canary (multilingual) |
+| 67 | [vits_tts_lexicon (Vietnamese)](#example-66-tts-with-vits-vietnamese-piper-lexicon-and-text-normalization) | Text-to-speech with a standalone VITS Piper model (Vietnamese, lexicon + text normalization) |
+| 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
+| 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
 
 ## Run it
 
@@ -553,25 +554,30 @@ voices. The model is from https://github.com/arbazsiddiqui/voxlock
 ./run-omnilingual-asr-ctc.sh
 ```
 
-### Example 65: ASR with non-streaming Nemo Canary
+### Example 65: ASR with non-streaming WeNet CTC
+
+```bash
+./run-wenet-ctc.sh
+```
+### Example 66: ASR with non-streaming Nemo Canary
 
 ```bash
 ./run-nemo-canary.sh
 ```
 
-### Example 66: TTS with VITS (Vietnamese Piper, lexicon and text normalization)
+### Example 67: TTS with VITS (Vietnamese Piper, lexicon and text normalization)
 
 ```bash
 ./run-vits-vi-lexicon.sh
 ```
 
-### Example 67: ASR with non-streaming Vosk
+### Example 68: ASR with non-streaming Vosk
 
 ```bash
 ./run-offline-vosk.sh
 ```
 
-### Example 68: ASR with streaming Vosk
+### Example 69: ASR with streaming Vosk
 
 ```bash
 ./run-streaming-vosk.sh
