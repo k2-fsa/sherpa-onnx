@@ -1,6 +1,27 @@
 // cxx-api-examples/vad-stream-isolation-test.cc
 //
 // Copyright (c)  2026  sherpa-onnx contributors
+//
+// This test feeds two interleaved streams to one Silero VAD instance.
+// It checks that flushing or resetting stream A leaves stream B's current
+// and queued speech intact. For both streams, it compares segment start
+// offsets and samples with the results from separate detectors.
+//
+// On Linux, install the sherpa-onnx shared libraries and headers under
+// ./build/install as in .github/workflows/cxx-api-platform.yaml.
+// Run the following commands from the repository root.
+/*
+  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+
+  g++ -std=c++17 -o vad-stream-isolation-test \
+    ./cxx-api-examples/vad-stream-isolation-test.cc \
+    -I ./build/install/include -L ./build/install/lib \
+    -lsherpa-onnx-cxx-api -lsherpa-onnx-c-api -lonnxruntime
+
+  export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
+  ./vad-stream-isolation-test
+*/
 
 #include <algorithm>
 #include <cstdint>
