@@ -15,7 +15,7 @@ void PybindOfflineSourceSeparationUvrModelConfig(py::module *m) {
   py::class_<PyClass>(*m, "OfflineSourceSeparationUvrModelConfig")
       .def(py::init<const std::string &>(), py::arg("model") = "")
       .def_readwrite("model", &PyClass::model)
-      .def("validate", &PyClass::Validate)
+      .def("validate", [](const PyClass &self) { return self.Validate(); })
       .def("__str__", &PyClass::ToString);
 }
 
