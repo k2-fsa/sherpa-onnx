@@ -21,6 +21,7 @@ for usage.
 |[SherpaOnnxSimulateStreamingAsr](./SherpaOnnxSimulateStreamingAsr)|| It shows how to use a non-streaming ASR model for streaming speech recognition.|
 |[SherpaOnnxSimulateStreamingAsrWearOs](./SherpaOnnxSimulateStreamingAsrWearOs)|| It shows how to use a non-streaming ASR model for streaming speech recognition with WearOS.|
 |[SherpaOnnxForcedAlignment](./SherpaOnnxForcedAlignment)|[URL](https://github.com/k2-fsa/sherpa-onnx/releases/tag/apk-fa)| It is for forced alignment: given an audio file and its transcript, it computes the start/end time of every word; see [../scripts/mfa/android.md](../scripts/mfa/android.md).|
+|[SherpaOnnxMachineTranslation](./SherpaOnnxMachineTranslation)|[URL](https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models)| It demonstrates offline machine translation, text-file import, export and sharing; the Info tab describes the bundled model license.|
 
 ## Reproducible F-Droid builds
 

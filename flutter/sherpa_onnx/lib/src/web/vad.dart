@@ -5,6 +5,7 @@ import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import '../vad_config.dart';
+import 'online_stream.dart';
 import 'init.dart';
 
 export '../vad_config.dart';
@@ -153,6 +154,15 @@ class VoiceActivityDetector {
     tenVad['maxSpeechDuration'] = config.tenVad.maxSpeechDuration.toJS;
     jsConfig['tenVad'] = tenVad;
 
+    final fireRedVad = JSObject();
+    fireRedVad['model'] = config.fireRedVad.model.toJS;
+    fireRedVad['threshold'] = config.fireRedVad.threshold.toJS;
+    fireRedVad['minSilenceDuration'] =
+        config.fireRedVad.minSilenceDuration.toJS;
+    fireRedVad['minSpeechDuration'] = config.fireRedVad.minSpeechDuration.toJS;
+    fireRedVad['maxSpeechDuration'] = config.fireRedVad.maxSpeechDuration.toJS;
+    jsConfig['fireRedVad'] = fireRedVad;
+
     jsConfig['sampleRate'] = config.sampleRate.toJS;
     jsConfig['numThreads'] = config.numThreads.toJS;
     jsConfig['provider'] = config.provider.toJS;
@@ -185,56 +195,130 @@ class VoiceActivityDetector {
     fn?.callAsFunction(handle, jsArray);
   }
 
-  bool isEmpty() {
+  OnlineStream createStream() {
+    final handle = ptr as JSObject;
+    final fn = handle.getProperty('createStream'.toJS) as JSFunction?;
+    final stream = fn?.callAsFunction(handle);
+    if (stream == null) {
+      throw StateError('Failed to create VAD stream');
+    }
+    return OnlineStream(ptr: stream);
+  }
+
+  bool isReady(OnlineStream stream) {
+    final handle = ptr as JSObject;
+    final fn = handle.getProperty('isReady'.toJS) as JSFunction?;
+    return (fn?.callAsFunction(handle, stream.ptr) as JSBoolean).toDart;
+  }
+
+  void process(OnlineStream stream) {
+    final handle = ptr as JSObject;
+    final fn = handle.getProperty('process'.toJS) as JSFunction?;
+    fn?.callAsFunction(handle, stream.ptr);
+  }
+
+  bool isEmpty([OnlineStream? stream]) {
     final handle = ptr as JSObject;
     final fn = handle.getProperty('isEmpty'.toJS) as JSFunction?;
     if (fn == null) return true;
-    final result = fn.callAsFunction(handle);
+    final result = stream == null
+        ? fn.callAsFunction(handle)
+        : fn.callAsFunction(handle, stream.ptr);
     return (result as JSBoolean).toDart;
   }
 
-  bool isDetected() {
+  bool isDetected([OnlineStream? stream]) {
     final handle = ptr as JSObject;
     final fn = handle.getProperty('isDetected'.toJS) as JSFunction?;
     if (fn == null) return false;
-    final result = fn.callAsFunction(handle);
+    final result = stream == null
+        ? fn.callAsFunction(handle)
+        : fn.callAsFunction(handle, stream.ptr);
     return (result as JSBoolean).toDart;
   }
 
-  void pop() {
+  void pop([OnlineStream? stream]) {
     final handle = ptr as JSObject;
     final fn = handle.getProperty('pop'.toJS) as JSFunction?;
-    fn?.callAsFunction(handle);
+    if (stream == null) {
+      fn?.callAsFunction(handle);
+    } else {
+      fn?.callAsFunction(handle, stream.ptr);
+    }
   }
 
-  void clear() {
+  void clear([OnlineStream? stream]) {
     final handle = ptr as JSObject;
     final fn = handle.getProperty('clear'.toJS) as JSFunction?;
-    fn?.callAsFunction(handle);
+    if (stream == null) {
+      fn?.callAsFunction(handle);
+    } else {
+      fn?.callAsFunction(handle, stream.ptr);
+    }
   }
 
-  SpeechSegment front() {
+  SpeechSegment front([OnlineStream? stream]) {
     final handle = ptr as JSObject;
     final fn = handle.getProperty('front'.toJS) as JSFunction?;
     if (fn == null) return SpeechSegment(samples: Float32List(0), start: 0);
 
-    final result = fn.callAsFunction(handle) as JSObject;
-    final samples = (result.getProperty('samples'.toJS) as JSFloat32Array).toDart;
-    final start = _jsToInt(result.getProperty('start'.toJS));
+    final result = stream == null
+        ? fn.callAsFunction(handle)
+        : fn.callAsFunction(handle, stream.ptr);
+    if (result == null) {
+      return SpeechSegment(samples: Float32List(0), start: 0);
+    }
+    final object = result as JSObject;
+    final samples =
+        (object.getProperty('samples'.toJS) as JSFloat32Array).toDart;
+    final start = _jsToInt(object.getProperty('start'.toJS));
 
     return SpeechSegment(samples: Float32List.fromList(samples), start: start);
   }
 
-  void reset() {
+  SpeechSegment currentSegment(OnlineStream stream) {
     final handle = ptr as JSObject;
-    final fn = handle.getProperty('reset'.toJS) as JSFunction?;
-    fn?.callAsFunction(handle);
+    final fn = handle.getProperty('currentSegment'.toJS) as JSFunction?;
+    final result = fn?.callAsFunction(handle, stream.ptr);
+    if (result == null) {
+      return SpeechSegment(samples: Float32List(0), start: 0);
+    }
+    final object = result as JSObject;
+    final samples =
+        (object.getProperty('samples'.toJS) as JSFloat32Array).toDart;
+    final start = _jsToInt(object.getProperty('start'.toJS));
+    return SpeechSegment(samples: Float32List.fromList(samples), start: start);
   }
 
-  void flush() {
+  void reset([OnlineStream? stream]) {
+    final handle = ptr as JSObject;
+    final fn = handle.getProperty('reset'.toJS) as JSFunction?;
+    if (stream == null) {
+      fn?.callAsFunction(handle);
+    } else {
+      fn?.callAsFunction(handle, stream.ptr);
+    }
+  }
+
+  void flush([OnlineStream? stream]) {
     final handle = ptr as JSObject;
     final fn = handle.getProperty('flush'.toJS) as JSFunction?;
-    fn?.callAsFunction(handle);
+    if (stream == null) {
+      fn?.callAsFunction(handle);
+    } else {
+      fn?.callAsFunction(handle, stream.ptr);
+    }
+  }
+
+  /// Model sample rate, read from the loaded model.
+  int get sampleRate {
+    final handle = ptr as JSObject;
+    final fn = handle.getProperty('getSampleRate'.toJS) as JSFunction?;
+    final value = fn?.callAsFunction(handle);
+    if (value is JSNumber) {
+      return value.toDartInt;
+    }
+    throw StateError('getSampleRate() is not available on the VAD wrapper');
   }
 
   dynamic ptr;

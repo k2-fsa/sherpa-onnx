@@ -35,6 +35,8 @@ flutter:
       platforms: [web]
     - path: assets/sherpa-onnx-wasm-web.wasm
       platforms: [web]
+    - path: assets/sherpa-onnx-online-stream.js
+      platforms: [web]
     - path: assets/sherpa-onnx-asr.js
       platforms: [web]
     - path: assets/sherpa-onnx-tts.js

@@ -14,7 +14,7 @@ let package = Package(
     .library(name: "sherpa-onnx-shared", targets: ["SherpaOnnxShared"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/csukuangfj/onnxruntime-libs", exact: "1.28.2")
+    .package(url: "https://github.com/csukuangfj/onnxruntime-libs", exact: "1.32.0")
   ],
   targets: [
     // --- Static binary targets ---
@@ -60,6 +60,7 @@ let package = Package(
       path: "swift-api-examples",
       exclude: [
         "SherpaOnnx-Bridging-Header.h",
+        "setup.sh",
         "add-punctuation-online.swift",
         "add-punctuations.swift",
         "cohere-transcribe.swift",
@@ -116,6 +117,7 @@ let package = Package(
         "run-fire-red-asr-ctc.sh",
         "run-fire-red-asr.sh",
         "run-funasr-nano-asr.sh",
+        "run-generate-subtitles-fire-red-vad.sh",
         "run-generate-subtitles-ten-vad.sh",
         "run-generate-subtitles.sh",
         "run-keyword-spotting-from-file.sh",
@@ -137,6 +139,7 @@ let package = Package(
         "run-spoken-language-identification.sh",
         "run-streaming-hlg-decode-file.sh",
         "run-test-version.sh",
+        "run-vad-asr-sense-voice.sh",
         "run-tts-kitten-en-lexicon.sh",
         "run-tts-kokoro-en-lexicon.sh",
         "run-tts-kokoro-zh-en-lexicon.sh",

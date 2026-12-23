@@ -24,8 +24,11 @@ on:
       - '.github/scripts/test-offline-punctuation.sh'
       - '.github/scripts/test-online-punctuation.sh'
       - '.github/scripts/test-speaker-diarization.sh'
+      - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -53,8 +56,11 @@ on:
       - '.github/scripts/test-offline-punctuation.sh'
       - '.github/scripts/test-online-punctuation.sh'
       - '.github/scripts/test-speaker-diarization.sh'
+      - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -109,12 +115,27 @@ jobs:
               -o "$RUNNER_TEMP/vad-test-models/$model"
           done
 
+      - name: Download T5Gemma 2 tokenizer test data
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/t5gemma2-tokenizer-test"
+          url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
+          curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
+            -o "$RUNNER_TEMP/t5gemma2-tokenizer-test/gemma-tokenizer-test-data.json"
+          model_url=https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          archive="$RUNNER_TEMP/t5gemma2-tokenizer-test/model.tar.bz2"
+          curl -fSL --retry 3 "$model_url" -o "$archive"
+          tar xvf "$archive" -C "$RUNNER_TEMP/t5gemma2-tokenizer-test"
+          cp "$RUNNER_TEMP/t5gemma2-tokenizer-test/sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json" \
+            "$RUNNER_TEMP/t5gemma2-tokenizer-test/tokenizer.json"
+
       - name: Build sherpa-onnx and run unit tests
         shell: bash
         run: |
           docker run --rm \
             --volume ${{ github.workspace }}/:/home/runner/work/sherpa-onnx/sherpa-onnx \
             --volume "$RUNNER_TEMP/vad-test-models:/vad-test-models:ro" \
+            --volume "$RUNNER_TEMP/t5gemma2-tokenizer-test:/t5gemma2-tokenizer-test:ro" \
             quay.io/pypa/manylinux2014_x86_64 \
             bash -e -c '
               uname -a
@@ -177,6 +198,8 @@ jobs:
               make -j2
 
               cp /vad-test-models/*.onnx /tmp/
+              cp /t5gemma2-tokenizer-test/gemma-tokenizer-test-data.json .
+              cp /t5gemma2-tokenizer-test/tokenizer.json .
               ctest --verbose --no-tests=error -R "^vad-model-test$"
               ctest --output-on-failure --no-tests=error -E "^vad-model-test$"
 
@@ -197,6 +220,10 @@ jobs:
         if: always()
         shell: bash
         run: rm -rf "$RUNNER_TEMP/vad-test-models"
+
+      - name: Remove downloaded T5Gemma 2 tokenizer test data
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/t5gemma2-tokenizer-test"
 
       - name: Display dependencies of sherpa-onnx for linux
         shell: bash
@@ -221,6 +248,15 @@ jobs:
         with:
           name: release-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-with-tts-${{ matrix.with_tts }}
           path: install/*
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation
+
+          .github/scripts/test-offline-machine-translation.sh
 
       - name: Copy files
         shell: bash
@@ -492,6 +528,15 @@ jobs:
           export EXE=sherpa-onnx-offline-speaker-diarization
 
           .github/scripts/test-speaker-diarization.sh
+
+      - name: Test online speaker diarization
+        if: ${{ matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && matrix.with_tts == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-online-speaker-diarization
+
+          .github/scripts/test-online-speaker-diarization.sh
 
       - name: Test offline transducer
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

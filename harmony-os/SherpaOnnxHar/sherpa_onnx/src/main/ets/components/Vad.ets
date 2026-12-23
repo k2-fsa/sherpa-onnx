@@ -15,7 +15,12 @@ import {
   voiceActivityDetectorIsEmpty,
   voiceActivityDetectorPop,
   voiceActivityDetectorReset,
+  voiceActivityDetectorSampleRate,
+  voiceActivityDetectorCreateStream,
+  voiceActivityDetectorStreamOp,
 } from 'libsherpa_onnx.so';
+
+import { OnlineStream } from './StreamingAsr';
 
 export class SileroVadConfig {
   public model: string;
@@ -55,18 +60,39 @@ export class TenVadConfig {
   }
 }
 
+export class FireRedVadConfig {
+  // The model path must be readable by the application. Use the resource
+  // manager argument to Vad when loading models from Harmony resources.
+  public model: string;
+  public threshold: number;
+  public minSpeechDuration: number;
+  public minSilenceDuration: number;
+  public maxSpeechDuration: number;
+
+  public constructor(model: string, threshold: number, minSpeechDuration: number, minSilenceDuration: number,
+    maxSpeechDuration: number = 20) {
+    this.model = model;
+    this.threshold = threshold;
+    this.minSpeechDuration = minSpeechDuration;
+    this.minSilenceDuration = minSilenceDuration;
+    this.maxSpeechDuration = maxSpeechDuration;
+  }
+}
+
 export class VadConfig {
   public sileroVad: SileroVadConfig;
   public tenVad: TenVadConfig;
+  public fireRedVad?: FireRedVadConfig;
   public sampleRate: number;
   public debug: boolean;
   public numThreads: number;
   public provider: string = 'cpu';
 
   public constructor(sileroVad: SileroVadConfig, tenVad: TenVadConfig, sampleRate: number, debug: boolean,
-    numThreads: number, provider: string = 'cpu') {
+    numThreads: number, provider: string = 'cpu', fireRedVad?: FireRedVadConfig) {
     this.sileroVad = sileroVad;
     this.tenVad = tenVad;
+    this.fireRedVad = fireRedVad;
     this.sampleRate = sampleRate;
     this.debug = debug;
     this.numThreads = numThreads;
@@ -122,35 +148,96 @@ export class Vad {
     this.config = config;
   }
 
+  sampleRate(): number {
+    return voiceActivityDetectorSampleRate(this.handle);
+  }
+
+  createStream(): OnlineStream {
+    return new OnlineStream(voiceActivityDetectorCreateStream(this.handle));
+  }
+
   acceptWaveform(samples: Float32Array): void {
     voiceActivityDetectorAcceptWaveform(this.handle, samples);
   }
 
-  isEmpty(): boolean {
+  isEmpty(stream?: OnlineStream): boolean {
+    if (stream) {
+      return voiceActivityDetectorStreamOp(
+        this.handle, stream.handle, 'empty') as boolean;
+    }
     return voiceActivityDetectorIsEmpty(this.handle);
   }
 
-  isDetected(): boolean {
+  isDetected(stream?: OnlineStream): boolean {
+    if (stream) {
+      return voiceActivityDetectorStreamOp(
+        this.handle, stream.handle, 'detected') as boolean;
+    }
     return voiceActivityDetectorIsDetected(this.handle);
   }
 
-  pop(): void {
+  isReady(stream: OnlineStream): boolean {
+    return voiceActivityDetectorStreamOp(
+      this.handle, stream.handle, 'ready') as boolean;
+  }
+
+  process(stream: OnlineStream): void {
+    voiceActivityDetectorStreamOp(this.handle, stream.handle, 'process');
+  }
+
+  pop(stream?: OnlineStream): void {
+    if (stream) {
+      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'pop');
+      return;
+    }
     voiceActivityDetectorPop(this.handle);
   }
 
-  clear(): void {
+  clear(stream?: OnlineStream): void {
+    if (stream) {
+      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'clear');
+      return;
+    }
     voiceActivityDetectorClear(this.handle);
   }
 
-  front(enableExternalBuffer = true): SpeechSegment {
-    return voiceActivityDetectorFront(this.handle, enableExternalBuffer);
+  // Stream segments use external buffers by default, matching front() without
+  // a stream. Pass false for a JavaScript-owned copy, such as in Electron.
+  front(
+    streamOrEnableExternalBuffer: OnlineStream | boolean = true,
+    enableExternalBuffer: boolean = true): SpeechSegment {
+    if (streamOrEnableExternalBuffer instanceof OnlineStream) {
+      return voiceActivityDetectorStreamOp(
+        this.handle, streamOrEnableExternalBuffer.handle, 'front',
+        enableExternalBuffer) as SpeechSegment;
+    }
+    if (typeof streamOrEnableExternalBuffer !== 'boolean') {
+      throw new TypeError('front() expects a VAD stream or a boolean');
+    }
+    return voiceActivityDetectorFront(this.handle, streamOrEnableExternalBuffer);
   }
 
-  reset(): void {
+  // enableExternalBuffer defaults to true, matching front().
+  currentSegment(
+    stream: OnlineStream,
+    enableExternalBuffer: boolean = true): SpeechSegment {
+    return voiceActivityDetectorStreamOp(
+      this.handle, stream.handle, 'current', enableExternalBuffer) as SpeechSegment;
+  }
+
+  reset(stream?: OnlineStream): void {
+    if (stream) {
+      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'reset');
+      return;
+    }
     voiceActivityDetectorReset(this.handle);
   }
 
-  flush(): void {
+  flush(stream?: OnlineStream): void {
+    if (stream) {
+      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'flush');
+      return;
+    }
     voiceActivityDetectorFlush(this.handle);
   }
 }

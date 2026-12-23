@@ -1,0 +1,249 @@
+name: swift-platform
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: Runner label for the build and test jobs
+        required: true
+        type: string
+
+jobs:
+  build:
+    name: Build ${{ inputs.os }}
+    runs-on: ${{ inputs.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cache installed libraries
+        id: swift-build-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build-macos/install
+            build-linux-swift/install
+            build-windows-swift/install
+          key: swift-install-${{ inputs.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**', 'build-macos.sh', 'build-linux-swift.sh', 'build-windows-swift.sh') }}
+
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: runner.os != 'Windows'
+        with:
+          key: ${{ inputs.os }}-swift
+
+      - name: Build on macOS
+        if: startsWith(inputs.os, 'macos-') && steps.swift-build-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          ./build-macos.sh
+
+      - name: Build on Ubuntu
+        if: startsWith(inputs.os, 'ubuntu-') && steps.swift-build-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ./build-linux-swift.sh
+
+      - name: Build on Windows
+        if: runner.os == 'Windows' && steps.swift-build-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash ./build-windows-swift.sh
+
+      - name: Package installed libraries
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+            tar -cjf swift-install.tar.bz2 -C build-linux-swift install
+          elif [[ "${{ inputs.os }}" == windows-* ]]; then
+            tar -cjf swift-install.tar.bz2 -C build-windows-swift install
+          else
+            tar -cjf swift-install.tar.bz2 -C build-macos install
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swift-build-${{ inputs.os }}
+          path: swift-install.tar.bz2
+          if-no-files-found: error
+
+  test:
+    name: ${{ matrix.shard }} (${{ inputs.os }})
+    needs: build
+    runs-on: ${{ inputs.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - basics
+          - forced-alignment-english
+          - forced-alignment-chinese
+          - speech-enhancement-voxlock
+          - speech-enhancement-voxlock-voice
+          - online-speech-enhancement-voxlock
+          - online-speech-enhancement-voxlock-voice
+          - speech-enhancement
+          - tts-pocket
+          - tts-supertonic
+          - tts-kitten
+          - tts-vits
+          - tts-kokoro-zh
+          - tts-kokoro-en
+          - tts-matcha-zh
+          - tts-matcha-en
+          - tts-zipvoice
+          - asr-cohere
+          - asr-qwen3
+          - asr-moonshine
+          - asr-fire-red-ctc
+          - asr-w2v-bert
+          - asr-medasr
+          - asr-funasr-nano
+          - asr-omnilingual
+          - asr-t-one
+          - speaker-embeddings
+          - asr-wenet
+          - asr-zipformer-ctc
+          - asr-zipformer-hlg
+          - asr-sense-voice-hr
+          - asr-dolphin
+          - asr-fire-red
+          - speaker-diarization
+          - punctuation
+          - keyword-spotting
+          - streaming-hlg
+          - spoken-language-identification
+          - subtitles-whisper
+          - subtitles-ten-vad
+          - subtitles-fire-red-vad
+          - vad-asr-sense-voice
+          - decode-file
+          - decode-file-non-streaming
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: swift-build-${{ inputs.os }}
+
+      - name: Extract installed libraries
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+            mkdir -p build-linux-swift
+            tar -xjf swift-install.tar.bz2 -C build-linux-swift
+          elif [[ "${{ inputs.os }}" == windows-* ]]; then
+            mkdir -p build-windows-swift
+            tar -xjf swift-install.tar.bz2 -C build-windows-swift
+          else
+            mkdir -p build-macos
+            tar -xjf swift-install.tar.bz2 -C build-macos
+          fi
+
+      - uses: swift-actions/setup-swift@v3
+        if: startsWith(inputs.os, 'ubuntu-')
+        with:
+          swift-version: '6.1.2'
+          skip-verify-signature: true
+
+      - name: Install Swift on Windows
+        if: runner.os == 'Windows'
+        uses: compnerd/gha-setup-swift@v0.5.1
+        with:
+          swift-version: swift-6.1.2-release
+          swift-build: 6.1.2-RELEASE
+          build_arch: amd64
+
+      - name: Install unzip on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: Check Swift version
+        run: swift --version
+
+      - name: Check Windows Swift target
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $target = swiftc -print-target-info | ConvertFrom-Json
+          if ($target.target.triple -notlike "x86_64-*-windows-*") {
+            throw "Expected x86_64 Windows Swift, got $($target.target.triple)"
+          }
+
+      - uses: actions/setup-python@v7
+        if: startsWith(matrix.shard, 'forced-alignment-') || (runner.os == 'Windows' && matrix.shard == 'tts-kitten')
+        with:
+          python-version: '3.12'
+
+      - name: Install Kitten dependencies on Windows
+        if: runner.os == 'Windows' && matrix.shard == 'tts-kitten'
+        run: python -m pip install numpy onnx
+
+      - name: Install forced alignment dependencies
+        if: startsWith(matrix.shard, 'forced-alignment-')
+        run: python3 -m pip install --upgrade soundfile
+
+      - name: Run ${{ matrix.shard }} tests
+        shell: bash
+        run: bash .github/scripts/swift/${{ matrix.shard }}.sh
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'forced-alignment-english'
+        with:
+          name: fa-english-mfa-v3.1.0-swift-${{ inputs.os }}
+          path: swift-api-examples/test-forced-alignment-english
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'forced-alignment-chinese'
+        with:
+          name: fa-zh-aishell3-pinyin-swift-${{ inputs.os }}
+          path: swift-api-examples/test-forced-alignment-chinese
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: startsWith(matrix.shard, 'tts-')
+        with:
+          name: tts-waves-${{ matrix.shard }}-${{ inputs.os }}
+          path: |
+            swift-api-examples/test-*-lexicon.wav
+            swift-api-examples/generated-*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'speech-enhancement-voxlock'
+        with:
+          name: speech-enhancement-voxlock-${{ inputs.os }}
+          path: swift-api-examples/wav/speech-enhancement-voxlock
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'speech-enhancement-voxlock-voice'
+        with:
+          name: speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}
+          path: swift-api-examples/wav/speech-enhancement-voxlock-with-voice-sample
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'online-speech-enhancement-voxlock'
+        with:
+          name: online-speech-enhancement-voxlock-${{ inputs.os }}
+          path: swift-api-examples/wav/online-speech-enhancement-voxlock
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'online-speech-enhancement-voxlock-voice'
+        with:
+          name: online-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}
+          path: swift-api-examples/wav/online-speech-enhancement-voxlock-with-voice-sample
+          if-no-files-found: warn

@@ -9,9 +9,12 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/aarch64-linux-gnu-shared.yaml'
+      - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
       - 'toolchains/aarch64-linux-gnu.toolchain.cmake'
@@ -141,6 +144,26 @@ jobs:
               rm -rf install/lib/pkgconfig
             '
 
+      # The INT4 model requires newer ONNX Runtime ops than the pinned 1.11-1.18
+      # GPU matrix entries. Run this smoke test with the default CPU runtime.
+      - name: Test offline machine translation
+        if: ${{ matrix.gpu == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/install/bin:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation
+
+          .github/scripts/test-offline-machine-translation.sh
+
+      - name: Test online speaker diarization
+        if: ${{ matrix.gpu == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export EXE="$PWD/build/install/bin/sherpa-onnx-online-speaker-diarization"
+
+          .github/scripts/test-online-speaker-diarization.sh
+
       - name: Display system info
         shell: bash
         run: |
@@ -266,8 +289,6 @@ jobs:
             git commit -m "upload sherpa-onnx-${SHERPA_ONNX_VERSION}-linux-aarch64-shared.tar.bz2"
 
             git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/sherpa-onnx-libs main
-
-
 
       - name: Test offline Moonshine
         if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')

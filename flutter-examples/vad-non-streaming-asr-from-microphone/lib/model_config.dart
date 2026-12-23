@@ -17,25 +17,86 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
 
 // === Change this to switch ASR model ===
 const int selectedModelIndex = 0;
+const int selectedVadModelIndex = int.fromEnvironment(
+  'VAD_MODEL_INDEX',
+  defaultValue: 0,
+);
 
-// --- VAD model (always Silero VAD) ---
+// --- VAD model ---
 
-const vadModelFile = 'silero_vad.onnx';
-const vadModelUrl =
-    'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx';
+const vadModelFiles = ['silero_vad.onnx', 'ten-vad.onnx', 'fire_red_vad.onnx'];
+String get vadModelFile => vadModelFiles[selectedVadModelIndex];
+String get vadModelUrl =>
+    'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$vadModelFile';
 
-sherpa_onnx.VadModelConfig get defaultVadConfig =>
-    sherpa_onnx.VadModelConfig(
-      sileroVad: sherpa_onnx.SileroVadModelConfig(
+sherpa_onnx.VadModelConfig get defaultVadConfig {
+  if (selectedVadModelIndex == 2) {
+    return sherpa_onnx.VadModelConfig(
+      fireRedVad: sherpa_onnx.FireRedVadModelConfig(
         model: vadModelFile,
-        threshold: 0.1,
-        minSilenceDuration: 0.5,
+        threshold: 0.5,
+        minSilenceDuration: 0.25,
         minSpeechDuration: 0.25,
-        maxSpeechDuration: 5.0,
+        maxSpeechDuration: 20.0,
       ),
+      sampleRate: 16000,
       numThreads: 1,
       debug: true,
     );
+  }
+  if (selectedVadModelIndex == 1) {
+    return sherpa_onnx.VadModelConfig(
+      tenVad: sherpa_onnx.TenVadModelConfig(
+        model: vadModelFile,
+        threshold: 0.25,
+        minSilenceDuration: 0.25,
+        minSpeechDuration: 0.25,
+        maxSpeechDuration: 5.0,
+      ),
+      sampleRate: 16000,
+      numThreads: 1,
+      debug: true,
+    );
+  }
+  return sherpa_onnx.VadModelConfig(
+    sileroVad: sherpa_onnx.SileroVadModelConfig(
+      model: vadModelFile,
+      threshold: 0.1,
+      minSilenceDuration: 0.5,
+      minSpeechDuration: 0.25,
+      maxSpeechDuration: 5.0,
+    ),
+    sampleRate: 16000,
+    numThreads: 1,
+    debug: true,
+  );
+}
+
+sherpa_onnx.VadModelConfig configureVad(
+  sherpa_onnx.VadModelConfig config, {
+  String? modelDir,
+  required double threshold,
+  required double minSilenceDuration,
+  required double minSpeechDuration,
+  required double maxSpeechDuration,
+}) {
+  final json = config.toJson();
+  for (final key in ['sileroVad', 'tenVad', 'fireRedVad']) {
+    final model = json[key] as Map<String, dynamic>;
+    final filename = model['model'] as String;
+    if (filename.isEmpty) {
+      continue;
+    }
+    if (modelDir != null) {
+      model['model'] = '$modelDir/$filename';
+    }
+    model['threshold'] = threshold;
+    model['minSilenceDuration'] = minSilenceDuration;
+    model['minSpeechDuration'] = minSpeechDuration;
+    model['maxSpeechDuration'] = maxSpeechDuration;
+  }
+  return sherpa_onnx.VadModelConfig.fromJson(json);
+}
 
 // --- ASR models ---
 
@@ -71,8 +132,7 @@ const List<AsrModelInfo> asrModels = [
     name: 'SenseVoice',
     modelUrl:
         'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2',
-    docUrl:
-        'https://k2-fsa.github.io/sherpa/onnx/sense-voice/',
+    docUrl: 'https://k2-fsa.github.io/sherpa/onnx/sense-voice/',
     assetFiles: [
       'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx',
       'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt',
@@ -182,9 +242,7 @@ AsrModelInfo get selectedAsrModel => asrModels[selectedModelIndex];
 
 /// Build the ASR recognizer config for the selected model.
 /// Paths should be absolute (resolved by model.dart on native).
-sherpa_onnx.OfflineRecognizerConfig buildAsrConfig({
-  required String modelDir,
-}) {
+sherpa_onnx.OfflineRecognizerConfig buildAsrConfig({required String modelDir}) {
   switch (selectedModelIndex) {
     case 0: // Zipformer CTC
       return sherpa_onnx.OfflineRecognizerConfig(

@@ -12,6 +12,9 @@
 
 #include "sherpa-onnx/csrc/features.h"
 #include "sherpa-onnx/csrc/kaldi-stream-state.h"
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
+#include "sherpa-onnx/csrc/online-speaker-diarization.h"
+#endif
 #include "sherpa-onnx/csrc/text-utils.h"
 #include "sherpa-onnx/csrc/transducer-keyword-decoder.h"
 
@@ -24,6 +27,12 @@ class OnlineStream::Impl {
       : feat_extractor_(config), context_graph_(std::move(context_graph)) {}
 
   void AcceptWaveform(int32_t sampling_rate, const float *waveform, int32_t n) {
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
+    if (diarization_stream_state_) {
+      diarization_stream_state_->AcceptWaveform(sampling_rate, waveform, n);
+      return;
+    }
+#endif
     std::scoped_lock lock(mutex_);
     if (vad_stream_state_) {
       vad_stream_state_->AcceptWaveform(sampling_rate, waveform, n);
@@ -41,6 +50,12 @@ class OnlineStream::Impl {
   }
 
   void InputFinished() const {
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
+    if (diarization_stream_state_) {
+      diarization_stream_state_->InputFinished();
+      return;
+    }
+#endif
     std::scoped_lock lock(mutex_);
     if (vad_stream_state_) {
       vad_stream_state_->InputFinished();
@@ -48,6 +63,17 @@ class OnlineStream::Impl {
     }
     feat_extractor_.InputFinished();
   }
+
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
+  void SetDiarizationStreamState(
+      std::unique_ptr<DiarizationStreamState> state) {
+    diarization_stream_state_ = std::move(state);
+  }
+
+  DiarizationStreamState *GetDiarizationStreamState() const {
+    return diarization_stream_state_.get();
+  }
+#endif
 
   int32_t NumFramesReady() const {
     std::scoped_lock lock(mutex_);
@@ -266,6 +292,9 @@ class OnlineStream::Impl {
 
   // set by VoiceActivityDetector::CreateStream()
   std::unique_ptr<VadStreamState> vad_stream_state_;
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
+  std::unique_ptr<DiarizationStreamState> diarization_stream_state_;
+#endif
   std::unique_ptr<kaldi_decoder::FasterDecoder> faster_decoder_;
   int32_t faster_decoder_processed_frames_ = 0;
   std::shared_ptr<KaldiStreamState> kaldi_state_;
@@ -463,5 +492,16 @@ void OnlineStream::SetVadStreamState(std::unique_ptr<VadStreamState> state) {
 VadStreamState *OnlineStream::GetVadStreamState() const {
   return impl_->GetVadStreamState();
 }
+
+#if SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION
+void OnlineStream::SetDiarizationStreamState(
+    std::unique_ptr<DiarizationStreamState> state) {
+  impl_->SetDiarizationStreamState(std::move(state));
+}
+
+DiarizationStreamState *OnlineStream::GetDiarizationStreamState() const {
+  return impl_->GetDiarizationStreamState();
+}
+#endif
 
 }  // namespace sherpa_onnx

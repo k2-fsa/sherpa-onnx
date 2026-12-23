@@ -118,7 +118,10 @@ ContextGraph::ForwardOneStep(const ContextState *state, int32_t token,
   const ContextState *matched_node =
       node->is_end ? node : (node->output != nullptr ? node->output : nullptr);
 
-  if (!strict_mode && node->output_score != 0) {
+  // In non-strict mode a matched phrase goes back to the root, but only when
+  // no longer phrase continues from it. Otherwise the longer phrase could never
+  // be matched, e.g., "CATCH" when "CAT" is also a phrase.
+  if (!strict_mode && node->output_score != 0 && node->next.empty()) {
     SHERPA_ONNX_CHECK(nullptr != matched_node);
     float output_score =
         node->is_end ? node->node_score
@@ -128,6 +131,29 @@ ContextGraph::ForwardOneStep(const ContextState *state, int32_t token,
                            matched_node);
   }
   return std::make_tuple(score + node->output_score, node, matched_node);
+}
+
+std::tuple<float, const ContextState *, const ContextState *>
+ContextGraph::ForwardOneStepOnFrame(const ContextState *state, int32_t token,
+                                    bool first_on_frame, float *withheld,
+                                    bool strict_mode /*= true*/) const {
+  auto res = ForwardOneStep(state, token, strict_mode);
+  float score = std::get<0>(res);
+  if (score > 0 && !first_on_frame) {
+    *withheld += score;
+    score = 0;
+  } else if (score < 0 && *withheld > 0) {
+    // Taking a match back: what was withheld from it was never given.
+    float back = std::min(*withheld, -score);
+    score += back;
+    *withheld -= back;
+  }
+  if (std::get<1>(res) == root_.get()) {
+    // At the root, a completed phrase keeps what it was given and an
+    // unfinished one has been taken back.
+    *withheld = 0;
+  }
+  return std::make_tuple(score, std::get<1>(res), std::get<2>(res));
 }
 
 std::pair<float, const ContextState *> ContextGraph::Finalize(

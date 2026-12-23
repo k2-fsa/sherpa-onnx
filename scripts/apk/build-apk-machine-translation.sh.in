@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Auto generated! Please DO NOT EDIT!
+# Please set the environment variable ANDROID_NDK before running this script.
+
+set -ex
+
+log() {
+  local fname=${BASH_SOURCE[1]##*/}
+  echo -e "$(date '+%Y-%m-%d %H:%M:%S') (${fname}:${BASH_LINENO[0]}:${FUNCNAME[1]}) $*"
+}
+
+arch=${1:?Usage: $0 <Android ABI>}
+case "$arch" in
+  arm64-v8a)
+    src_arch=arm64-v8a
+    ;;
+  armeabi-v7a)
+    src_arch=armv7-eabi
+    ;;
+  x86_64)
+    src_arch=x86-64
+    ;;
+  x86)
+    src_arch=x86
+    ;;
+  *)
+    echo "Unsupported Android ABI: $arch" >&2
+    exit 1
+    ;;
+esac
+
+log "Building offline machine translation APK for $arch"
+./build-android-$src_arch.sh
+
+app_dir=./android/SherpaOnnxMachineTranslation
+asset_dir=$app_dir/app/src/main/assets
+model_config=$app_dir/app/src/main/java/com/k2fsa/sherpa/onnx/mt/ModelConfig.kt
+cp -v "$model_config" "$model_config.orig"
+mkdir -p apks
+
+{% for model in model_list %}
+model_id={{ model.model_id }}
+model_dir={{ model.model_dir }}
+archive={{ model.archive }}
+apk_name={{ model.apk_name }}
+
+log "Prepare model $model_id"
+pushd "$asset_dir"
+  wget -nv -O "$archive" "https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/$archive"
+tar xvf "$archive"
+rm -v "$archive"
+ls -lh "$model_dir"
+popd
+
+sed -i.bak "s|const val SELECTED_MODEL_ID = .*|const val SELECTED_MODEL_ID = \"$model_id\"|" "$model_config"
+rm -v "$model_config.bak"
+grep SELECTED_MODEL_ID "$model_config"
+
+cp -v ./build-android-$src_arch/install/lib/*.so \
+  "$app_dir/app/src/main/jniLibs/$arch/"
+
+pushd "$app_dir"
+./gradlew assembleRelease -Pabi="$arch"
+popd
+
+mv "$app_dir/app/build/outputs/apk/release/app-release-unsigned.apk" \
+  "./apks/$apk_name-$arch.apk"
+rm -f "$app_dir/app/src/main/jniLibs/$arch/"*.so
+rm -rf "$asset_dir/$model_dir"
+{% endfor %}
+
+mv -v "$model_config.orig" "$model_config"
+ls -lh apks/

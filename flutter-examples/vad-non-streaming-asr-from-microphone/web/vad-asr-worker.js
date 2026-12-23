@@ -41,6 +41,7 @@
 
 let Module = null;
 let vad = null;
+let vadStream = null;
 let recognizer = null;
 let segmentIndex = 0;
 
@@ -65,26 +66,11 @@ function writeFile(path, data) {
   getFS().writeFile(path, data);
 }
 
-function extractSegment(vadHandle, sampleRate) {
-  const h = Module._SherpaOnnxVoiceActivityDetectorFront(vadHandle);
-  // SherpaOnnxSpeechSegment (wasm32): int64 start @0, float *samples @8, int32 n @12
-  // Rebuild the 64-bit `start` from its two little-endian 32-bit heap halves:
-  //   value = high * 2^32 + low, where 2^32 = 4294967296 = 0x100000000.
-  // `>>> 0` reads the low half unsigned (HEAP32 is signed).
-  // A JS Number is an IEEE754 double and holds integers exactly up to
-  // 2^53, i.e. ~17,800 years of 16 kHz samples, so no BigInt is needed.
-  const segStartLo = Module.HEAP32[h / 4] >>> 0;
-  const segStartHi = Module.HEAP32[h / 4 + 1];
-  const segStart = segStartHi * 4294967296 /* 2^32 */ + segStartLo;
-  const samplesPtr = Module.HEAP32[h / 4 + 2] / 4;
-  const numSegSamples = Module.HEAP32[h / 4 + 3];
-
-  const segSamples = new Float32Array(numSegSamples);
-  for (let j = 0; j < numSegSamples; j++) {
-    segSamples[j] = Module.HEAPF32[samplesPtr + j];
-  }
-
-  Module._SherpaOnnxDestroySpeechSegment(h);
+function extractSegment(sampleRate) {
+  const segment = vad.front(vadStream);
+  const segStart = segment.start;
+  const segSamples = segment.samples;
+  const numSegSamples = segSamples.length;
 
   return {
     start: segStart / sampleRate,
@@ -95,8 +81,8 @@ function extractSegment(vadHandle, sampleRate) {
 
 function processDetectedSegments() {
   const sampleRate = 16000;
-  while (Module._SherpaOnnxVoiceActivityDetectorEmpty(vad.handle) !== 1) {
-    const seg = extractSegment(vad.handle, sampleRate);
+  while (!vad.isEmpty(vadStream)) {
+    const seg = extractSegment(sampleRate);
     const idx = segmentIndex++;
 
     // Run ASR immediately.
@@ -118,7 +104,7 @@ function processDetectedSegments() {
       elapsedSeconds: elapsed,
     });
 
-    Module._SherpaOnnxVoiceActivityDetectorPop(vad.handle);
+    vad.pop(vadStream);
   }
 }
 
@@ -133,7 +119,15 @@ self.onmessage = async function(e) {
       // 2. Module stub.
       self.eval('if (typeof module === "undefined") { var module = {}; }');
 
-      // 3. Load VAD and ASR JS helpers.
+      // 3. Load shared stream support before the ASR and VAD wrappers.
+      if (msg.onlineStreamJsSource) {
+        const streamBlob = new Blob([msg.onlineStreamJsSource], { type: 'application/javascript' });
+        const streamUrl = URL.createObjectURL(streamBlob);
+        importScripts(streamUrl);
+        URL.revokeObjectURL(streamUrl);
+      }
+
+      // 4. Load VAD and ASR JS helpers.
       if (msg.vadJsSource) {
         const vadBlob = new Blob([msg.vadJsSource], { type: 'application/javascript' });
         const vadUrl = URL.createObjectURL(vadBlob);
@@ -147,7 +141,7 @@ self.onmessage = async function(e) {
         URL.revokeObjectURL(asrUrl);
       }
 
-      // 4. Compile WASM module.
+      // 5. Compile WASM module.
       const wasmBytes = new Uint8Array(msg.wasmBinary);
       Module = await SherpaOnnx({
         wasmBinary: wasmBytes,
@@ -155,7 +149,7 @@ self.onmessage = async function(e) {
         printErr: (text) => self.postMessage({ type: 'log', message: '[stderr] ' + text }),
       });
 
-      // 5. Write model files to WASM FS.
+      // 6. Write model files to WASM FS.
       for (const [path, bytes] of Object.entries(msg.vadModelFiles || {})) {
         const dir = path.substring(0, path.lastIndexOf('/'));
         if (dir) mkdirTree(dir);
@@ -167,11 +161,12 @@ self.onmessage = async function(e) {
         writeFile(path, new Uint8Array(bytes));
       }
 
-      // 6. Create VAD instance.
+      // 7. Create VAD instance.
       const vadConfig = msg.vadConfig;
       vad = createVad(Module, {
-        sileroVad: vadConfig.sileroVad || { model: '', threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, windowSize: 512, maxSpeechDuration: 5.0 },
-        tenVad: vadConfig.tenVad || { model: '', threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, windowSize: 256, maxSpeechDuration: 5.0 },
+        sileroVad: vadConfig.sileroVad || { model: '', threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 5.0 },
+        tenVad: vadConfig.tenVad || { model: '', threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 5.0 },
+        fireRedVad: vadConfig.fireRedVad || { model: '', threshold: 0.5, minSilenceDuration: 0.25, minSpeechDuration: 0.25, maxSpeechDuration: 20.0 },
         sampleRate: vadConfig.sampleRate || 16000,
         numThreads: vadConfig.numThreads || 1,
         provider: vadConfig.provider || 'cpu',
@@ -179,7 +174,9 @@ self.onmessage = async function(e) {
         bufferSizeInSeconds: 30,
       });
 
-      // 7. Create ASR recognizer.
+      vadStream = vad.createStream();
+
+      // 8. Create ASR recognizer.
       recognizer = new OfflineRecognizer(msg.asrConfig, Module);
 
       self.postMessage({ type: 'ready' });
@@ -194,18 +191,17 @@ self.onmessage = async function(e) {
       const sampleRate = 16000;
 
       // Accept waveform into VAD.
-      const pointer = Module._malloc(samples.length * 4);
-      Module.HEAPF32.set(samples, pointer / 4);
-      Module._SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-          vad.handle, pointer, samples.length);
-      Module._free(pointer);
+      vadStream.acceptWaveform(sampleRate, samples);
 
-      // Report speech state.
-      const isSpeaking = Module._SherpaOnnxVoiceActivityDetectorDetected(vad.handle) === 1;
-      self.postMessage({ type: 'speechStateChanged', isSpeaking });
+      while (vad.isReady(vadStream)) {
+        vad.process(vadStream);
+        // Report speech state.
+        const isSpeaking = vad.isDetected(vadStream);
+        self.postMessage({ type: 'speechStateChanged', isSpeaking });
 
-      // Process any completed segments (ASR runs inline).
-      processDetectedSegments();
+        // Process any completed segments (ASR runs inline).
+        processDetectedSegments();
+      }
     } catch (e) {
       self.postMessage({ type: 'error', message: e.message || String(e) });
     }
@@ -213,13 +209,20 @@ self.onmessage = async function(e) {
 
   else if (msg.type === 'reset') {
     if (vad) {
-      Module._SherpaOnnxVoiceActivityDetectorReset(vad.handle);
+      vad.reset(vadStream);
     }
     segmentIndex = 0;
   }
 
   else if (msg.type === 'dispose') {
-    if (vad) { vad.free(); vad = null; }
+    if (vadStream) {
+      vadStream.free();
+      vadStream = null;
+    }
+    if (vad) {
+      vad.free();
+      vad = null;
+    }
     if (recognizer) { recognizer.free(); recognizer = null; }
     self.close();
   }

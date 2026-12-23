@@ -88,6 +88,23 @@ function testPocketTts() {
   java -Djava.library.path=../build/lib -jar $out_filename
 }
 
+function testOfflineMachineTranslation() {
+  if [ ! -f ./sherpa-onnx-voxnexus-mt-0.6b-int4/encoder.onnx ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+    tar xvf sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+    rm sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+  fi
+
+  out_filename=test_offline_machine_translation.jar
+  kotlinc-jvm -include-runtime -d "$out_filename" \
+    test_offline_machine_translation.kt \
+    ../sherpa-onnx/kotlin-api/MachineTranslation.kt \
+    faked-asset-manager.kt
+
+  ls -lh "$out_filename"
+  java -Djava.library.path=../build/lib -jar "$out_filename"
+}
+
 function testZipVoiceTtsLexicon() {
   if [ ! -f ./sherpa-onnx-zipvoice-distill-int8-zh-en-emilia/encoder.int8.onnx ]; then
     curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-zipvoice-distill-int8-zh-en-emilia.tar.bz2
@@ -943,10 +960,10 @@ function testOfflineQwen3Asr() {
 }
 
 function testOfflineCohereTranscribe() {
-  if [ ! -f ./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx ]; then
-    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-    tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-    rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+  if [ ! -f ./sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-encoder.int8.onnx ]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+    tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+    rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
   fi
 
   out_filename=test_offline_cohere_transcribe.jar
@@ -1199,6 +1216,7 @@ function testForcedAlignmentChinese() {
 }
 
 testVersion
+testOfflineMachineTranslation
 testVoskAsr
 testForcedAlignmentEnglish
 testForcedAlignmentChinese

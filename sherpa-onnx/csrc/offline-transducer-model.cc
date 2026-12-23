@@ -321,6 +321,29 @@ class OfflineTransducerModel::Impl {
     GetOutputNames(joiner_sess_.get(), &joiner_output_names_,
                    &joiner_output_names_ptr_);
 
+    // vocab_size_ comes from the decoder.onnx metadata (InitDecoder runs
+    // before InitJoiner), while the joiner output width comes from
+    // joiner.onnx. If a model pack declares a larger vocab_size than the
+    // joiner actually emits, decoding would read past the end of the
+    // joiner output buffer (see
+    // https://github.com/k2-fsa/sherpa-onnx/issues/3983), so verify the
+    // two agree now that the model is loaded. A non-positive last
+    // dimension means the joiner output shape is dynamic and cannot be
+    // checked here.
+    auto joiner_output_shape = joiner_sess_->GetOutputTypeInfo(0)
+                                   .GetTensorTypeAndShapeInfo()
+                                   .GetShape();
+    if (!joiner_output_shape.empty() && joiner_output_shape.back() > 0 &&
+        joiner_output_shape.back() != vocab_size_) {
+      SHERPA_ONNX_LOGE(
+          "vocab_size (%d) from decoder.onnx metadata does not match the "
+          "joiner output width (%d). The model files are inconsistent; "
+          "please check that the decoder.onnx vocab_size metadata matches "
+          "the joiner.onnx output width",
+          vocab_size_, static_cast<int32_t>(joiner_output_shape.back()));
+      SHERPA_ONNX_EXIT(-1);
+    }
+
     // get meta data
     Ort::ModelMetadata meta_data = joiner_sess_->GetModelMetadata();
     if (config_.debug) {

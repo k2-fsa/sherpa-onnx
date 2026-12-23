@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/test-nodejs-addon-npm.yaml'
       - '.github/scripts/test-nodejs-addon-npm.sh'
+      - '.github/scripts/node-addon-tests/**'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -44,6 +45,11 @@ jobs:
             node-version: "18"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -117,3 +123,36 @@ jobs:
           name: test-online-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.node-version }}
           path: nodejs-addon-examples/test_online_speech_enhancement_voxlock_with_voice_sample
           if-no-files-found: warn
+
+  test-node-addon-npm-vad:
+    name: npm / ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - vad-models
+          - vad-moonshine-silero
+          - vad-moonshine-ten
+          - vad-moonshine-fire-red
+          - vad-whisper-silero
+          - vad-whisper-ten
+          - vad-whisper-fire-red
+          - vad-sensevoice-silero
+          - vad-sensevoice-ten
+          - vad-sensevoice-fire-red
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update version
+        run: ./new-release.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install published addon
+        working-directory: nodejs-addon-examples
+        run: npm install
+      - name: Run VAD examples
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/nodejs-addon-examples/node_modules/sherpa-onnx-linux-x64
+        run: .github/scripts/node-addon-tests/${{ matrix.shard }}.sh

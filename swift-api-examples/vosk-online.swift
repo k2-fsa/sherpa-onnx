@@ -1,16 +1,4 @@
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 func run() {
   let modelDir = "./vosk-model-small-en-us-0.15-onnx-int8"
@@ -23,20 +11,11 @@ func run() {
   let recognizer = SherpaOnnxRecognizer(config: &config)
 
   let filePath = "\(modelDir)/test_wavs/en.wav"
-  let audioFile = try! AVAudioFile(forReading: URL(fileURLWithPath: filePath))
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: filePath)
 
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioBuffer = AVAudioPCMBuffer(
-    pcmFormat: audioFormat,
-    frameCapacity: audioFrameCount
-  )
-  try! audioFile.read(into: audioBuffer!)
-  let samples = audioBuffer!.array()
+  let samples = wave.samples
 
-  let sampleRate = Int(audioFormat.sampleRate)
+  let sampleRate = wave.sampleRate
   let samplesPerChunk = sampleRate / 5
   var start = 0
   while start < samples.count {

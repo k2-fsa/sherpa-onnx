@@ -2,7 +2,7 @@
 # Copyright    2026  Xiaomi Corp.        (authors: Fangjun Kuang)
 #
 # Generate build matrix for test-flutter-vad-asr.yaml.
-# Each job builds one demo with one ASR model.
+# Each job builds one demo with one ASR and one VAD model.
 
 import json
 
@@ -142,13 +142,23 @@ ANDROID_ABIS = [
 ]
 
 
-def make_entry(demo, idx, name, tarball, cleanup_cmd):
+VAD_MODELS = [
+    (0, "silero-vad", "silero_vad.onnx"),
+    (1, "ten-vad", "ten-vad.onnx"),
+    (2, "fire-red-vad", "fire_red_vad.onnx"),
+]
+
+
+def make_entry(demo, idx, name, tarball, cleanup_cmd, vad_index, vad_name, vad_file):
     return {
         "demo": demo,
         "asr_model_index": idx,
         "asr_model_name": name,
         "asr_tarball": tarball,
         "asr_cleanup_cmd": cleanup_cmd,
+        "vad_index": vad_index,
+        "vad_name": vad_name,
+        "vad_file": vad_file,
     }
 
 
@@ -156,19 +166,26 @@ def main():
     desktop_entries = []
     for demo in DEMOS:
         for idx, name, tarball, cmd in ASR_MODELS:
-            desktop_entries.append(make_entry(demo, idx, name, tarball, cmd))
+            for vad_index, vad_name, vad_file in VAD_MODELS:
+                desktop_entries.append(
+                    make_entry(demo, idx, name, tarball, cmd, vad_index, vad_name, vad_file)
+                )
 
     android_entries = []
     for demo in DEMOS:
         for idx, name, tarball, cmd in ASR_MODELS:
-            for abi_cfg in ANDROID_ABIS:
-                entry = make_entry(demo, idx, name, tarball, cmd)
-                entry.update(abi_cfg)
-                android_entries.append(entry)
+            for vad_index, vad_name, vad_file in VAD_MODELS:
+                for abi_cfg in ANDROID_ABIS:
+                    entry = make_entry(
+                        demo, idx, name, tarball, cmd, vad_index, vad_name, vad_file
+                    )
+                    entry.update(abi_cfg)
+                    android_entries.append(entry)
 
     print(json.dumps({
         "desktop": {"include": desktop_entries},
         "android": {"include": android_entries},
+        "asr_models": [name for _, name, _, _ in ASR_MODELS],
     }))
 
 
