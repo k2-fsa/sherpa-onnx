@@ -28,6 +28,20 @@ Gemma Terms. Read the license files before using or redistributing it.
 
 #include "sherpa-onnx/c-api/cxx-api.h"
 
+static int32_t ProgressCallback(
+    const sherpa_onnx::cxx::OfflineTranslationChunkResult &chunk,
+    float progress) {
+  std::cout << "Chunk " << progress * 100 << "% [" << chunk.source_begin << ":"
+            << chunk.source_end << "]\n"
+            << "Source: " << chunk.source_text << "\n"
+            << "Target: " << chunk.text << "\n"
+            << "Input tokens: " << chunk.input_tokens
+            << ", output tokens: " << chunk.generated_tokens
+            << ", finish: " << chunk.finish_reason
+            << ", token IDs: " << chunk.token_ids.size() << "\n";
+  return 1;
+}
+
 int32_t main() {
   using namespace sherpa_onnx::cxx;  // NOLINT
 
@@ -62,13 +76,7 @@ int32_t main() {
   stream.SetSourceText(source_text);
 
   const auto start = std::chrono::steady_clock::now();
-  translator.TranslateStream(
-      &stream, [](const OfflineTranslationChunkResult &chunk, float progress) {
-        std::cout << "Chunk " << progress * 100 << "%\n"
-                  << "Source: " << chunk.source_text << "\n"
-                  << "Target: " << chunk.text << "\n";
-        return 1;
-      });
+  translator.TranslateStream(&stream, ProgressCallback);
   const auto end = std::chrono::steady_clock::now();
 
   const OfflineTranslationResult result = stream.GetResult();

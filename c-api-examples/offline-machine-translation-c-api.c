@@ -30,19 +30,19 @@ Gemma Terms. Read the license files before using or redistributing it.
 
 #include "sherpa-onnx/c-api/c-api.h"
 
-static int32_t ProgressCallback(const char *source_text,
-                                const char *target_text, int64_t source_begin,
-                                int64_t source_end, int64_t input_tokens,
-                                int64_t generated_tokens, float progress,
-                                void *arg) {
+static int32_t ProgressCallback(
+    const SherpaOnnxOfflineTranslationChunkResult *chunk, float progress,
+    void *arg) {
   (void)arg;
 
-  fprintf(stderr,
-          "Chunk %.0f%% [%lld:%lld]\nSource: %s\nTarget: %s\n"
-          "Input tokens: %lld, output tokens: %lld\n",
-          progress * 100, (long long)source_begin, (long long)source_end,
-          source_text, target_text, (long long)input_tokens,
-          (long long)generated_tokens);
+  fprintf(
+      stderr,
+      "Chunk %.0f%% [%lld:%lld]\nSource: %s\nTarget: %s\n"
+      "Input tokens: %lld, output tokens: %lld, finish: %s, token IDs: %d\n",
+      progress * 100, (long long)chunk->source_begin,
+      (long long)chunk->source_end, chunk->source_text, chunk->text,
+      (long long)chunk->input_tokens, (long long)chunk->generated_tokens,
+      chunk->finish_reason, chunk->num_token_ids);
 
   return 1;
 }
