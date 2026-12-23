@@ -17,8 +17,9 @@ static void PybindKeywordResult(py::module *m) {
       .def_property_readonly(
           "keyword",
           [](PyClass &self) -> py::str {
-            return py::str(PyUnicode_DecodeUTF8(self.keyword.c_str(),
-                                                self.keyword.size(), "ignore"));
+            // PyUnicode_DecodeUTF8 returns a new reference.
+            return py::reinterpret_steal<py::str>(PyUnicode_DecodeUTF8(
+                self.keyword.c_str(), self.keyword.size(), "ignore"));
           })
       .def_property_readonly(
           "tokens",
