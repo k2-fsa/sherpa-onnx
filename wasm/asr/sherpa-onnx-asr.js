@@ -2075,6 +2075,11 @@ class OnlineRecognizer {
       return new OnlineStreamClass(handle, this.Module);
     }
 
+    if (graph.Module !== this.Module) {
+      throw new Error(
+          'The graph and the recognizer must use the same WebAssembly module');
+    }
+
     const handle = this.Module._SherpaOnnxCreateOnlineStreamWithCtcGraph(
         this.handle, graph.handle);
     if (!handle) {

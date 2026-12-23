@@ -372,6 +372,8 @@ public class SherpaOnnxRecognizer {
   /// SherpaOnnxOnlineCtcFstDecoderConfig; otherwise, it is a fatal error. The
   /// max_active of that config also applies to the given graph. Later calls of
   /// reset() without arguments keep the given graph.
+  ///
+  /// Don't call it while another thread is using this recognizer.
   public func reset(graph: SherpaOnnxCtcGraph) {
     guard let newStream = SherpaOnnxCreateOnlineStreamWithCtcGraph(recognizer, graph.impl) else {
       fatalError("SherpaOnnxCreateOnlineStreamWithCtcGraph returned nil")
