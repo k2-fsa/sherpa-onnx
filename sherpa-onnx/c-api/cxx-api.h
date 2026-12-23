@@ -29,6 +29,7 @@
  * - Version/file/WAVE helpers
  * - Offline and online punctuation
  * - Audio tagging
+ * - Offline machine translation
  *
  * Typical usage pattern:
  *
@@ -2590,6 +2591,175 @@ class SHERPA_ONNX_API OfflineDiacritization
 
  private:
   explicit OfflineDiacritization(const SherpaOnnxOfflineDiacritization *diacrt);
+};
+
+// ============================================================================
+// Offline machine translation
+// ============================================================================
+
+/** @brief VoxNexus model files for offline machine translation. */
+struct OfflineMachineTranslationVoxNexusModelConfig {
+  /** Encoder ONNX model. */
+  std::string encoder;
+
+  /** Decoder ONNX model. */
+  std::string decoder;
+
+  /** Matching tokenizer.json file. */
+  std::string tokenizer;
+};
+
+/** @brief Model and runtime settings for offline machine translation. */
+struct OfflineMachineTranslationModelConfig {
+  /** VoxNexus model files. */
+  OfflineMachineTranslationVoxNexusModelConfig voxnexus;
+
+  /** Number of ONNX Runtime threads. */
+  int32_t num_threads = 1;
+
+  /** Execution provider such as `"cpu"`. */
+  std::string provider = "cpu";
+
+  /** Enable verbose debug logging. */
+  bool debug = false;
+};
+
+/** @brief Configuration for offline machine translation. */
+struct OfflineMachineTranslationConfig {
+  /** Model and runtime configuration. */
+  OfflineMachineTranslationModelConfig model;
+
+  /** Source language alias or model tag. */
+  std::string source_language;
+
+  /** Target language alias or model tag. */
+  std::string target_language;
+
+  /** Maximum encoder tokens per source chunk. */
+  int32_t max_source_tokens = 64;
+
+  /** Maximum generated decoder tokens per source chunk. */
+  int32_t max_new_tokens = 128;
+
+  /** Split long source text into chunks. */
+  bool split_text = true;
+};
+
+/** @brief Result for one translated source chunk. */
+struct OfflineTranslationChunkResult {
+  /** Inclusive UTF-8 byte offset in the original source text. */
+  int64_t source_begin = 0;
+
+  /** Exclusive UTF-8 byte offset in the original source text. */
+  int64_t source_end = 0;
+
+  /** Source UTF-8 text for this chunk. */
+  std::string source_text;
+
+  /** Translated UTF-8 text for this chunk. */
+  std::string text;
+
+  /** Generated decoder token IDs. */
+  std::vector<int64_t> token_ids;
+
+  /** Number of encoder input tokens. */
+  int64_t input_tokens = 0;
+
+  /** Number of generated decoder tokens. */
+  int64_t generated_tokens = 0;
+
+  /** Reason generation ended. */
+  std::string finish_reason;
+};
+
+/** @brief Complete result for one machine translation request. */
+struct OfflineTranslationResult {
+  /** Combined translated UTF-8 text. */
+  std::string text;
+
+  /** Resolved source language. */
+  std::string source_language;
+
+  /** Resolved target language. */
+  std::string target_language;
+
+  /** Results for successfully processed source chunks. */
+  std::vector<OfflineTranslationChunkResult> chunks;
+
+  /** Sum of encoder input tokens across chunks. */
+  int64_t input_tokens = 0;
+
+  /** Sum of generated decoder tokens across chunks. */
+  int64_t generated_tokens = 0;
+
+  /** True when the complete source text was translated. */
+  bool complete = false;
+
+  /** True when a callback stopped translation. */
+  bool cancelled = false;
+
+  /** Error description, or an empty string when there was no error. */
+  std::string error;
+};
+
+/** @brief Called after each completed source chunk. Return zero to stop. */
+using OfflineTranslationCallback =
+    std::function<int32_t(const OfflineTranslationChunkResult &, float)>;
+
+/** @brief RAII wrapper for an offline machine translation text stream. */
+class SHERPA_ONNX_API OfflineTextStream
+    : public MoveOnly<OfflineTextStream, SherpaOnnxOfflineTextStream> {
+ public:
+  /** @brief Replace the source text and clear the previous result. */
+  void SetSourceText(const std::string &text) const;
+
+  /** @brief Set a string-valued option for this request. */
+  void SetOption(const std::string &key, const std::string &value) const;
+
+  /** @brief Return whether a request option has been assigned. */
+  bool HasOption(const std::string &key) const;
+
+  /** @brief Return a request option, or an empty string when absent. */
+  std::string GetOption(const std::string &key) const;
+
+  /** @brief Return the result most recently produced for this stream. */
+  OfflineTranslationResult GetResult() const;
+
+  /** @brief Return the result as an indented JSON string. */
+  std::string GetResultAsJson() const;
+
+  /** @brief Destroy the wrapped C handle. */
+  void Destroy(const SherpaOnnxOfflineTextStream *p) const;
+
+ private:
+  explicit OfflineTextStream(const SherpaOnnxOfflineTextStream *p);
+
+  friend class OfflineMachineTranslation;
+};
+
+/** @brief RAII wrapper for offline machine translation. */
+class SHERPA_ONNX_API OfflineMachineTranslation
+    : public MoveOnly<OfflineMachineTranslation,
+                      SherpaOnnxOfflineMachineTranslation> {
+ public:
+  /** @brief Create an offline machine translation pipeline. */
+  static OfflineMachineTranslation Create(
+      const OfflineMachineTranslationConfig &config);
+
+  /** @brief Destroy the wrapped C handle. */
+  void Destroy(const SherpaOnnxOfflineMachineTranslation *p) const;
+
+  /** @brief Create a stream for one translation request. */
+  OfflineTextStream CreateStream() const;
+
+  /** @brief Translate one stream and invoke the callback after each chunk. */
+  void TranslateStream(
+      const OfflineTextStream *stream,
+      const OfflineTranslationCallback &callback = nullptr) const;
+
+ private:
+  explicit OfflineMachineTranslation(
+      const SherpaOnnxOfflineMachineTranslation *p);
 };
 
 }  // namespace sherpa_onnx::cxx
