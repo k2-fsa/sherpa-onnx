@@ -4685,9 +4685,17 @@ void SherpaOnnxOfflineMachineTranslationTranslateStream(
           static_cast<size_t>(chunk.source_begin),
           static_cast<size_t>(chunk.source_end - chunk.source_begin));
 
-      return callback(source_chunk.c_str(), chunk.text.c_str(),
-                      chunk.source_begin, chunk.source_end, chunk.input_tokens,
-                      chunk.generated_tokens, progress, user_data);
+      SherpaOnnxOfflineTranslationChunkResult c_chunk;
+      c_chunk.source_begin = chunk.source_begin;
+      c_chunk.source_end = chunk.source_end;
+      c_chunk.source_text = source_chunk.c_str();
+      c_chunk.text = chunk.text.c_str();
+      c_chunk.token_ids = chunk.token_ids.data();
+      c_chunk.num_token_ids = static_cast<int32_t>(chunk.token_ids.size());
+      c_chunk.input_tokens = chunk.input_tokens;
+      c_chunk.generated_tokens = chunk.generated_tokens;
+      c_chunk.finish_reason = chunk.finish_reason.c_str();
+      return callback(&c_chunk, progress, user_data);
     };
   }
 

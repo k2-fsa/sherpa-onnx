@@ -1951,15 +1951,23 @@ static SherpaOnnxOfflineMachineTranslationConfig Convert(
 }
 
 static OfflineTranslationChunkResult Convert(
-    const char *source_text, const char *target_text, int64_t source_begin,
-    int64_t source_end, int64_t input_tokens, int64_t generated_tokens) {
+    const SherpaOnnxOfflineTranslationChunkResult *chunk) {
   OfflineTranslationChunkResult ans;
-  ans.source_begin = source_begin;
-  ans.source_end = source_end;
-  ans.source_text = source_text ? source_text : "";
-  ans.text = target_text ? target_text : "";
-  ans.input_tokens = input_tokens;
-  ans.generated_tokens = generated_tokens;
+  if (!chunk) {
+    return ans;
+  }
+
+  ans.source_begin = chunk->source_begin;
+  ans.source_end = chunk->source_end;
+  ans.source_text = chunk->source_text ? chunk->source_text : "";
+  ans.text = chunk->text ? chunk->text : "";
+  if (chunk->token_ids && chunk->num_token_ids > 0) {
+    ans.token_ids.assign(chunk->token_ids,
+                         chunk->token_ids + chunk->num_token_ids);
+  }
+  ans.input_tokens = chunk->input_tokens;
+  ans.generated_tokens = chunk->generated_tokens;
+  ans.finish_reason = chunk->finish_reason ? chunk->finish_reason : "";
   return ans;
 }
 
@@ -1992,14 +2000,11 @@ void OfflineMachineTranslation::TranslateStream(
   OfflineTranslationCallback callback_copy = callback;
 
   if (callback_copy) {
-    c_callback = [](const char *source_text, const char *target_text,
-                    int64_t source_begin, int64_t source_end,
-                    int64_t input_tokens, int64_t generated_tokens,
+    c_callback = [](const SherpaOnnxOfflineTranslationChunkResult *chunk,
                     float progress, void *arg) -> int32_t {
       auto *cpp_callback = static_cast<const OfflineTranslationCallback *>(arg);
-      auto chunk = Convert(source_text, target_text, source_begin, source_end,
-                           input_tokens, generated_tokens);
-      return (*cpp_callback)(chunk, progress);
+      auto cpp_chunk = Convert(chunk);
+      return (*cpp_callback)(cpp_chunk, progress);
     };
   }
 

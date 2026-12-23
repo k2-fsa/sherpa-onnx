@@ -5774,20 +5774,6 @@ typedef struct SherpaOnnxOfflineMachineTranslation
 /** @brief Opaque text stream used by offline machine translation. */
 typedef struct SherpaOnnxOfflineTextStream SherpaOnnxOfflineTextStream;
 
-/** Called after each decoded source chunk. Return zero to stop.
- * A callback invocation means decoding for that chunk has ended; the chunk may
- * still be incomplete when it reached max_new_tokens without producing EOS.
- * Inspect the result chunk's finish_reason to distinguish `eos` from
- * `max_new_tokens`.
- * The source_text and target_text pointers are valid only during the callback.
- * source_begin and source_end are UTF-8 byte offsets into the stream's source
- * text. user_data is passed through unchanged and is not owned by the library.
- */
-typedef int32_t (*SherpaOnnxOfflineMachineTranslationCallback)(
-    const char *source_text, const char *target_text, int64_t source_begin,
-    int64_t source_end, int64_t input_tokens, int64_t generated_tokens,
-    float progress, void *user_data);
-
 /** @brief Result for one decoded source chunk.
  * All string and token pointers are owned by the containing result and remain
  * valid until SherpaOnnxOfflineMachineTranslationDestroyResult() is called.
@@ -5820,6 +5806,19 @@ typedef struct SherpaOnnxOfflineTranslationChunkResult {
   /** `eos` or `max_new_tokens`. */
   const char *finish_reason;
 } SherpaOnnxOfflineTranslationChunkResult;
+
+/** Called after each decoded source chunk. Return zero to stop.
+ * A callback invocation means decoding for that chunk has ended; the chunk may
+ * still be incomplete when it reached max_new_tokens without producing EOS.
+ * Inspect the result chunk's finish_reason to distinguish `eos` from
+ * `max_new_tokens`.
+ * The chunk pointer and all pointers inside it are valid only during the
+ * callback. user_data is passed through unchanged and is not owned by the
+ * library.
+ */
+typedef int32_t (*SherpaOnnxOfflineMachineTranslationCallback)(
+    const SherpaOnnxOfflineTranslationChunkResult *chunk, float progress,
+    void *user_data);
 
 /** @brief Complete result for one machine translation request.
  * All pointers are owned by this result and remain valid until
