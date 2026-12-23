@@ -1,16 +1,4 @@
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 func run() {
   let model = "./gtcrn_simple.onnx"
@@ -24,19 +12,11 @@ func run() {
 
   let sd = SherpaOnnxOnlineSpeechDenoiserWrapper(config: &config)
 
-  let fileURL: NSURL = NSURL(fileURLWithPath: "./inp_16k.wav")
-  let audioFile = try! AVAudioFile(forReading: fileURL as URL)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: "./inp_16k.wav")
 
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.sampleRate == 16000)
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
+  assert(wave.sampleRate == 16000)
 
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let samples: [Float]! = audioFileBuffer?.array()
+  let samples = wave.samples
 
   var enhanced: [Float] = []
   let frameShift = sd.frameShiftInSamples
@@ -44,7 +24,7 @@ func run() {
   var start = 0
   while start < samples.count {
     let end = min(start + frameShift, samples.count)
-    let audio = sd.run(samples: Array(samples[start..<end]), sampleRate: Int(audioFormat.sampleRate))
+    let audio = sd.run(samples: Array(samples[start..<end]), sampleRate: wave.sampleRate)
     enhanced.append(contentsOf: audio.samples)
     start = end
   }

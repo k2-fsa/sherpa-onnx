@@ -3,19 +3,18 @@
 # Copyright (c)  2026  Xiaomi Corporation
 
 """
-This file demonstrates how to use silero-vad + the Doubao (豆包) bigmodel
+This file demonstrates how to use a VAD model + the Doubao (豆包) bigmodel
 recording-file recognition API to generate subtitles.
 
 Supported file formats are those supported by ffmpeg; for instance,
 *.mov, *.mp4, *.wav, etc.
 
 It is like ./generate-subtitles.py, which uses a local sherpa-onnx model, but
-the ASR here is done by a remote API. The VAD is still silero-vad (or ten-vad);
-only the ASR backend is different.
+the ASR here is done by a remote API. The VAD can be Silero, TEN, or FireRed.
 
 Flow:
   ffmpeg decodes the input file to 16 kHz mono PCM
-    -> silero-vad (or ten-vad) cuts out speech segments
+    -> the selected VAD model cuts out speech segments
     -> each segment is sent to the API as base64 encoded wav data
     -> results are written to <input>.srt and <input>.txt
 
@@ -33,6 +32,10 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.
 
 Please replace --silero-vad-model with --ten-vad-model below to use ten-vad.
 
+To use FireRedVAD, download fire_red_vad.onnx from
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models and pass
+--fire-red-vad-model=./fire_red_vad.onnx instead.
+
 You also need an API key of the Doubao bigmodel recording-file recognition
 service. Please see https://www.volcengine.com/docs/6561/1354868 for how to
 get it. Either export it:
@@ -49,6 +52,7 @@ pip install requests
 
 ./python-api-examples/generate-subtitles-doubao.py  \
   --silero-vad-model=./silero_vad.onnx \
+  --start-time-seconds=60 \
   --max-duration-seconds=180 \
   /path/to/test.mp4
 
@@ -117,6 +121,12 @@ def get_args():
     )
 
     parser.add_argument(
+        "--fire-red-vad-model",
+        type=str,
+        help="Path to fire_red_vad.onnx.",
+    )
+
+    parser.add_argument(
         "--api-key",
         type=str,
         default="",
@@ -142,8 +152,15 @@ def get_args():
         "--max-duration-seconds",
         type=float,
         default=180,
-        help="""Only process the first N seconds of the input file. Use 0 to
-        process the whole file. The default is for debugging only.""",
+        help="""Process at most N seconds after --start-time-seconds. Use 0 to
+        process the rest of the file. The default is for debugging only.""",
+    )
+
+    parser.add_argument(
+        "--start-time-seconds",
+        type=float,
+        default=0,
+        help="Start decoding at this time in the input file.",
     )
 
     parser.add_argument(
@@ -387,7 +404,7 @@ class DoubaoAsrClient:
         return "".join(u.get("text") or "" for u in utterances).strip()
 
 
-def create_vad(args) -> tuple[sherpa_onnx.VoiceActivityDetector, int]:
+def create_vad(args) -> sherpa_onnx.VoiceActivityDetector:
     config = sherpa_onnx.VadModelConfig()
     if args.silero_vad_model:
         config.silero_vad.model = args.silero_vad_model
@@ -399,11 +416,9 @@ def create_vad(args) -> tuple[sherpa_onnx.VoiceActivityDetector, int]:
         # the threshold to 0.9 internally. After detecting this segment,
         # it resets the threshold to its original value.
         config.silero_vad.max_speech_duration = 15  # seconds
-        config.sample_rate = args.sample_rate
 
-        window_size = config.silero_vad.window_size
         print("use silero-vad")
-    else:
+    elif args.ten_vad_model:
         config.ten_vad.model = args.ten_vad_model
         config.ten_vad.threshold = 0.2
         config.ten_vad.min_silence_duration = 0.25  # seconds
@@ -413,23 +428,36 @@ def create_vad(args) -> tuple[sherpa_onnx.VoiceActivityDetector, int]:
         # the threshold to 0.9 internally. After detecting this segment,
         # it resets the threshold to its original value.
         config.ten_vad.max_speech_duration = 5  # seconds
-        config.sample_rate = args.sample_rate
 
-        window_size = config.ten_vad.window_size
         print("use ten-vad")
+    else:
+        config.fire_red_vad.model = args.fire_red_vad_model
+        config.fire_red_vad.threshold = 0.1
+        config.fire_red_vad.min_silence_duration = 0.25  # seconds
+        config.fire_red_vad.min_speech_duration = 0.25  # seconds
+
+        print("use fire-red-vad")
 
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=100)
-    return vad, window_size
+    return vad
 
 
 def main():
     args = get_args()
-    if args.silero_vad_model:
-        assert_file_exists(args.silero_vad_model)
-    elif args.ten_vad_model:
-        assert_file_exists(args.ten_vad_model)
-    else:
-        raise ValueError("You need to supply one vad model")
+    if args.start_time_seconds < 0:
+        raise ValueError("--start-time-seconds must be non-negative")
+    vad_models = [
+        args.silero_vad_model,
+        args.ten_vad_model,
+        args.fire_red_vad_model,
+    ]
+    selected_vad_models = [model for model in vad_models if model]
+    if len(selected_vad_models) != 1:
+        raise ValueError(
+            "Please supply exactly one of --silero-vad-model, "
+            "--ten-vad-model, or --fire-red-vad-model"
+        )
+    assert_file_exists(selected_vad_models[0])
 
     assert args.num_workers > 0, args.num_workers
     assert (
@@ -471,15 +499,19 @@ def main():
     max_duration = args.max_duration_seconds
     if max_duration and max_duration > 0:
         print(
-            f"Only the first {max_duration} seconds are processed! "
-            "Use --max-duration-seconds=0 for the whole file."
+            f"At most {max_duration} seconds after the start time are processed! "
+            "Use --max-duration-seconds=0 for the rest of the file."
         )
     else:
         max_duration = 0
-        print("The whole file is processed!")
+        print("The rest of the file is processed!")
 
     ffmpeg_cmd = [
         "ffmpeg",
+    ]
+    if args.start_time_seconds > 0:
+        ffmpeg_cmd += ["-ss", f"{args.start_time_seconds}"]
+    ffmpeg_cmd += [
         "-i",
         args.sound_file,
     ]
@@ -503,9 +535,9 @@ def main():
 
     frames_per_read = int(args.sample_rate * 100)  # 100 second
 
-    vad, window_size = create_vad(args)
+    vad = create_vad(args)
+    vad_stream = vad.create_stream()
 
-    buffer = []
     segment_list = []
 
     print("Started!")
@@ -516,16 +548,12 @@ def main():
     pending = []
     executor = ThreadPoolExecutor(max_workers=args.num_workers)
 
-    def submit_segment(samples: np.ndarray) -> "concurrent.futures.Future[str]":
-        wav_bytes = samples_to_wav(samples, args.sample_rate)
-        return executor.submit(client.recognize, wav_bytes)
-
     is_eof = False
     while not is_eof:
         # *2 because int16_t has two bytes
         data = process.stdout.read(frames_per_read * 2)
         if not data:
-            vad.flush()
+            vad.flush(vad_stream)
             is_eof = True
         else:
             samples = np.frombuffer(data, dtype=np.int16)
@@ -533,18 +561,23 @@ def main():
 
             num_processed_samples += samples.shape[0]
 
-            buffer = np.concatenate([buffer, samples])
-            while len(buffer) > window_size:
-                vad.accept_waveform(buffer[:window_size])
-                buffer = buffer[window_size:]
+            vad_stream.accept_waveform(args.sample_rate, samples)
 
-        while not vad.empty():
-            segment = Segment(
-                start=vad.front.start / args.sample_rate,
-                duration=len(vad.front.samples) / args.sample_rate,
-            )
-            pending.append((segment, submit_segment(vad.front.samples)))
-            vad.pop()
+        while vad.is_ready(vad_stream) or not vad.empty(vad_stream):
+            if vad.is_ready(vad_stream):
+                vad.process(vad_stream)
+
+            while not vad.empty(vad_stream):
+                speech = vad.front_of(vad_stream)
+                vad.pop(vad_stream)
+                segment = Segment(
+                    start=args.start_time_seconds
+                    + speech.start / vad.sample_rate,
+                    duration=len(speech.samples) / vad.sample_rate,
+                )
+                wav_bytes = samples_to_wav(speech.samples, vad.sample_rate)
+                future = executor.submit(client.recognize, wav_bytes)
+                pending.append((segment, future))
 
     print(f"VAD done! Got {len(pending)} segments. Waiting for the ASR results...")
 

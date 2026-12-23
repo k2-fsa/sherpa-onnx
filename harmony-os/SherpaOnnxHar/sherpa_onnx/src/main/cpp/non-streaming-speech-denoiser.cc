@@ -61,7 +61,8 @@ CreateOfflineSpeechDenoiserWrapper(const Napi::CallbackInfo &info) {
   DeleteSpeechDenoiserModelConfig(c.model);
 
   if (!sd) {
-    Napi::TypeError::New(env, "Please check your config!")
+    Napi::TypeError::New(
+        env, ConfigErrorMessage(info[0], "Failed to create offline speech denoiser."))
         .ThrowAsJavaScriptException();
 
     return {};

@@ -9,10 +9,9 @@ on:
     paths:
       - '.github/workflows/c-api-from-buffer.yaml'
       - 'cmake/**'
-      - 'sherpa-onnx/csrc/*'
-      - 'sherpa-onnx/c-api/*'
-      - 'c-api-examples/**'
-      - 'ffmpeg-examples/**'
+      - 'sherpa-onnx/c-api/c-api.h'
+      - 'sherpa-onnx/c-api/c-api.cc'
+      - 'c-api-examples/*buffer*.c'
 
   workflow_dispatch:
 

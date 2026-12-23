@@ -50,13 +50,17 @@ class OfflineCohereTranscribeModel {
    *                              (num_layers, N, T, hidden_size)
    * @param offset A int64 tensor of shape (1,)
    *
-   * Note that
+   * Note that for the v1 model (cohere-transcribe-03-2026)
    *  - max_seq_len is 1024 in the config.json from the original model
    *  - hidden_size is 1024
    *  - num_layers in the decoder is 8
    *  - num_heads is 8 (num_attention_heads in config.json)
    *  - head_dim is hidden_size/num_heads = 1024/8 = 128
    *  - vocab_size is 16384
+   *
+   * For the v2 model (cohere-transcribe-2.0-nano) num_layers is 4 and the
+   * self KV cache holds num_key_value_heads (4) instead of num_heads (8);
+   * head_dim (128) is read from the cache shape (see the .cc file).
    *
    * @return Return a tuple containing 3 tensors:
    *
@@ -81,6 +85,11 @@ class OfflineCohereTranscribeModel {
    */
   OrtAllocator *Allocator() const;
   int32_t GetMaxSeqLen() const;
+
+  /** Return true if the model is Cohere Transcribe 2.0 (GQA decoder).
+   * It is detected from the model_type metadata of the encoder.
+   */
+  bool IsV2() const;
 
  private:
   class Impl;

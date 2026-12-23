@@ -21,6 +21,7 @@ public class OfflineModelConfig {
     private final OfflineCanaryModelConfig canary;
     private final OfflineCohereTranscribeModelConfig cohereTranscribe;
     private final OfflineW2vBertCtcModelConfig w2vBertCtc;
+    private final KaldiModelConfig kaldi;
     private final String teleSpeech;
     private final String tokens;
     private final int numThreads;
@@ -50,6 +51,7 @@ public class OfflineModelConfig {
         this.dolphin = builder.dolphin;
         this.cohereTranscribe = builder.cohereTranscribe;
         this.w2vBertCtc = builder.w2vBertCtc;
+        this.kaldi = builder.kaldi;
         this.teleSpeech = builder.teleSpeech;
         this.tokens = builder.tokens;
         this.numThreads = builder.numThreads;
@@ -136,6 +138,10 @@ public class OfflineModelConfig {
         return w2vBertCtc;
     }
 
+    public KaldiModelConfig getKaldi() {
+        return kaldi;
+    }
+
     public String getTokens() {
         return tokens;
     }
@@ -188,6 +194,7 @@ public class OfflineModelConfig {
         private OfflineCohereTranscribeModelConfig cohereTranscribe =
                 OfflineCohereTranscribeModelConfig.builder().build();
         private OfflineW2vBertCtcModelConfig w2vBertCtc = OfflineW2vBertCtcModelConfig.builder().build();
+        private KaldiModelConfig kaldi = KaldiModelConfig.builder().build();
         private String teleSpeech = "";
         private String tokens = "";
         private int numThreads = 1;
@@ -293,6 +300,11 @@ public class OfflineModelConfig {
 
         public Builder setMoonshine(OfflineMoonshineModelConfig moonshine) {
             this.moonshine = moonshine;
+            return this;
+        }
+
+        public Builder setKaldi(KaldiModelConfig kaldi) {
+            this.kaldi = kaldi;
             return this;
         }
 

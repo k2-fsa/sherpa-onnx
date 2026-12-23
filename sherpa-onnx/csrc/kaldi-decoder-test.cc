@@ -16,6 +16,7 @@
 #include "kaldi-decoder/csrc/decodable-matrix.h"
 #include "kaldi-decoder/csrc/eigen.h"
 #include "kaldi-decoder/csrc/transition-information.h"
+#include "kaldi-hmm-gmm/csrc/transition-model.h"
 
 namespace sherpa_onnx {
 namespace {
@@ -24,7 +25,7 @@ constexpr int32_t kNumPdfs = 4;
 
 // Minimal TransitionInformation: 4 transition-ids (1..4) mapping to
 // pdf-ids 0..3, one phone.
-class FakeTransitionInformation : public kaldi_decoder::TransitionInformation {
+class FakeTransitionInformation : public khg::TransitionModel {
  public:
   bool TransitionIdsEquivalent(int32_t trans_id1,
                                int32_t trans_id2) const override {

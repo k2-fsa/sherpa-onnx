@@ -14,6 +14,9 @@
 // To use ten-vad:
 //  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
 //
+// To use FireRed VAD:
+//  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
+//
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/Obama.wav
 //
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.en.tar.bz2
@@ -39,6 +42,7 @@ int32_t main() {
   const char *vad_filename;
   int32_t use_silero_vad = 0;
   int32_t use_ten_vad = 0;
+  int32_t use_fire_red_vad = 0;
 
   if (SherpaOnnxFileExists("./silero_vad.onnx")) {
     printf("Use silero-vad\n");
@@ -48,8 +52,14 @@ int32_t main() {
     printf("Use ten-vad\n");
     vad_filename = "./ten-vad.onnx";
     use_ten_vad = 1;
+  } else if (SherpaOnnxFileExists("./fire_red_vad.onnx")) {
+    printf("Use FireRed VAD\n");
+    vad_filename = "./fire_red_vad.onnx";
+    use_fire_red_vad = 1;
   } else {
-    fprintf(stderr, "Please provide either silero_vad.onnx or ten-vad.onnx\n");
+    fprintf(
+        stderr,
+        "Please provide silero_vad.onnx, ten-vad.onnx, or fire_red_vad.onnx\n");
     return -1;
   }
 
@@ -60,13 +70,6 @@ int32_t main() {
   const SherpaOnnxWave *wave = SherpaOnnxReadWave(wav_filename);
   if (wave == NULL) {
     fprintf(stderr, "Failed to read %s\n", wav_filename);
-    return -1;
-  }
-
-  if (wave->sample_rate != 16000) {
-    fprintf(stderr, "Expect the sample rate to be 16000. Given: %d\n",
-            wave->sample_rate);
-    SherpaOnnxFreeWave(wave);
     return -1;
   }
 
@@ -115,9 +118,14 @@ int32_t main() {
     vadConfig.ten_vad.min_speech_duration = 0.5;
     vadConfig.ten_vad.max_speech_duration = 10;
     vadConfig.ten_vad.window_size = 256;
+  } else if (use_fire_red_vad) {
+    vadConfig.fire_red_vad.model = vad_filename;
+    vadConfig.fire_red_vad.threshold = 0.5;
+    vadConfig.fire_red_vad.min_silence_duration = 0.25;
+    vadConfig.fire_red_vad.min_speech_duration = 0.25;
+    vadConfig.fire_red_vad.max_speech_duration = 20;
   }
 
-  vadConfig.sample_rate = 16000;
   vadConfig.num_threads = 1;
   vadConfig.debug = 1;
 
@@ -131,49 +139,78 @@ int32_t main() {
     return -1;
   }
 
-  int32_t window_size = use_silero_vad ? vadConfig.silero_vad.window_size
-                                       : vadConfig.ten_vad.window_size;
-  int32_t i = 0;
-  int is_eof = 0;
+  int32_t vad_sample_rate = SherpaOnnxVoiceActivityDetectorSampleRate(vad);
 
-  while (!is_eof) {
-    if (i + window_size < wave->num_samples) {
-      SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, wave->samples + i,
-                                                    window_size);
-    } else {
-      SherpaOnnxVoiceActivityDetectorFlush(vad);
-      is_eof = 1;
-    }
-    while (!SherpaOnnxVoiceActivityDetectorEmpty(vad)) {
-      const SherpaOnnxSpeechSegment *segment =
-          SherpaOnnxVoiceActivityDetectorFront(vad);
-
-      const SherpaOnnxOfflineStream *stream =
-          SherpaOnnxCreateOfflineStream(recognizer);
-
-      SherpaOnnxAcceptWaveformOffline(stream, wave->sample_rate,
-                                      segment->samples, segment->n);
-
-      SherpaOnnxDecodeOfflineStream(recognizer, stream);
-
-      const SherpaOnnxOfflineRecognizerResult *result =
-          SherpaOnnxGetOfflineStreamResult(stream);
-
-      double start = segment->start / 16000.0;
-      double duration = segment->n / 16000.0;
-      double stop = start + duration;
-
-      fprintf(stderr, "%.3f -- %.3f: %s\n", start, stop, result->text);
-
-      SherpaOnnxDestroyOfflineRecognizerResult(result);
-      SherpaOnnxDestroyOfflineStream(stream);
-
-      SherpaOnnxDestroySpeechSegment(segment);
-      SherpaOnnxVoiceActivityDetectorPop(vad);
-    }
-    i += window_size;
+  const SherpaOnnxOnlineStream *vad_stream =
+      SherpaOnnxVoiceActivityDetectorCreateStream(vad);
+  if (vad_stream == NULL) {
+    fprintf(stderr, "Failed to create VAD stream\n");
+    SherpaOnnxDestroyVoiceActivityDetector(vad);
+    SherpaOnnxDestroyOfflineRecognizer(recognizer);
+    SherpaOnnxFreeWave(wave);
+    return -1;
   }
 
+  // The stream accepts arbitrary chunks; here, feed 0.1-second chunks. VAD
+  // resamples internally.
+  const float chunk_duration_seconds = 0.1f;  // Change to 0.2f for 200 ms.
+  int32_t chunk_size = wave->sample_rate * chunk_duration_seconds > 0
+                           ? wave->sample_rate * chunk_duration_seconds
+                           : 1;
+  int32_t i = 0;
+  int32_t is_eof = 0;
+  while (!is_eof) {
+    if (i < wave->num_samples) {
+      int32_t n = wave->num_samples - i;
+      if (n > chunk_size) {
+        n = chunk_size;
+      }
+      SherpaOnnxOnlineStreamAcceptWaveform(vad_stream, wave->sample_rate,
+                                           wave->samples + i, n);
+      i += n;
+    } else {
+      // Finishes input, processes remaining windows, and finalizes speech.
+      SherpaOnnxVoiceActivityDetectorFlushWithStream(vad, vad_stream);
+      is_eof = 1;
+    }
+
+    while (SherpaOnnxVoiceActivityDetectorIsReady(vad, vad_stream) ||
+           !SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, vad_stream)) {
+      if (SherpaOnnxVoiceActivityDetectorIsReady(vad, vad_stream)) {
+        SherpaOnnxVoiceActivityDetectorProcess(vad, vad_stream);
+      }
+      while (!SherpaOnnxVoiceActivityDetectorEmptyWithStream(vad, vad_stream)) {
+        const SherpaOnnxSpeechSegment *segment =
+            SherpaOnnxVoiceActivityDetectorFrontWithStream(vad, vad_stream);
+        SherpaOnnxVoiceActivityDetectorPopWithStream(vad, vad_stream);
+
+        const SherpaOnnxOfflineStream *stream =
+            SherpaOnnxCreateOfflineStream(recognizer);
+
+        // Speech samples use the VAD model rate, not the input rate.
+        SherpaOnnxAcceptWaveformOffline(stream, vad_sample_rate,
+                                        segment->samples, segment->n);
+
+        SherpaOnnxDecodeOfflineStream(recognizer, stream);
+
+        const SherpaOnnxOfflineRecognizerResult *result =
+            SherpaOnnxGetOfflineStreamResult(stream);
+
+        double start = segment->start / (double)vad_sample_rate;
+        double duration = segment->n / (double)vad_sample_rate;
+        double stop = start + duration;
+
+        fprintf(stderr, "%.3f -- %.3f: %s\n", start, stop, result->text);
+
+        SherpaOnnxDestroyOfflineRecognizerResult(result);
+        SherpaOnnxDestroyOfflineStream(stream);
+
+        SherpaOnnxDestroySpeechSegment(segment);
+      }
+    }
+  }
+
+  SherpaOnnxDestroyOnlineStream(vad_stream);
   SherpaOnnxDestroyOfflineRecognizer(recognizer);
   SherpaOnnxDestroyVoiceActivityDetector(vad);
   SherpaOnnxFreeWave(wave);

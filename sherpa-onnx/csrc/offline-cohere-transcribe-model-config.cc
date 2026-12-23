@@ -15,7 +15,7 @@ namespace sherpa_onnx {
 
 bool IsValidCohereTranscribeLanguage(const std::string &language) {
   static const std::unordered_set<std::string> kSupportedLanguages = {
-      "ar", "de", "el", "en", "es", "fr", "it",
+      "ar", "auto", "de", "el", "en", "es", "fr", "it",
       "ja", "ko", "nl", "pl", "pt", "vi", "zh"};
 
   return kSupportedLanguages.count(language) != 0;
@@ -30,9 +30,10 @@ void OfflineCohereTranscribeModelConfig::Register(ParseOptions *po) {
 
   po->Register(
       "cohere-transcribe-language", &language,
-      "The spoken language in the input audio file. It supports 14 languages. "
+      "The spoken language in the input audio file. It supports 14 languages "
+      "and auto for automatic language detection with v2 models. "
       "Example values: "
-      "ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh. "
+      "ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh, auto. "
       "You have to provide exactly one language");
 
   po->Register("cohere-transcribe-use-punct", &use_punct,
@@ -76,7 +77,7 @@ static bool ValidateOfflineCohereTranscribeModelConfig(
       SHERPA_ONNX_LOGE(
           "Invalid --cohere-transcribe-language: '%s'. "
           "Supported values: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, "
-          "vi, zh",
+          "vi, zh, auto (v2 only)",
           config.language.c_str());
       return false;
     }

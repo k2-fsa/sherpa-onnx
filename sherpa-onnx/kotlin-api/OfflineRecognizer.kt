@@ -165,6 +165,7 @@ data class OfflineModelConfig(
     var cohereTranscribe: OfflineCohereTranscribeModelConfig =
         OfflineCohereTranscribeModelConfig(),
     var w2vBertCtc: OfflineW2vBertCtcModelConfig = OfflineW2vBertCtcModelConfig(),
+    var kaldi: KaldiModelConfig = KaldiModelConfig(),
     var teleSpeech: String = "",
     var numThreads: Int = 1,
     var debug: Boolean = false,
@@ -1025,6 +1026,12 @@ fun getOfflineModelConfig(type: Int): OfflineModelConfig? {
                 ),
                 tokens = "$modelDir/tokens.txt",
                 modelType = "nemo_transducer",
+            )
+        }
+
+        63 -> {
+            return OfflineModelConfig(
+                kaldi = KaldiModelConfig(modelDir = "vosk-model-small-en-us-0.15-onnx-int8"),
             )
         }
 

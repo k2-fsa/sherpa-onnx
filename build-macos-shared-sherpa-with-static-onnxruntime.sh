@@ -10,7 +10,7 @@ dir=build-macos-shared-sherpa-with-static-onnxruntime
 mkdir -p $dir
 cd $dir
 
-onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.28.2}
+onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.32.0}
 onnxruntime_dir=onnxruntime-static/$onnxruntime_version
 
 if [ ! -f $onnxruntime_dir/lib/libonnxruntime.a ]; then
@@ -69,10 +69,14 @@ install_name_tool -id @rpath/libsherpa-onnx-c-api.dylib ./install/lib/libsherpa-
 # Ad-hoc sign the dylib
 codesign --force --sign - ./install/lib/libsherpa-onnx-c-api.dylib
 
-# Create modulemap for SPM
-cat > ./install/include/module.modulemap << 'EOF'
+# Keep this module map in a module-specific directory. Xcode copies a library
+# XCFramework's Headers directory into the shared build-products include dir;
+# a root-level module.modulemap collides with maps from other library XCFrameworks.
+rm -f ./install/include/module.modulemap
+mkdir -p ./install/include/SherpaOnnxC
+cat > ./install/include/SherpaOnnxC/module.modulemap << 'EOF'
 module SherpaOnnxC {
-  header "sherpa-onnx/c-api/c-api.h"
+  header "../sherpa-onnx/c-api/c-api.h"
   export *
 }
 EOF

@@ -144,12 +144,33 @@ static bool ValidateOfflineRecognizerConfig(
   return validate_model();
 }
 
+// bpe_vocab is only read by the transducer recognizers (including the QNN
+// ones) with modified_beam_search, to encode hotwords. Clearing modeling_unit
+// for the other models and decoding methods skips that check and keeps every
+// other check of the model config.
+static OfflineModelConfig ModelConfigToValidate(
+    const OfflineRecognizerConfig &config) {
+  const auto &transducer = config.model_config.transducer;
+  // Same rule OfflineModelConfig uses to decide whether to validate the
+  // transducer. It also covers QNN transducers given only by context binaries.
+  bool is_transducer = !transducer.encoder_filename.empty() ||
+                       !transducer.decoder_filename.empty() ||
+                       !transducer.joiner_filename.empty() ||
+                       !transducer.qnn_config.context_binary.empty();
+
+  OfflineModelConfig ans = config.model_config;
+  if (!is_transducer || config.decoding_method != "modified_beam_search") {
+    ans.modeling_unit.clear();
+  }
+  return ans;
+}
+
 bool OfflineRecognizerConfig::Validate() const {
   return ValidateOfflineRecognizerConfig(
       *this, [](const std::string &p) -> bool { return FileExists(p); },
       [this]() -> bool { return lm_config.Validate(); },
       [this]() -> bool { return hr.Validate(); },
-      [this]() -> bool { return model_config.Validate(); });
+      [this]() -> bool { return ModelConfigToValidate(*this).Validate(); });
 }
 
 template <typename Manager>
@@ -157,11 +178,10 @@ bool OfflineRecognizerConfig::Validate(Manager *mgr) const {
   return ValidateOfflineRecognizerConfig(
       *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
       [this, mgr]() -> bool { return lm_config.Validate(mgr); },
-      // HomophoneReplacerConfig does not provide a Validate(Manager *mgr)
-      // overload yet (it is added by #4343), so the homophone replacer
-      // config is not checked against the resource manager for now.
-      []() -> bool { return true; },
-      [this, mgr]() -> bool { return model_config.Validate(mgr); });
+      [this, mgr]() -> bool { return hr.Validate(mgr); },
+      [this, mgr]() -> bool {
+        return ModelConfigToValidate(*this).Validate(mgr);
+      });
 }
 
 #if __ANDROID_API__ >= 9

@@ -5,7 +5,7 @@
 # Generated wavs are collected in ./tts, which the workflow uploads as an
 # artifact.
 #
-# One of several groups run in parallel by .github/workflows/run-python-test.yaml.
+# One of several groups run in parallel by .github/workflows/python.yaml.
 # Run .github/scripts/test-python.sh to run every group sequentially.
 
 set -e

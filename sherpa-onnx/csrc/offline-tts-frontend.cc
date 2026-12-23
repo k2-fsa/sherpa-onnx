@@ -4,10 +4,12 @@
 
 #include "sherpa-onnx/csrc/offline-tts-frontend.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -351,6 +353,48 @@ std::vector<int64_t> CoquiPhonemesToIds(
   }
 
   return ans;
+}
+
+std::vector<std::vector<int64_t>> SplitKokoroTokenIds(
+    const std::vector<int64_t> &ids, int32_t max_inner_len,
+    const std::unordered_set<int64_t> &break_ids) {
+  if (ids.size() <= 2 || max_inner_len <= 0) {
+    return {};
+  }
+
+  const size_t inner_len = ids.size() - 2;
+  const size_t limit = static_cast<size_t>(max_inner_len);
+  if (inner_len <= limit) {
+    return {ids};
+  }
+
+  const int64_t pad_front = ids.front();
+  const int64_t pad_back = ids.back();
+  std::vector<std::vector<int64_t>> chunks;
+
+  size_t pos = 1;
+  const size_t end = ids.size() - 1;
+  while (pos < end) {
+    size_t chunk_end = std::min(pos + limit, end);
+    if (chunk_end < end && !break_ids.empty()) {
+      for (size_t i = chunk_end; i > pos; --i) {
+        if (break_ids.count(ids[i - 1])) {
+          chunk_end = i;
+          break;
+        }
+      }
+    }
+
+    std::vector<int64_t> chunk;
+    chunk.reserve((chunk_end - pos) + 2);
+    chunk.push_back(pad_front);
+    chunk.insert(chunk.end(), ids.begin() + pos, ids.begin() + chunk_end);
+    chunk.push_back(pad_back);
+    chunks.push_back(std::move(chunk));
+    pos = chunk_end;
+  }
+
+  return chunks;
 }
 
 }  // namespace sherpa_onnx

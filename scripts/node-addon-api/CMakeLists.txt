@@ -94,8 +94,6 @@ target_link_libraries(${PROJECT_NAME} ${CMAKE_JS_LIB})
 target_link_libraries(${PROJECT_NAME}
   sherpa-onnx-c-api
   onnxruntime
-  -Wl,-rpath,$ENV{SHERPA_ONNX_INSTALL_DIR}/lib
-  -Wl,-rpath,${SHERPA_ONNX_RPATH_ORIGIN}
 )
 
 if(MSVC AND CMAKE_JS_NODELIB_DEF AND CMAKE_JS_NODELIB_TARGET)

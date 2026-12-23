@@ -1,21 +1,9 @@
-import AVFoundation
+import Foundation
 
 // This file shows how to use a non-streaming Zipformer CTC model with an HLG
 // decoding graph via sherpa-onnx's Swift API.
 //
 // The HLG graph is passed to the C API through ctcFstDecoderConfig.
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
 
 func run() {
   let dir = "./sherpa-onnx-zipformer-ctc-en-2023-10-02"
@@ -54,19 +42,10 @@ func run() {
   let recognizer = SherpaOnnxOfflineRecognizer(config: &config)
 
   let filePath = dir + "/test_wavs/0.wav"
-  let fileURL: NSURL = NSURL(fileURLWithPath: filePath)
-  let audioFile = try! AVAudioFile(forReading: fileURL as URL)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: filePath)
 
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
-
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let array: [Float]! = audioFileBuffer?.array()
-  let result = recognizer.decode(samples: array, sampleRate: Int(audioFormat.sampleRate))
+  let samples = wave.samples
+  let result = recognizer.decode(samples: samples, sampleRate: wave.sampleRate)
   print("\nresult is:\n\(result.text)")
 }
 

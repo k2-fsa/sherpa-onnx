@@ -23,6 +23,7 @@ static_assert(sizeof(SherpaOnnxOfflineQwen3ASRModelConfig) == 10 * 4, "");
 static_assert(sizeof(SherpaOnnxOfflineCohereTranscribeModelConfig) == 5 * 4,
               "");
 static_assert(sizeof(SherpaOnnxOfflineW2vBertCtcModelConfig) == 4, "");
+static_assert(sizeof(SherpaOnnxKaldiModelConfig) == 4, "");
 static_assert(sizeof(SherpaOnnxOfflineDolphinModelConfig) == 4, "");
 static_assert(sizeof(SherpaOnnxOfflineNemoEncDecCtcModelConfig) == 4, "");
 static_assert(sizeof(SherpaOnnxOfflineWhisperModelConfig) == 7 * 4, "");
@@ -57,7 +58,8 @@ static_assert(sizeof(SherpaOnnxOfflineModelConfig) ==
                       sizeof(SherpaOnnxOfflineFireRedAsrCtcModelConfig) +
                       sizeof(SherpaOnnxOfflineQwen3ASRModelConfig) +
                       sizeof(SherpaOnnxOfflineCohereTranscribeModelConfig) +
-                      sizeof(SherpaOnnxOfflineW2vBertCtcModelConfig),
+                      sizeof(SherpaOnnxOfflineW2vBertCtcModelConfig) +
+                      sizeof(SherpaOnnxKaldiModelConfig),
 
               "");
 static_assert(sizeof(SherpaOnnxFeatureConfig) == 2 * 4, "");

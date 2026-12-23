@@ -1,0 +1,136 @@
+/**
+@page machine_translation Offline Machine Translation
+
+The C API provides offline machine translation through
+@ref SherpaOnnxCreateOfflineMachineTranslation(). The current backend is
+VoxNexus-MT. The API is stream-based so a caller can reuse one translator for
+multiple requests and can receive each decoded source chunk through a
+callback.
+
+The model packages are available from the
+[sherpa-onnx `mt-models` release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models).
+The model weights and tokenizer have license conditions separate from the
+sherpa-onnx Apache-2.0 license. Read the VoxNexus MT Community License and
+Google Gemma Terms before using or redistributing a model.
+
+@see SherpaOnnxOfflineMachineTranslationConfig,
+     SherpaOnnxOfflineMachineTranslationCallback,
+     SherpaOnnxOfflineMachineTranslationTranslateStream
+
+@section machine_translation_create Create the translator
+
+Zero-initialize the configuration, then set the three model paths and the
+language pair. The paths must refer to matching files from the same model
+package. The example below uses the INT4 package; FP32 and INT8 packages use
+the same API.
+
+@code
+SherpaOnnxOfflineMachineTranslationConfig config;
+memset(&config, 0, sizeof(config));
+config.model.voxnexus.encoder =
+    "sherpa-onnx-voxnexus-mt-0.6b-int4/encoder.onnx";
+config.model.voxnexus.decoder =
+    "sherpa-onnx-voxnexus-mt-0.6b-int4/decoder.onnx";
+config.model.voxnexus.tokenizer =
+    "sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json";
+config.model.num_threads = 2;
+config.model.provider = "cpu";
+config.source_language = "en";
+config.target_language = "zh";
+config.max_source_tokens = 64;
+config.max_new_tokens = 128;
+config.split_text = 1;
+
+const SherpaOnnxOfflineMachineTranslation *translator =
+    SherpaOnnxCreateOfflineMachineTranslation(&config);
+@endcode
+
+The function returns `NULL` and logs `Errors in config` when validation fails.
+It also returns `NULL` when `config` is `NULL`. Destroy the translator with
+@ref SherpaOnnxDestroyOfflineMachineTranslation() after all streams have been
+destroyed.
+
+When zero-initialized, `num_threads` defaults to 1, `max_source_tokens` to 64,
+and `max_new_tokens` to 128. The execution provider defaults to `cpu` when its
+pointer is `NULL`. Set `debug` to a nonzero value to enable model diagnostics.
+The source and target language pointers are required unless they are supplied
+as stream options.
+
+`max_source_tokens` limits the encoder input for each chunk. Long source text
+is split at paragraph, sentence, or whitespace boundaries when `split_text` is
+enabled. A negative `split_text` value rejects input exceeding the limit.
+
+@section machine_translation_stream Translate a stream
+
+Create a stream, assign UTF-8 source text, and translate it. Stream options can
+override the configured source language, target language, token limits, and
+the backend-specific chunking behavior with
+@ref SherpaOnnxOfflineTextStreamSetOption(). VoxNexus recognizes the string
+options `source_language` and `target_language`, and the integer options
+`max_source_tokens`, `max_new_tokens`, and `split_text`.
+
+@code
+static int32_t OnChunk(const char *source_text, const char *target_text,
+                       int64_t source_begin, int64_t source_end,
+                       int64_t input_tokens, int64_t generated_tokens,
+                       float progress, void *user_data) {
+  (void)user_data;
+  printf("%.0f%% [%lld:%lld]\n%s\n%s\n",
+         progress * 100, (long long)source_begin, (long long)source_end,
+         source_text, target_text);
+  printf("input=%lld output=%lld\n", (long long)input_tokens,
+         (long long)generated_tokens);
+  return 1;  // Return 0 to stop before the next chunk.
+}
+
+SherpaOnnxOfflineTextStream *stream =
+    SherpaOnnxOfflineMachineTranslationCreateStream(translator);
+SherpaOnnxOfflineTextStreamSetSourceText(
+    stream,
+    "Most of us take life for granted. We know that one day we must die, but "
+    "usually we picture that day as far in the future. When we are in buoyant "
+    "health, death is all but unimaginable. We seldom think of it. The days "
+    "stretch out in an endless vista. So we go about our petty tasks, hardly "
+    "aware of our listless attitude toward life.");
+SherpaOnnxOfflineMachineTranslationTranslateStream(
+    translator, stream, OnChunk, NULL);
+@endcode
+
+Create one stream for each request, or reuse a stream by calling
+@ref SherpaOnnxOfflineTextStreamSetSourceText() again. Setting new source text
+clears the previous result. A null translator or stream is ignored by the C
+API. Request validation errors are reported in the JSON result; unexpected
+model or runtime exceptions are logged and do not cross the C boundary.
+
+The callback is invoked after decoding each source chunk. A chunk can be
+reported with `finish_reason` equal to `max_new_tokens` when generation reaches
+the output limit before EOS; this is a decoded chunk, but its translation may be
+incomplete. Check the JSON result's `complete`, `cancelled`, `error`, and each
+chunk's `finish_reason` before treating the result as complete.
+
+The callback's source and target pointers are valid only during the callback.
+Copy them if they must be retained. `source_begin` and `source_end` are UTF-8
+byte offsets into the original source text, using the half-open range
+`[source_begin, source_end)`.
+
+@section machine_translation_result Read and release the result
+
+After translation, retrieve an indented JSON snapshot. The JSON contains the
+combined translation, resolved languages, per-chunk results, token counts, and
+completion or cancellation status.
+
+@code
+const char *json =
+    SherpaOnnxOfflineMachineTranslationGetResultAsJson(stream);
+if (json) {
+  puts(json);
+  SherpaOnnxOfflineMachineTranslationFreeText(json);
+}
+
+SherpaOnnxOfflineMachineTranslationDestroyStream(stream);
+SherpaOnnxDestroyOfflineMachineTranslation(translator);
+@endcode
+
+The complete example is
+[`offline-machine-translation-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-machine-translation-c-api.c).
+*/

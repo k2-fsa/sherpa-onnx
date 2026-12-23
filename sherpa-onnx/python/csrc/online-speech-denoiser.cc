@@ -44,6 +44,23 @@ static constexpr const char *kOnlineSpeechDenoiserResetDoc = R"doc(
 Reset the state of the online speech denoiser.
 )doc";
 
+static constexpr const char *kOnlineSpeechDenoiserSetVoiceSampleDoc = R"doc(
+Set the voice sample of the target speaker for a VoxLock model.
+
+On success the denoiser is reset so that it uses the new voice sample.
+
+Args:
+  samples:
+    A 1-D float32 array of audio samples in the range [-1, 1]. The clip
+    must be at least 3 seconds long after resampling to the model sample rate.
+  sample_rate:
+    The sample rate of the voice sample.
+
+Returns:
+  True on success. False if the model is not a VoxLock model or the clip is
+  too short, in which case the previous voice sample is kept.
+)doc";
+
 static void PybindOnlineSpeechDenoiserConfig(py::module *m) {
   using PyClass = OnlineSpeechDenoiserConfig;
 
@@ -86,6 +103,16 @@ void PybindOnlineSpeechDenoiser(py::module *m) {
            kOnlineSpeechDenoiserFlushDoc)
       .def("reset", &PyClass::Reset, py::call_guard<py::gil_scoped_release>(),
            kOnlineSpeechDenoiserResetDoc)
+      .def(
+          "set_voice_sample",
+          [](PyClass &self, const std::vector<float> &samples,
+             int32_t sample_rate) {
+            return self.SetVoiceSample(samples.data(), samples.size(),
+                                       sample_rate);
+          },
+          py::arg("samples"), py::arg("sample_rate"),
+          py::call_guard<py::gil_scoped_release>(),
+          kOnlineSpeechDenoiserSetVoiceSampleDoc)
       .def_property_readonly("sample_rate", &PyClass::GetSampleRate)
       .def_property_readonly("frame_shift_in_samples",
                              &PyClass::GetFrameShiftInSamples);

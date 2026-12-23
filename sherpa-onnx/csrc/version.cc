@@ -9,17 +9,17 @@
 namespace sherpa_onnx {
 
 const char *GetGitDate() {
-  static const char *date = "Sun Nov 22 17:16:36 2026";
+  static const char *date = "Wed Dec 9 15:57:40 2026";
   return date;
 }
 
 const char *GetGitSha1() {
-  static const char *sha1 = "303ee519";
+  static const char *sha1 = "a6201488";
   return sha1;
 }
 
 const char *GetVersionStr() {
-  static const char *version = "2.0.3";
+  static const char *version = "2.0.4";
   return version;
 }
 

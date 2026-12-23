@@ -2,15 +2,24 @@
 //
 // Copyright (c)  2026  Xiaomi Corporation
 
+// This example uses Cohere Transcribe v2 Nano with the sherpa-onnx C API.
+// v2 accepts an explicit language such as "en" or "zh", or "auto" for
+// automatic language detection. Cohere Transcribe v1 requires an explicit
+// language code. v2 supports the per-stream transcript_mode option:
+// "verbatim" (the default) or "clean"; v1 has no transcript mode.
+// The v2 prompt always enables punctuation and has no use_punct or use_itn
+// controls. See the full guide at:
+// https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html
+
 // We assume you have pre-downloaded the Cohere Transcribe model
 // from https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
 // An example is given below:
 //
 // clang-format off
 //
-// wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-// tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-// rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+// wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+// tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+// rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 //
 // clang-format on
 
@@ -22,15 +31,12 @@
 #include "sherpa-onnx/c-api/c-api.h"
 
 int32_t main() {
-  const char *wav_filename =
-      "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/test_wavs/"
-      "en.wav";
-  const char *encoder_filename =
-      "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx";
-  const char *decoder_filename =
-      "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/decoder.int8.onnx";
-  const char *tokens_filename =
-      "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/tokens.txt";
+  // clang-format off
+  const char *wav_filename = "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/test_wavs/en_us-1671__row_000110.wav";
+  const char *encoder_filename = "sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-encoder.int8.onnx";
+  const char *decoder_filename = "sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-decoder.int8.onnx";
+  const char *tokens_filename = "sherpa-onnx-cohere-transcribe-2.0-nano-int8/tokens.txt";
+  // clang-format on
   const char *provider = "cpu";
 
   const SherpaOnnxWave *wave = SherpaOnnxReadWave(wav_filename);
@@ -47,8 +53,6 @@ int32_t main() {
   offline_model_config.tokens = tokens_filename;
   offline_model_config.cohere_transcribe.encoder = encoder_filename;
   offline_model_config.cohere_transcribe.decoder = decoder_filename;
-  offline_model_config.cohere_transcribe.use_punct = 1;
-  offline_model_config.cohere_transcribe.use_itn = 1;
 
   SherpaOnnxOfflineRecognizerConfig recognizer_config;
   memset(&recognizer_config, 0, sizeof(recognizer_config));
@@ -67,8 +71,14 @@ int32_t main() {
   const SherpaOnnxOfflineStream *stream =
       SherpaOnnxCreateOfflineStream(recognizer);
 
-  // we are testing an English wave file, so we use the language en
+  // This example uses an English file, so it supplies the explicit language.
+  // For v2, use "auto" instead to detect the spoken language:
+  // SherpaOnnxOfflineStreamSetOption(stream, "language", "auto");
+  // v1 requires an explicit code such as "en" or "zh".
   SherpaOnnxOfflineStreamSetOption(stream, "language", "en");
+  // For v2, uncomment this line to remove fillers and repetitions. The
+  // default transcript mode is "verbatim".
+  // SherpaOnnxOfflineStreamSetOption(stream, "transcript_mode", "clean");
 
   SherpaOnnxAcceptWaveformOffline(stream, wave->sample_rate, wave->samples,
                                   wave->num_samples);

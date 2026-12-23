@@ -23,6 +23,23 @@ npm i
 In the following, we describe how to use [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
 for text-to-speech and speech-to-text.
 
+# Vosk ONNX speech recognition
+
+The WASM examples support streaming and non-streaming recognition with an
+exported Vosk ONNX model. Set `modelConfig.kaldi.modelDir` to the model directory;
+feature settings and vocabulary are loaded from it, so no tokens file is needed.
+
+```bash
+curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
+unzip vosk-model-small-en-us-0.15-onnx-int8.zip
+node ./test-offline-vosk.js
+node ./test-online-vosk.js
+```
+
+Both examples use fixed paths to the downloaded model and its bundled WAV.
+The streaming example feeds 0.2-second chunks and calls `inputFinished()` to
+flush the last chunk without adding silence padding.
+
 # Punctuation
 
 In the following, we demonstrate how to add punctuations to text with the
@@ -264,6 +281,29 @@ tar xvf vits-piper-en_US-amy-low.tar.bz2
 node ./test-offline-tts-vits-en-lexicon.js
 ```
 
+## ./test-offline-tts-vits-vi-lexicon.js
+
+[./test-offline-tts-vits-vi-lexicon.js](./test-offline-tts-vits-vi-lexicon.js) shows how to use
+[vits-piper-vi_VN-vais1000-medium.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2)
+with Vietnamese lexicon-based phonemization (`lexicon-vi.txt`) and Vietnamese text
+normalization (`vietnamese-tn/vietnamese_tn.fst`) for text-to-speech.
+
+You can use the following command to run it:
+
+```bash
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2
+tar xvf vits-piper-vi_VN-vais1000-medium.tar.bz2
+rm vits-piper-vi_VN-vais1000-medium.tar.bz2
+
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-vi.txt
+
+wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vietnamese-tn.tar.bz2
+tar xvf vietnamese-tn.tar.bz2
+rm vietnamese-tn.tar.bz2
+
+node ./test-offline-tts-vits-vi-lexicon.js
+```
+
 ## ./test-offline-tts-vits-zh-lexicon.js
 
 [./test-offline-tts-vits-zh-lexicon.js](./test-offline-tts-vits-zh-lexicon.js) shows how to use
@@ -350,19 +390,29 @@ node ./test-offline-funasr-nano.js
 ## ./test-offline-cohere-transcribe.js
 
 [./test-offline-cohere-transcribe.js](./test-offline-cohere-transcribe.js)
-demonstrates how to decode a file with a Cohere Transcribe model. In the code
+demonstrates how to decode a file with Cohere Transcribe v2 Nano. In the code
 we use
-[sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2).
+[sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2).
 
 You can use the following command to run it:
 
 ```bash
-wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 
 node ./test-offline-cohere-transcribe.js
 ```
+
+In the example, replace `stream.setOption('language', 'en')` with
+`stream.setOption('language', 'auto')` to detect the spoken language. To remove
+fillers and repetitions, set `stream.setOption('transcript_mode', 'clean')`
+before decoding. The default mode is `verbatim`, which preserves them.
+
+v1 requires an explicit language code and has no transcript mode. Its
+`usePunct` and `useItn` options are not supported by v2. See the
+[model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for supported languages and model details.
 
 ## ./test-offline-qwen3-asr.js
 
@@ -539,10 +589,43 @@ tar xvf sherpa-onnx-zipformer-en-2023-06-26.tar.bz2
 node ./test-offline-transducer.js
 ```
 
+## Stream VAD API
+
+Create a VAD stream for each independent audio source. The stream accepts
+arbitrary sized chunks, but accepting audio alone does not run the VAD model.
+After each `acceptWaveform()` call, process every ready model window and query
+speech state or drain segments inside that loop:
+
+```js
+const vadStream = vad.createStream();
+vadStream.acceptWaveform(sampleRate, samples);
+while (vad.isReady(vadStream)) {
+  vad.process(vadStream);
+  if (vad.isDetected(vadStream)) {
+    // The stream is currently in speech.
+  }
+  while (!vad.isEmpty(vadStream)) {
+    const segment = vad.front(vadStream);
+    vad.pop(vadStream);
+    // Consume segment.samples and segment.start.
+  }
+}
+```
+
+Call `vad.flush(vadStream)` at end of input, continue processing ready windows,
+and drain the queue before resetting the stream. Call `vadStream.free()` when
+the stream is no longer needed. The detector-wide methods without a stream are
+kept only for compatibility; new code should use the stream-scoped methods.
+
 ## ./test-vad-with-non-streaming-asr-whisper.js
 
 [./test-vad-with-non-streaming-asr-whisper.js](./test-vad-with-non-streaming-asr-whisper.js)
 shows how to use VAD + whisper to decode a very long file.
+
+The example uses the stream-scoped VAD API and selects the first available
+model in this order: `silero_vad.onnx`, `ten-vad.onnx`, then
+`fire_red_vad.onnx`. Keep only the model you want to use in the current
+directory.
 
 You can use the following command to run it:
 
@@ -619,7 +702,10 @@ node ./test-offline-moonshine.js
 ## ./test-vad-with-non-streaming-asr-moonshine.js
 
 [./test-vad-with-non-streaming-asr-moonshine.js](./test-vad-with-non-streaming-asr-moonshine.js)
-shows how to use VAD + whisper to decode a very long file.
+shows how to use VAD + Moonshine to decode a very long file. It uses the
+stream-scoped VAD API and selects the first available model in this order:
+`silero_vad.onnx`, `ten-vad.onnx`, then `fire_red_vad.onnx`. Keep only the model
+you want to use in the current directory.
 
 You can use the following command to run it:
 
@@ -632,6 +718,13 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_v
 
 node ./test-vad-with-non-streaming-asr-moonshine.js
 ```
+
+## ./test-vad-with-non-streaming-asr-sense-voice.js
+
+[./test-vad-with-non-streaming-asr-sense-voice.js](./test-vad-with-non-streaming-asr-sense-voice.js)
+shows how to process speech segments from VAD with SenseVoice. It uses the
+stream-scoped VAD API and supports Silero, TEN, and FireRed VAD using the same
+model-file selection order described above.
 
 ## ./test-online-paraformer-microphone.js
 

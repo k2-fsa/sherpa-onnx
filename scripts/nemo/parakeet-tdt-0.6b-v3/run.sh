@@ -34,7 +34,7 @@ ls -lh *.onnx
 for w in en.wav de.wav fr.wav es.wav; do
   echo "---fp32----"
   python3 ./test_onnx.py \
-    --encoder ./encoder.int8.onnx \
+    --encoder ./encoder.onnx \
     --decoder ./decoder.onnx \
     --joiner ./joiner.onnx \
     --tokens ./tokens.txt \

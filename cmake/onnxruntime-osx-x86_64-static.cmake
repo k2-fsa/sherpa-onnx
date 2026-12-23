@@ -12,17 +12,17 @@ if(BUILD_SHARED_LIBS)
   message(FATAL_ERROR "This file is for building static libraries. BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 endif()
 
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-osx-x86_64-static_lib-1.28.2.zip")
-set(onnxruntime_HASH "SHA256=cf879fe1fae47078d84fea4d8d4f8d5e38da813c9c3890dd5cc2ff28524c71c8")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-osx-x86_64-static_lib-1.32.0.zip")
+set(onnxruntime_HASH "SHA256=505e3b4944a24628d0f0416f72d9114713838bc6f4b215cbf5ae72620bb16f51")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
 # You can add more if you want.
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-osx-x86_64-static_lib-1.28.2.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-osx-x86_64-static_lib-1.28.2.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-osx-x86_64-static_lib-1.28.2.zip
-  /tmp/onnxruntime-osx-x86_64-static_lib-1.28.2.zip
+  $ENV{HOME}/Downloads/onnxruntime-osx-x86_64-static_lib-1.32.0.zip
+  ${CMAKE_SOURCE_DIR}/onnxruntime-osx-x86_64-static_lib-1.32.0.zip
+  ${CMAKE_BINARY_DIR}/onnxruntime-osx-x86_64-static_lib-1.32.0.zip
+  /tmp/onnxruntime-osx-x86_64-static_lib-1.32.0.zip
 )
 
 foreach(f IN LISTS possible_file_locations)

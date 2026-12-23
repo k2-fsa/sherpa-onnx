@@ -1,3 +1,12 @@
+// This wrapper is loaded beside the VAD wrapper as a classic browser script.
+// Classic scripts share their top-level lexical scope, so the VAD wrapper
+// deliberately uses `VadOnlineStreamClass` instead of redeclaring this
+// `OnlineStreamClass` const. A duplicate declaration would stop the second
+// wrapper before its browser exports are installed.
+const OnlineStreamClass = typeof require == 'function' ?
+    require('./sherpa-onnx-online-stream.js').OnlineStream :
+    globalThis.SherpaOnnxOnlineStream;
+
 function freeConfig(config, Module) {
   if ('buffer' in config) {
     Module._free(config.buffer);
@@ -77,6 +86,10 @@ function freeConfig(config, Module) {
 
   if ('w2vBertCtc' in config) {
     freeConfig(config.w2vBertCtc, Module)
+  }
+
+  if ('kaldi' in config) {
+    freeConfig(config.kaldi, Module)
   }
 
   if ('funasrNano' in config) {
@@ -235,6 +248,18 @@ function initSherpaOnnxOnlineToneCtcModelConfig(config, Module) {
   };
 }
 
+function initSherpaOnnxKaldiModelConfig(config, Module) {
+  const n = Module.lengthBytesUTF8(config.modelDir || '') + 1;
+  const buffer = Module._malloc(n);
+  const len = 4;  // model_dir pointer
+  const ptr = Module._malloc(len);
+
+  Module.stringToUTF8(config.modelDir || '', buffer, n);
+  Module.setValue(ptr, buffer, 'i8*');
+
+  return {buffer: buffer, ptr: ptr, len: len};
+}
+
 function initSherpaOnnxOnlineModelConfig(config, Module) {
   if (!('transducer' in config)) {
     config.transducer = {
@@ -269,6 +294,10 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
     };
   }
 
+  if (!('kaldi' in config)) {
+    config.kaldi = {modelDir: ''};
+  }
+
   if (!('tokensBuf' in config)) {
     config.tokensBuf = '';
   }
@@ -292,8 +321,10 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
   const toneCtc =
       initSherpaOnnxOnlineToneCtcModelConfig(config.toneCtc, Module);
 
+  const kaldi = initSherpaOnnxKaldiModelConfig(config.kaldi, Module);
+
   const len = transducer.len + paraformer.len + zipformer2Ctc.len + 9 * 4 +
-      nemoCtc.len + toneCtc.len;
+      nemoCtc.len + toneCtc.len + kaldi.len;
 
   const ptr = Module._malloc(len);
 
@@ -382,6 +413,9 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
   Module._CopyHeap(toneCtc.ptr, toneCtc.len, ptr + offset);
   offset += toneCtc.len;
 
+  Module._CopyHeap(kaldi.ptr, kaldi.len, ptr + offset);
+  offset += kaldi.len;
+
   return {
     buffer: buffer,
     ptr: ptr,
@@ -391,6 +425,7 @@ function initSherpaOnnxOnlineModelConfig(config, Module) {
     zipformer2Ctc: zipformer2Ctc,
     nemoCtc: nemoCtc,
     toneCtc: toneCtc,
+    kaldi: kaldi,
   };
 }
 
@@ -439,7 +474,7 @@ function initSherpaOnnxOnlineCtcFstDecoderConfig(config, Module) {
 
   const graphLen = Module.lengthBytesUTF8(config.graph || '') + 1;
   const buffer = Module._malloc(graphLen);
-  Module.stringToUTF8(config.graph, buffer, graphLen);
+  Module.stringToUTF8(config.graph || '', buffer, graphLen);
 
   Module.setValue(ptr, buffer, 'i8*');
   Module.setValue(ptr + 4, config.maxActive || 3000, 'i32');
@@ -999,8 +1034,8 @@ function initSherpaOnnxOfflineQwen3AsrModelConfig(config, Module) {
   const tokenizerLen = Module.lengthBytesUTF8(config.tokenizer || '') + 1;
   const hotwordsLen = Module.lengthBytesUTF8(config.hotwords || '') + 1;
 
-  const n = convFrontendLen + encoderLen + decoderLen + tokenizerLen +
-      hotwordsLen;
+  const n =
+      convFrontendLen + encoderLen + decoderLen + tokenizerLen + hotwordsLen;
   const buffer = Module._malloc(n);
 
   const len = 10 * 4;
@@ -1436,6 +1471,10 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
     };
   }
 
+  if (!('kaldi' in config)) {
+    config.kaldi = {modelDir: ''};
+  }
+
   if (!('funasrNano' in config)) {
     config.funasrNano = {
       encoderAdaptor: '',
@@ -1562,11 +1601,13 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const w2vBertCtc =
       initSherpaOnnxOfflineW2vBertCtcModelConfig(config.w2vBertCtc, Module);
 
+  const kaldi = initSherpaOnnxKaldiModelConfig(config.kaldi, Module);
+
   const len = transducer.len + paraformer.len + nemoCtc.len + whisper.len +
       tdnn.len + 8 * 4 + senseVoice.len + moonshine.len + fireRedAsr.len +
       dolphin.len + zipformerCtc.len + canary.len + wenetCtc.len +
       omnilingual.len + medasr.len + funasrNano.len + fireRedAsrCtc.len +
-      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len;
+      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len + kaldi.len;
 
   const ptr = Module._malloc(len);
 
@@ -1600,7 +1641,7 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const buffer = Module._malloc(bufferLen);
 
   offset = 0;
-  Module.stringToUTF8(config.tokens, buffer, tokensLen);
+  Module.stringToUTF8(config.tokens || '', buffer, tokensLen);
   offset += tokensLen;
 
   Module.stringToUTF8(config.provider || 'cpu', buffer + offset, providerLen);
@@ -1698,6 +1739,9 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   Module._CopyHeap(w2vBertCtc.ptr, w2vBertCtc.len, ptr + offset);
   offset += w2vBertCtc.len;
 
+  Module._CopyHeap(kaldi.ptr, kaldi.len, ptr + offset);
+  offset += kaldi.len;
+
   return {
     buffer: buffer,
     ptr: ptr,
@@ -1720,7 +1764,8 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
     fireRedAsrCtc: fireRedAsrCtc,
     qwen3Asr: qwen3Asr,
     cohereTranscribe: cohereTranscribe,
-    w2vBertCtc: w2vBertCtc
+    w2vBertCtc: w2vBertCtc,
+    kaldi: kaldi,
   };
 }
 
@@ -1760,7 +1805,8 @@ function initSherpaOnnxOfflineRecognizerConfig(config, Module) {
   const ctcFstDecoder = initSherpaOnnxOfflineCtcFstDecoderConfig(
       config.ctcFstDecoderConfig, Module);
 
-  const len = feat.len + model.len + lm.len + 7 * 4 + hr.len + ctcFstDecoder.len;
+  const len =
+      feat.len + model.len + lm.len + 7 * 4 + hr.len + ctcFstDecoder.len;
   const ptr = Module._malloc(len);
 
   let offset = 0;
@@ -1920,6 +1966,12 @@ class OfflineRecognizer {
     const handle = Module._SherpaOnnxCreateOfflineRecognizer(config.ptr);
     freeConfig(config, Module);
 
+    if (!handle) {
+      throw new Error(
+          'Failed to create OfflineRecognizer. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
+
     this.handle = handle;
     this.Module = Module;
   }
@@ -1956,91 +2008,6 @@ class OfflineRecognizer {
   }
 };
 
-class OnlineStream {
-  constructor(handle, Module) {
-    this.handle = handle;
-    this.pointer = null;  // buffer
-    this.n = 0;           // buffer size
-    this.Module = Module;
-  }
-
-  free() {
-    if (this.handle) {
-      this.Module._SherpaOnnxDestroyOnlineStream(this.handle);
-      this.handle = null;
-      this.Module._free(this.pointer);
-      this.pointer = null;
-      this.n = 0;
-    }
-  }
-
-  /**
-   * @param sampleRate {Number}
-   * @param samples {Float32Array} Containing samples in the range [-1, 1]
-   */
-  acceptWaveform(sampleRate, samples) {
-    if (this.n < samples.length) {
-      this.Module._free(this.pointer);
-      this.pointer =
-          this.Module._malloc(samples.length * samples.BYTES_PER_ELEMENT);
-      this.n = samples.length
-    }
-
-    this.Module.HEAPF32.set(samples, this.pointer / samples.BYTES_PER_ELEMENT);
-    this.Module._SherpaOnnxOnlineStreamAcceptWaveform(
-        this.handle, sampleRate, this.pointer, samples.length);
-  }
-
-  inputFinished() {
-    this.Module._SherpaOnnxOnlineStreamInputFinished(this.handle);
-  }
-
-  /**
-   * @param key {String} The option name
-   * @param value {String} The option value
-   */
-  setOption(key, value) {
-    const keyLen = this.Module.lengthBytesUTF8(key) + 1;
-    const valueLen = this.Module.lengthBytesUTF8(value) + 1;
-    const pKey = this.Module._malloc(keyLen);
-    const pValue = this.Module._malloc(valueLen);
-    this.Module.stringToUTF8(key, pKey, keyLen);
-    this.Module.stringToUTF8(value, pValue, valueLen);
-    this.Module._SherpaOnnxOnlineStreamSetOption(this.handle, pKey, pValue);
-    this.Module._free(pKey);
-    this.Module._free(pValue);
-  }
-
-  /**
-   * @param key {String} The option name
-   * @returns {String} The option value, or empty string if not set
-   */
-  getOption(key) {
-    const keyLen = this.Module.lengthBytesUTF8(key) + 1;
-    const pKey = this.Module._malloc(keyLen);
-    this.Module.stringToUTF8(key, pKey, keyLen);
-    const pValue =
-        this.Module._SherpaOnnxOnlineStreamGetOption(this.handle, pKey);
-    const value = this.Module.UTF8ToString(pValue);
-    this.Module._free(pKey);
-    return value;
-  }
-
-  /**
-   * @param key {String} The option name
-   * @returns {Number} 1 if the option exists, 0 otherwise
-   */
-  hasOption(key) {
-    const keyLen = this.Module.lengthBytesUTF8(key) + 1;
-    const pKey = this.Module._malloc(keyLen);
-    this.Module.stringToUTF8(key, pKey, keyLen);
-    const ans =
-        this.Module._SherpaOnnxOnlineStreamHasOption(this.handle, pKey);
-    this.Module._free(pKey);
-    return ans;
-  }
-};
-
 class OnlineRecognizer {
   constructor(configObj, Module) {
     this.config = configObj;
@@ -2048,6 +2015,12 @@ class OnlineRecognizer {
     const handle = Module._SherpaOnnxCreateOnlineRecognizer(config.ptr);
 
     freeConfig(config, Module);
+
+    if (!handle) {
+      throw new Error(
+          'Failed to create OnlineRecognizer. Config:\n' +
+          JSON.stringify(configObj, null, 2));
+    }
 
     this.handle = handle;
     this.Module = Module;
@@ -2060,7 +2033,7 @@ class OnlineRecognizer {
 
   createStream() {
     const handle = this.Module._SherpaOnnxCreateOnlineStream(this.handle);
-    return new OnlineStream(handle, this.Module);
+    return new OnlineStreamClass(handle, this.Module);
   }
 
   isReady(stream) {
@@ -2090,6 +2063,16 @@ class OnlineRecognizer {
 
     return ans;
   }
+}
+
+if (typeof globalThis == 'object') {
+  globalThis[Symbol.for('sherpaOnnx.OfflineRecognizer')] = OfflineRecognizer;
+  globalThis.SherpaOnnx = globalThis.SherpaOnnx || {};
+  globalThis.SherpaOnnx.OfflineRecognizer = OfflineRecognizer;
+  globalThis.createOnlineRecognizer = createOnlineRecognizer;
+  globalThis.SherpaOnnxOfflineRecognizer = OfflineRecognizer;
+  globalThis.OfflineRecognizer = OfflineRecognizer;
+  globalThis.OfflineStream = OfflineStream;
 }
 
 if (typeof process == 'object' && typeof process.versions == 'object' &&

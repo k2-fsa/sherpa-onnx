@@ -106,6 +106,10 @@ in your own Cargo project, see
 | 63 | [telespeech_ctc](#example-63-asr-with-non-streaming-telespeech-ctc-chinese) | Non-streaming ASR with TeleSpeech CTC (Chinese) |
 | 64 | [omnilingual_asr_ctc](#example-64-asr-with-non-streaming-omnilingual-asr-ctc-1600-languages) | Non-streaming ASR with Omnilingual ASR CTC (1600 languages) |
 | 65 | [wenet_ctc](#example-65-asr-with-non-streaming-wenet-ctc) | Non-streaming ASR with WeNet CTC (Chinese, English, and Cantonese) |
+| 66 | [nemo_canary](#example-65-asr-with-non-streaming-nemo-canary) | Non-streaming ASR with Nemo Canary (multilingual) |
+| 67 | [vits_tts_lexicon (Vietnamese)](#example-66-tts-with-vits-vietnamese-piper-lexicon-and-text-normalization) | Text-to-speech with a standalone VITS Piper model (Vietnamese, lexicon + text normalization) |
+| 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
+| 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
 
 ## Run it
 
@@ -280,6 +284,14 @@ piper-phonemize frontend.
 ```
 
 ### Example 27: ASR with non-streaming Cohere Transcribe
+
+This example uses Cohere Transcribe v2 Nano. In `run-cohere-transcribe.sh`,
+use `--language auto` for automatic language detection and
+`--transcript-mode clean` to remove fillers and repetitions. The default
+transcript mode is `verbatim`. v1 requires an explicit language code and has
+no transcript mode; its `use_punct` and `use_itn` options are not supported by v2.
+See the [model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for details.
 
 ```bash
 ./run-cohere-transcribe.sh
@@ -547,3 +559,30 @@ voices. The model is from https://github.com/arbazsiddiqui/voxlock
 ```bash
 ./run-wenet-ctc.sh
 ```
+### Example 66: ASR with non-streaming Nemo Canary
+
+```bash
+./run-nemo-canary.sh
+```
+
+### Example 67: TTS with VITS (Vietnamese Piper, lexicon and text normalization)
+
+```bash
+./run-vits-vi-lexicon.sh
+```
+
+### Example 68: ASR with non-streaming Vosk
+
+```bash
+./run-offline-vosk.sh
+```
+
+### Example 69: ASR with streaming Vosk
+
+```bash
+./run-streaming-vosk.sh
+```
+
+Both Vosk examples use fixed model and audio paths and report elapsed seconds,
+audio duration, and RTF. The scripts download the small English int8 model
+(less than 100 MB) if needed.

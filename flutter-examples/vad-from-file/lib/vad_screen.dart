@@ -6,15 +6,16 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
-import './audio_decoder_native.dart'
-    if (dart.library.js_interop) './audio_decoder_web.dart';
-import './cleanup_native.dart'
-    if (dart.library.js_interop) './cleanup_stub.dart';
+import './audio_decoder_web.dart'
+    if (dart.library.io) './audio_decoder_native.dart';
+import './cleanup_stub.dart'
+    if (dart.library.io) './cleanup_native.dart';
 import './model_config.dart' as cfg;
 import './vad_controls.dart';
 import './vad_manager.dart';
 import './wav_encoder.dart';
-import './save_file.dart' if (dart.library.js_interop) './save_file_stub.dart'
+import './save_file_stub.dart'
+    if (dart.library.io) './save_file.dart'
     as save_file;
 import './web_audio.dart' if (dart.library.io) './web_audio_stub.dart'
     as web_audio;
@@ -29,7 +30,7 @@ class VadScreen extends StatefulWidget {
 
 class _VadScreenState extends State<VadScreen> {
   final _logController = TextEditingController();
-  final _thresholdController = TextEditingController(text: '0.1');
+  final _thresholdController = TextEditingController(text: '0.5');
   final _minSilenceController = TextEditingController(text: '0.5');
   final _minSpeechController = TextEditingController(text: '0.25');
   final _maxSpeechController = TextEditingController(text: '12.0');

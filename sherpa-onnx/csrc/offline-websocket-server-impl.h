@@ -132,7 +132,9 @@ class OfflineWebsocketServer {
   asio::io_context &GetConnectionContext() { return io_conn_; }
   server &GetServer() { return server_; }
 
-  void Run(uint16_t port);
+  // host is the address to listen on, e.g., 0.0.0.0 (every IPv4 interface),
+  // 127.0.0.1 (this machine only) or :: (every IPv6 interface).
+  void Run(uint16_t port, const std::string &host = "0.0.0.0");
 
   const OfflineWebsocketServerConfig &GetConfig() const { return config_; }
 

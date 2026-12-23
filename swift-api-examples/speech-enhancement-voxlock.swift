@@ -19,19 +19,7 @@
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/sherpa-onnx-voxlock-int8.tar.bz2
 // tar xvf sherpa-onnx-voxlock-int8.tar.bz2
 
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 func run() {
   var config = sherpaOnnxOfflineSpeechDenoiserConfig(
@@ -42,23 +30,15 @@ func run() {
 
   let sd = SherpaOnnxOfflineSpeechDenoiserWrapper(config: &config)
 
-  let fileURL: NSURL =
-    NSURL(fileURLWithPath: "./sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav")
-  let audioFile = try! AVAudioFile(forReading: fileURL as URL)
+  let wave = SherpaOnnxWaveWrapper.readWave(
+    filename: "./sherpa-onnx-voxlock-int8/test_wavs/en-combined.wav")
 
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.sampleRate == 16000)
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
+  assert(wave.sampleRate == 16000)
 
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let array: [Float]! = audioFileBuffer?.array()
+  let samples = wave.samples
 
   let begin = Date()
-  let audio = sd.run(samples: array, sampleRate: Int(audioFormat.sampleRate))
+  let audio = sd.run(samples: samples, sampleRate: wave.sampleRate)
   let elapsedSeconds = Date().timeIntervalSince(begin)
 
   let filename = "voxlock-enhanced-16k.wav"
@@ -69,10 +49,11 @@ func run() {
     print("Failed to save to \(filename)")
   }
 
-  let duration = Double(array.count) / audioFormat.sampleRate
+  let duration = Double(samples.count) / Double(wave.sampleRate)
   print(String(format: "Elapsed seconds: %.3f", elapsedSeconds))
   print(String(format: "Audio duration in seconds: %.3f", duration))
-  print(String(format: "RTF: %.3f/%.3f = %.3f", elapsedSeconds, duration, elapsedSeconds / duration))
+  print(
+    String(format: "RTF: %.3f/%.3f = %.3f", elapsedSeconds, duration, elapsedSeconds / duration))
 }
 
 @main

@@ -4,6 +4,29 @@
 #ifndef SCRIPTS_NODE_ADDON_API_SRC_MACROS_H_
 #define SCRIPTS_NODE_ADDON_API_SRC_MACROS_H_
 
+#include <string>
+
+#include "napi.h"  // NOLINT
+
+// Call only on the JavaScript thread, before passing errors to async workers.
+inline std::string ConfigErrorMessage(const Napi::Value &config,
+                                      const std::string &message) {
+  Napi::Env env = config.Env();
+  try {
+    Napi::Object json = env.Global().Get("JSON").As<Napi::Object>();
+    Napi::Value text = json.Get("stringify").As<Napi::Function>().Call(
+        json, {config, env.Null(), Napi::Number::New(env, 2)});
+    if (env.IsExceptionPending()) {
+      env.GetAndClearPendingException();
+    } else if (text.IsString()) {
+      return message + " Config:\n" + text.As<Napi::String>().Utf8Value();
+    }
+  } catch (const Napi::Error &) {
+    if (env.IsExceptionPending()) env.GetAndClearPendingException();
+  }
+  return message + " Config: <could not serialize>";
+}
+
 #if __OHOS__
 #include "hilog/log.h"
 #include "rawfile/raw_file_manager.h"

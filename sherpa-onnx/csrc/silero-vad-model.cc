@@ -5,6 +5,7 @@
 #include "sherpa-onnx/csrc/silero-vad-model.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <string>
 #include <utility>
@@ -34,21 +35,10 @@ class SileroVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.silero_vad.model), sess_opts_);
     Init(nullptr, 0);
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
-
-    min_silence_samples_ =
-        sample_rate_ * config_.silero_vad.min_silence_duration;
-
-    min_speech_samples_ = sample_rate_ * config_.silero_vad.min_speech_duration;
   }
 
   template <typename Manager>
@@ -57,80 +47,69 @@ class SileroVadModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{},
-        sample_rate_(config.sample_rate) {
+        sample_rate_(16000) {
     auto buf = ReadFile(mgr, config.silero_vad.model);
     Init(buf.data(), buf.size());
-
-    if (sample_rate_ != 16000) {
-      SHERPA_ONNX_LOGE("Expected sample rate 16000. Given: %d",
-                       config.sample_rate);
-      SHERPA_ONNX_EXIT(-1);
-    }
-
-    min_silence_samples_ =
-        sample_rate_ * config_.silero_vad.min_silence_duration;
-
-    min_speech_samples_ = sample_rate_ * config_.silero_vad.min_speech_duration;
   }
 
-  float Run(const float *samples, int32_t n) {
+  float Run(const float *samples, int32_t n, std::vector<Ort::Value> *states) {
     if (is_v5_) {
-      return RunV5(samples, n);
+      return RunV5(samples, n, states);
     } else {
-      return RunV4(samples, n);
+      return RunV4(samples, n, states);
     }
   }
 
-  void Reset() {
-    if (is_v5_) {
-      ResetV5();
+  float Compute(const float *samples, int32_t n, VadModelState *state) {
+    std::vector<Ort::Value> states;
+    if (state->states.empty()) {
+      InitStates(&states);
     } else {
-      ResetV4();
+      CopyFromModelState(*state, &states, allocator_);
     }
 
-    triggered_ = false;
-    current_sample_ = 0;
-    temp_start_ = 0;
-    temp_end_ = 0;
+    float prob = Run(samples, n, &states);
+    CopyToModelState(states, state);
+    return prob;
   }
 
-  bool IsSpeech(const float *samples, int32_t n) {
+  bool IsSpeech(const float *samples, int32_t n, VadModelState *state) {
     if (n != WindowSize()) {
       SHERPA_ONNX_LOGE("n: %d != window_size: %d", n, WindowSize());
       SHERPA_ONNX_EXIT(-1);
     }
 
-    float prob = Run(samples, n);
+    float prob = Compute(samples, n, state);
 
     float threshold = config_.silero_vad.threshold;
 
-    current_sample_ += config_.silero_vad.window_size;
+    state->current_sample += config_.silero_vad.window_size;
 
-    if (prob > threshold && temp_end_ != 0) {
-      temp_end_ = 0;
+    if (prob > threshold && state->temp_end != 0) {
+      state->temp_end = 0;
     }
 
-    if (prob > threshold && temp_start_ == 0) {
+    if (prob > threshold && state->temp_start == 0) {
       // start speaking, but we require that it must satisfy
       // min_speech_duration
-      temp_start_ = current_sample_;
+      state->temp_start = state->current_sample;
       return false;
     }
 
-    if (prob > threshold && temp_start_ != 0 && !triggered_) {
-      if (current_sample_ - temp_start_ < min_speech_samples_) {
+    if (prob > threshold && state->temp_start != 0 && !state->triggered) {
+      if (state->current_sample - state->temp_start < min_speech_samples_) {
         return false;
       }
 
-      triggered_ = true;
+      state->triggered = true;
 
       return true;
     }
 
-    if ((prob < threshold) && !triggered_) {
+    if ((prob < threshold) && !state->triggered) {
       // silence
-      temp_start_ = 0;
-      temp_end_ = 0;
+      state->temp_start = 0;
+      state->temp_end = 0;
       return false;
     }
 
@@ -140,32 +119,33 @@ class SileroVadModel::Impl {
     } else {
       neg_threshold = std::max(config_.silero_vad.neg_threshold, 0.01f);
     }
-    if ((prob > neg_threshold) && triggered_) {
+    if ((prob > neg_threshold) && state->triggered) {
       // speaking
+      state->temp_end = 0;
       return true;
     }
 
-    if ((prob > threshold) && !triggered_) {
+    if ((prob > threshold) && !state->triggered) {
       // start speaking
-      triggered_ = true;
+      state->triggered = true;
 
       return true;
     }
 
-    if ((prob < threshold) && triggered_) {
+    if ((prob < threshold) && state->triggered) {
       // stop to speak
-      if (temp_end_ == 0) {
-        temp_end_ = current_sample_;
+      if (state->temp_end == 0) {
+        state->temp_end = state->current_sample;
       }
 
-      if (current_sample_ - temp_end_ < min_silence_samples_) {
+      if (state->current_sample - state->temp_end < min_silence_samples_) {
         // continue speaking
         return true;
       }
       // stopped speaking
-      temp_start_ = 0;
-      temp_end_ = 0;
-      triggered_ = false;
+      state->temp_start = 0;
+      state->temp_end = 0;
+      state->triggered = false;
       return false;
     }
 
@@ -173,6 +153,8 @@ class SileroVadModel::Impl {
   }
 
   int32_t WindowShift() const { return config_.silero_vad.window_size; }
+
+  int32_t SampleRate() const { return sample_rate_; }
 
   int32_t WindowSize() const {
     return config_.silero_vad.window_size + window_overlap_;
@@ -202,6 +184,19 @@ class SileroVadModel::Impl {
       SHERPA_ONNX_EXIT(-1);
     }
 
+    Ort::ModelMetadata meta_data = sess_->GetModelMetadata();
+    Ort::AllocatorWithDefaultOptions allocator;
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(sample_rate_, "sample_rate", 16000);
+    if (sample_rate_ <= 0) {
+      SHERPA_ONNX_LOGE("Invalid VAD model sample rate: %d", sample_rate_);
+      SHERPA_ONNX_EXIT(-1);
+    }
+
+    min_silence_samples_ =
+        sample_rate_ * config_.silero_vad.min_silence_duration;
+    min_speech_samples_ =
+        sample_rate_ * config_.silero_vad.min_speech_duration;
+
     GetInputNames(sess_.get(), &input_names_, &input_names_ptr_);
     GetOutputNames(sess_.get(), &output_names_, &output_names_ptr_);
 
@@ -211,13 +206,16 @@ class SileroVadModel::Impl {
     } else if (input_names_.size() == 3 && output_names_.size() == 2) {
       is_v5_ = true;
 
-      // 64 for 16kHz
-      // 32 for 8kHz
-      window_overlap_ = 64;
+      // Silero VAD v5 uses 64 samples of overlap at 16 kHz and 32 at 8 kHz.
+      window_overlap_ = sample_rate_ == 8000 ? 32 : 64;
 
-      if (config_.silero_vad.window_size != 512) {
-        SHERPA_ONNX_LOGE(
-            "For silero_vad  v5, we require window_size to be 512 for 16kHz");
+      int32_t expected_window_size = sample_rate_ == 8000 ? 256 : 512;
+      if (config_.silero_vad.window_size == 512 && sample_rate_ == 8000) {
+        config_.silero_vad.window_size = expected_window_size;
+      }
+      if (config_.silero_vad.window_size != expected_window_size) {
+        SHERPA_ONNX_LOGE("For Silero VAD v5 at %d Hz, window_size must be %d",
+                         sample_rate_, expected_window_size);
         SHERPA_ONNX_EXIT(-1);
       }
     } else {
@@ -226,44 +224,40 @@ class SileroVadModel::Impl {
     }
 
     Check();
-
-    Reset();
   }
 
-  void ResetV5() {
-    // 2 - number of LSTM layer
-    // 1 - batch size
-    // 128 - hidden dim
-    std::array<int64_t, 3> shape{2, 1, 128};
+  // The state tensors a fresh stream starts from: zeros of the shape
+  // the loaded model version expects.
+  void InitStates(std::vector<Ort::Value> *states) {
+    states->clear();
+    if (is_v5_) {
+      // 2 - number of LSTM layer
+      // 1 - batch size
+      // 128 - hidden dim
+      std::array<int64_t, 3> shape{2, 1, 128};
 
-    Ort::Value s =
-        Ort::Value::CreateTensor<float>(allocator_, shape.data(), shape.size());
+      Ort::Value s = Ort::Value::CreateTensor<float>(allocator_, shape.data(),
+                                                     shape.size());
 
-    Fill<float>(&s, 0);
-    states_.clear();
-    states_.push_back(std::move(s));
-  }
+      Fill<float>(&s, 0);
+      states->push_back(std::move(s));
+      return;
+    }
 
-  void ResetV4() {
+    // v4: h and c, each
     // 2 - number of LSTM layer
     // 1 - batch size
     // 64 - hidden dim
     std::array<int64_t, 3> shape{2, 1, 64};
 
-    Ort::Value h =
-        Ort::Value::CreateTensor<float>(allocator_, shape.data(), shape.size());
+    states->reserve(2);
+    for (int32_t i = 0; i != 2; ++i) {
+      Ort::Value s = Ort::Value::CreateTensor<float>(allocator_, shape.data(),
+                                                     shape.size());
 
-    Ort::Value c =
-        Ort::Value::CreateTensor<float>(allocator_, shape.data(), shape.size());
-
-    Fill<float>(&h, 0);
-    Fill<float>(&c, 0);
-
-    states_.clear();
-
-    states_.reserve(2);
-    states_.push_back(std::move(h));
-    states_.push_back(std::move(c));
+      Fill<float>(&s, 0);
+      states->push_back(std::move(s));
+    }
   }
 
   void Check() const {
@@ -386,7 +380,8 @@ class SileroVadModel::Impl {
     }
   }
 
-  float RunV5(const float *samples, int32_t n) {
+  float RunV5(const float *samples, int32_t n,
+              std::vector<Ort::Value> *states) {
     auto memory_info =
         Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -397,23 +392,25 @@ class SileroVadModel::Impl {
                                  x_shape.data(), x_shape.size());
 
     int64_t sr_shape = 1;
+    int64_t sr_value = sample_rate_;
     Ort::Value sr =
-        Ort::Value::CreateTensor(memory_info, &sample_rate_, 1, &sr_shape, 1);
+        Ort::Value::CreateTensor(memory_info, &sr_value, 1, &sr_shape, 1);
 
-    std::array<Ort::Value, 3> inputs = {std::move(x), std::move(states_[0]),
+    std::array<Ort::Value, 3> inputs = {std::move(x), std::move((*states)[0]),
                                         std::move(sr)};
 
     auto out =
         sess_->Run({}, input_names_ptr_.data(), inputs.data(), inputs.size(),
                    output_names_ptr_.data(), output_names_ptr_.size());
 
-    states_[0] = std::move(out[1]);
+    (*states)[0] = std::move(out[1]);
 
     float prob = out[0].GetTensorData<float>()[0];
     return prob;
   }
 
-  float RunV4(const float *samples, int32_t n) {
+  float RunV4(const float *samples, int32_t n,
+              std::vector<Ort::Value> *states) {
     auto memory_info =
         Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -424,8 +421,9 @@ class SileroVadModel::Impl {
                                  x_shape.data(), x_shape.size());
 
     int64_t sr_shape = 1;
+    int64_t sr_value = sample_rate_;
     Ort::Value sr =
-        Ort::Value::CreateTensor(memory_info, &sample_rate_, 1, &sr_shape, 1);
+        Ort::Value::CreateTensor(memory_info, &sr_value, 1, &sr_shape, 1);
 
     std::vector<Ort::Value> inputs;
     inputs.reserve(input_names_.size());
@@ -434,15 +432,15 @@ class SileroVadModel::Impl {
     if (input_names_.size() == 4) {
       inputs.push_back(std::move(sr));
     }
-    inputs.push_back(std::move(states_[0]));
-    inputs.push_back(std::move(states_[1]));
+    inputs.push_back(std::move((*states)[0]));
+    inputs.push_back(std::move((*states)[1]));
 
     auto out =
         sess_->Run({}, input_names_ptr_.data(), inputs.data(), inputs.size(),
                    output_names_ptr_.data(), output_names_ptr_.size());
 
-    states_[0] = std::move(out[1]);
-    states_[1] = std::move(out[2]);
+    (*states)[0] = std::move(out[1]);
+    (*states)[1] = std::move(out[2]);
 
     float prob = out[0].GetTensorData<float>()[0];
     return prob;
@@ -463,15 +461,9 @@ class SileroVadModel::Impl {
   std::vector<std::string> output_names_;
   std::vector<const char *> output_names_ptr_;
 
-  std::vector<Ort::Value> states_;
-  int64_t sample_rate_;
-  int32_t min_silence_samples_;
-  int32_t min_speech_samples_;
-
-  bool triggered_ = false;
-  int32_t current_sample_ = 0;
-  int32_t temp_start_ = 0;
-  int32_t temp_end_ = 0;
+  int32_t sample_rate_;
+  int32_t min_silence_samples_ = 0;
+  int32_t min_speech_samples_ = 0;
 
   int32_t window_overlap_ = 0;
 
@@ -487,13 +479,14 @@ SileroVadModel::SileroVadModel(Manager *mgr, const VadModelConfig &config)
 
 SileroVadModel::~SileroVadModel() = default;
 
-void SileroVadModel::Reset() { return impl_->Reset(); }
-
-bool SileroVadModel::IsSpeech(const float *samples, int32_t n) {
-  return impl_->IsSpeech(samples, n);
+bool SileroVadModel::IsSpeech(const float *samples, int32_t n,
+                              VadModelState *state) {
+  return impl_->IsSpeech(samples, n, state);
 }
 
 int32_t SileroVadModel::WindowSize() const { return impl_->WindowSize(); }
+
+int32_t SileroVadModel::SampleRate() const { return impl_->SampleRate(); }
 
 int32_t SileroVadModel::WindowShift() const { return impl_->WindowShift(); }
 
@@ -513,8 +506,9 @@ void SileroVadModel::SetThreshold(float threshold) {
   impl_->SetThreshold(threshold);
 }
 
-float SileroVadModel::Compute(const float *samples, int32_t n) {
-  return impl_->Run(samples, n);
+float SileroVadModel::Compute(const float *samples, int32_t n,
+                              VadModelState *state) {
+  return impl_->Compute(samples, n, state);
 }
 
 #if __ANDROID_API__ >= 9

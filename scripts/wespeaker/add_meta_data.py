@@ -223,6 +223,7 @@ def main():
         "sample_rate": sample_rate,
         "output_dim": output_dim,
         "normalize_samples": normalize_samples,
+        "feature_normalize_type": "global-mean",
     }
     print(meta_data)
     add_meta_data(filename=str(model), meta_data=meta_data)

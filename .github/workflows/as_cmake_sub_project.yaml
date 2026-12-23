@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - master
+    paths:
+      - 'CMakeLists.txt'
+      - 'cmake/*.cmake'
 
   workflow_dispatch:
 
