@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - '.github/workflows/test-flutter-punct.yaml'
+      - 'build-android*.sh'
       - 'flutter-examples/**'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'

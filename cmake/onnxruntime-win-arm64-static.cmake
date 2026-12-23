@@ -16,16 +16,16 @@ if(BUILD_SHARED_LIBS)
 endif()
 
 # Hashes for static CRT (/MT)
-set(ONNXRUNTIME_HASH_MT_Release "SHA256=27d2895e9b2cad58570413a5a8a0455a33ad6b30199d306b8c7d79dae58ae2ac")
-set(ONNXRUNTIME_HASH_MT_Debug "SHA256=5b78b36c2efd0c4fdc91df08fc28515c8aa029e28bad2f8a965cba2768dfaebb")
-set(ONNXRUNTIME_HASH_MT_RelWithDebInfo "SHA256=8ab055590366c7d9dae27f9580fa5aa82e429781fc75dd9c8a35fb29c484018e")
-set(ONNXRUNTIME_HASH_MT_MinSizeRel "SHA256=544b3d6fa3d21571a7b1744c3cc32cdf4438416e39f713eb75183a62f8d8fe21")
+set(ONNXRUNTIME_HASH_MT_Release "SHA256=ac1e0128db472e9e613e54f904e844be14a8fca4a7df63a009eedbf7a7d2999b")
+set(ONNXRUNTIME_HASH_MT_Debug "SHA256=267b575795658ec73c148cbdd0bd1cad40cba34c2a1289f91d61d3de7e62397c")
+set(ONNXRUNTIME_HASH_MT_RelWithDebInfo "SHA256=07d6a2ad82363314d1c660e775a9c6d4b8ccaf9f6ccc4153aa004b3bc024f349")
+set(ONNXRUNTIME_HASH_MT_MinSizeRel "SHA256=b60aa4b8e93262fadbc43ac25cc70ecf72f2ef1eb03d66bb0b2b3eaa1a696a88")
 
 # Hashes for dynamic CRT (/MD)
-set(ONNXRUNTIME_HASH_MD_Release "SHA256=11d848daaa69d4cbbd0253d05e62f39096721806f3a1b7fd4be0c54f0120399b")
-set(ONNXRUNTIME_HASH_MD_Debug "SHA256=29c41eab7be33c460059d584d2de2bf9acfb4b0494d2f3795daf64c0583cddad")
-set(ONNXRUNTIME_HASH_MD_RelWithDebInfo "SHA256=330a6df71e9d13f04c83e1ea6ed248d32a1bc0b21802180549808eb312cd863c")
-set(ONNXRUNTIME_HASH_MD_MinSizeRel "SHA256=36d4ba2c6db47aa6ae143c704e451f17838582ff2ccf72dc29d6c97087630add")
+set(ONNXRUNTIME_HASH_MD_Release "SHA256=e89ec16157965fa1905fa01374753fd2bcf720e871526fa49b22e007d744bd03")
+set(ONNXRUNTIME_HASH_MD_Debug "SHA256=308b685ffa06165373d46703f5b7a213fb7a95d5c644a8e5c134c4eff9d2bf35")
+set(ONNXRUNTIME_HASH_MD_RelWithDebInfo "SHA256=db62436af61ae13d11d0ba8fb3cbe3e9f4f52c978291cbe196e1daca34052a8e")
+set(ONNXRUNTIME_HASH_MD_MinSizeRel "SHA256=99f0f9788f9699b761c1b04badef99e116bebfddda54006cd943a71f8513bd97")
 
 if(NOT CMAKE_BUILD_TYPE MATCHES "^(Release|Debug|RelWithDebInfo|MinSizeRel)$")
   message(FATAL_ERROR "Supported CMAKE_BUILD_TYPE values are: Release, Debug, RelWithDebInfo, MinSizeRel. Given ${CMAKE_BUILD_TYPE}")
@@ -40,8 +40,8 @@ endif()
 message(STATUS "Use MSVC CRT: ${onnxruntime_crt}")
 
 set(onnxruntime_HASH "${ONNXRUNTIME_HASH_${onnxruntime_crt}_${CMAKE_BUILD_TYPE}}")
-set(onnxruntime_filename "onnxruntime-win-arm64-static_lib-${onnxruntime_crt}-${CMAKE_BUILD_TYPE}-1.28.2.tar.bz2")
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/${onnxruntime_filename}")
+set(onnxruntime_filename "onnxruntime-win-arm64-static_lib-${onnxruntime_crt}-${CMAKE_BUILD_TYPE}-1.32.0.tar.bz2")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/${onnxruntime_filename}")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
