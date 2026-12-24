@@ -142,6 +142,9 @@ bash ./run-moonshine-v2.sh
 
 bash ./run-fire-red-asr-ctc.sh
 
+bash ./run-fire-red-asr.sh
+rm -rf sherpa-onnx-fire-red-asr2-zh_en-int8-2026-02-26
+
 bash ./run-w2v-bert-ctc.sh
 rm -rf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20
 
