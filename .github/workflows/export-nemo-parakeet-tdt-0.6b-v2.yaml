@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - export-nemo-parakeet-tdt-0.6b-v2
+      - fix-ci-1
   workflow_dispatch:
 
 concurrency:
@@ -21,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [ubuntu-latest]
         # Not 3.10: on darwin-arm64 it resolves to 3.10.11, which lacks
         # tarfile extract(filter=...) (PEP 706, backported in 3.10.12) and
         # nemo_toolkit's restore_from() crashes on it.
@@ -30,19 +31,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Show disk space
-        run: |
-          df -h
-
-      # See https://github.com/vlayer-xyz/vlayer/pull/543/files
-      # Free up disk space as the macOS runners end up using most for Xcode
-      # versions we don't need and use iOS simulators.
-      - name: Free up disk space
-        run: |
-          echo '*** Delete iOS simulators and their caches'
-          xcrun simctl delete all
-          sudo rm -rf ~/Library/Developer/CoreSimulator/Caches/*
 
       - name: Show disk space
         run: |

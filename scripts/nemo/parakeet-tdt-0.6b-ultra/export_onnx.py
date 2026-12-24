@@ -18,7 +18,6 @@ import sys
 from pathlib import Path
 from typing import Dict
 
-import nemo.collections.asr as nemo_asr
 import onnx
 import torch
 from huggingface_hub import hf_hub_download
@@ -27,6 +26,11 @@ from safetensors.torch import load_file
 
 # Add parent directory to path to import generate_bpe_vocab
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from torch_jit_compat import restore_torch_jit_script
+
+restore_torch_jit_script(torch)
+
+import nemo.collections.asr as nemo_asr
 from generate_bpe_vocab import generate_bpe_vocab_from_model
 
 ULTRA = "moondream/parakeet-ultra"
