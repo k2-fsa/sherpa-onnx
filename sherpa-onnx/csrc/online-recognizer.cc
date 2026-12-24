@@ -71,6 +71,9 @@ std::string OnlineRecognizerResult::AsJsonString() const {
   os << "\"text\": " << QuoteJsonString(text) << ", ";
   os << "\"tokens\": " << VecToString(tokens) << ", ";
   os << "\"timestamps\": " << VecToString(timestamps, 2) << ", ";
+  if (!durations.empty()) {
+    os << "\"durations\": " << VecToString(durations, 2) << ", ";
+  }
   os << "\"ys_probs\": " << VecToString(ys_probs, 6) << ", ";
   os << "\"lm_probs\": " << VecToString(lm_probs, 6) << ", ";
   os << "\"context_scores\": " << VecToString(context_scores, 6) << ", ";
@@ -362,6 +365,7 @@ void RemoveLeadingPunct(OnlineRecognizerResult *r) {
     };
 
     erase(&r->timestamps);
+    erase(&r->durations);
     erase(&r->ys_probs);
     erase(&r->lm_probs);
     erase(&r->context_scores);

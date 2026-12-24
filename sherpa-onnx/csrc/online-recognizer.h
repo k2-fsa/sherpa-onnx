@@ -70,6 +70,12 @@ struct OnlineRecognizerResult {
   /// initialization of this struct keeps working.
   int32_t num_trailing_blanks = 0;
 
+  /// durations[i] is the duration in seconds of tokens[i], for models that
+  /// know where a token ends (Kaldi/vosk models: one token per word).
+  /// Empty otherwise.
+  /// Note: appended after the existing members, like num_trailing_blanks.
+  std::vector<float> durations;
+
   /** Return a json string.
    *
    * The returned string contains:
@@ -77,6 +83,7 @@ struct OnlineRecognizerResult {
    *     "text": "The recognition result",
    *     "tokens": [x, x, x],
    *     "timestamps": [x, x, x],
+   *     "durations": [x, x, x],
    *     "ys_probs": [x, x, x],
    *     "lm_probs": [x, x, x],
    *     "context_scores": [x, x, x],
@@ -87,6 +94,9 @@ struct OnlineRecognizerResult {
    *     "is_final": true|false
    *     "is_eof": true|false
    *   }
+   *
+   * "durations" is present only if durations is not empty, i.e., for
+   * models that know where a token ends.
    */
   std::string AsJsonString() const;
 };

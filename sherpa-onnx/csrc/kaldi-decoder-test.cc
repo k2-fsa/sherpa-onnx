@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <thread>  // NOLINT
+#include <utility>
 #include <vector>
 
 #include "fst/fst.h"
@@ -119,6 +120,67 @@ TEST(KaldiDecoder, UnknownWordIdAndEmptyInput) {
             "ten <20>");
 
   EXPECT_EQ(decoder.Decode(nullptr, 0, kNumPdfs, DefaultOptions()), "");
+}
+
+using Kind = WordBoundaryKind;
+using Rows = std::vector<std::pair<int32_t, int32_t>>;
+
+// silence, a 3-phone word, a 1-phone word, silence, a 2-phone word
+TEST(GroupPhonesIntoWords, WordsBetweenSilences) {
+  Rows rows;
+  ASSERT_TRUE(GroupPhonesIntoWords({{Kind::kNonword, 5},
+                                    {Kind::kBegin, 3},
+                                    {Kind::kInternal, 2},
+                                    {Kind::kEnd, 4},
+                                    {Kind::kSingleton, 6},
+                                    {Kind::kNonword, 7},
+                                    {Kind::kBegin, 1},
+                                    {Kind::kEnd, 2}},
+                                   &rows));
+  EXPECT_EQ(rows, (Rows{{5, 14}, {14, 20}, {27, 30}}));
+}
+
+TEST(GroupPhonesIntoWords, NoPhones) {
+  Rows rows = {{1, 2}};
+  ASSERT_TRUE(GroupPhonesIntoWords({}, &rows));
+  EXPECT_TRUE(rows.empty());
+
+  ASSERT_TRUE(GroupPhonesIntoWords({{Kind::kNonword, 9}}, &rows));
+  EXPECT_TRUE(rows.empty());
+}
+
+// While streaming, the alignment may stop inside a word.
+TEST(GroupPhonesIntoWords, PartialWordEndsWithTheAlignment) {
+  Rows rows;
+  ASSERT_TRUE(GroupPhonesIntoWords(
+      {{Kind::kSingleton, 2}, {Kind::kBegin, 3}, {Kind::kInternal, 4}},
+      &rows));
+  EXPECT_EQ(rows, (Rows{{0, 2}, {2, 9}}));
+}
+
+TEST(GroupPhonesIntoWords, RejectsPhonesThatMakeNoWords) {
+  Rows rows;
+  EXPECT_FALSE(GroupPhonesIntoWords({{Kind::kEnd, 1}}, &rows));
+  EXPECT_FALSE(GroupPhonesIntoWords({{Kind::kInternal, 1}}, &rows));
+  EXPECT_FALSE(
+      GroupPhonesIntoWords({{Kind::kBegin, 1}, {Kind::kBegin, 1}}, &rows));
+  EXPECT_FALSE(
+      GroupPhonesIntoWords({{Kind::kBegin, 1}, {Kind::kSingleton, 1}}, &rows));
+  EXPECT_FALSE(
+      GroupPhonesIntoWords({{Kind::kBegin, 1}, {Kind::kNonword, 1}}, &rows));
+  EXPECT_FALSE(GroupPhonesIntoWords({{Kind::kUnknown, 1}}, &rows));
+}
+
+// Without graph/phones/word_boundary.int the text is unchanged and no
+// word is placed.
+TEST(KaldiDecoder, NoWordSpansWithoutWordBoundary) {
+  KaldiDecoder decoder = BuildDecoder();
+  EXPECT_FALSE(decoder.HasWordBoundary());
+  auto lp = BuildLogProbs(0, 1);
+  std::vector<KaldiDecoder::WordSpan> spans(1);
+  EXPECT_EQ(decoder.Decode(lp.data(), 2, kNumPdfs, DefaultOptions(), &spans),
+            "ten twenty");
+  EXPECT_TRUE(spans.empty());
 }
 
 // The decodable scores a transition-id with acoustic_scale times the
