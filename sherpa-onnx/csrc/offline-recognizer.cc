@@ -79,6 +79,10 @@ static bool ValidateOfflineRecognizerConfig(
     const OfflineRecognizerConfig &config, const Exists &exists,
     const ValidateLM &validate_lm, const ValidateHR &validate_hr,
     const ValidateModel &validate_model) {
+  if (!config.feat_config.Validate()) {
+    return false;
+  }
+
   if (config.decoding_method == "modified_beam_search" &&
       !config.lm_config.model.empty()) {
     if (config.max_active_paths <= 0) {

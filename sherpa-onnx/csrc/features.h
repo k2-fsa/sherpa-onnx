@@ -107,6 +107,8 @@ struct FeatureExtractorConfig {
   std::string ToString() const;
 
   void Register(ParseOptions *po);
+
+  bool Validate() const;
 };
 
 class FeatureExtractor {

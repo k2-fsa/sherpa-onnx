@@ -862,6 +862,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     context-graph-test.cc
     cpu-limit-test.cc
     fa-lexicon-test.cc
+    features-test.cc
     forced-aligner-test.cc
     kaldi-decoder-test.cc
     kaldi-ivector-test.cc

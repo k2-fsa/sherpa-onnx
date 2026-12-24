@@ -63,6 +63,16 @@ std::string FeatureExtractorConfig::ToString() const {
   return os.str();
 }
 
+bool FeatureExtractorConfig::Validate() const {
+  // kaldi-native-fbank throws if there are fewer than 3 mel bins
+  if (feature_dim < 3) {
+    SHERPA_ONNX_LOGE("--feat-dim must be at least 3. Given: %d", feature_dim);
+    return false;
+  }
+
+  return true;
+}
+
 class FeatureExtractor::Impl {
  public:
   explicit Impl(const FeatureExtractorConfig &config) : config_(config) {
