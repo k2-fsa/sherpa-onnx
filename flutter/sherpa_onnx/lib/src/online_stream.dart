@@ -128,5 +128,44 @@ class OnlineStream {
     return ans != 0;
   }
 
+  /// Get the log probs of the last decoded chunk of a streaming CTC model.
+  /// Returns one list per output frame, or an empty list if there are none.
+  ///
+  /// Call `setOption(key: 'return_ctc_log_probs', value: '1')` before decoding.
+  /// Not supported with RKNN.
+  List<Float32List> getCtcLogProbs() {
+    if (SherpaOnnxBindings.onlineStreamGetCtcLogProbs == null) {
+      throw Exception("Please initialize sherpa-onnx first");
+    }
+
+    if (ptr == nullptr) {
+      return [];
+    }
+
+    final pNumFrames = calloc<Int32>();
+    final pVocabSize = calloc<Int32>();
+    final p =
+        SherpaOnnxBindings.onlineStreamGetCtcLogProbs?.call(
+          ptr,
+          pNumFrames,
+          pVocabSize,
+        ) ??
+        nullptr;
+    final numFrames = pNumFrames.value;
+    final vocabSize = pVocabSize.value;
+    calloc.free(pNumFrames);
+    calloc.free(pVocabSize);
+
+    if (p == nullptr) {
+      return [];
+    }
+
+    final logProbs = p.asTypedList(numFrames * vocabSize);
+    return List.generate(
+      numFrames,
+      (i) => logProbs.sublist(i * vocabSize, (i + 1) * vocabSize),
+    );
+  }
+
   Pointer<SherpaOnnxOnlineStream> ptr;
 }

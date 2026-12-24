@@ -61,3 +61,35 @@ JNIEXPORT jboolean JNICALL Java_com_k2fsa_sherpa_onnx_OnlineStream_hasOption(
   env->ReleaseStringUTFChars(key, p_key);
   return result;
 }
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jobjectArray JNICALL
+Java_com_k2fsa_sherpa_onnx_OnlineStream_getCtcLogProbs(JNIEnv *env,
+                                                       jobject /*obj*/,
+                                                       jlong ptr) {
+  auto stream = reinterpret_cast<sherpa_onnx::OnlineStream *>(ptr);
+  const auto &log_probs = stream->GetCtcLogProbs();
+  jsize vocab_size = stream->GetCtcVocabSize();
+  jsize num_frames =
+      log_probs.empty() ? 0 : static_cast<jsize>(log_probs.size()) / vocab_size;
+
+  jobjectArray ans =
+      env->NewObjectArray(num_frames, env->FindClass("[F"), nullptr);
+  if (!ans) {
+    return nullptr;
+  }
+
+  for (jsize i = 0; i != num_frames; ++i) {
+    jfloatArray frame = env->NewFloatArray(vocab_size);
+    if (!frame) {
+      return nullptr;
+    }
+
+    env->SetFloatArrayRegion(frame, 0, vocab_size,
+                             log_probs.data() + i * vocab_size);
+    env->SetObjectArrayElement(ans, i, frame);
+    env->DeleteLocalRef(frame);
+  }
+
+  return ans;
+}

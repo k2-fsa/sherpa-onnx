@@ -43,6 +43,18 @@ public class OnlineStream {
         return hasOption(this.ptr, key);
     }
 
+    /**
+     * Get the log probs of the last decoded chunk of a streaming CTC model.
+     *
+     * <p>Call {@code setOption("return_ctc_log_probs", "1")} before decoding. Not supported with
+     * RKNN.
+     *
+     * @return one array per output frame, or an empty array if there are none
+     */
+    public float[][] getCtcLogProbs() {
+        return getCtcLogProbs(this.ptr);
+    }
+
     public void release() {
         close();
     }
@@ -71,6 +83,8 @@ public class OnlineStream {
     private native String getOption(long ptr, String key);
 
     private native boolean hasOption(long ptr, String key);
+
+    private native float[][] getCtcLogProbs(long ptr);
 
     private native void delete(long ptr);
 }

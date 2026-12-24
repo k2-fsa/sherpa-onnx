@@ -21,6 +21,7 @@ set(exported_functions
   SherpaOnnxGetOnlineStreamResultAsJson
   SherpaOnnxIsOnlineStreamReady
   SherpaOnnxOnlineStreamAcceptWaveform
+  SherpaOnnxOnlineStreamGetCtcLogProbs
   SherpaOnnxOnlineStreamGetOption
   SherpaOnnxOnlineStreamInputFinished
   SherpaOnnxOnlineStreamIsEndpoint

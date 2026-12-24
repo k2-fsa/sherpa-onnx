@@ -429,6 +429,26 @@ int32_t SherpaOnnxOnlineStreamHasOption(const SherpaOnnxOnlineStream *stream,
   return stream->impl->HasOption(key);
 }
 
+const float *SherpaOnnxOnlineStreamGetCtcLogProbs(
+    const SherpaOnnxOnlineStream *stream, int32_t *num_frames,
+    int32_t *vocab_size) {
+  *num_frames = 0;
+  *vocab_size = 0;
+
+  if (!stream) {
+    return nullptr;
+  }
+
+  const auto &log_probs = stream->impl->GetCtcLogProbs();
+  if (log_probs.empty()) {
+    return nullptr;
+  }
+
+  *vocab_size = stream->impl->GetCtcVocabSize();
+  *num_frames = static_cast<int32_t>(log_probs.size()) / *vocab_size;
+  return log_probs.data();
+}
+
 int32_t SherpaOnnxOnlineStreamIsEndpoint(
     const SherpaOnnxOnlineRecognizer *recognizer,
     const SherpaOnnxOnlineStream *stream) {

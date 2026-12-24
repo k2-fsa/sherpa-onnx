@@ -819,6 +819,35 @@ SHERPA_ONNX_API int32_t SherpaOnnxOnlineStreamHasOption(
     const SherpaOnnxOnlineStream *stream, const char *key);
 
 /**
+ * @brief Get the log probs of the last decoded chunk of a streaming CTC model.
+ *
+ * Set the option "return_ctc_log_probs" of the stream to "1" before decoding.
+ * Not supported with RKNN.
+ *
+ * @param stream A pointer returned by SherpaOnnxCreateOnlineStream().
+ * @param num_frames On return, the number of output frames of the chunk.
+ * @param vocab_size On return, the number of log probs per frame.
+ * @return An array of num_frames * vocab_size log probs in row-major order, or
+ *         NULL if there are none. It is owned by the stream, must not be freed
+ *         by the caller, and is invalidated when the stream is decoded again or
+ *         destroyed.
+ *
+ * @code
+ * SherpaOnnxOnlineStreamSetOption(stream, "return_ctc_log_probs", "1");
+ * while (SherpaOnnxIsOnlineStreamReady(recognizer, stream)) {
+ *   SherpaOnnxDecodeOnlineStream(recognizer, stream);
+ *   int32_t num_frames = 0;
+ *   int32_t vocab_size = 0;
+ *   const float *log_probs = SherpaOnnxOnlineStreamGetCtcLogProbs(
+ *       stream, &num_frames, &vocab_size);
+ * }
+ * @endcode
+ */
+SHERPA_ONNX_API const float *SherpaOnnxOnlineStreamGetCtcLogProbs(
+    const SherpaOnnxOnlineStream *stream, int32_t *num_frames,
+    int32_t *vocab_size);
+
+/**
  * @brief Check whether endpoint detection has triggered for a stream.
  *
  * @param recognizer A pointer returned by SherpaOnnxCreateOnlineRecognizer().

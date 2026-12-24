@@ -41,6 +41,7 @@ export const acceptWaveformOnline: (handle: object, audio: object) => void;
 export const onlineStreamSetOption: (handle: object, key: string, value: string) => void;
 export const onlineStreamGetOption: (handle: object, key: string) => string;
 export const onlineStreamHasOption: (handle: object, key: string) => boolean;
+export const onlineStreamGetCtcLogProbs: (handle: object) => Float32Array[];
 export const inputFinished: (streamHandle: object) => void;
 export const isOnlineStreamReady: (handle: object, streamHandle: object) => boolean;
 export const decodeOnlineStream: (handle: object, streamHandle: object) => void;

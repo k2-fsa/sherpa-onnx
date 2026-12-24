@@ -156,6 +156,25 @@ Model package: `sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8`
 
 Example source: [streaming-nemo-ctc-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-nemo-ctc-c-api.c)
 
+@section online_asr_ctc_log_probs Log probs of CTC models
+
+To run your own decoder on a streaming CTC model, ask a stream for the log
+probs of each decoded chunk. Not supported with RKNN.
+
+@code
+SherpaOnnxOnlineStreamSetOption(stream, "return_ctc_log_probs", "1");
+
+while (SherpaOnnxIsOnlineStreamReady(recognizer, stream)) {
+  SherpaOnnxDecodeOnlineStream(recognizer, stream);
+
+  int32_t num_frames = 0;
+  int32_t vocab_size = 0;
+  const float *log_probs = SherpaOnnxOnlineStreamGetCtcLogProbs(
+      stream, &num_frames, &vocab_size);
+  // log_probs is valid until the stream is decoded again
+}
+@endcode
+
 @section online_asr_kaldi Kaldi nnet3 (Vosk ONNX)
 
 Use a Vosk model exported to ONNX with `scripts/vosk`. Set

@@ -87,6 +87,18 @@ class OnlineStream {
   hasOption(key) {
     return addon.onlineStreamHasOption(this.handle, key);
   }
+
+  /**
+   * Get the log probs of the last decoded chunk of a streaming CTC model.
+   *
+   * Call setOption('return_ctc_log_probs', '1') before decoding. Not supported
+   * with RKNN.
+   * @returns {Float32Array[]} One array per output frame, or an empty array
+   *   if there are none.
+   */
+  getCtcLogProbs() {
+    return addon.onlineStreamGetCtcLogProbs(this.handle);
+  }
 }
 
 /**

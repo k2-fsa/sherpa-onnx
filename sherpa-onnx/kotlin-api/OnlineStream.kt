@@ -14,6 +14,15 @@ class OnlineStream(var ptr: Long = 0) {
 
     fun getOption(key: String): String = getOption(ptr, key)
 
+    /**
+     * Get the log probs of the last decoded chunk of a streaming CTC model.
+     * Returns one array per output frame, or an empty array if there are none.
+     *
+     * Call `setOption("return_ctc_log_probs", "1")` before decoding. Not
+     * supported with RKNN.
+     */
+    fun getCtcLogProbs(): Array<FloatArray> = getCtcLogProbs(ptr)
+
     protected fun finalize() {
         if (ptr != 0L) {
             delete(ptr)
@@ -35,6 +44,7 @@ class OnlineStream(var ptr: Long = 0) {
     private external fun inputFinished(ptr: Long)
     private external fun setOption(ptr: Long, key: String, value: String)
     private external fun getOption(ptr: Long, key: String): String
+    private external fun getCtcLogProbs(ptr: Long): Array<FloatArray>
     private external fun delete(ptr: Long)
 
 

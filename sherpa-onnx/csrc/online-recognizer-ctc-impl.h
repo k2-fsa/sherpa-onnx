@@ -185,6 +185,9 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
                      log_probs_shape[1], log_probs_shape[2], &results, ss, n);
 
     for (int32_t k = 0; k != n; ++k) {
+      ss[k]->SetCtcLogProbs(out[0].GetTensorData<float>() +
+                                k * log_probs_shape[1] * log_probs_shape[2],
+                            log_probs_shape[1], log_probs_shape[2]);
       ss[k]->SetCtcResult(results[k]);
       ss[k]->SetStates(std::move(next_states[k]));
     }
@@ -383,6 +386,8 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
         out[0].GetTensorTypeAndShapeInfo().GetShape();
     decoder_->Decode(out[0].GetTensorData<float>(), log_probs_shape[0],
                      log_probs_shape[1], log_probs_shape[2], &results, &s, 1);
+    s->SetCtcLogProbs(out[0].GetTensorData<float>(), log_probs_shape[1],
+                      log_probs_shape[2]);
     s->SetCtcResult(results[0]);
   }
 

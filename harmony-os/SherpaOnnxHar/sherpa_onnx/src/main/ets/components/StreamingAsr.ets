@@ -3,6 +3,7 @@ import {
   onlineStreamSetOption,
   onlineStreamGetOption,
   onlineStreamHasOption,
+  onlineStreamGetCtcLogProbs,
   createOnlineRecognizer,
   createOnlineStream,
   decodeOnlineStream,
@@ -53,6 +54,17 @@ export class OnlineStream {
    */
   hasOption(key: string): boolean {
     return onlineStreamHasOption(this.handle, key);
+  }
+
+  /**
+   * Get the log probs of the last decoded chunk of a streaming CTC model.
+   * Returns one array per output frame, or an empty array if there are none.
+   *
+   * Call setOption('return_ctc_log_probs', '1') before decoding. Not supported
+   * with RKNN.
+   */
+  getCtcLogProbs(): Float32Array[] {
+    return onlineStreamGetCtcLogProbs(this.handle);
   }
 
   inputFinished() {

@@ -40,6 +40,28 @@ namespace SherpaOnnx
             return SherpaOnnxOnlineStreamHasOption(Handle, key) == 1;
         }
 
+        /// Get the log probs of the last decoded chunk of a streaming CTC
+        /// model. Returns one array per output frame, or an empty array if
+        /// there are none.
+        ///
+        /// Call SetOption("return_ctc_log_probs", "1") before decoding. Not
+        /// supported with RKNN.
+        public float[][] GetCtcLogProbs()
+        {
+            IntPtr p = SherpaOnnxOnlineStreamGetCtcLogProbs(Handle, out int numFrames, out int vocabSize);
+
+            float[][] ans = new float[numFrames][];
+            for (int i = 0; i < numFrames; ++i)
+            {
+                ans[i] = new float[vocabSize];
+                Marshal.Copy(IntPtr.Add(p, i * vocabSize * sizeof(float)), ans[i], 0, vocabSize);
+            }
+
+            // The stream owns p, so keep it alive until the copy is done
+            GC.KeepAlive(this);
+            return ans;
+        }
+
         ~OnlineStream()
         {
             Cleanup();
@@ -81,6 +103,9 @@ namespace SherpaOnnx
 
         [DllImport(Dll.Filename)]
         private static extern int SherpaOnnxOnlineStreamHasOption(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string key);
+
+        [DllImport(Dll.Filename)]
+        private static extern IntPtr SherpaOnnxOnlineStreamGetCtcLogProbs(IntPtr handle, out int numFrames, out int vocabSize);
     }
 
 }

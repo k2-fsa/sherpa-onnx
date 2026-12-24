@@ -565,6 +565,47 @@ static Napi::Boolean OnlineStreamHasOptionWrapper(
   return Napi::Boolean::New(env, has_option);
 }
 
+static Napi::Array OnlineStreamGetCtcLogProbsWrapper(
+    const Napi::CallbackInfo &info) {
+  Napi::Env env = info.Env();
+
+  if (info.Length() != 1) {
+    std::ostringstream os;
+    os << "Expect only 1 argument. Given: " << info.Length();
+
+    Napi::TypeError::New(env, os.str()).ThrowAsJavaScriptException();
+
+    return {};
+  }
+
+  if (!info[0].IsExternal()) {
+    Napi::TypeError::New(env, "Argument 0 should be an online stream pointer.")
+        .ThrowAsJavaScriptException();
+
+    return {};
+  }
+
+  const SherpaOnnxOnlineStream *stream =
+      info[0].As<Napi::External<SherpaOnnxOnlineStream>>().Data();
+
+  int32_t num_frames = 0;
+  int32_t vocab_size = 0;
+  const float *p =
+      SherpaOnnxOnlineStreamGetCtcLogProbs(stream, &num_frames, &vocab_size);
+
+  Napi::Array ans = Napi::Array::New(env, num_frames);
+  for (int32_t i = 0; i != num_frames; ++i, p += vocab_size) {
+    Napi::ArrayBuffer array_buffer =
+        Napi::ArrayBuffer::New(env, sizeof(float) * vocab_size);
+    Napi::Float32Array frame =
+        Napi::Float32Array::New(env, vocab_size, array_buffer, 0);
+    std::copy(p, p + vocab_size, frame.Data());
+    ans[i] = frame;
+  }
+
+  return ans;
+}
+
 static Napi::Boolean IsOnlineStreamReadyWrapper(
     const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
@@ -924,6 +965,9 @@ void InitStreamingAsr(Napi::Env env, Napi::Object exports) {
 
   exports.Set(Napi::String::New(env, "onlineStreamHasOption"),
               Napi::Function::New(env, OnlineStreamHasOptionWrapper));
+
+  exports.Set(Napi::String::New(env, "onlineStreamGetCtcLogProbs"),
+              Napi::Function::New(env, OnlineStreamGetCtcLogProbsWrapper));
 
   exports.Set(Napi::String::New(env, "isOnlineStreamReady"),
               Napi::Function::New(env, IsOnlineStreamReadyWrapper));

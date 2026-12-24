@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/python/csrc/online-stream.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <vector>
 
@@ -53,6 +54,28 @@ Return:
     `features = np.reshape(arr, (n, feature_dim))`
 )";
 
+constexpr const char *kGetCtcLogProbsUsage = R"(
+Get the log probs of the last decoded chunk of a streaming CTC model.
+
+Call ``set_option("return_ctc_log_probs", "1")`` before decoding. Not supported
+with RKNN.
+
+Return:
+  Return a 2-D float32 array of shape (num_frames, vocab_size). num_frames is 0
+  if there are none.
+)";
+
+static py::array_t<float> GetCtcLogProbs(const OnlineStream &self) {
+  const auto &log_probs = self.GetCtcLogProbs();
+  py::ssize_t vocab_size = self.GetCtcVocabSize();
+  py::ssize_t num_frames =
+      log_probs.empty() ? 0 : log_probs.size() / vocab_size;
+
+  py::array_t<float> ans({num_frames, vocab_size});
+  std::copy(log_probs.begin(), log_probs.end(), ans.mutable_data());
+  return ans;
+}
+
 void PybindOnlineStream(py::module *m) {
   using PyClass = OnlineStream;
   py::class_<PyClass>(*m, "OnlineStream", kOnlineStreamClassDoc)
@@ -77,7 +100,8 @@ void PybindOnlineStream(py::module *m) {
            py::call_guard<py::gil_scoped_release>())
       .def("get_frames", &PyClass::GetFrames, py::arg("frame_index"),
            py::arg("n"), kGetFramesUsage,
-           py::call_guard<py::gil_scoped_release>());
+           py::call_guard<py::gil_scoped_release>())
+      .def("get_ctc_log_probs", &GetCtcLogProbs, kGetCtcLogProbsUsage);
 }
 
 }  // namespace sherpa_onnx

@@ -47,5 +47,20 @@ class OnlineStream {
     return value is JSNumber && value.toDartInt != 0;
   }
 
+  /// Get the log probs of the last decoded chunk of a streaming CTC model.
+  /// Returns one list per output frame, or an empty list if there are none.
+  ///
+  /// Call `setOption(key: 'return_ctc_log_probs', value: '1')` before decoding.
+  List<Float32List> getCtcLogProbs() {
+    final handle = ptr as JSObject;
+    final fn = handle.getProperty('getCtcLogProbs'.toJS) as JSFunction?;
+    final value = fn?.callAsFunction(handle);
+    if (value == null) return [];
+    return (value as JSArray<JSFloat32Array>)
+        .toDart
+        .map((frame) => frame.toDart)
+        .toList();
+  }
+
   dynamic ptr;
 }

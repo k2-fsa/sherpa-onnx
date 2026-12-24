@@ -82,6 +82,30 @@ class OnlineStream {
     this.Module._free(pKey);
     return ans;
   }
+
+  /**
+   * Get the log probs of the last decoded chunk of a streaming CTC model.
+   *
+   * Call setOption('return_ctc_log_probs', '1') before decoding.
+   *
+   * @returns {Float32Array[]} One array per output frame, or an empty array
+   *     if there are none.
+   */
+  getCtcLogProbs() {
+    const p = this.Module._malloc(2 * 4);
+    const pLogProbs = this.Module._SherpaOnnxOnlineStreamGetCtcLogProbs(
+        this.handle, p, p + 4);
+    const numFrames = this.Module.HEAP32[p / 4];
+    const vocabSize = this.Module.HEAP32[p / 4 + 1];
+    this.Module._free(p);
+
+    const ans = [];
+    for (let i = 0; i < numFrames; ++i) {
+      const start = pLogProbs / 4 + i * vocabSize;
+      ans.push(this.Module.HEAPF32.slice(start, start + vocabSize));
+    }
+    return ans;
+  }
 };
 
 

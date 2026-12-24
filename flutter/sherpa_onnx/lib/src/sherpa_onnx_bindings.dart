@@ -2084,6 +2084,15 @@ typedef OnlineStreamHasOptionNative =
 typedef OnlineStreamHasOption =
     int Function(Pointer<SherpaOnnxOnlineStream>, Pointer<Utf8>);
 
+typedef OnlineStreamGetCtcLogProbsNative =
+    Pointer<Float> Function(
+      Pointer<SherpaOnnxOnlineStream>,
+      Pointer<Int32>,
+      Pointer<Int32>,
+    );
+
+typedef OnlineStreamGetCtcLogProbs = OnlineStreamGetCtcLogProbsNative;
+
 typedef SherpaOnnxSpeakerEmbeddingExtractorIsReadyNative =
     Int32 Function(
       Pointer<SherpaOnnxSpeakerEmbeddingExtractor>,
@@ -2377,6 +2386,8 @@ class SherpaOnnxBindings {
   static OnlineStreamGetOption? onlineStreamGetOption;
 
   static OnlineStreamHasOption? onlineStreamHasOption;
+
+  static OnlineStreamGetCtcLogProbs? onlineStreamGetCtcLogProbs;
 
   static SherpaOnnxSpeakerEmbeddingExtractorIsReady?
   speakerEmbeddingExtractorIsReady;
@@ -3192,6 +3203,12 @@ class SherpaOnnxBindings {
     onlineStreamHasOption ??= dynamicLibrary
         .lookup<NativeFunction<OnlineStreamHasOptionNative>>(
           'SherpaOnnxOnlineStreamHasOption',
+        )
+        .asFunction();
+
+    onlineStreamGetCtcLogProbs ??= dynamicLibrary
+        .lookup<NativeFunction<OnlineStreamGetCtcLogProbsNative>>(
+          'SherpaOnnxOnlineStreamGetCtcLogProbs',
         )
         .asFunction();
 

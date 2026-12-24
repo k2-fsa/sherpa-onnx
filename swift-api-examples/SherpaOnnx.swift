@@ -347,6 +347,30 @@ public class SherpaOnnxRecognizer {
     SherpaOnnxOnlineStreamInputFinished(stream)
   }
 
+  /// Set an option of the stream. If you call reset(hotwords:) with hotwords,
+  /// set the options again, since it creates a new stream.
+  public func setOption(key: String, value: String) {
+    SherpaOnnxOnlineStreamSetOption(stream, toCPointer(key), toCPointer(value))
+  }
+
+  /// Get the log probs of the last decoded chunk of a streaming CTC model.
+  /// Returns one array per output frame, or an empty array if there are none.
+  ///
+  /// Call setOption(key: "return_ctc_log_probs", value: "1") before decoding.
+  /// Not supported with RKNN.
+  public func getCtcLogProbs() -> [[Float]] {
+    var numFrames: Int32 = 0
+    var vocabSize: Int32 = 0
+    guard let p = SherpaOnnxOnlineStreamGetCtcLogProbs(stream, &numFrames, &vocabSize) else {
+      return []
+    }
+
+    let n = Int(vocabSize)
+    return (0..<Int(numFrames)).map {
+      Array(UnsafeBufferPointer(start: p + $0 * n, count: n))
+    }
+  }
+
   /// Return true is an endpoint has been detected.
   public func isEndpoint() -> Bool {
     return SherpaOnnxOnlineStreamIsEndpoint(recognizer, stream) != 0

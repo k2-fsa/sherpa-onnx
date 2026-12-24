@@ -79,6 +79,21 @@ int32_t OnlineStream::HasOption(const char *key) const {
   return SherpaOnnxOnlineStreamHasOption(p_, key);
 }
 
+std::vector<std::vector<float>> OnlineStream::GetCtcLogProbs() const {
+  int32_t num_frames = 0;
+  int32_t vocab_size = 0;
+  const float *p =
+      SherpaOnnxOnlineStreamGetCtcLogProbs(p_, &num_frames, &vocab_size);
+
+  std::vector<std::vector<float>> ans;
+  ans.reserve(num_frames);
+  for (int32_t i = 0; i != num_frames; ++i, p += vocab_size) {
+    ans.emplace_back(p, p + vocab_size);
+  }
+
+  return ans;
+}
+
 OnlineRecognizer OnlineRecognizer::Create(
     const OnlineRecognizerConfig &config) {
   struct SherpaOnnxOnlineRecognizerConfig c;

@@ -253,6 +253,20 @@ class OnlineStream::Impl {
     return faster_decoder_processed_frames_;
   }
 
+  void SetCtcLogProbs(const float *p, int32_t num_frames, int32_t vocab_size) {
+    if (!GetOptionInt("return_ctc_log_probs", 0)) {
+      ctc_log_probs_.clear();
+      return;
+    }
+
+    ctc_log_probs_.assign(p, p + num_frames * vocab_size);
+    ctc_vocab_size_ = vocab_size;
+  }
+
+  const std::vector<float> &GetCtcLogProbs() const { return ctc_log_probs_; }
+
+  int32_t GetCtcVocabSize() const { return ctc_vocab_size_; }
+
   void SetKaldiStreamState(std::shared_ptr<KaldiStreamState> state) {
     kaldi_state_ = std::move(state);
   }
@@ -297,6 +311,8 @@ class OnlineStream::Impl {
 #endif
   std::unique_ptr<kaldi_decoder::FasterDecoder> faster_decoder_;
   int32_t faster_decoder_processed_frames_ = 0;
+  std::vector<float> ctc_log_probs_;
+  int32_t ctc_vocab_size_ = 0;
   std::shared_ptr<KaldiStreamState> kaldi_state_;
 };
 
@@ -440,6 +456,19 @@ kaldi_decoder::FasterDecoder *OnlineStream::GetFasterDecoder() const {
 
 int32_t &OnlineStream::GetFasterDecoderProcessedFrames() {
   return impl_->GetFasterDecoderProcessedFrames();
+}
+
+void OnlineStream::SetCtcLogProbs(const float *p, int32_t num_frames,
+                                  int32_t vocab_size) {
+  impl_->SetCtcLogProbs(p, num_frames, vocab_size);
+}
+
+const std::vector<float> &OnlineStream::GetCtcLogProbs() const {
+  return impl_->GetCtcLogProbs();
+}
+
+int32_t OnlineStream::GetCtcVocabSize() const {
+  return impl_->GetCtcVocabSize();
 }
 
 void OnlineStream::SetKaldiStreamState(

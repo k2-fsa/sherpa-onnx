@@ -358,6 +358,43 @@ class TestOnlineRecognizer(unittest.TestCase):
         # About 2.2 s of trailing silence: rule 2 (1.2 s) must have fired
         self.assertTrue(recognizer.is_endpoint(s))
 
+    def test_nemo_ctc_log_probs(self):
+        m = "sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms"
+        model = f"{d}/{m}/model.onnx"
+        tokens = f"{d}/{m}/tokens.txt"
+
+        if not Path(model).is_file():
+            print("skipping test_nemo_ctc_log_probs()")
+            return
+
+        recognizer = sherpa_onnx.OnlineRecognizer.from_nemo_ctc(
+            model=model, tokens=tokens, num_threads=1
+        )
+        samples, sample_rate = read_wave(f"{d}/{m}/test_wavs/0.wav")
+
+        # The streams are decoded in one batch. Only the last has the option.
+        streams = [recognizer.create_stream() for _ in range(3)]
+        streams[2].set_option("return_ctc_log_probs", "1")
+        for i, s in enumerate(streams):
+            s.accept_waveform(sample_rate, samples[i * sample_rate :])
+            s.accept_waveform(sample_rate, np.zeros((i + 1) * sample_rate))
+
+        log_probs = []
+        while all(recognizer.is_ready(s) for s in streams):
+            recognizer.decode_streams(streams)
+            self.assertEqual(len(streams[0].get_ctc_log_probs()), 0)
+            log_probs.append(streams[2].get_ctc_log_probs())
+
+        # The best token of each frame gives the result of greedy search
+        with open(tokens, encoding="utf-8") as f:
+            id2token = [line.split()[0].replace("▁", " ") for line in f]
+        best = np.concatenate(log_probs).argmax(axis=1)
+        best = [i for k, i in enumerate(best) if k == 0 or i != best[k - 1]]
+        expected = [id2token[i] for i in best if id2token[i] != "<blk>"]
+
+        self.assertTrue(expected)
+        self.assertEqual(recognizer.get_result_all(streams[2]).tokens, expected)
+
     def test_nemo_keep_encoder_states(self):
         ctc = f"{d}/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms"
         transducer = f"{d}/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms"

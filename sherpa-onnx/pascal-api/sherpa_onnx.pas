@@ -20,6 +20,7 @@ uses
 
 type
   TSherpaOnnxSamplesArray = array of Single;
+  TSherpaOnnxLogProbsArray = array of array of Single;
   TSherpaOnnxInt32Array = array of Integer;
   TSherpaOnnxInt32ArrayArray = array of TSherpaOnnxInt32Array;
   TSherpaOnnxStringArray = array of AnsiString;
@@ -354,6 +355,14 @@ type
     destructor Destroy; override;
     procedure AcceptWaveform(const Samples: array of Single; SampleRate: Integer);
     procedure InputFinished;
+    procedure SetOption(const Key: AnsiString; const Value: AnsiString);
+
+    { Get the log probs of the last decoded chunk of a streaming CTC model.
+      Returns one array per output frame, or an empty array if there are none.
+
+      Call SetOption('return_ctc_log_probs', '1') before decoding. Not supported
+      with RKNN. }
+    function GetCtcLogProbs: TSherpaOnnxLogProbsArray;
     property GetHandle: Pointer Read Handle;
   end;
 
@@ -1773,6 +1782,14 @@ procedure SherpaOnnxOnlineStreamAcceptWaveform(Stream: Pointer;
 procedure SherpaOnnxOnlineStreamInputFinished(Stream: Pointer); cdecl;
   external SherpaOnnxLibName;
 
+procedure SherpaOnnxOnlineStreamSetOption(Stream: Pointer; Key: PAnsiChar;
+  Value: PAnsiChar); cdecl;
+  external SherpaOnnxLibName;
+
+function SherpaOnnxOnlineStreamGetCtcLogProbs(Stream: Pointer;
+  NumFrames: pcint32; VocabSize: pcint32): pcfloat; cdecl;
+  external SherpaOnnxLibName;
+
 function SherpaOnnxIsOnlineStreamReady(Recognizer: Pointer; Stream: Pointer): cint32; cdecl;
   external SherpaOnnxLibName;
 
@@ -2177,6 +2194,31 @@ end;
 procedure TSherpaOnnxOnlineStream.InputFinished;
 begin
   SherpaOnnxOnlineStreamInputFinished(Self.Handle);
+end;
+
+procedure TSherpaOnnxOnlineStream.SetOption(const Key: AnsiString;
+  const Value: AnsiString);
+begin
+  SherpaOnnxOnlineStreamSetOption(Self.Handle, PAnsiChar(Key),
+    PAnsiChar(Value));
+end;
+
+function TSherpaOnnxOnlineStream.GetCtcLogProbs: TSherpaOnnxLogProbsArray;
+var
+  P: pcfloat;
+  NumFrames: cint32;
+  VocabSize: cint32;
+  I: Integer;
+begin
+  Result := nil;
+
+  P := SherpaOnnxOnlineStreamGetCtcLogProbs(Self.Handle, @NumFrames, @VocabSize);
+  if P = nil then
+    Exit;
+
+  SetLength(Result, NumFrames, VocabSize);
+  for I := 0 to NumFrames - 1 do
+    Move(P[I * VocabSize], Result[I][0], VocabSize * SizeOf(Single));
 end;
 
 function TSherpaOnnxOfflineTransducerModelConfig.ToString: AnsiString;

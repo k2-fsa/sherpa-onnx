@@ -364,6 +364,29 @@ func (s *OnlineStream) HasOption(key string) bool {
 	return C.SherpaOnnxOnlineStreamHasOption(s.impl, cKey) == 1
 }
 
+// Get the log probs of the last decoded chunk of a streaming CTC model.
+// Returns one slice per output frame, or nil if there are none.
+//
+// Call SetOption("return_ctc_log_probs", "1") on the stream before decoding.
+// Not supported with RKNN.
+func (s *OnlineStream) GetCtcLogProbs() [][]float32 {
+	var numFrames, vocabSize C.int32_t
+	p := C.SherpaOnnxOnlineStreamGetCtcLogProbs(s.impl, &numFrames, &vocabSize)
+	if p == nil {
+		return nil
+	}
+
+	n := int(vocabSize)
+	logProbs := make([]float32, int(numFrames)*n)
+	copy(logProbs, unsafe.Slice((*float32)(unsafe.Pointer(p)), len(logProbs)))
+
+	frames := make([][]float32, int(numFrames))
+	for i := range frames {
+		frames[i] = logProbs[i*n : (i+1)*n]
+	}
+	return frames
+}
+
 // Check whether the stream has enough feature frames for decoding.
 // Return true if this stream is ready for decoding. Return false otherwise.
 //

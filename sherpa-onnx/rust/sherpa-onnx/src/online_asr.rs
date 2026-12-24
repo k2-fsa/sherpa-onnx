@@ -518,6 +518,31 @@ impl OnlineStream {
         let key = CString::new(key).unwrap();
         unsafe { sys::SherpaOnnxOnlineStreamHasOption(self.ptr, key.as_ptr()) != 0 }
     }
+
+    /// Get the log probs of the last decoded chunk of a streaming CTC model.
+    /// Returns one vector per output frame, or an empty vector if there are none.
+    ///
+    /// Call `set_option("return_ctc_log_probs", "1")` before decoding. Not
+    /// supported with RKNN.
+    pub fn get_ctc_log_probs(&self) -> Vec<Vec<f32>> {
+        let mut num_frames = 0;
+        let mut vocab_size = 0;
+        unsafe {
+            let p = sys::SherpaOnnxOnlineStreamGetCtcLogProbs(
+                self.ptr,
+                &mut num_frames,
+                &mut vocab_size,
+            );
+            if p.is_null() {
+                return Vec::new();
+            }
+
+            std::slice::from_raw_parts(p, (num_frames * vocab_size) as usize)
+                .chunks(vocab_size as usize)
+                .map(|frame| frame.to_vec())
+                .collect()
+        }
+    }
 }
 
 impl Drop for OnlineStream {

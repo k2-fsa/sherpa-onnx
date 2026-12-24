@@ -377,6 +377,17 @@ class SHERPA_ONNX_API OnlineStream
   /** @brief Check whether a per-stream option exists. */
   int32_t HasOption(const char *key) const;
 
+  /**
+   * @brief Get the log probs of the last decoded chunk of a streaming CTC
+   * model.
+   *
+   * Set the option "return_ctc_log_probs" to "1" before decoding. Not supported
+   * with RKNN.
+   *
+   * @return One vector per output frame, or an empty vector if there are none.
+   */
+  std::vector<std::vector<float>> GetCtcLogProbs() const;
+
   /** @brief Destroy the wrapped C handle. */
   void Destroy(const SherpaOnnxOnlineStream *p) const;
 };

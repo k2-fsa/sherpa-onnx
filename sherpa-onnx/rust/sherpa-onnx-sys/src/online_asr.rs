@@ -200,6 +200,12 @@ extern "C" {
         key: *const c_char,
     ) -> i32;
 
+    pub fn SherpaOnnxOnlineStreamGetCtcLogProbs(
+        stream: *const OnlineStream,
+        num_frames: *mut i32,
+        vocab_size: *mut i32,
+    ) -> *const f32;
+
     pub fn SherpaOnnxOnlineStreamIsEndpoint(
         recognizer: *const OnlineRecognizer,
         stream: *const OnlineStream,

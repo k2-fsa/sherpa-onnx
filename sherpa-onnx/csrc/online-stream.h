@@ -138,6 +138,12 @@ class OnlineStream {
   kaldi_decoder::FasterDecoder *GetFasterDecoder() const;
   int32_t &GetFasterDecoderProcessedFrames();
 
+  // Log probs of the last decoded chunk, of shape (num_frames, vocab_size).
+  // They are kept only if the option "return_ctc_log_probs" is non-zero.
+  void SetCtcLogProbs(const float *p, int32_t num_frames, int32_t vocab_size);
+  const std::vector<float> &GetCtcLogProbs() const;
+  int32_t GetCtcVocabSize() const;
+
   // for streaming kaldi nnet3 (vosk ONNX) models
   void SetKaldiStreamState(std::shared_ptr<KaldiStreamState> state);
   std::shared_ptr<KaldiStreamState> GetKaldiStreamState() const;
