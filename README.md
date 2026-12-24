@@ -363,6 +363,13 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [x2-interaction-robot](https://github.com/AgibotTech/x2-interaction-robot)
+
+> An open-source interaction stack for the X2 robot. It uses sherpa-onnx's Python
+> streaming keyword spotter for the “灵犀灵犀” wake word. See the
+> [wake-word detector](https://github.com/AgibotTech/x2-interaction-robot/blob/main/robot/wakeword/detector.py)
+> and the [project README](https://github.com/AgibotTech/x2-interaction-robot#readme).
+
 ### [localdive](https://github.com/EschatiaLabs/localdive)
 
 > The #1 fully local, free and open source alternative to OpenAI Skydive. A voice assistant for macOS, Windows
