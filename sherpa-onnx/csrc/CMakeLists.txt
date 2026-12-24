@@ -872,6 +872,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-ctc-fst-decoder-config-test.cc
     offline-recognizer-canary-impl-test.cc
     offline-recognizer-cohere-transcribe-impl-test.cc
+    offline-recognizer-config-test.cc
     offline-recognizer-ctc-impl-test.cc
     offline-recognizer-funasr-nano-impl-test.cc
     offline-recognizer-kaldi-impl-test.cc

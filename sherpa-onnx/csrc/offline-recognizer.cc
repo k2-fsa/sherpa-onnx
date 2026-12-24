@@ -79,6 +79,12 @@ static bool ValidateOfflineRecognizerConfig(
     const OfflineRecognizerConfig &config, const Exists &exists,
     const ValidateLM &validate_lm, const ValidateHR &validate_hr,
     const ValidateModel &validate_model) {
+  if (config.feat_config.sampling_rate <= 0) {
+    SHERPA_ONNX_LOGE("--sample-rate must be positive. Given: %d",
+                     config.feat_config.sampling_rate);
+    return false;
+  }
+
   if (config.decoding_method == "modified_beam_search" &&
       !config.lm_config.model.empty()) {
     if (config.max_active_paths <= 0) {
