@@ -203,6 +203,8 @@ class SileroVadModel::Impl {
     if ((input_names_.size() == 4 && output_names_.size() == 3) ||
         IsExportedByK2Fsa()) {
       is_v5_ = false;
+
+      CheckWindowSizeV4();
     } else if (input_names_.size() == 3 && output_names_.size() == 2) {
       is_v5_ = true;
 
@@ -278,6 +280,25 @@ class SileroVadModel::Impl {
     }
 
     return false;
+  }
+
+  // Some v4 models, e.g., the one exported by us, accept only a fixed number of
+  // samples. onnxruntime throws if we feed them a different number.
+  void CheckWindowSizeV4() const {
+    std::vector<int64_t> shape =
+        sess_->GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
+
+    // The number of samples is not positive if the model accepts any number.
+    if (shape.size() != 2 || shape[1] <= 0) {
+      return;
+    }
+
+    if (config_.silero_vad.window_size != shape[1]) {
+      SHERPA_ONNX_LOGE(
+          "For the given silero VAD model, window_size must be %d. Given: %d",
+          static_cast<int32_t>(shape[1]), config_.silero_vad.window_size);
+      SHERPA_ONNX_EXIT(-1);
+    }
   }
 
   void CheckV4() const {

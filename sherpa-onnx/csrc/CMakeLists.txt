@@ -905,6 +905,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     unbind-test.cc
     utfcpp-test.cc
     utils-test.cc
+    vad-model-config-test.cc
     vad-stream-state-test.cc
     wave-reader-test.cc
   )
