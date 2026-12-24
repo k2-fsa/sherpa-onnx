@@ -867,6 +867,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     kaldi-ivector-test.cc
     kaldi-model-config-test.cc
     kaldi-stream-state-test.cc
+    keyword-spotter-test.cc
     lfr-test.cc
     math-test.cc
     offline-ctc-fst-decoder-config-test.cc

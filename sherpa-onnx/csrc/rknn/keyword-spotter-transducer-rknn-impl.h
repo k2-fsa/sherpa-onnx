@@ -10,6 +10,7 @@
 #include <regex>  // NOLINT
 #include <string>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -68,7 +69,11 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       unk_id_ = sym_["<unk>"];
     }
 
-    InitKeywords(mgr);
+    if (config.keywords_buf.empty()) {
+      InitKeywords(mgr);
+    } else {
+      InitKeywordsFromBufStr();
+    }
 
     decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
         model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
@@ -223,7 +228,8 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {
       SHERPA_ONNX_LOGE("Encode keywords failed.");
-      exit(-1);
+      // Throw instead of exiting so that callers can recover.
+      throw std::runtime_error("Encode keywords failed.");
     }
     keywords_graph_ = std::make_shared<ContextGraph>(
         keywords_id_, config_.keywords_score, config_.keywords_threshold,
@@ -248,7 +254,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: %s",
                        config_.keywords_file.c_str());
 #endif
-      exit(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
     InitKeywords(is);
 #endif
@@ -258,11 +264,8 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   void InitKeywords(Manager *mgr) {
     // each line in keywords_file contains space-separated words
 
-    auto buf = ReadFile(mgr, config_.keywords_file);
-
-    std::istringstream is(std::string(buf.data(), buf.size()));
-
-    if (!is) {
+    std::vector<char> buf;
+    if (!TryReadFile(mgr, config_.keywords_file, &buf)) {
 #if __OHOS__
       SHERPA_ONNX_LOGE("Open keywords file failed: %{public}s",
                        config_.keywords_file.c_str());
@@ -270,8 +273,10 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: %s",
                        config_.keywords_file.c_str());
 #endif
-      exit(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
+
+    std::istringstream is(std::string(buf.begin(), buf.end()));
     InitKeywords(is);
   }
 
