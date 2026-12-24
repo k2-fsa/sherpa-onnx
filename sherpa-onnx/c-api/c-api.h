@@ -4946,6 +4946,11 @@ SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
  * @brief Run offline speaker diarization on the stream's waveform.
  *
  * Use SherpaOnnxOfflineStreamSetOption() to set Pyannote options per stream:
+ * - `enable_cache`: Set to `1` to cache segmentation and embeddings.
+ *   All other values disable caching (default `0`).
+ * - `cluster_threshold`: Cosine distance threshold in [0, 2]. Defaults to
+ *   the diarizer's clustering threshold. Ignored when `num_clusters` is
+ *   greater than 0.
  * - `min_active_ratio`: Minimum fraction of a window with clean speech for
  *   an embedding to be clustered directly. Range [0, 1], default 0.2. Set
  *   to 0 to cluster all embeddings.
@@ -4955,6 +4960,16 @@ SherpaOnnxOfflineSpeakerDiarizationCreateOfflineStream(
  *   Defaults to the diarizer's configuration.
  *
  * Invalid values fall back to the corresponding defaults.
+ *
+ * With caching disabled, each call discards any previous cache and runs
+ * both models again. With caching enabled, a call reuses cached outputs
+ * only for the same diarizer, waveform and effective non-clustering options.
+ * Clustering and segment reconstruction always use the current options.
+ *
+ * When enabled, the cache retains up to about 33 MiB of matrices per hour
+ * of audio with Pyannote 3.0, 192-dimensional embeddings and the default
+ * window_shift_ratio of 0.1 (about 7 MiB at 0.5), plus clean sample ranges
+ * and allocator overhead. Destroying the stream releases the cache.
  *
  * @param sd The diarizer that created @p stream.
  * @param stream A pointer returned by
@@ -4972,6 +4987,9 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStream(
  * @brief Run SherpaOnnxOfflineSpeakerDiarizationProcessStream() with a
  * synchronous progress callback.
  *
+ * When reusing segmentation and embeddings, reports (1, 1) once after
+ * segment reconstruction.
+ *
  * @param sd The diarizer that created @p stream.
  * @param stream A diarization stream owned by the caller.
  * @param callback Progress callback, or NULL to omit progress reporting.
@@ -4988,6 +5006,9 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
 /**
  * @brief Run SherpaOnnxOfflineSpeakerDiarizationProcessStream() with a
  * synchronous progress callback that has no user pointer.
+ *
+ * When reusing segmentation and embeddings, reports (1, 1) once after
+ * segment reconstruction.
  *
  * @param sd The diarizer that created @p stream.
  * @param stream A diarization stream owned by the caller.
