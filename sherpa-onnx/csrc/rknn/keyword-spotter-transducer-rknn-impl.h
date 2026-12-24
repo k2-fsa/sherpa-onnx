@@ -260,11 +260,8 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   void InitKeywords(Manager *mgr) {
     // each line in keywords_file contains space-separated words
 
-    auto buf = ReadFile(mgr, config_.keywords_file);
-
-    std::istringstream is(std::string(buf.data(), buf.size()));
-
-    if (!is) {
+    std::vector<char> buf;
+    if (!TryReadFile(mgr, config_.keywords_file, &buf)) {
 #if __OHOS__
       SHERPA_ONNX_LOGE("Open keywords file failed: %{public}s",
                        config_.keywords_file.c_str());
@@ -274,6 +271,8 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
 #endif
       throw std::runtime_error("Open keywords file failed.");
     }
+
+    std::istringstream is(std::string(buf.begin(), buf.end()));
     InitKeywords(is);
   }
 
