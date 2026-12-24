@@ -46,6 +46,7 @@ set(exported_functions
   SherpaOnnxOnlineStreamSetOption
   SherpaOnnxOnlineStreamGetOption
   SherpaOnnxOnlineStreamHasOption
+  SherpaOnnxOnlineStreamGetCtcLogProbs
   SherpaOnnxDestroyOnlineStream
   SherpaOnnxDestroySpeechSegment
   #

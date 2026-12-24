@@ -51,10 +51,15 @@ namespace SherpaOnnx
             IntPtr p = SherpaOnnxOnlineStreamGetCtcLogProbs(Handle, out int numFrames, out int vocabSize);
 
             float[][] ans = new float[numFrames][];
-            for (int i = 0; i < numFrames; ++i)
+            unsafe
             {
-                ans[i] = new float[vocabSize];
-                Marshal.Copy(IntPtr.Add(p, i * vocabSize * sizeof(float)), ans[i], 0, vocabSize);
+                for (int i = 0; i < numFrames; ++i)
+                {
+                    // IntPtr.Add() does not support net20
+                    IntPtr frame = new IntPtr((float*)p + i * vocabSize);
+                    ans[i] = new float[vocabSize];
+                    Marshal.Copy(frame, ans[i], 0, vocabSize);
+                }
             }
 
             // The stream owns p, so keep it alive until the copy is done

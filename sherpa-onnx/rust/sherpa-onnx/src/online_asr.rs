@@ -524,7 +524,10 @@ impl OnlineStream {
     ///
     /// Call `set_option("return_ctc_log_probs", "1")` before decoding. Not
     /// supported with RKNN.
-    pub fn get_ctc_log_probs(&self) -> Vec<Vec<f32>> {
+    ///
+    /// It takes `&mut self` so that no other thread can decode the stream while
+    /// the log probs are copied.
+    pub fn get_ctc_log_probs(&mut self) -> Vec<Vec<f32>> {
         let mut num_frames = 0;
         let mut vocab_size = 0;
         unsafe {
