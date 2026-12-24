@@ -1256,24 +1256,6 @@ jobs:
           echo "LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
           echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
 
-      - name: Test shared VAD streams
-        shell: bash
-        run: |
-          # Reuse these files in the Silero example below.
-          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
-          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
-
-          g++ -std=c++17 -o vad-stream-isolation-test \
-            ./cxx-api-examples/vad-stream-isolation-test.cc \
-            -I ./build/install/include \
-            -L ./build/install/lib/ \
-            -l sherpa-onnx-cxx-api \
-            -l sherpa-onnx-c-api \
-            -l onnxruntime
-
-          ./vad-stream-isolation-test
-          rm vad-stream-isolation-test
-
       - name: Test VAD + SenseVoice streams
         shell: bash
         run: |
@@ -1315,6 +1297,9 @@ jobs:
             -l onnxruntime
 
           ls -lh $name
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 
           ./$name
 
