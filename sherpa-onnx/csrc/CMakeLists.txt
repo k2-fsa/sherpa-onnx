@@ -909,7 +909,10 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     wave-reader-test.cc
   )
   if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    list(APPEND sherpa_onnx_test_srcs vad-model-test.cc)
+    list(APPEND sherpa_onnx_test_srcs
+      vad-model-test.cc
+      vad-stream-isolation-test.cc
+    )
   endif()
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
