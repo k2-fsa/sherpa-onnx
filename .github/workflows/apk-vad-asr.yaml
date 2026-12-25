@@ -3,7 +3,6 @@ name: apk-vad-asr
 on:
   push:
     branches:
-      - fix-ci-1
       - apk
       - android-vosk
 

@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - refactor-export-nemo
-      - fix-ci-1
   workflow_dispatch:
 
 concurrency:

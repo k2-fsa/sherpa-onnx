@@ -19,6 +19,7 @@
 # https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8
 # (CC-BY-4.0); the export recipe follows sherpa-onnx's Apache-2.0 scripts.
 
+import argparse
 import json
 import logging
 import os
@@ -29,7 +30,6 @@ from pathlib import Path
 from typing import Dict, Set, Tuple
 
 import onnx
-import numpy as np
 import torch
 from huggingface_hub import hf_hub_download
 from onnxruntime.quantization import QuantType, quantize_dynamic
@@ -42,7 +42,6 @@ from torch_jit_compat import restore_torch_jit_script
 
 restore_torch_jit_script(torch)
 
-import nemo.collections.asr as nemo_asr
 from generate_bpe_vocab import generate_bpe_vocab_from_model
 
 REDUX = "moondream/parakeet-redux"
@@ -274,10 +273,128 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
     )
 
 
-def quantize_lowbit(model_name: str, meta_data: Dict[str, str]) -> None:
-    """Write a 2-bit MatMul / 4-bit Gather variant from Redux's own exported graph."""
-    source = Path(f"{model_name}.onnx")
-    destination = Path(f"{model_name}.int2.onnx")
+def replace_pointwise_conv1d_with_matmul(model: onnx.ModelProto) -> int:
+    """Replace ungrouped, stride-1, unpadded Conv1d with MatMul and transposes."""
+    initializers = {tensor.name: tensor for tensor in model.graph.initializer}
+    used_value_names = set(initializers)
+    used_value_names.update(value.name for value in model.graph.input)
+    used_value_names.update(value.name for value in model.graph.output)
+    for node in model.graph.node:
+        used_value_names.update(node.input)
+        used_value_names.update(node.output)
+
+    def unique_name(base: str) -> str:
+        name = base
+        suffix = 1
+        while name in used_value_names:
+            name = f"{base}_{suffix}"
+            suffix += 1
+        used_value_names.add(name)
+        return name
+
+    rewritten_nodes = []
+    replaced_weights = set()
+    converted = 0
+    for node in model.graph.node:
+        if node.op_type != "Conv" or len(node.input) < 2 or not node.input[1]:
+            rewritten_nodes.append(node)
+            continue
+
+        attrs = {attr.name: onnx.helper.get_attribute_value(attr) for attr in node.attribute}
+        weight = initializers.get(node.input[1])
+        eligible = (
+            weight is not None
+            and len(weight.dims) == 3
+            and weight.dims[-1] == 1
+            and attrs.get("kernel_shape", [weight.dims[-1]]) == [1]
+            and attrs.get("group", 1) == 1
+            and attrs.get("strides", [1]) == [1]
+            and attrs.get("pads", [0, 0]) == [0, 0]
+            and attrs.get("dilations", [1]) == [1]
+            and attrs.get("auto_pad", b"NOTSET") in (b"NOTSET", "NOTSET")
+        )
+        if not eligible:
+            rewritten_nodes.append(node)
+            continue
+
+        weight_array = onnx.numpy_helper.to_array(weight)
+        if weight_array.ndim != 3 or weight_array.shape[-1] != 1:
+            rewritten_nodes.append(node)
+            continue
+
+        matmul_weight_name = unique_name(f"{weight.name}_matmul_transposed")
+        matmul_weight = onnx.numpy_helper.from_array(
+            weight_array[:, :, 0].T.copy(), matmul_weight_name
+        )
+        model.graph.initializer.append(matmul_weight)
+
+        node_name = node.name or node.output[0]
+        transposed_input = unique_name(f"{node_name}_matmul_input")
+        matmul_output = unique_name(f"{node_name}_matmul_output")
+        rewritten_nodes.append(
+            onnx.helper.make_node(
+                "Transpose",
+                [node.input[0]],
+                [transposed_input],
+                name=f"{node_name}_to_batch_time_channel",
+                perm=[0, 2, 1],
+            )
+        )
+        rewritten_nodes.append(
+            onnx.helper.make_node(
+                "MatMul",
+                [transposed_input, matmul_weight_name],
+                [matmul_output],
+                name=f"{node_name}_matmul",
+            )
+        )
+
+        if len(node.input) > 2 and node.input[2]:
+            biased_output = unique_name(f"{node_name}_matmul_bias")
+            rewritten_nodes.append(
+                onnx.helper.make_node(
+                    "Add",
+                    [matmul_output, node.input[2]],
+                    [biased_output],
+                    name=f"{node_name}_bias_add",
+                )
+            )
+            matmul_output = biased_output
+
+        rewritten_nodes.append(
+            onnx.helper.make_node(
+                "Transpose",
+                [matmul_output],
+                [node.output[0]],
+                name=f"{node_name}_to_channel_time",
+                perm=[0, 2, 1],
+            )
+        )
+        replaced_weights.add(weight.name)
+        converted += 1
+
+    if converted == 0:
+        return 0
+
+    del model.graph.node[:]
+    model.graph.node.extend(rewritten_nodes)
+    used_initializer_names = {
+        value for node in model.graph.node for value in node.input
+    }
+    kept_initializers = [
+        tensor
+        for tensor in model.graph.initializer
+        if tensor.name not in replaced_weights or tensor.name in used_initializer_names
+    ]
+    del model.graph.initializer[:]
+    model.graph.initializer.extend(kept_initializers)
+    return converted
+
+
+def quantize_encoder_int4(meta_data: Dict[str, str]) -> None:
+    """Write an INT4 encoder while retaining the FP32 decoder and joiner."""
+    source = Path("encoder.onnx")
+    destination = Path("encoder.int4.onnx")
     graph = onnx.load(str(source))
     matmul_weight_names = {
         node.input[1]
@@ -285,104 +402,149 @@ def quantize_lowbit(model_name: str, meta_data: Dict[str, str]) -> None:
         if node.op_type == "MatMul" and len(node.input) > 1
     }
     source_weights = {
-        tensor.name: onnx.numpy_helper.to_array(tensor).copy()
+        tensor.name: torch.from_numpy(onnx.numpy_helper.to_array(tensor))
         for tensor in graph.graph.initializer
         if tensor.name in matmul_weight_names and len(tensor.dims) == 2
     }
 
-    # GatherBlockQuantized was added at opset 21. Convert the graph rather than
-    # just changing its opset declaration, so operator attributes are upgraded.
-    graph = onnx.version_converter.convert_version(graph, 21)
-    matmul_quantizer = MatMulNBitsQuantizer(
-        graph,
-        bits=2,
-        # Redux's ternary weights use one scale for each 128 input columns.
-        # Matching that group size preserves the original {-scale, 0, +scale}.
-        block_size=128,
-        is_symmetric=False,
-        op_types_to_quantize=("MatMul",),
-    )
-    matmul_quantizer.process()
-    graph = matmul_quantizer.model.model
-
-    # The original Redux encoder weights are ternary. Store those blocks
-    # exactly as {-1, 0, +1} using 2-bit codes and an explicit zero point. The
-    # generic 2-bit quantizer uses four signed levels and cannot represent all
-    # three symmetric values exactly. Dense decoder/joiner blocks retain the
-    # generic asymmetric 2-bit quantization above.
-    replace_ternary_matmul_blocks(graph, source_weights, block_size=128)
-
-    # ORT's GatherBlockQuantized operator supports 4-bit weights, not 2-bit.
-    gather_quantizer = MatMulNBitsQuantizer(
+    quantizer = MatMulNBitsQuantizer(
         graph,
         bits=4,
         block_size=128,
         is_symmetric=False,
-        op_types_to_quantize=("Gather",),
+        op_types_to_quantize=("MatMul",),
     )
-    gather_quantizer.process()
-    graph = gather_quantizer.model.model
+    quantizer.process()
+    graph = quantizer.model.model
+    replace_ternary_matmul_blocks(graph, source_weights, block_size=128)
 
     props = {p.key: p.value for p in graph.metadata_props}
     props.update({key: str(value) for key, value in meta_data.items()})
     props.update(
         {
-            "quantization": (
-                "INT2 MatMul (exact ternary Redux blocks, asymmetric other blocks) "
-                "and INT4 Gather weight-only; other weights and activations remain float32"
-            ),
-            "quantization_matmul_bits": "2",
-            "quantization_gather_bits": "4",
+            "quantization": "INT4 encoder MatMul weights; decoder and joiner remain float32",
+            "quantization_encoder_bits": "4",
             "quantization_block_size": "128",
         }
     )
     props["modification"] = (
-        props.get("modification", "")
-        + "; blockwise INT2 MatMul and INT4 Gather weight quantization"
+        props.get("modification", "") + "; blockwise INT4 encoder MatMul quantization"
     )
     onnx.helper.set_model_props(graph, props)
     graph.doc_string = props["modification"]
-    gather_quantizer.model.save_model_to_file(
-        str(destination), use_external_data_format=False
+    onnx.save_model(
+        graph,
+        str(destination),
+        save_as_external_data=True,
+        all_tensors_to_one_file=True,
+        location="encoder.int4.weights",
+        size_threshold=1024,
     )
     onnx.checker.check_model(str(destination))
 
     counts = Counter(node.op_type for node in graph.graph.node)
     print(
         f"{destination}: {destination.stat().st_size / 2**20:.1f} MiB; "
-        f"{counts['MatMulNBits']} MatMulNBits, "
-        f"{counts['GatherBlockQuantized']} GatherBlockQuantized",
+        f"{counts['MatMulNBits']} MatMulNBits",
+        flush=True,
+    )
+
+
+def quantize_encoder_int2(meta_data: Dict[str, str]) -> None:
+    """Write an INT2 encoder while retaining the INT8 decoder and joiner."""
+    _quantize_encoder_bits(
+        meta_data,
+        bits=2,
+        destination=Path("encoder.int2.onnx"),
+        weights_name="encoder.int2.weights",
+        description="INT2 encoder MatMul weights; decoder and joiner remain INT8",
+    )
+
+
+def _quantize_encoder_bits(
+    meta_data: Dict[str, str],
+    bits: int,
+    destination: Path,
+    weights_name: str,
+    description: str,
+) -> None:
+    source = Path("encoder.onnx")
+    graph = onnx.load(str(source))
+    matmul_weight_names = {
+        node.input[1]
+        for node in graph.graph.node
+        if node.op_type == "MatMul" and len(node.input) > 1
+    }
+    source_weights = {
+        tensor.name: torch.from_numpy(onnx.numpy_helper.to_array(tensor))
+        for tensor in graph.graph.initializer
+        if tensor.name in matmul_weight_names and len(tensor.dims) == 2
+    }
+
+    quantizer = MatMulNBitsQuantizer(
+        graph,
+        bits=bits,
+        block_size=128,
+        is_symmetric=False,
+        op_types_to_quantize=("MatMul",),
+    )
+    quantizer.process()
+    graph = quantizer.model.model
+    replace_ternary_matmul_blocks(graph, source_weights, block_size=128, bits=bits)
+
+    props = {p.key: p.value for p in graph.metadata_props}
+    props.update({key: str(value) for key, value in meta_data.items()})
+    props.update(
+        {
+            "quantization": description,
+            "quantization_encoder_bits": str(bits),
+            "quantization_block_size": "128",
+        }
+    )
+    props["modification"] = (
+        props.get("modification", "") + f"; blockwise INT{bits} encoder MatMul quantization"
+    )
+    onnx.helper.set_model_props(graph, props)
+    graph.doc_string = props["modification"]
+    onnx.save_model(
+        graph,
+        str(destination),
+        save_as_external_data=True,
+        all_tensors_to_one_file=True,
+        location=weights_name,
+        size_threshold=1024,
+    )
+    onnx.checker.check_model(str(destination))
+    counts = Counter(node.op_type for node in graph.graph.node)
+    print(
+        f"{destination}: {destination.stat().st_size / 2**20:.1f} MiB; "
+        f"{counts['MatMulNBits']} MatMulNBits",
         flush=True,
     )
 
 
 def replace_ternary_matmul_blocks(
     graph: onnx.ModelProto,
-    source_weights: Dict[str, np.ndarray],
+    source_weights: Dict[str, torch.Tensor],
     block_size: int,
+    bits: int = 4,
 ) -> None:
-    """Pack exact ternary MatMul blocks into ORT's unsigned 2-bit layout."""
+    """Pack exact ternary MatMul blocks into ORT's asymmetric low-bit layout."""
     initializers = {tensor.name: tensor for tensor in graph.graph.initializer}
     for node in graph.graph.node:
         if node.op_type != "MatMulNBits" or len(node.input) < 4:
             continue
         packed_name, scale_name, zero_name = node.input[1:4]
-        source_name = packed_name.removesuffix("_Q2")
+        source_name = packed_name.removesuffix(f"_Q{bits}")
         weight = source_weights.get(source_name)
         if weight is None or weight.ndim != 2:
             continue
 
         k_size, n_size = weight.shape
         blocks = (k_size + block_size - 1) // block_size
-        packed = np.asarray(
-            onnx.numpy_helper.to_array(initializers[packed_name])
-        ).copy()
-        scales = np.asarray(
-            onnx.numpy_helper.to_array(initializers[scale_name])
-        ).copy()
-        zero_points = np.asarray(
-            onnx.numpy_helper.to_array(initializers[zero_name])
-        ).copy()
+        packed = onnx.numpy_helper.to_array(initializers[packed_name]).copy()
+        scales = onnx.numpy_helper.to_array(initializers[scale_name]).copy()
+        zero_points = onnx.numpy_helper.to_array(initializers[zero_name]).copy()
         changed = False
 
         for n in range(n_size):
@@ -390,31 +552,34 @@ def replace_ternary_matmul_blocks(
                 begin = block * block_size
                 end = min(begin + block_size, k_size)
                 values = weight[begin:end, n]
-                scale = float(np.max(np.abs(values))) if values.size else 0.0
+                scale = float(torch.max(torch.abs(values)).item()) if values.numel() else 0.0
+                zero_point = 1 << (bits - 1)
                 if scale == 0.0:
-                    codes = np.ones(values.shape, dtype=np.uint8)
+                    codes = torch.full_like(values, zero_point, dtype=torch.uint8)
                 else:
                     normalized = values / scale
-                    rounded = np.rint(normalized)
-                    if not np.allclose(normalized, rounded, atol=1e-5, rtol=1e-5):
+                    rounded = torch.round(normalized)
+                    if not torch.allclose(normalized, rounded, atol=1e-5, rtol=1e-5):
                         continue
-                    if not np.isin(rounded, (-1, 0, 1)).all():
+                    if not torch.isin(rounded, torch.tensor([-1, 0, 1])).all():
                         continue
-                    codes = (rounded.astype(np.int8) + 1).astype(np.uint8)
+                    codes = (rounded.to(torch.int8) + zero_point).to(torch.uint8)
 
                 scales[n, block] = scale if scale > 0 else 1.0
-                for offset, code in enumerate(codes):
-                    packed[n, block, offset // 4] &= np.uint8(
-                        ~(0x3 << (2 * (offset % 4))) & 0xFF
-                    )
-                    packed[n, block, offset // 4] |= np.uint8(
-                        int(code) << (2 * (offset % 4))
-                    )
+                for offset, code in enumerate(codes.tolist()):
+                    values_per_byte = 8 // bits
+                    byte_index = offset // values_per_byte
+                    shift = bits * (offset % values_per_byte)
+                    mask = (1 << bits) - 1
+                    packed[n, block, byte_index] &= ~(mask << shift) & 0xFF
+                    packed[n, block, byte_index] |= code << shift
 
-                zero_byte = block // 2
-                zero_shift = 4 * (block % 2)
-                zero_points[n, zero_byte] &= np.uint8(~(0xF << zero_shift) & 0xFF)
-                zero_points[n, zero_byte] |= np.uint8(0x5 << zero_shift)
+                values_per_byte = 8 // bits
+                zero_byte = block // values_per_byte
+                zero_shift = bits * (block % values_per_byte)
+                mask = (1 << bits) - 1
+                zero_points[n, zero_byte] &= ~(mask << zero_shift) & 0xFF
+                zero_points[n, zero_byte] |= zero_point << zero_shift
                 changed = True
 
         if changed:
@@ -435,7 +600,9 @@ def local_or_download(local: str, repo: str, name: str, revision: str) -> Path:
 
 
 @torch.no_grad()
-def main():
+def main(precision: str = "all"):
+    import nemo.collections.asr as nemo_asr
+
     nemo_path = local_or_download(
         "./parakeet-tdt-0.6b-v3.nemo", V3, "parakeet-tdt-0.6b-v3.nemo", V3_REVISION
     )
@@ -477,7 +644,21 @@ def main():
     asr_model.encoder.export("encoder.onnx")
     asr_model.decoder.export("decoder.onnx")
     asr_model.joint.export("joiner.onnx")
-    os.system("ls -lh *.onnx")
+
+    encoder_graph = onnx.load("encoder.onnx")
+    converted = replace_pointwise_conv1d_with_matmul(encoder_graph)
+    if converted:
+        onnx.save_model(
+            encoder_graph,
+            "encoder.onnx",
+            save_as_external_data=True,
+            all_tensors_to_one_file=True,
+            location="encoder.weights",
+            size_threshold=1024,
+        )
+        onnx.checker.check_model("encoder.onnx")
+    print(f"Converted {converted} pointwise encoder Conv1d nodes to MatMul", flush=True)
+    os.system("ls -lh *.onnx *.weights 2>/dev/null")
 
     normalize_type = asr_model.cfg.preprocessor.normalize
     if normalize_type == "NA":
@@ -498,20 +679,42 @@ def main():
     }
 
     logging.getLogger().setLevel(logging.WARNING)
-    for m in ["encoder", "decoder", "joiner"]:
-        quantize_lowbit(m, meta_data)
-        quantize_dynamic(
-            model_input=f"./{m}.onnx",
-            model_output=f"./{m}.int8.onnx",
-            weight_type=QuantType.QUInt8 if m == "encoder" else QuantType.QInt8,
-        )
-        os.system("ls -lh *.onnx")
+    if precision in ("all", "int8", "int4", "int2"):
+        models_to_quantize = []
+        if precision in ("all", "int8"):
+            models_to_quantize = ["encoder", "decoder", "joiner"]
+        elif precision in ("int4", "int2"):
+            # INT4 and INT2 packages use an INT4/INT2 encoder with INT8
+            # decoder and joiner models.
+            models_to_quantize = ["decoder", "joiner"]
 
-    add_meta_data("encoder.int8.onnx", meta_data)
+        for m in models_to_quantize:
+            quantize_dynamic(
+                model_input=f"./{m}.onnx",
+                model_output=f"./{m}.int8.onnx",
+                weight_type=QuantType.QUInt8 if m == "encoder" else QuantType.QInt8,
+            )
+            os.system("ls -lh *.onnx *.weights 2>/dev/null")
+        if precision in ("all", "int8"):
+            add_meta_data("encoder.int8.onnx", meta_data)
+
+    if precision in ("all", "int4"):
+        quantize_encoder_int4(meta_data)
+
+    if precision in ("all", "int2"):
+        quantize_encoder_int2(meta_data)
+
     add_meta_data("encoder.onnx", meta_data)
     print("meta_data", meta_data)
     Path("ort.config").write_text("SessionConfig.session.disable_prepacking=1\n")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--precision",
+        choices=("all", "fp32", "int8", "int4", "int2"),
+        default="all",
+        help="Export only the requested precision; all exports every package.",
+    )
+    main(parser.parse_args().precision)

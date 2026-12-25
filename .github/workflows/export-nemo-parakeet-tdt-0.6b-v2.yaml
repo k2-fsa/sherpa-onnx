@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - export-nemo-parakeet-tdt-0.6b-v2
-      - fix-ci-1
   workflow_dispatch:
 
 concurrency:
@@ -15,19 +14,16 @@ env:
   HF_HUB_ENABLE_HF_TRANSFER: "0"
 
 jobs:
-  export-nemo-parakeet-tdt-0_6b:
-    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+  export_parakeet_others:
+    if: (github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj') && github.ref != 'refs/heads/fix-ci-1'
     name: parakeet tdt 0.6b ${{ matrix.version }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        # Not 3.10: on darwin-arm64 it resolves to 3.10.11, which lacks
-        # tarfile extract(filter=...) (PEP 706, backported in 3.10.12) and
-        # nemo_toolkit's restore_from() crashes on it.
-        python-version: ["3.11"]
-        version: ["v2", "v3", "ultra", "redux"]
+        python-version: ["3.12"]
+        version: ["v2", "v3", "ultra"]
 
     steps:
       - uses: actions/checkout@v4
@@ -88,21 +84,6 @@ jobs:
           mv -v bpe.vocab ../../..
           mv *.wav ../../../
 
-      - name: Run ${{ matrix.version }}
-        if: matrix.version == 'redux'
-        shell: bash
-        run: |
-          cd scripts/nemo/parakeet-tdt-0.6b-redux
-          ./run.sh
-
-          ls -lh *.onnx
-          mv -v *.onnx ../../..
-          mv -v *.weights ../../..
-          mv -v ort.config ../../..
-          mv -v tokens.txt ../../..
-          mv -v bpe.vocab ../../..
-          mv *.wav ../../../
-
       - name: Collect files (fp32)
         shell: bash
         run: |
@@ -147,31 +128,9 @@ jobs:
 
           ls -lh *.tar.bz2
 
-      - name: Collect files (int2)
-        if: matrix.version == 'redux'
-        shell: bash
-        run: |
-          version=${{ matrix.version }}
-          d=sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int2
-          mkdir -p $d
-          cp -v encoder.int2.onnx $d
-          cp -v ort.config $d
-          cp -v decoder.int2.onnx $d
-          cp -v joiner.int2.onnx $d
-          cp -v tokens.txt $d
-          cp -v scripts/nemo/parakeet-tdt-0.6b-$version/README.md $d
-          cp -v bpe.vocab $d
-
-          mkdir $d/test_wavs
-          cp -v *.wav $d/test_wavs
-
-          tar cjfv $d.tar.bz2 $d
-
-          ls -lh *.tar.bz2
-
       - name: Publish to huggingface
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKENS0 }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
         uses: nick-fields/retry@v3
         with:
           max_attempts: 20
@@ -188,6 +147,7 @@ jobs:
             )
             if [[ "$version" == "redux" ]]; then
               models+=(sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int2)
+              models+=(sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int4)
             fi
 
             for m in ${models[@]}; do
