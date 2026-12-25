@@ -106,6 +106,8 @@ jobs:
           timeout_seconds: 200
           shell: bash
           command: |
+            set -euo pipefail
+
             SHERPA_ONNX_VERSION=$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt  | cut -d " " -f 2  | cut -d '"' -f 2)
             git config --global user.email "csukuangfj@gmail.com"
             git config --global user.name "Fangjun Kuang"
