@@ -242,10 +242,16 @@ class OnlineStream::Impl {
   }
 
   void SetFasterDecoder(std::unique_ptr<kaldi_decoder::FasterDecoder> decoder,
-                        std::shared_ptr<const fst::Fst<fst::StdArc>> graph) {
+                        std::shared_ptr<const fst::Fst<fst::StdArc>> graph,
+                        const std::string &graph_filename) {
     // The old decoder must be destroyed before the graph it refers to
     faster_decoder_ = std::move(decoder);
     graph_ = std::move(graph);
+    graph_filename_ = graph_filename;
+  }
+
+  const std::string &GetDecodingGraphFilename() const {
+    return graph_filename_;
   }
 
   kaldi_decoder::FasterDecoder *GetFasterDecoder() const {
@@ -301,6 +307,7 @@ class OnlineStream::Impl {
 
   // faster_decoder_ may refer to graph_, so graph_ must be declared first
   std::shared_ptr<const fst::Fst<fst::StdArc>> graph_;
+  std::string graph_filename_;
   std::unique_ptr<kaldi_decoder::FasterDecoder> faster_decoder_;
   int32_t faster_decoder_processed_frames_ = 0;
   std::shared_ptr<KaldiStreamState> kaldi_state_;
@@ -437,8 +444,13 @@ const ContextGraphPtr &OnlineStream::GetContextGraph() const {
 
 void OnlineStream::SetFasterDecoder(
     std::unique_ptr<kaldi_decoder::FasterDecoder> decoder,
-    std::shared_ptr<const fst::Fst<fst::StdArc>> graph /*= nullptr*/) {
-  impl_->SetFasterDecoder(std::move(decoder), std::move(graph));
+    std::shared_ptr<const fst::Fst<fst::StdArc>> graph /*= nullptr*/,
+    const std::string &graph_filename /*= ""*/) {
+  impl_->SetFasterDecoder(std::move(decoder), std::move(graph), graph_filename);
+}
+
+const std::string &OnlineStream::GetDecodingGraphFilename() const {
+  return impl_->GetDecodingGraphFilename();
 }
 
 kaldi_decoder::FasterDecoder *OnlineStream::GetFasterDecoder() const {

@@ -231,15 +231,14 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         filename = f"{d}/phrases.fst"
         build_phrase_graph(phrases).write(filename)
-        graph = sherpa_onnx.CtcGraph(filename)
 
-    streams = [
-        recognizer.create_stream(),
-        recognizer.create_stream(graph=graph),
-    ]
+        streams = [recognizer.create_stream(), recognizer.create_stream()]
 
-    samples, sample_rate = read_wave(args.sound_file)
-    results = decode(recognizer, streams, samples, sample_rate)
+        # The file is read when the stream starts decoding
+        streams[1].set_option("decoding_graph", filename)
+
+        samples, sample_rate = read_wave(args.sound_file)
+        results = decode(recognizer, streams, samples, sample_rate)
 
     print(f"Graph of the recognizer: {results[0]}")
     print(f"Graph of the phrases: {results[1]}")

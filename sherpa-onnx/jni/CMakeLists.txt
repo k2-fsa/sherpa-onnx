@@ -13,7 +13,6 @@ endif()
 set(sources
   audio-tagging.cc
   common.cc
-  ctc-graph.cc
   forced-aligner.cc
   jni.cc
   keyword-spotter.cc

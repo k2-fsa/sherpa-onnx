@@ -7,7 +7,6 @@
 #include "sherpa-onnx/python/csrc/alsa.h"
 #include "sherpa-onnx/python/csrc/audio-tagging.h"
 #include "sherpa-onnx/python/csrc/circular-buffer.h"
-#include "sherpa-onnx/python/csrc/ctc-graph.h"
 #include "sherpa-onnx/python/csrc/display.h"
 #include "sherpa-onnx/python/csrc/endpoint.h"
 #include "sherpa-onnx/python/csrc/features.h"
@@ -66,7 +65,6 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   PybindHomophoneReplacer(&m);
 
   PybindFeatures(&m);
-  PybindCtcGraph(&m);
   PybindOnlineCtcFstDecoderConfig(&m);
   PybindKaldiModelConfig(&m);
   PybindOnlineModelConfig(&m);

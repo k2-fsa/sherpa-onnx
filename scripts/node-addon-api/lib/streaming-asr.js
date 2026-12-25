@@ -1,7 +1,6 @@
 /** @typedef {import('./types').OnlineStreamObject} OnlineStreamObject */
 /** @typedef {import('./types').OnlineRecognizerHandle} OnlineRecognizerHandle */
 /** @typedef {import('./types').OnlineStreamHandle} OnlineStreamHandle */
-/** @typedef {import('./types').CtcGraphHandle} CtcGraphHandle */
 /** @typedef {import('./types').DisplayHandle} DisplayHandle */
 /** @typedef {import('./types').DisplayObject} DisplayObject */
 /** @typedef {import('./types').OnlineRecognizerConfig} OnlineRecognizerConfig */
@@ -91,23 +90,6 @@ class OnlineStream {
 }
 
 /**
- * Decoding graph for CTC models.
- *
- * It is read-only, so many streams can share it. Each stream created with it
- * keeps the native graph alive.
- */
-class CtcGraph {
-  /**
-   * An error is thrown if the file cannot be read.
-   * @param {string} filename - path to an H.fst, HL.fst, or HLG.fst
-   */
-  constructor(filename) {
-    /** @type {CtcGraphHandle} */
-    this.handle = addon.createCtcGraph(filename);
-  }
-}
-
-/**
  * OnlineRecognizer wraps native online recognizer.
  */
 class OnlineRecognizer {
@@ -121,18 +103,10 @@ class OnlineRecognizer {
 
   /**
    * Create a new OnlineStream.
-   *
-   * If graph is given, the stream is decoded with it instead of with the graph
-   * of the recognizer. Streams with different graphs can share one recognizer,
-   * and so one copy of the model. The recognizer must use a CTC model and be
-   * created with ctcFstDecoderConfig.graph; otherwise, an error is thrown.
-   * @param {CtcGraph} [graph]
    * @returns {OnlineStream}
    */
-  createStream(graph) {
-    const handle = graph ?
-        addon.createOnlineStreamWithCtcGraph(this.handle, graph.handle) :
-        addon.createOnlineStream(this.handle);
+  createStream() {
+    const handle = addon.createOnlineStream(this.handle);
     return new OnlineStream(handle);
   }
 
@@ -201,7 +175,6 @@ class OnlineRecognizer {
 }
 
 module.exports = {
-  CtcGraph,
   OnlineRecognizer,
   OnlineStream,
   Display

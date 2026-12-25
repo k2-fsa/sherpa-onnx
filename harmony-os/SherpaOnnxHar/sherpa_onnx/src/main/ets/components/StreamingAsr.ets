@@ -3,10 +3,8 @@ import {
   onlineStreamSetOption,
   onlineStreamGetOption,
   onlineStreamHasOption,
-  createCtcGraph,
   createOnlineRecognizer,
   createOnlineStream,
-  createOnlineStreamWithCtcGraph,
   decodeOnlineStream,
   getOnlineStreamResultAsJson,
   inputFinished,
@@ -143,25 +141,6 @@ export class OnlineRecognizerResult {
   public json: string = '';
 }
 
-/**
- * Decoding graph for CTC models.
- *
- * It is read-only, so many streams can share it. Each stream created with it
- * keeps the native graph alive.
- */
-export class CtcGraph {
-  public handle: object;
-
-  /**
-   * filename is the path to an H.fst, HL.fst, or HLG.fst. It must be a file,
-   * not a rawfile, as for OnlineCtcFstDecoderConfig.graph. An error is thrown
-   * if it cannot be read.
-   */
-  constructor(filename: string) {
-    this.handle = createCtcGraph(filename);
-  }
-}
-
 export class OnlineRecognizer {
   public handle: object;
   public config: OnlineRecognizerConfig
@@ -171,16 +150,8 @@ export class OnlineRecognizer {
     this.config = config
   }
 
-  /**
-   * If graph is given, the stream is decoded with it instead of with the graph
-   * of the recognizer. Streams with different graphs can share one recognizer,
-   * and so one copy of the model. The recognizer must use a CTC model and be
-   * created with ctcFstDecoderConfig.graph; otherwise, an error is thrown.
-   */
-  createStream(graph?: CtcGraph): OnlineStream {
-    const handle: object = graph ?
-      createOnlineStreamWithCtcGraph(this.handle, graph.handle) :
-      createOnlineStream(this.handle);
+  createStream(): OnlineStream {
+    const handle: object = createOnlineStream(this.handle);
     return new OnlineStream(handle);
   }
 

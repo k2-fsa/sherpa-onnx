@@ -89,45 +89,6 @@ data class OnlineRecognizerResult(
     // TODO(fangjun): Add more fields
 )
 
-/**
- * Decoding graph for CTC models.
- *
- * It is read-only, so many streams can share it. Each stream created with it
- * keeps the native graph alive, so you can release this object before the
- * streams.
- *
- * @param filename Path to an H.fst, HL.fst, or HLG.fst. It must be a file, not
- *                 an Android asset, as for [OnlineCtcFstDecoderConfig.graph].
- * @throws IllegalArgumentException if the file cannot be read
- */
-class CtcGraph(filename: String) {
-    var ptr: Long
-        private set
-
-    init {
-        ptr = newFromFile(filename)
-        require(ptr != 0L) { "Failed to read the decoding graph '$filename'" }
-    }
-
-    protected fun finalize() {
-        if (ptr != 0L) {
-            delete(ptr)
-            ptr = 0
-        }
-    }
-
-    fun release() = finalize()
-
-    private external fun newFromFile(filename: String): Long
-    private external fun delete(ptr: Long)
-
-    companion object {
-        init {
-            System.loadLibrary("sherpa-onnx-jni")
-        }
-    }
-}
-
 class OnlineRecognizer(
     assetManager: AssetManager? = null,
     val config: OnlineRecognizerConfig,
@@ -159,26 +120,6 @@ class OnlineRecognizer(
         return OnlineStream(p)
     }
 
-    /**
-     * Create a stream that is decoded with its own graph.
-     *
-     * Streams with different graphs can share one recognizer, and so one copy
-     * of the model. The recognizer must use a CTC model and be created with
-     * [OnlineCtcFstDecoderConfig.graph].
-     * [OnlineCtcFstDecoderConfig.maxActive] also applies to this stream.
-     *
-     * @throws IllegalArgumentException if the recognizer does not decode with a
-     *                                  graph or graph has been released
-     */
-    fun createStream(graph: CtcGraph): OnlineStream {
-        require(graph.ptr != 0L) { "The decoding graph has been released" }
-        val p = createStreamWithCtcGraph(ptr, graph)
-        require(p != 0L) {
-            "The recognizer must use a CTC model and be created with a decoding graph"
-        }
-        return OnlineStream(p)
-    }
-
     fun reset(stream: OnlineStream) = reset(ptr, stream.ptr)
     fun decode(stream: OnlineStream) = decode(ptr, stream.ptr)
     fun isEndpoint(stream: OnlineStream) = isEndpoint(ptr, stream.ptr)
@@ -199,7 +140,6 @@ class OnlineRecognizer(
     ): Long
 
     private external fun createStream(ptr: Long, hotwords: String): Long
-    private external fun createStreamWithCtcGraph(ptr: Long, graph: CtcGraph): Long
     private external fun reset(ptr: Long, streamPtr: Long)
     private external fun decode(ptr: Long, streamPtr: Long)
     private external fun isEndpoint(ptr: Long, streamPtr: Long): Boolean

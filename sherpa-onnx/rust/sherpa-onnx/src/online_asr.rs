@@ -401,24 +401,6 @@ impl OnlineRecognizer {
         OnlineStream { ptr }
     }
 
-    /// Create a stream that is decoded with its own graph.
-    ///
-    /// Streams with different graphs can share one recognizer, and so one copy
-    /// of the model. Return `None` unless the recognizer uses a CTC model and
-    /// was created with [`OnlineCtcFstDecoderConfig::graph`].
-    /// [`OnlineCtcFstDecoderConfig::max_active`] also applies to this stream.
-    ///
-    /// `graph` can be dropped before the stream.
-    pub fn create_stream_with_ctc_graph(&self, graph: &CtcGraph) -> Option<OnlineStream> {
-        let ptr = unsafe { sys::SherpaOnnxCreateOnlineStreamWithCtcGraph(self.ptr, graph.ptr) };
-
-        if ptr.is_null() {
-            None
-        } else {
-            Some(OnlineStream { ptr })
-        }
-    }
-
     /// Decode one step for `stream`.
     pub fn decode(&self, stream: &OnlineStream) {
         unsafe { sys::SherpaOnnxDecodeOnlineStream(self.ptr, stream.ptr) }
@@ -482,40 +464,6 @@ impl Drop for OnlineRecognizer {
         unsafe {
             sys::SherpaOnnxDestroyOnlineRecognizer(self.ptr);
         }
-    }
-}
-
-/// Decoding graph for CTC models.
-///
-/// It is read-only, so many streams can share it, even across threads. See
-/// [`OnlineRecognizer::create_stream_with_ctc_graph`].
-pub struct CtcGraph {
-    ptr: *const sys::CtcGraph,
-}
-
-// SAFETY: The graph is never modified after it has been loaded.
-unsafe impl Send for CtcGraph {}
-unsafe impl Sync for CtcGraph {}
-
-impl CtcGraph {
-    /// Load an `H.fst`, `HL.fst`, or `HLG.fst`.
-    ///
-    /// Return `None` if the file cannot be read.
-    pub fn create(filename: &str) -> Option<Self> {
-        let c = CString::new(filename).ok()?;
-        let ptr = unsafe { sys::SherpaOnnxCreateCtcGraph(c.as_ptr()) };
-
-        if ptr.is_null() {
-            None
-        } else {
-            Some(Self { ptr })
-        }
-    }
-}
-
-impl Drop for CtcGraph {
-    fn drop(&mut self) {
-        unsafe { sys::SherpaOnnxDestroyCtcGraph(self.ptr) }
     }
 }
 

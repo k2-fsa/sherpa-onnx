@@ -467,13 +467,6 @@ typedef struct SherpaOnnxOnlineRecognizerResult {
 typedef struct SherpaOnnxOnlineRecognizer SherpaOnnxOnlineRecognizer;
 /** @brief Streaming decoding state for one utterance or stream. */
 typedef struct SherpaOnnxOnlineStream SherpaOnnxOnlineStream;
-/**
- * @brief Decoding graph for CTC models.
- *
- * It is read-only, so many streams can share it, even across threads. Each
- * stream created with it keeps it alive.
- */
-typedef struct SherpaOnnxCtcGraph SherpaOnnxCtcGraph;
 
 /**
  * @brief Create a streaming ASR recognizer.
@@ -569,62 +562,10 @@ SherpaOnnxCreateOnlineStreamWithHotwords(
     const SherpaOnnxOnlineRecognizer *recognizer, const char *hotwords);
 
 /**
- * @brief Load a decoding graph for CTC models.
- *
- * @param filename Path to an H.fst, HL.fst, or HLG.fst.
- * @return The graph, or NULL if it cannot be read. The caller owns the returned
- *         object and must free it with SherpaOnnxDestroyCtcGraph().
- *
- * @see SherpaOnnxCreateOnlineStreamWithCtcGraph
- */
-SHERPA_ONNX_API const SherpaOnnxCtcGraph *SherpaOnnxCreateCtcGraph(
-    const char *filename);
-
-/**
- * @brief Destroy a decoding graph.
- *
- * Streams created with the graph stay valid: the memory is released once the
- * last of them is destroyed.
- *
- * @param graph A pointer returned by SherpaOnnxCreateCtcGraph().
- */
-SHERPA_ONNX_API void SherpaOnnxDestroyCtcGraph(const SherpaOnnxCtcGraph *graph);
-
-/**
- * @brief Create a streaming ASR state object that is decoded with its own
- *        graph.
- *
- * Streams with different graphs can share one recognizer, and so one copy of
- * the model. The recognizer must use a CTC model and be created with
- * ctc_fst_decoder_config.graph, which is still used by streams from
- * SherpaOnnxCreateOnlineStream(). ctc_fst_decoder_config.max_active also
- * applies to this stream.
- *
- * @param recognizer A pointer returned by SherpaOnnxCreateOnlineRecognizer().
- * @param graph A pointer returned by SherpaOnnxCreateCtcGraph().
- * @return A newly created stream, or NULL if the recognizer does not decode
- *         with a graph. The caller owns the returned object and must free it
- *         with SherpaOnnxDestroyOnlineStream().
- *
- * @code
- * const SherpaOnnxCtcGraph *graph =
- *     SherpaOnnxCreateCtcGraph("./HLG-2.fst");
- * const SherpaOnnxOnlineStream *stream =
- *     SherpaOnnxCreateOnlineStreamWithCtcGraph(recognizer, graph);
- * SherpaOnnxDestroyCtcGraph(graph);
- * @endcode
- */
-SHERPA_ONNX_API const SherpaOnnxOnlineStream *
-SherpaOnnxCreateOnlineStreamWithCtcGraph(
-    const SherpaOnnxOnlineRecognizer *recognizer,
-    const SherpaOnnxCtcGraph *graph);
-
-/**
  * @brief Destroy an online stream, including a VAD stream.
  *
  * @param stream A pointer returned by SherpaOnnxCreateOnlineStream() or
  *               SherpaOnnxCreateOnlineStreamWithHotwords(),
- *               SherpaOnnxCreateOnlineStreamWithCtcGraph(),
  *               SherpaOnnxVoiceActivityDetectorCreateStream(), or
  *               SherpaOnnxOnlineSpeakerDiarizationCreateStream().
  *

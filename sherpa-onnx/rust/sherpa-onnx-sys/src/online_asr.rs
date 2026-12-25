@@ -130,11 +130,6 @@ pub struct OnlineStream {
     _private: [u8; 0],
 }
 
-#[repr(C)]
-pub struct CtcGraph {
-    _private: [u8; 0],
-}
-
 extern "C" {
     pub fn SherpaOnnxCreateOnlineRecognizer(
         config: *const OnlineRecognizerConfig,
@@ -148,15 +143,6 @@ extern "C" {
     pub fn SherpaOnnxCreateOnlineStreamWithHotwords(
         recognizer: *const OnlineRecognizer,
         hotwords: *const c_char,
-    ) -> *const OnlineStream;
-
-    pub fn SherpaOnnxCreateCtcGraph(filename: *const c_char) -> *const CtcGraph;
-
-    pub fn SherpaOnnxDestroyCtcGraph(graph: *const CtcGraph);
-
-    pub fn SherpaOnnxCreateOnlineStreamWithCtcGraph(
-        recognizer: *const OnlineRecognizer,
-        graph: *const CtcGraph,
     ) -> *const OnlineStream;
 
     pub fn SherpaOnnxDestroyOnlineStream(stream: *const OnlineStream);

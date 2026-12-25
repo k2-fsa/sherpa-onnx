@@ -4,12 +4,10 @@
 
 #include "sherpa-onnx/python/csrc/online-recognizer.h"
 
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "sherpa-onnx/csrc/online-recognizer.h"
-#include "sherpa-onnx/python/csrc/ctc-graph.h"
 
 namespace sherpa_onnx {
 
@@ -77,17 +75,6 @@ Create a new ``OnlineStream`` for decoding with custom hotwords.
 Args:
   hotwords:
     A string of hotwords separated by ``/``.
-Return:
-  An ``OnlineStream`` object.
-)doc";
-
-static constexpr const char *kCreateStreamCtcGraphDoc = R"doc(
-Create a new ``OnlineStream`` that is decoded with its own graph.
-
-Args:
-  graph:
-    A ``CtcGraph``. The recognizer must use a CTC model and be created with a
-    graph; otherwise, a ``ValueError`` is raised.
 Return:
   An ``OnlineStream`` object.
 )doc";
@@ -246,20 +233,6 @@ void PybindOnlineRecognizer(py::module *m) {
             return self.CreateStream(hotwords);
           },
           py::arg("hotwords"), kCreateStreamHotwordsDoc,
-          py::call_guard<py::gil_scoped_release>())
-      .def(
-          "create_stream",
-          [](const PyClass &self, const CtcGraph &graph) {
-            auto stream = self.CreateStream(graph.impl);
-            if (!stream) {
-              throw std::invalid_argument(
-                  "The recognizer must use a CTC model and be created with a "
-                  "decoding graph");
-            }
-
-            return stream;
-          },
-          py::arg("graph"), kCreateStreamCtcGraphDoc,
           py::call_guard<py::gil_scoped_release>())
       .def("is_ready", &PyClass::IsReady, kIsReadyDoc,
            py::call_guard<py::gil_scoped_release>())

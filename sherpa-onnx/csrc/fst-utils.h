@@ -15,7 +15,7 @@ namespace sherpa_onnx {
 
 fst::Fst<fst::StdArc> *ReadGraph(const std::string &filename);
 
-/** Read a decoding graph that streams of a CTC model can share.
+/** Read a decoding graph of a CTC model.
  *
  *  @param filename Path to an H.fst, HL.fst, or HLG.fst.
  *

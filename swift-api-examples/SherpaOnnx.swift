@@ -271,30 +271,6 @@ public class SherpaOnnxOnlineRecognitionResult {
   public var timestamps: [Float] { _timestamps }
 }
 
-/// Decoding graph for CTC models.
-///
-/// It is read-only, so several recognizers can share it. A recognizer that uses
-/// it keeps the underlying graph alive.
-public class SherpaOnnxCtcGraph {
-  /// A pointer to the underlying counterpart in C
-  public let impl: OpaquePointer
-
-  /// Return nil if the file cannot be read.
-  ///
-  /// - Parameters:
-  ///   - filename: Path to an H.fst, HL.fst, or HLG.fst
-  public init?(filename: String) {
-    guard let impl = SherpaOnnxCreateCtcGraph(filename) else {
-      return nil
-    }
-    self.impl = impl
-  }
-
-  deinit {
-    SherpaOnnxDestroyCtcGraph(impl)
-  }
-}
-
 public class SherpaOnnxRecognizer {
   /// A pointer to the underlying counterpart in C
   private let recognizer: OpaquePointer
@@ -363,27 +339,6 @@ public class SherpaOnnxRecognizer {
       stream = newStream
       lock.unlock()
     }
-  }
-
-  /// Replace the decoding stream with a new one that is decoded with the given
-  /// graph, without loading the model again.
-  ///
-  /// The recognizer must use a CTC model and be created with the graph of
-  /// SherpaOnnxOnlineCtcFstDecoderConfig; otherwise, it is a fatal error. The
-  /// max_active of that config also applies to the given graph. Later calls of
-  /// reset() without arguments keep the given graph.
-  ///
-  /// Don't call it while another thread is using this recognizer.
-  public func reset(graph: SherpaOnnxCtcGraph) {
-    guard let newStream = SherpaOnnxCreateOnlineStreamWithCtcGraph(recognizer, graph.impl) else {
-      fatalError("SherpaOnnxCreateOnlineStreamWithCtcGraph returned nil")
-    }
-
-    lock.lock()
-    // lock while release and replace stream
-    SherpaOnnxDestroyOnlineStream(stream)
-    stream = newStream
-    lock.unlock()
   }
 
   /// Signal that no more audio samples would be available.

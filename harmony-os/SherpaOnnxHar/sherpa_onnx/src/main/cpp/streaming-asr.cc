@@ -388,95 +388,6 @@ static Napi::External<SherpaOnnxOnlineStream> CreateOnlineStreamWrapper(
       });
 }
 
-static Napi::External<SherpaOnnxCtcGraph> CreateCtcGraphWrapper(
-    const Napi::CallbackInfo &info) {
-  Napi::Env env = info.Env();
-  if (info.Length() != 1) {
-    std::ostringstream os;
-    os << "Expect only 1 argument. Given: " << info.Length();
-
-    Napi::TypeError::New(env, os.str()).ThrowAsJavaScriptException();
-
-    return {};
-  }
-
-  if (!info[0].IsString()) {
-    Napi::TypeError::New(env, "Argument 0 should be a string.")
-        .ThrowAsJavaScriptException();
-
-    return {};
-  }
-
-  std::string filename = info[0].As<Napi::String>().Utf8Value();
-
-  const SherpaOnnxCtcGraph *graph = SherpaOnnxCreateCtcGraph(filename.c_str());
-
-  if (!graph) {
-    std::ostringstream os;
-    os << "Failed to read the decoding graph '" << filename << "'";
-
-    Napi::Error::New(env, os.str()).ThrowAsJavaScriptException();
-    return {};
-  }
-
-  return Napi::External<SherpaOnnxCtcGraph>::New(
-      env, const_cast<SherpaOnnxCtcGraph *>(graph),
-      [](Napi::Env env, SherpaOnnxCtcGraph *graph) {
-        SherpaOnnxDestroyCtcGraph(graph);
-      });
-}
-
-static Napi::External<SherpaOnnxOnlineStream>
-CreateOnlineStreamWithCtcGraphWrapper(const Napi::CallbackInfo &info) {
-  Napi::Env env = info.Env();
-  if (info.Length() != 2) {
-    std::ostringstream os;
-    os << "Expect only 2 arguments. Given: " << info.Length();
-
-    Napi::TypeError::New(env, os.str()).ThrowAsJavaScriptException();
-
-    return {};
-  }
-
-  if (!info[0].IsExternal()) {
-    Napi::TypeError::New(env,
-                         "Argument 0 should be an online recognizer pointer.")
-        .ThrowAsJavaScriptException();
-
-    return {};
-  }
-
-  if (!info[1].IsExternal()) {
-    Napi::TypeError::New(env, "Argument 1 should be a CTC graph pointer.")
-        .ThrowAsJavaScriptException();
-
-    return {};
-  }
-
-  const SherpaOnnxOnlineRecognizer *recognizer =
-      info[0].As<Napi::External<SherpaOnnxOnlineRecognizer>>().Data();
-
-  const SherpaOnnxCtcGraph *graph =
-      info[1].As<Napi::External<SherpaOnnxCtcGraph>>().Data();
-
-  const SherpaOnnxOnlineStream *stream =
-      SherpaOnnxCreateOnlineStreamWithCtcGraph(recognizer, graph);
-
-  if (!stream) {
-    Napi::Error::New(env,
-                     "Failed to create online ASR stream. The recognizer must "
-                     "use a CTC model and be created with a decoding graph.")
-        .ThrowAsJavaScriptException();
-    return {};
-  }
-
-  return Napi::External<SherpaOnnxOnlineStream>::New(
-      env, const_cast<SherpaOnnxOnlineStream *>(stream),
-      [](Napi::Env env, SherpaOnnxOnlineStream *stream) {
-        SherpaOnnxDestroyOnlineStream(stream);
-      });
-}
-
 static void AcceptWaveformWrapper(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
 
@@ -1001,12 +912,6 @@ void InitStreamingAsr(Napi::Env env, Napi::Object exports) {
 
   exports.Set(Napi::String::New(env, "createOnlineStream"),
               Napi::Function::New(env, CreateOnlineStreamWrapper));
-
-  exports.Set(Napi::String::New(env, "createCtcGraph"),
-              Napi::Function::New(env, CreateCtcGraphWrapper));
-
-  exports.Set(Napi::String::New(env, "createOnlineStreamWithCtcGraph"),
-              Napi::Function::New(env, CreateOnlineStreamWithCtcGraphWrapper));
 
   exports.Set(Napi::String::New(env, "acceptWaveformOnline"),
               Napi::Function::New(env, AcceptWaveformWrapper));

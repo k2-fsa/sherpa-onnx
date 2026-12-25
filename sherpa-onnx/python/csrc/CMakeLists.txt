@@ -3,7 +3,6 @@ include_directories(${PROJECT_SOURCE_DIR})
 set(srcs
   audio-tagging.cc
   circular-buffer.cc
-  ctc-graph.cc
   cuda-config.cc
   display.cc
   endpoint.cc

@@ -9,12 +9,9 @@ endif()
 set(exported_functions
   MyPrint
   # online ASR
-  SherpaOnnxCreateCtcGraph
   SherpaOnnxCreateOnlineRecognizer
   SherpaOnnxCreateOnlineStream
-  SherpaOnnxCreateOnlineStreamWithCtcGraph
   SherpaOnnxDecodeOnlineStream
-  SherpaOnnxDestroyCtcGraph
   SherpaOnnxDestroyOnlineRecognizer
   SherpaOnnxDestroyOnlineRecognizerResult
   SherpaOnnxDestroyOnlineStream

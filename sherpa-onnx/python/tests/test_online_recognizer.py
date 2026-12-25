@@ -341,29 +341,10 @@ class TestOnlineRecognizer(unittest.TestCase):
         fst.add_arc(
             state, kaldifst.StdArc(ilabel=1, olabel=0, weight=0, nextstate=state)
         )
-        with tempfile.TemporaryDirectory() as tmp:
-            filename = f"{tmp}/blank.fst"
-            fst.write(filename)
-            graph = sherpa_onnx.CtcGraph(filename)
-
-        with self.assertRaises(ValueError):
-            sherpa_onnx.CtcGraph(f"{d}/{m}/no-such-file.fst")
-
-        with self.assertRaises(ValueError):
-            sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
-                model=model, tokens=tokens
-            ).create_stream(graph=graph)
-
         recognizer = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
             model=model, tokens=tokens, ctc_graph=hlg
         )
-        with self.assertRaises(ValueError):
-            recognizer.create_stream(hotwords="HELLO", graph=graph)
-
-        streams = [recognizer.create_stream(), recognizer.create_stream(graph=graph)]
-
-        # The stream keeps the graph alive
-        del graph
+        streams = [recognizer.create_stream(), recognizer.create_stream()]
 
         samples, sample_rate = read_wave(f"{d}/{m}/test_wavs/8k.wav")
         tail_paddings = np.zeros(int(0.66 * sample_rate), dtype=np.float32)
@@ -372,11 +353,16 @@ class TestOnlineRecognizer(unittest.TestCase):
             s.accept_waveform(sample_rate, tail_paddings)
             s.input_finished()
 
-        while True:
-            ready = [s for s in streams if recognizer.is_ready(s)]
-            if len(ready) == 0:
-                break
-            recognizer.decode_streams(ready)
+        with tempfile.TemporaryDirectory() as tmp:
+            filename = f"{tmp}/blank.fst"
+            fst.write(filename)
+            streams[1].set_option("decoding_graph", filename)
+
+            while True:
+                ready = [s for s in streams if recognizer.is_ready(s)]
+                if len(ready) == 0:
+                    break
+                recognizer.decode_streams(ready)
 
         results = [recognizer.get_result(s) for s in streams]
         self.assertIn("THOUGHTS AFFECTED HESTER", results[0])

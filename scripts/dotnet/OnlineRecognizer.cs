@@ -24,30 +24,6 @@ namespace SherpaOnnx
             return new OnlineStream(p);
         }
 
-        /// Create a stream that is decoded with its own graph.
-        ///
-        /// Streams with different graphs can share one recognizer, and so one
-        /// copy of the model. The recognizer must use a CTC model and be
-        /// created with CtcFstDecoderConfig.Graph; otherwise, an
-        /// ArgumentException is thrown. CtcFstDecoderConfig.MaxActive also
-        /// applies to this stream.
-        public OnlineStream CreateStream(CtcGraph graph)
-        {
-            IntPtr p = SherpaOnnxCreateOnlineStreamWithCtcGraph(_handle.Handle, graph.Handle);
-
-            // Don't let the finalizers free them during the above call
-            GC.KeepAlive(this);
-            GC.KeepAlive(graph);
-
-            if (p == IntPtr.Zero)
-            {
-                throw new ArgumentException(
-                    "The recognizer must use a CTC model and be created with a decoding graph");
-            }
-
-            return new OnlineStream(p);
-        }
-
         /// Return true if the passed stream is ready for decoding.
         public bool IsReady(OnlineStream stream)
         {
@@ -129,9 +105,6 @@ namespace SherpaOnnx
 
         [DllImport(Dll.Filename)]
         private static extern IntPtr SherpaOnnxCreateOnlineStream(IntPtr handle);
-
-        [DllImport(Dll.Filename)]
-        private static extern IntPtr SherpaOnnxCreateOnlineStreamWithCtcGraph(IntPtr handle, IntPtr graph);
 
         [DllImport(Dll.Filename, EntryPoint = "SherpaOnnxIsOnlineStreamReady")]
         private static extern int IsReady(IntPtr handle, IntPtr stream);

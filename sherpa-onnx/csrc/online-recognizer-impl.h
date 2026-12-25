@@ -41,12 +41,6 @@ class OnlineRecognizerImpl {
     SHERPA_ONNX_EXIT(-1);
   }
 
-  virtual std::unique_ptr<OnlineStream> CreateStream(
-      std::shared_ptr<const fst::Fst<fst::StdArc>> graph) const {
-    SHERPA_ONNX_LOGE("Only CTC models support a decoding graph per stream.");
-    return nullptr;
-  }
-
   virtual bool IsReady(OnlineStream *s) const = 0;
 
   virtual void WarmpUpRecognizer(int32_t warmup, int32_t mbs) const {

@@ -7,7 +7,6 @@ from sherpa_onnx.lib._sherpa_onnx import (
     AudioTaggingConfig,
     AudioTaggingModelConfig,
     CircularBuffer,
-    CtcGraph,
     DenoisedAudio,
     FastClustering,
     FastClusteringConfig,

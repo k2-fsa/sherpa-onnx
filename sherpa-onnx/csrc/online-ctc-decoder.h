@@ -8,7 +8,6 @@
 #include <memory>
 #include <vector>
 
-#include "fst/fst.h"
 #include "kaldi-decoder/csrc/faster-decoder.h"
 #include "onnxruntime_cxx_api.h"  // NOLINT
 
@@ -57,18 +56,6 @@ class OnlineCtcDecoder {
 
   virtual std::unique_ptr<kaldi_decoder::FasterDecoder> CreateFasterDecoder()
       const {
-    return nullptr;
-  }
-
-  /** Create a decoder that searches the given graph instead of the one from
-   * the config.
-   *
-   * @param graph The decoding graph. It must outlive the returned decoder.
-   *
-   * @return Return nullptr if this decoder does not search a graph.
-   */
-  virtual std::unique_ptr<kaldi_decoder::FasterDecoder> CreateFasterDecoder(
-      const fst::Fst<fst::StdArc> &graph) const {
     return nullptr;
   }
 };

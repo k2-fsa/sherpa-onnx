@@ -357,24 +357,6 @@ type
     property GetHandle: Pointer Read Handle;
   end;
 
-  { Decoding graph for CTC models.
-
-    It is read-only, so many streams can share it. Each stream created with it
-    keeps the native graph alive, so you can free this object before the
-    streams.
-  }
-  TSherpaOnnxCtcGraph = class
-  private
-   Handle: Pointer;
-  public
-    { Filename is the path to an H.fst, HL.fst, or HLG.fst. It raises an
-      exception if the file cannot be read.
-    }
-    constructor Create(Filename: AnsiString);
-    destructor Destroy; override;
-    property GetHandle: Pointer Read Handle;
-  end;
-
   TSherpaOnnxOnlineRecognizer = class
   private
    Handle: Pointer;
@@ -385,16 +367,6 @@ type
 
     function CreateStream: TSherpaOnnxOnlineStream; overload;
     function CreateStream(Hotwords: AnsiString): TSherpaOnnxOnlineStream; overload;
-
-    { Create a stream that is decoded with its own graph.
-
-      Streams with different graphs can share one recognizer, and so one copy of
-      the model. The recognizer must use a CTC model and be created with
-      CtcFstDecoderConfig.Graph; otherwise, it raises an exception.
-      CtcFstDecoderConfig.MaxActive also applies to this stream.
-    }
-    function CreateStream(Graph: TSherpaOnnxCtcGraph): TSherpaOnnxOnlineStream; overload;
-
     function IsReady(Stream: TSherpaOnnxOnlineStream): Boolean;
     procedure Decode(Stream: TSherpaOnnxOnlineStream);
     procedure Reset(Stream: TSherpaOnnxOnlineStream);
@@ -1791,15 +1763,6 @@ function SherpaOnnxCreateOnlineStream(Recognizer: Pointer): Pointer; cdecl;
 function SherpaOnnxCreateOnlineStreamWithHotwords(Recognizer: Pointer; Hotwords: PAnsiChar): Pointer; cdecl;
   external SherpaOnnxLibName;
 
-function SherpaOnnxCreateCtcGraph(Filename: PAnsiChar): Pointer; cdecl;
-  external SherpaOnnxLibName;
-
-procedure SherpaOnnxDestroyCtcGraph(Graph: Pointer); cdecl;
-  external SherpaOnnxLibName;
-
-function SherpaOnnxCreateOnlineStreamWithCtcGraph(Recognizer: Pointer; Graph: Pointer): Pointer; cdecl;
-  external SherpaOnnxLibName;
-
 procedure SherpaOnnxDestroyOnlineStream(Recognizer: Pointer); cdecl;
   external SherpaOnnxLibName;
 
@@ -2130,17 +2093,6 @@ begin
   Result := TSherpaOnnxOnlineStream.Create(Stream);
 end;
 
-function TSherpaOnnxOnlineRecognizer.CreateStream(Graph: TSherpaOnnxCtcGraph): TSherpaOnnxOnlineStream;
-var
-  Stream: Pointer;
-begin
-  Stream := SherpaOnnxCreateOnlineStreamWithCtcGraph(Self.Handle, Graph.Handle);
-  if Stream = nil then
-    raise Exception.Create('The recognizer must use a CTC model and be created with a decoding graph');
-
-  Result := TSherpaOnnxOnlineStream.Create(Stream);
-end;
-
 function TSherpaOnnxOnlineRecognizer.IsReady(Stream: TSherpaOnnxOnlineStream): Boolean;
 begin
   Result := SherpaOnnxIsOnlineStreamReady(Self.Handle, Stream.Handle) = 1;
@@ -2204,19 +2156,6 @@ begin
   SherpaOnnxDestroyOnlineStreamResultJson(pJson);
 end;
 
-
-constructor TSherpaOnnxCtcGraph.Create(Filename: AnsiString);
-begin
-  Self.Handle := SherpaOnnxCreateCtcGraph(PAnsiChar(Filename));
-  if Self.Handle = nil then
-    raise Exception.Create('Failed to read the decoding graph ''' + Filename + '''');
-end;
-
-destructor TSherpaOnnxCtcGraph.Destroy;
-begin
-  SherpaOnnxDestroyCtcGraph(Self.Handle);
-  Self.Handle := nil;
-end;
 
 constructor TSherpaOnnxOnlineStream.Create(P: Pointer);
 begin

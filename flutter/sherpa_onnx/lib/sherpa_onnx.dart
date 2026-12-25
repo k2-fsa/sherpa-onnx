@@ -57,8 +57,6 @@ import 'package:sherpa_onnx_web/sherpa_onnx_web.dart'
 export 'src/audio_tagging_config.dart';
 export 'src/web/audio_tagging.dart'
     if (dart.library.io) 'src/audio_tagging.dart';
-export 'src/web/ctc_graph.dart'
-    if (dart.library.io) 'src/ctc_graph.dart';
 export 'src/feature_config.dart';
 export 'src/forced_aligner_config.dart';
 export 'src/web/forced_aligner.dart'

@@ -157,18 +157,6 @@ OnlineRecognizer OnlineRecognizer::Create(
   return OnlineRecognizer(p);
 }
 
-CtcGraph CtcGraph::Create(const std::string &filename) {
-  auto p = SherpaOnnxCreateCtcGraph(filename.c_str());
-  return CtcGraph(p);
-}
-
-CtcGraph::CtcGraph(const SherpaOnnxCtcGraph *p)
-    : MoveOnly<CtcGraph, SherpaOnnxCtcGraph>(p) {}
-
-void CtcGraph::Destroy(const SherpaOnnxCtcGraph *p) const {
-  SherpaOnnxDestroyCtcGraph(p);
-}
-
 OnlineRecognizer::OnlineRecognizer(const SherpaOnnxOnlineRecognizer *p)
     : MoveOnly<OnlineRecognizer, SherpaOnnxOnlineRecognizer>(p) {}
 
@@ -183,11 +171,6 @@ OnlineStream OnlineRecognizer::CreateStream() const {
 
 OnlineStream OnlineRecognizer::CreateStream(const std::string &hotwords) const {
   auto s = SherpaOnnxCreateOnlineStreamWithHotwords(p_, hotwords.c_str());
-  return OnlineStream{s};
-}
-
-OnlineStream OnlineRecognizer::CreateStream(const CtcGraph &graph) const {
-  auto s = SherpaOnnxCreateOnlineStreamWithCtcGraph(p_, graph.Get());
   return OnlineStream{s};
 }
 

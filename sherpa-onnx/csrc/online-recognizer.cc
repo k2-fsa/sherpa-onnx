@@ -296,16 +296,6 @@ std::unique_ptr<OnlineStream> OnlineRecognizer::CreateStream(
   return impl_->CreateStream(hotwords);
 }
 
-std::unique_ptr<OnlineStream> OnlineRecognizer::CreateStream(
-    std::shared_ptr<const fst::Fst<fst::StdArc>> graph) const {
-  if (!graph) {
-    SHERPA_ONNX_LOGE("The decoding graph is empty.");
-    return nullptr;
-  }
-
-  return impl_->CreateStream(std::move(graph));
-}
-
 bool OnlineRecognizer::IsReady(OnlineStream *s) const {
   return impl_->IsReady(s);
 }

@@ -21,11 +21,6 @@
  */
 
 /**
- * @typedef {Object} CtcGraphHandle
- * @see src/streaming-asr.cc
- */
-
-/**
  * @typedef {Object} OfflineRecognizerHandle
  * @see src/non-streaming-asr.cc
  */

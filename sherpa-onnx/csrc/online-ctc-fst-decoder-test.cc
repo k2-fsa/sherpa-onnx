@@ -8,7 +8,6 @@
 #include <cstdio>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "fst/fstlib.h"
@@ -43,43 +42,77 @@ std::vector<float> MakeLogProbs() {
 class OnlineCtcFstDecoderTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    filename_ = ::testing::TempDir() + "online-ctc-fst-decoder-test.fst";
-    ASSERT_TRUE(MakeGraph(1).Write(filename_));
+    ASSERT_TRUE(MakeGraph(1).Write(filename1_));
+    ASSERT_TRUE(MakeGraph(2).Write(filename2_));
     decoder_ = std::make_unique<OnlineCtcFstDecoder>(
-        OnlineCtcFstDecoderConfig(filename_, 3000), 0);
+        OnlineCtcFstDecoderConfig(filename1_, 3000), 0);
+    a_.SetFasterDecoder(decoder_->CreateFasterDecoder());
+    b_.SetFasterDecoder(decoder_->CreateFasterDecoder());
   }
 
-  void TearDown() override { std::remove(filename_.c_str()); }
+  void TearDown() override {
+    std::remove(filename1_.c_str());
+    std::remove(filename2_.c_str());
+  }
 
-  std::string filename_;
+  // Decode one chunk of both streams in a batch
+  void Decode() {
+    const std::vector<float> one_stream = MakeLogProbs();
+    std::vector<float> log_probs = one_stream;
+    log_probs.insert(log_probs.end(), one_stream.begin(), one_stream.end());
+
+    OnlineStream *ss[] = {&a_, &b_};
+    decoder_->Decode(log_probs.data(), 2, 2, kVocabSize, &results_, ss, 2);
+  }
+
+  // What Reset() of a recognizer does to the decoder of a stream
+  void Reset() {
+    a_.GetFasterDecoderProcessedFrames() = 0;
+    b_.GetFasterDecoderProcessedFrames() = 0;
+    results_ = std::vector<OnlineCtcDecoderResult>(2);
+  }
+
+  std::string filename1_ = "online-ctc-fst-decoder-test-1.fst";
+  std::string filename2_ = "online-ctc-fst-decoder-test-2.fst";
   std::unique_ptr<OnlineCtcFstDecoder> decoder_;
+  OnlineStream a_;
+  OnlineStream b_;
+  std::vector<OnlineCtcDecoderResult> results_{2};
 };
+
+using Tokens = std::vector<int64_t>;
 
 }  // namespace
 
 TEST_F(OnlineCtcFstDecoderTest, EachStreamUsesItsGraph) {
-  OnlineStream a;
-  a.SetFasterDecoder(decoder_->CreateFasterDecoder());
+  b_.SetOption("decoding_graph", filename2_);
+  Decode();
+  Decode();
 
-  OnlineStream b;
-  auto graph = std::make_shared<const fst::StdVectorFst>(MakeGraph(2));
-  std::weak_ptr<const fst::StdVectorFst> watch = graph;
-  b.SetFasterDecoder(decoder_->CreateFasterDecoder(*graph), graph);
-  graph.reset();
-  ASSERT_FALSE(watch.expired());
+  EXPECT_EQ(results_[0].tokens, (Tokens{1, 1}));
+  EXPECT_EQ(results_[1].tokens, (Tokens{2, 2}));
+}
 
-  const std::vector<float> one_stream = MakeLogProbs();
-  std::vector<float> log_probs = one_stream;
-  log_probs.insert(log_probs.end(), one_stream.begin(), one_stream.end());
+TEST_F(OnlineCtcFstDecoderTest, SwitchTheGraphAtReset) {
+  Decode();
+  b_.SetOption("decoding_graph", filename2_);
+  Decode();
+  EXPECT_EQ(results_[1].tokens, (Tokens{1, 1}));
 
-  OnlineStream *ss[] = {&a, &b};
-  std::vector<OnlineCtcDecoderResult> results(2);
-  for (int32_t i = 0; i != 2; ++i) {
-    decoder_->Decode(log_probs.data(), 2, 2, kVocabSize, &results, ss, 2);
-  }
+  Reset();
+  Decode();
+  EXPECT_EQ(results_[1].tokens, (Tokens{2}));
 
-  EXPECT_EQ(results[0].tokens, (std::vector<int64_t>{1, 1}));
-  EXPECT_EQ(results[1].tokens, (std::vector<int64_t>{2, 2}));
+  b_.SetOption("decoding_graph", "");
+  Reset();
+  Decode();
+  EXPECT_EQ(results_[1].tokens, (Tokens{1}));
+}
+
+TEST_F(OnlineCtcFstDecoderTest, UnreadableGraph) {
+  b_.SetOption("decoding_graph", "no-such-file.fst");
+  Decode();
+  EXPECT_EQ(results_[1].tokens, (Tokens{1}));
 }
 
 }  // namespace sherpa_onnx

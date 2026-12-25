@@ -137,10 +137,13 @@ class OnlineStream {
   // for online ctc decoder
   //
   // graph is kept alive as long as decoder. Leave it empty if the graph of
-  // decoder is owned by the recognizer.
+  // decoder is owned by the recognizer. graph_filename is the value of the
+  // option "decoding_graph" that decoder was created for.
   void SetFasterDecoder(
       std::unique_ptr<kaldi_decoder::FasterDecoder> decoder,
-      std::shared_ptr<const fst::Fst<fst::StdArc>> graph = nullptr);
+      std::shared_ptr<const fst::Fst<fst::StdArc>> graph = nullptr,
+      const std::string &graph_filename = "");
+  const std::string &GetDecodingGraphFilename() const;
   kaldi_decoder::FasterDecoder *GetFasterDecoder() const;
   int32_t &GetFasterDecoderProcessedFrames();
 

@@ -924,8 +924,6 @@ final class SherpaOnnxVoiceActivityDetector extends Opaque {}
 
 final class SherpaOnnxOnlineStream extends Opaque {}
 
-final class SherpaOnnxCtcGraph extends Opaque {}
-
 final class SherpaOnnxOnlineRecognizer extends Opaque {}
 
 final class SherpaOnnxOfflineRecognizer extends Opaque {}
@@ -1671,25 +1669,6 @@ typedef SherpaOnnxCreateOnlineStreamWithHotwordsNative =
 typedef SherpaOnnxCreateOnlineStreamWithHotwords =
     SherpaOnnxCreateOnlineStreamWithHotwordsNative;
 
-typedef SherpaOnnxCreateCtcGraphNative =
-    Pointer<SherpaOnnxCtcGraph> Function(Pointer<Utf8>);
-
-typedef SherpaOnnxCreateCtcGraph = SherpaOnnxCreateCtcGraphNative;
-
-typedef SherpaOnnxDestroyCtcGraphNative =
-    Void Function(Pointer<SherpaOnnxCtcGraph>);
-
-typedef SherpaOnnxDestroyCtcGraph = void Function(Pointer<SherpaOnnxCtcGraph>);
-
-typedef SherpaOnnxCreateOnlineStreamWithCtcGraphNative =
-    Pointer<SherpaOnnxOnlineStream> Function(
-      Pointer<SherpaOnnxOnlineRecognizer>,
-      Pointer<SherpaOnnxCtcGraph>,
-    );
-
-typedef SherpaOnnxCreateOnlineStreamWithCtcGraph =
-    SherpaOnnxCreateOnlineStreamWithCtcGraphNative;
-
 typedef IsOnlineStreamReadyNative =
     Int32 Function(
       Pointer<SherpaOnnxOnlineRecognizer>,
@@ -2303,13 +2282,6 @@ class SherpaOnnxBindings {
 
   static SherpaOnnxCreateOnlineStreamWithHotwords?
   createOnlineStreamWithHotwords;
-
-  static SherpaOnnxCreateCtcGraph? createCtcGraph;
-
-  static SherpaOnnxDestroyCtcGraph? destroyCtcGraph;
-
-  static SherpaOnnxCreateOnlineStreamWithCtcGraph?
-  createOnlineStreamWithCtcGraph;
 
   static IsOnlineStreamReady? isOnlineStreamReady;
 
@@ -2977,24 +2949,6 @@ class SherpaOnnxBindings {
     createOnlineStreamWithHotwords ??= dynamicLibrary
         .lookup<NativeFunction<SherpaOnnxCreateOnlineStreamWithHotwordsNative>>(
           'SherpaOnnxCreateOnlineStreamWithHotwords',
-        )
-        .asFunction();
-
-    createCtcGraph ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxCreateCtcGraphNative>>(
-          'SherpaOnnxCreateCtcGraph',
-        )
-        .asFunction();
-
-    destroyCtcGraph ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxDestroyCtcGraphNative>>(
-          'SherpaOnnxDestroyCtcGraph',
-        )
-        .asFunction();
-
-    createOnlineStreamWithCtcGraph ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxCreateOnlineStreamWithCtcGraphNative>>(
-          'SherpaOnnxCreateOnlineStreamWithCtcGraph',
         )
         .asFunction();
 

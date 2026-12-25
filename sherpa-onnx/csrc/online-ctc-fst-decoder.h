@@ -26,8 +26,10 @@ class OnlineCtcFstDecoder : public OnlineCtcDecoder {
   std::unique_ptr<kaldi_decoder::FasterDecoder> CreateFasterDecoder()
       const override;
 
-  std::unique_ptr<kaldi_decoder::FasterDecoder> CreateFasterDecoder(
-      const fst::Fst<fst::StdArc> &graph) const override;
+ private:
+  // Per-stream option "decoding_graph": path to the graph of the stream. Empty
+  // (default) uses the graph of the recognizer.
+  void UpdateDecodingGraph(OnlineStream *s) const;
 
  private:
   OnlineCtcFstDecoderConfig config_;

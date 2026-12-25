@@ -2008,40 +2008,6 @@ class OfflineRecognizer {
   }
 };
 
-// Decoding graph for CTC models.
-//
-// It is read-only, so many streams can share it. Each stream created with it
-// keeps the native graph alive, so you can free this object before the
-// streams.
-class CtcGraph {
-  // filename is the path to an H.fst, HL.fst, or HLG.fst. An error is thrown if
-  // it cannot be read.
-  constructor(filename, Module) {
-    const n = Module.lengthBytesUTF8(filename) + 1;
-    const pFilename = Module._malloc(n);
-    Module.stringToUTF8(filename, pFilename, n);
-    this.handle = Module._SherpaOnnxCreateCtcGraph(pFilename);
-    Module._free(pFilename);
-
-    if (!this.handle) {
-      throw new Error(`Failed to read the decoding graph '${filename}'`);
-    }
-
-    this.Module = Module;
-  }
-
-  free() {
-    if (this.handle) {
-      this.Module._SherpaOnnxDestroyCtcGraph(this.handle);
-      this.handle = 0;
-    }
-  }
-}
-
-function createCtcGraph(Module, filename) {
-  return new CtcGraph(filename, Module);
-}
-
 class OnlineRecognizer {
   constructor(configObj, Module) {
     this.config = configObj;
@@ -2065,28 +2031,8 @@ class OnlineRecognizer {
     this.handle = 0
   }
 
-  // If graph is given, the stream is decoded with it instead of with the graph
-  // of the recognizer. Streams with different graphs can share one recognizer,
-  // and so one copy of the model. The recognizer must use a CTC model and be
-  // created with ctcFstDecoderConfig.graph; otherwise, an error is thrown.
-  createStream(graph) {
-    if (!graph) {
-      const handle = this.Module._SherpaOnnxCreateOnlineStream(this.handle);
-      return new OnlineStreamClass(handle, this.Module);
-    }
-
-    if (graph.Module !== this.Module) {
-      throw new Error(
-          'The graph and the recognizer must use the same WebAssembly module');
-    }
-
-    const handle = this.Module._SherpaOnnxCreateOnlineStreamWithCtcGraph(
-        this.handle, graph.handle);
-    if (!handle) {
-      throw new Error(
-          'The recognizer must use a CTC model and be created with a decoding graph');
-    }
-
+  createStream() {
+    const handle = this.Module._SherpaOnnxCreateOnlineStream(this.handle);
     return new OnlineStreamClass(handle, this.Module);
   }
 
@@ -2123,7 +2069,6 @@ if (typeof globalThis == 'object') {
   globalThis[Symbol.for('sherpaOnnx.OfflineRecognizer')] = OfflineRecognizer;
   globalThis.SherpaOnnx = globalThis.SherpaOnnx || {};
   globalThis.SherpaOnnx.OfflineRecognizer = OfflineRecognizer;
-  globalThis.createCtcGraph = createCtcGraph;
   globalThis.createOnlineRecognizer = createOnlineRecognizer;
   globalThis.SherpaOnnxOfflineRecognizer = OfflineRecognizer;
   globalThis.OfflineRecognizer = OfflineRecognizer;
@@ -2133,7 +2078,6 @@ if (typeof globalThis == 'object') {
 if (typeof process == 'object' && typeof process.versions == 'object' &&
     typeof process.versions.node == 'string') {
   module.exports = {
-    createCtcGraph,
     createOnlineRecognizer,
     OfflineRecognizer,
     OfflineStream,

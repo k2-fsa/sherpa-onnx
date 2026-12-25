@@ -9,7 +9,6 @@
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 #include "sherpa-onnx/jni/common.h"
-#include "sherpa-onnx/jni/ctc-graph.h"
 
 namespace sherpa_onnx {
 
@@ -445,34 +444,6 @@ Java_com_k2fsa_sherpa_onnx_OnlineRecognizer_createStream(JNIEnv *env,
   // ./offline-stream.cc
   sherpa_onnx::OnlineStream *ans = stream.release();
   return (jlong)ans;
-}
-
-SHERPA_ONNX_EXTERN_C
-JNIEXPORT jlong JNICALL
-Java_com_k2fsa_sherpa_onnx_OnlineRecognizer_createStreamWithCtcGraph(
-    JNIEnv *env, jobject /*obj*/, jlong ptr, jobject graph_obj) {
-  auto recognizer = reinterpret_cast<sherpa_onnx::OnlineRecognizer *>(ptr);
-
-  // We take the Java object instead of its pointer so that it cannot be
-  // finalized, which frees the native graph, before this function returns.
-  jclass graph_cls = env->GetObjectClass(graph_obj);
-  jfieldID fid = env->GetFieldID(graph_cls, "ptr", "J");
-  env->DeleteLocalRef(graph_cls);
-  auto graph = reinterpret_cast<sherpa_onnx::CtcGraph *>(
-      env->GetLongField(graph_obj, fid));
-  if (!graph) {
-    SHERPA_ONNX_LOGE("The decoding graph has been released");
-    return 0;
-  }
-
-  // The stream is nullptr if the recognizer does not decode with a graph.
-  //
-  // The user is responsible to free the returned pointer.
-  //
-  // See Java_com_k2fsa_sherpa_onnx_OnlineStream_delete() from
-  // ./online-stream.cc
-  return reinterpret_cast<jlong>(
-      recognizer->CreateStream(graph->impl).release());
 }
 
 SHERPA_ONNX_EXTERN_C
