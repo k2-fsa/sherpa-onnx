@@ -4,9 +4,12 @@
 
 #include "sherpa-onnx/csrc/fst-utils.h"
 
+#include <exception>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "fst/extensions/far/far.h"
@@ -56,6 +59,31 @@ fst::Fst<fst::StdArc> *ReadGraph(const std::string &filename) {
   } else {
     return decode_fst;
   }
+}
+
+std::shared_ptr<const fst::Fst<fst::StdArc>> ReadCtcGraph(
+    const std::string &filename) {
+  std::shared_ptr<const fst::Fst<fst::StdArc>> graph;
+  try {
+    graph.reset(ReadGraph(filename));
+  } catch (const std::exception &e) {
+    // e.g., OpenFst throws if the number of states in the file is corrupted
+    SHERPA_ONNX_LOGE("%s", e.what());
+  }
+
+  if (!graph) {
+    SHERPA_ONNX_LOGE("Failed to read the decoding graph '%s'",
+                     filename.c_str());
+    return nullptr;
+  }
+
+  if (graph->Start() == fst::kNoStateId) {
+    SHERPA_ONNX_LOGE("The decoding graph '%s' has no start state",
+                     filename.c_str());
+    return nullptr;
+  }
+
+  return graph;
 }
 
 std::vector<std::unique_ptr<fst::StdConstFst>> ReadFstsFromFar(
