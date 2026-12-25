@@ -909,10 +909,10 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     wave-reader-test.cc
   )
   if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    list(APPEND sherpa_onnx_test_srcs vad-model-test.cc)
-    if(SHERPA_ONNX_ENABLE_C_API)
-      list(APPEND sherpa_onnx_test_srcs vad-stream-isolation-test.cc)
-    endif()
+    list(APPEND sherpa_onnx_test_srcs
+      vad-model-test.cc
+      vad-stream-isolation-test.cc
+    )
   endif()
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
@@ -957,10 +957,6 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   foreach(source IN LISTS sherpa_onnx_test_srcs)
     sherpa_onnx_add_test(${source})
   endforeach()
-
-  if(TARGET vad-stream-isolation-test)
-    target_link_libraries(vad-stream-isolation-test PRIVATE sherpa-onnx-cxx-api)
-  endif()
 
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION AND SHERPA_ONNX_ENABLE_C_API)
     target_link_libraries(nemotron-diarization-test PRIVATE sherpa-onnx-cxx-api)
