@@ -132,6 +132,10 @@
  * @property {number} [numThreads]
  * @property {boolean|number} [debug]
  * @property {string} [provider]
+ * @property {string} [litertAccelerator] - Hardware LiteRT runs a model on
+ *   when provider is 'litert': 'cpu' (default) or 'npu'.
+ * @property {string} [litertDispatchDir] - Directory of the LiteRT dispatch
+ *   library of the NPU vendor. Used only when litertAccelerator is 'npu'.
  */
 
 /**

@@ -96,6 +96,8 @@ Args:
     The modeling unit used by the model (e.g., ``cjkchar``, ``bpe``).
   bpe_vocab:
     Path to the BPE vocabulary file.
+  litert_config:
+    Config for LiteRT. Used only when ``provider="litert"``.
 )doc";
 
 void PybindOfflineModelConfig(py::module *m) {
@@ -143,7 +145,8 @@ void PybindOfflineModelConfig(py::module *m) {
                     const KaldiModelConfig &,
                     const std::string &, const std::string &, int32_t, bool,
                     const std::string &, const std::string &,
-                    const std::string &, const std::string &>(),
+                    const std::string &, const std::string &,
+                    const LiteRtConfig &>(),
            py::arg("transducer") = OfflineTransducerModelConfig(),
            py::arg("paraformer") = OfflineParaformerModelConfig(),
            py::arg("nemo_ctc") = OfflineNemoEncDecCtcModelConfig(),
@@ -169,6 +172,7 @@ void PybindOfflineModelConfig(py::module *m) {
            py::arg("num_threads") = 1, py::arg("debug") = false,
            py::arg("provider") = "cpu", py::arg("model_type") = "",
            py::arg("modeling_unit") = "cjkchar", py::arg("bpe_vocab") = "",
+           py::arg("litert_config") = LiteRtConfig(),
            kOfflineModelConfigInitDoc)
       .def_readwrite("transducer", &PyClass::transducer)
       .def_readwrite("paraformer", &PyClass::paraformer)
@@ -198,6 +202,7 @@ void PybindOfflineModelConfig(py::module *m) {
       .def_readwrite("model_type", &PyClass::model_type)
       .def_readwrite("modeling_unit", &PyClass::modeling_unit)
       .def_readwrite("bpe_vocab", &PyClass::bpe_vocab)
+      .def_readwrite("litert_config", &PyClass::litert_config)
       .def("validate",
            static_cast<bool (PyClass::*)() const>(&PyClass::Validate))
       .def("__str__", &PyClass::ToString);

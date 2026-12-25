@@ -38,6 +38,8 @@ namespace SherpaOnnx
             CohereTranscribe = new OfflineCohereTranscribeModelConfig();
             W2vBertCtc = new OfflineW2vBertCtcModelConfig();
             Kaldi = new KaldiModelConfig();
+            LitertAccelerator = "cpu";
+            LitertDispatchDir = "";
         }
         public OfflineTransducerModelConfig Transducer;
         public OfflineParaformerModelConfig Paraformer;
@@ -82,5 +84,15 @@ namespace SherpaOnnx
         public OfflineCohereTranscribeModelConfig CohereTranscribe;
         public OfflineW2vBertCtcModelConfig W2vBertCtc;
         public KaldiModelConfig Kaldi;
+
+        /// Hardware LiteRT runs a model on when provider is "litert":
+        /// "cpu" or "npu".
+        [MarshalAs(UnmanagedType.LPStr)]
+        public string LitertAccelerator;
+
+        /// Directory of the LiteRT dispatch library of the NPU vendor. Used
+        /// only when provider is "litert" and LitertAccelerator is "npu".
+        [MarshalAs(UnmanagedType.LPStr)]
+        public string LitertDispatchDir;
     }
 }

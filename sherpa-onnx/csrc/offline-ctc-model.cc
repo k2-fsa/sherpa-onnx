@@ -34,6 +34,10 @@
 #include "sherpa-onnx/csrc/session.h"
 #include "sherpa-onnx/csrc/text-utils.h"
 
+#if SHERPA_ONNX_ENABLE_LITERT
+#include "sherpa-onnx/csrc/lite_rt/offline-w2v-bert-ctc-model-litert.h"
+#endif
+
 namespace {
 
 enum class ModelType : std::uint8_t {
@@ -195,6 +199,12 @@ std::unique_ptr<OfflineCtcModel> OfflineCtcModel::Create(
   } else if (!config.fire_red_asr_ctc.model.empty()) {
     return std::make_unique<OfflineFireRedAsrCtcModel>(config);
   } else if (!config.w2v_bert_ctc.model.empty()) {
+#if SHERPA_ONNX_ENABLE_LITERT
+    if (config.provider == "litert") {
+      return std::make_unique<OfflineW2vBertCtcModelLiteRt>(config);
+    }
+#endif
+
     return std::make_unique<OfflineW2vBertCtcModel>(config);
   }
 

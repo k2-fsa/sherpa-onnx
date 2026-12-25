@@ -4,6 +4,7 @@
 #include "sherpa-onnx/csrc/offline-model-config.h"
 
 #include <string>
+#include <vector>
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
@@ -64,6 +65,8 @@ void OfflineModelConfig::Register(ParseOptions *po) {
                "the log probability, you can get it from the directory where "
                "your bpe model is generated. Only used when hotwords provided "
                "and the modeling unit is bpe, bbpe, or cjkchar+bpe");
+
+  litert_config.Register(po);
 }
 
 // 'exists' resolves a path either against the file system or against a
@@ -206,6 +209,31 @@ static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
     return validate(config.qwen3_asr);
   }
 
+  if (config.provider == "litert") {
+    if (!config.litert_config.Validate()) {
+      return false;
+    }
+
+    if (config.w2v_bert_ctc.model.empty()) {
+      SHERPA_ONNX_LOGE(
+          "Only --w2v-bert-ctc is supported for --provider=litert at present");
+      return false;
+    }
+
+    // A LiteRT model may be several .tflite files separated by commas.
+    std::vector<std::string> paths;
+    SplitStringToVector(config.w2v_bert_ctc.model, ",", true, &paths);
+
+    for (const auto &path : paths) {
+      if (!exists(path)) {
+        SHERPA_ONNX_LOGE("w2v_bert_ctc: '%s' does not exist", path.c_str());
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   if (!config.w2v_bert_ctc.model.empty()) {
     return validate(config.w2v_bert_ctc);
   }
@@ -257,6 +285,14 @@ bool OfflineModelConfig::Validate() const {
 
 template <typename Manager>
 bool OfflineModelConfig::Validate(Manager *mgr) const {
+  if (provider == "litert") {
+    SHERPA_ONNX_LOGE(
+        "A LiteRT model is read from the file system, not from a resource "
+        "manager. Please copy the model to a file and create the recognizer "
+        "without a manager");
+    return false;
+  }
+
   return ValidateOfflineModelConfig(
       *this, [mgr](const std::string &p) -> bool { return FileExists(mgr, p); },
       [mgr](const auto &c) -> bool { return c.Validate(mgr); });
@@ -301,7 +337,8 @@ std::string OfflineModelConfig::ToString() const {
   os << "provider=\"" << provider << "\", ";
   os << "model_type=\"" << model_type << "\", ";
   os << "modeling_unit=\"" << modeling_unit << "\", ";
-  os << "bpe_vocab=\"" << bpe_vocab << "\")";
+  os << "bpe_vocab=\"" << bpe_vocab << "\", ";
+  os << "litert_config=" << litert_config.ToString() << ")";
 
   return os.str();
 }

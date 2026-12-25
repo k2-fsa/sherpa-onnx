@@ -705,6 +705,12 @@ struct OfflineModelConfig {
   OfflineW2vBertCtcModelConfig w2v_bert_ctc;
   /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
   KaldiModelConfig kaldi;
+  /** Hardware LiteRT runs a model on when provider is `"litert"`: `"cpu"`
+   * or `"npu"`. */
+  std::string litert_accelerator = "cpu";
+  /** Directory of the LiteRT dispatch library of the NPU vendor. Used only
+   * when provider is `"litert"` and litert_accelerator is `"npu"`. */
+  std::string litert_dispatch_dir;
 };
 
 /** @brief Optional language-model rescoring configuration for offline ASR. */

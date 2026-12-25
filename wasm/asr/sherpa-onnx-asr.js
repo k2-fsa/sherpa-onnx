@@ -1607,7 +1607,7 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
       tdnn.len + 8 * 4 + senseVoice.len + moonshine.len + fireRedAsr.len +
       dolphin.len + zipformerCtc.len + canary.len + wenetCtc.len +
       omnilingual.len + medasr.len + funasrNano.len + fireRedAsrCtc.len +
-      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len + kaldi.len;
+      qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len + kaldi.len + 2 * 4;
 
   const ptr = Module._malloc(len);
 
@@ -1634,9 +1634,14 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const bpeVocabLen = Module.lengthBytesUTF8(config.bpeVocab || '') + 1;
   const teleSpeechCtcLen =
       Module.lengthBytesUTF8(config.teleSpeechCtc || '') + 1;
+  const litertAcceleratorLen =
+      Module.lengthBytesUTF8(config.litertAccelerator || 'cpu') + 1;
+  const litertDispatchDirLen =
+      Module.lengthBytesUTF8(config.litertDispatchDir || '') + 1;
 
   const bufferLen = tokensLen + providerLen + modelTypeLen + modelingUnitLen +
-      bpeVocabLen + teleSpeechCtcLen;
+      bpeVocabLen + teleSpeechCtcLen + litertAcceleratorLen +
+      litertDispatchDirLen;
 
   const buffer = Module._malloc(bufferLen);
 
@@ -1660,6 +1665,18 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   Module.stringToUTF8(
       config.teleSpeechCtc || '', buffer + offset, teleSpeechCtcLen);
   offset += teleSpeechCtcLen;
+
+  const litertAcceleratorPtr = buffer + offset;
+  Module.stringToUTF8(
+      config.litertAccelerator || 'cpu', litertAcceleratorPtr,
+      litertAcceleratorLen);
+  offset += litertAcceleratorLen;
+
+  const litertDispatchDirPtr = buffer + offset;
+  Module.stringToUTF8(
+      config.litertDispatchDir || '', litertDispatchDirPtr,
+      litertDispatchDirLen);
+  offset += litertDispatchDirLen;
 
   offset =
       transducer.len + paraformer.len + nemoCtc.len + whisper.len + tdnn.len;
@@ -1741,6 +1758,12 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
 
   Module._CopyHeap(kaldi.ptr, kaldi.len, ptr + offset);
   offset += kaldi.len;
+
+  Module.setValue(ptr + offset, litertAcceleratorPtr, 'i8*');
+  offset += 4;
+
+  Module.setValue(ptr + offset, litertDispatchDirPtr, 'i8*');
+  offset += 4;
 
   return {
     buffer: buffer,

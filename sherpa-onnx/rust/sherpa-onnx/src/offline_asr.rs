@@ -519,6 +519,13 @@ pub struct OfflineModelConfig {
     pub modeling_unit: Option<String>,
     pub bpe_vocab: Option<String>,
     pub telespeech_ctc: Option<String>,
+    /// Hardware LiteRT runs a model on when provider is `litert`: `cpu` or
+    /// `npu`. `None` means `cpu`.
+    pub litert_accelerator: Option<String>,
+    /// Directory of the LiteRT dispatch library of the NPU vendor, e.g.,
+    /// `libLiteRtDispatch_GoogleTensor.so`. Used only when provider is
+    /// `litert` and `litert_accelerator` is `npu`.
+    pub litert_dispatch_dir: Option<String>,
 }
 
 impl OfflineModelConfig {
@@ -593,6 +600,8 @@ impl OfflineModelConfig {
             kaldi: self
                 .kaldi
                 .to_sys(cstrings),
+            litert_accelerator: to_c_ptr(&self.litert_accelerator, cstrings),
+            litert_dispatch_dir: to_c_ptr(&self.litert_dispatch_dir, cstrings),
         }
     }
 }

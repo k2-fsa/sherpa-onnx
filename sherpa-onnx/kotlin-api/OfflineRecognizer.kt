@@ -174,6 +174,11 @@ data class OfflineModelConfig(
     var tokens: String = "",
     var modelingUnit: String = "",
     var bpeVocab: String = "",
+    // Used only when provider is "litert".
+    // litertAccelerator is "cpu" or "npu". litertDispatchDir is the directory
+    // of the LiteRT dispatch library of the NPU vendor.
+    var litertAccelerator: String = "cpu",
+    var litertDispatchDir: String = "",
 )
 
 data class OfflineCtcFstDecoderConfig(

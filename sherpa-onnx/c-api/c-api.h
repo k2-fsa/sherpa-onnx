@@ -1172,6 +1172,17 @@ typedef struct SherpaOnnxOfflineModelConfig {
   SherpaOnnxOfflineW2vBertCtcModelConfig w2v_bert_ctc;
   /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
   SherpaOnnxKaldiModelConfig kaldi;
+  /**
+   * Hardware LiteRT runs a model on when provider is "litert": "cpu" or
+   * "npu". NULL or an empty string means "cpu".
+   */
+  const char *litert_accelerator;
+  /**
+   * Directory of the LiteRT dispatch library of the NPU vendor, e.g.,
+   * libLiteRtDispatch_GoogleTensor.so. Used only when provider is "litert"
+   * and litert_accelerator is "npu".
+   */
+  const char *litert_dispatch_dir;
 } SherpaOnnxOfflineModelConfig;
 
 /**

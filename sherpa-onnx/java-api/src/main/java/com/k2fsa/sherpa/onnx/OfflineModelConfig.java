@@ -31,6 +31,11 @@ public class OfflineModelConfig {
     private final String modelType;
     private final String modelingUnit;
     private final String bpeVocab;
+    // Used only when provider is "litert".
+    // litertAccelerator is "cpu" or "npu". litertDispatchDir is the directory
+    // of the LiteRT dispatch library of the NPU vendor.
+    private final String litertAccelerator;
+    private final String litertDispatchDir;
 
     private OfflineModelConfig(Builder builder) {
         this.transducer = builder.transducer;
@@ -60,6 +65,8 @@ public class OfflineModelConfig {
         this.modelType = builder.modelType;
         this.modelingUnit = builder.modelingUnit;
         this.bpeVocab = builder.bpeVocab;
+        this.litertAccelerator = builder.litertAccelerator;
+        this.litertDispatchDir = builder.litertDispatchDir;
     }
 
     public static Builder builder() {
@@ -174,6 +181,14 @@ public class OfflineModelConfig {
         return teleSpeech;
     }
 
+    public String getLitertAccelerator() {
+        return litertAccelerator;
+    }
+
+    public String getLitertDispatchDir() {
+        return litertDispatchDir;
+    }
+
     public static class Builder {
         private OfflineParaformerModelConfig paraformer = OfflineParaformerModelConfig.builder().build();
         private OfflineTransducerModelConfig transducer = OfflineTransducerModelConfig.builder().build();
@@ -203,6 +218,8 @@ public class OfflineModelConfig {
         private String modelType = "";
         private String modelingUnit = "cjkchar";
         private String bpeVocab = "";
+        private String litertAccelerator = "cpu";
+        private String litertDispatchDir = "";
 
         public OfflineModelConfig build() {
             return new OfflineModelConfig(this);
@@ -340,6 +357,16 @@ public class OfflineModelConfig {
 
         public Builder setBpeVocab(String bpeVocab) {
             this.bpeVocab = bpeVocab;
+            return this;
+        }
+
+        public Builder setLitertAccelerator(String litertAccelerator) {
+            this.litertAccelerator = litertAccelerator;
+            return this;
+        }
+
+        public Builder setLitertDispatchDir(String litertDispatchDir) {
+            this.litertDispatchDir = litertDispatchDir;
             return this;
         }
     }
