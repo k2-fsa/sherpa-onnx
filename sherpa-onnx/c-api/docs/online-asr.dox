@@ -44,6 +44,35 @@ Model package: `sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20`
 
 Example source: [streaming-zipformer-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-zipformer-c-api.c)
 
+@section online_asr_gigaam_v4 GigaAM-v4 streaming RNN-T
+
+Run from the [640 ms FP32 model directory](https://github.com/k2-fsa/sherpa-onnx/tree/master/scripts/gigaam-v4-streaming).
+Keep `v4_rnnt_640ms_stream_frontend.onnx` beside the encoder. The recognizer
+loads files from disk and supports CPU greedy search.
+
+@code
+SherpaOnnxOnlineRecognizerConfig config;
+memset(&config, 0, sizeof(config));
+config.model_config.model_type = "gigaam_v4";
+config.model_config.transducer.encoder = "v4_rnnt_640ms_stream_step.onnx";
+config.model_config.transducer.decoder = "v4_rnnt_640ms_e2e_decoder.onnx";
+config.model_config.transducer.joiner = "v4_rnnt_640ms_e2e_joint.onnx";
+config.model_config.tokens = "tokens.e2e.txt";
+config.model_config.provider = "cpu";
+config.model_config.num_threads = 1;
+config.decoding_method = "greedy_search";
+
+const SherpaOnnxOnlineRecognizer *recognizer =
+    SherpaOnnxCreateOnlineRecognizer(&config);
+@endcode
+
+For plain text, replace `e2e` with `raw` in the decoder, joiner and token
+filenames together. Feed audio with SherpaOnnxOnlineStreamAcceptWaveform()
+and decode while SherpaOnnxIsOnlineStreamReady() returns nonzero. Call
+SherpaOnnxOnlineStreamInputFinished() and drain the remaining frames without
+adding silence. With endpoint detection enabled, check for an endpoint after
+each decode. SherpaOnnxOnlineStreamReset() at an endpoint preserves queued audio.
+
 @section online_asr_nemotron Nemotron (NeMo Transducer)
 
 Nemotron is an NVIDIA NeMo streaming transducer model. The runtime
