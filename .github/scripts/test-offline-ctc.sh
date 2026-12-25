@@ -350,8 +350,9 @@ $EXE \
   --rule-fsts=./malformed.fst \
   $repo/test_wavs/0_0_0_1_0_0_0_1.wav || rc=$?
 rm ./malformed.fst
-# 0 means the bad file was ignored; 134 means the process aborted
-if [ $rc -eq 0 ] || [ $rc -eq 134 ]; then
+# main() returns -1 for a caught exception; any other code means the bad file
+# was ignored or the process crashed
+if [ $rc -ne 255 ]; then
   log "Unexpected exit code for a malformed rule fst: $rc"
   exit 1
 fi
