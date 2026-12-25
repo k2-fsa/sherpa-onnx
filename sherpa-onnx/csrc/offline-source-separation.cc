@@ -29,6 +29,20 @@ bool OfflineSourceSeparationConfig::Validate() const {
   return model.Validate();
 }
 
+template <typename Manager>
+bool OfflineSourceSeparationConfig::Validate(Manager *mgr) const {
+  return model.Validate(mgr);
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineSourceSeparationConfig::Validate(AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineSourceSeparationConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
+
 std::string OfflineSourceSeparationConfig::ToString() const {
   std::ostringstream os;
 
