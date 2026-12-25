@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>  // std::tolower
 #include <chrono>
+#include <exception>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -82,7 +83,7 @@ static void Handler(int32_t sig) {
   fprintf(stderr, "\nCaught Ctrl + C. Press Enter to exit\n");
 }
 
-int32_t main(int32_t argc, char *argv[]) {
+int32_t main(int32_t argc, char *argv[]) try {
   signal(SIGINT, Handler);
 
   const char *kUsageMessage = R"usage(
@@ -202,4 +203,7 @@ as the device_name.
   t2.join();
 
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "Error: %s\n", e.what());
+  return -1;
 }

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <exception>
 #include <memory>
 #include <mutex>  // NOLINT
 #include <string>
@@ -59,7 +60,7 @@ static void Handler(int32_t /*sig*/) {
   fprintf(stderr, "\nCaught Ctrl + C. Exiting...\n");
 }
 
-int32_t main(int32_t argc, char *argv[]) {
+int32_t main(int32_t argc, char *argv[]) try {
   signal(SIGINT, Handler);
 
   const char *kUsageMessage = R"usage(
@@ -192,4 +193,7 @@ as the device_name.
                     sample_rate, &index);
 
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "Error: %s\n", e.what());
+  return -1;
 }

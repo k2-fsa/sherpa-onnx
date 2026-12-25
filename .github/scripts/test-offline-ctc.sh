@@ -338,6 +338,24 @@ time $EXE \
   $repo/test_wavs/0_0_1_1_0_0_0_1.wav \
   $repo/test_wavs/0_0_1_1_0_1_1_0.wav
 
+log "test a malformed rule fst is reported as an error instead of aborting"
+echo "this is not an fst" > ./malformed.fst
+rc=0
+$EXE \
+  --sample-rate=8000 \
+  --feat-dim=23 \
+  \
+  --tokens=$repo/tokens.txt \
+  --tdnn-model=$repo/model-epoch-14-avg-2.onnx \
+  --rule-fsts=./malformed.fst \
+  $repo/test_wavs/0_0_0_1_0_0_0_1.wav || rc=$?
+rm ./malformed.fst
+# 0 means the bad file was ignored; 134 means the process aborted
+if [ $rc -eq 0 ] || [ $rc -eq 134 ]; then
+  log "Unexpected exit code for a malformed rule fst: $rc"
+  exit 1
+fi
+
 rm -rf $repo
 
 log "------------------------------------------------------------"

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <memory>
 #include <string>
 #include <utility>
@@ -56,7 +57,7 @@ static void DrainVadSegments(
   }
 }
 
-int main(int32_t argc, char *argv[]) {
+int main(int32_t argc, char *argv[]) try {
   const char *kUsageMessage = R"usage(
 Speech recognition using VAD + non-streaming models with sherpa-onnx.
 
@@ -270,4 +271,7 @@ for a list of pre-trained models to download.
           elapsed_seconds, duration, rtf);
 
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "Error: %s\n", e.what());
+  return -1;
 }
