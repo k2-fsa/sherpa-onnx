@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <queue>
@@ -52,7 +53,7 @@ static void Handler(int32_t /*sig*/) {
   fprintf(stdout, "\nCaught Ctrl + C. Exiting...\n");
 }
 
-int32_t main(int32_t argc, char *argv[]) {
+int32_t main(int32_t argc, char *argv[]) try {
   signal(SIGINT, Handler);
 
   const char *kUsageMessage = R"usage(
@@ -318,4 +319,7 @@ A model with RTF < 0.2 should work with this program.
   }
 
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "Error: %s\n", e.what());
+  return -1;
 }

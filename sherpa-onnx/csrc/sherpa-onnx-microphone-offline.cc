@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>  // std::tolower
+#include <exception>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -78,7 +79,7 @@ static void Handler(int32_t /*sig*/) {
   fprintf(stderr, "\nCaught Ctrl + C. Press Enter to exit\n");
 }
 
-int32_t main(int32_t argc, char *argv[]) {
+int32_t main(int32_t argc, char *argv[]) try {
   signal(SIGINT, Handler);
 
   const char *kUsageMessage = R"usage(
@@ -198,4 +199,7 @@ for a list of pre-trained models to download.
   t.join();
 
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "Error: %s\n", e.what());
+  return -1;
 }
