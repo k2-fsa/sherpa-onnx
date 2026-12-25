@@ -880,6 +880,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
+    offline-punctuation-ct-transformer-segments-test.cc
     offline-stream-test.cc
     offline-text-chunk-test.cc
     offline-text-stream-test.cc
