@@ -25,6 +25,7 @@
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/keyword-spotter-impl.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
 
@@ -36,8 +37,7 @@ std::string KeywordResult::AsJsonString() const {
 
   os << "\"keyword\""
      << ": ";
-  os << "\"" << keyword << "\""
-     << ", ";
+  os << QuoteJsonString(keyword) << ", ";
 
   os << "\""
      << "timestamps"
@@ -69,7 +69,7 @@ std::string KeywordResult::AsJsonString() const {
          << "\"";
       os.flags(oldFlags);
     } else {
-      os << sep << "\"" << t << "\"";
+      os << sep << QuoteJsonString(t);
     }
     sep = ", ";
   }
