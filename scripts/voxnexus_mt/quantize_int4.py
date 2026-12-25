@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Quantize exported ONNX constant MatMul/Gather weights to blockwise INT4.
 
-Activations and KV caches remain float32. Requires an ONNX Runtime build with
+Activations and KV caches remain float32 in the graph. Requires an ONNX Runtime build with
 MatMulNBits and GatherBlockQuantized CPU kernels (tested with ORT 1.27.0).
 This is post-training quantization, not the upstream GGUF QAT checkpoint.
 """
@@ -21,6 +21,15 @@ def main():
     parser.add_argument("--model-dir", type=Path, default=Path("onnx"))
     parser.add_argument("--output-dir", type=Path, default=Path("onnx-int4"))
     parser.add_argument("--block-size", type=int, default=32)
+    parser.add_argument(
+        "--accuracy-level",
+        type=int,
+        default=4,
+        choices=range(5),
+        help="accuracy_level of MatMulNBits. 4 lets ONNX Runtime use its int8 "
+        "kernels, which are much faster on CPUs with dot product instructions; "
+        "0 leaves it unset",
+    )
     parser.add_argument(
         "--keep-embeddings-float",
         action="store_true",
@@ -50,6 +59,7 @@ def main():
             bits=4,
             block_size=args.block_size,
             is_symmetric=True,
+            accuracy_level=args.accuracy_level,
             op_types_to_quantize=ops,
         )
         quantizer.process()
@@ -59,6 +69,7 @@ def main():
             {
                 "quantization": "INT4 weight-only, float32 activations and KV caches",
                 "quantization_block_size": str(args.block_size),
+                "quantization_accuracy_level": str(args.accuracy_level),
                 "quantization_ops": ",".join(ops),
             }
         )
