@@ -77,6 +77,37 @@ TEST(ContextGraph, TestCustomizeNonStrict) {
   TestHelper(queries, 5, false);
 }
 
+// A later phrase that shares a prefix with an earlier phrase but has a
+// higher score raises the token_score of the shared prefix. A partial match
+// that is abandoned must still cancel out to 0, and a full match must
+// keep exactly the score accumulated along its path.
+TEST(ContextGraph, SharedPrefixWithHigherScoreAddedLater) {
+  std::vector<std::vector<int32_t>> contexts = {{'A', 'B', 'C'}, {'A', 'X'}};
+  std::vector<float> scores = {1, 5};
+  auto context_graph = ContextGraph(contexts, 1, scores);
+
+  // "A" gets max(1, 5) = 5, "B" and "C" get 1 and "X" gets 5.
+  auto queries = std::map<std::string, float>{
+      {"AB", 0}, {"ABD", 0}, {"AD", 0}, {"ABC", 7}, {"AX", 10}, {"ZABDAX", 10}};
+
+  for (bool strict_mode : {true, false}) {
+    for (const auto &iter : queries) {
+      float total_scores = 0;
+      auto state = context_graph.Root();
+      for (auto q : iter.first) {
+        auto res = context_graph.ForwardOneStep(state, q, strict_mode);
+        total_scores += std::get<0>(res);
+        state = std::get<1>(res);
+      }
+      auto res = context_graph.Finalize(state);
+      EXPECT_EQ(res.second->token, -1);
+      total_scores += res.first;
+      EXPECT_NEAR(total_scores, iter.second, 1e-5)
+          << "query: " << iter.first << ", strict_mode: " << strict_mode;
+    }
+  }
+}
+
 // A decoder that emits several tokens on one frame (TDT tokens with duration
 // 0) must not let a phrase earn its bonus again and again without consuming
 // frames. In a query, '|' starts a new frame.
