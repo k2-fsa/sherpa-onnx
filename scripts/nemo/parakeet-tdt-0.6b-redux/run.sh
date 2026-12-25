@@ -52,4 +52,12 @@ for w in en.wav de.wav fr.wav es.wav; do
     --joiner ./joiner.int8.onnx \
     --tokens ./tokens.txt \
     --wav $w
+
+  echo "---int2 MatMul + int4 Gather----"
+  python3 ./test_onnx.py \
+    --encoder ./encoder.int2.onnx \
+    --decoder ./decoder.int2.onnx \
+    --joiner ./joiner.int2.onnx \
+    --tokens ./tokens.txt \
+    --wav $w
 done

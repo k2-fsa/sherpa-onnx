@@ -20,16 +20,20 @@
 # (CC-BY-4.0); the export recipe follows sherpa-onnx's Apache-2.0 scripts.
 
 import json
+import logging
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Dict, Set, Tuple
 
 import onnx
+import numpy as np
 import torch
 from huggingface_hub import hf_hub_download
 from onnxruntime.quantization import QuantType, quantize_dynamic
+from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
 from safetensors.torch import load_file
 
 # Add parent directory to path to import generate_bpe_vocab
@@ -270,6 +274,161 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
     )
 
 
+def quantize_lowbit(model_name: str, meta_data: Dict[str, str]) -> None:
+    """Write a 2-bit MatMul / 4-bit Gather variant from Redux's own exported graph."""
+    source = Path(f"{model_name}.onnx")
+    destination = Path(f"{model_name}.int2.onnx")
+    graph = onnx.load(str(source))
+    matmul_weight_names = {
+        node.input[1]
+        for node in graph.graph.node
+        if node.op_type == "MatMul" and len(node.input) > 1
+    }
+    source_weights = {
+        tensor.name: onnx.numpy_helper.to_array(tensor).copy()
+        for tensor in graph.graph.initializer
+        if tensor.name in matmul_weight_names and len(tensor.dims) == 2
+    }
+
+    # GatherBlockQuantized was added at opset 21. Convert the graph rather than
+    # just changing its opset declaration, so operator attributes are upgraded.
+    graph = onnx.version_converter.convert_version(graph, 21)
+    matmul_quantizer = MatMulNBitsQuantizer(
+        graph,
+        bits=2,
+        # Redux's ternary weights use one scale for each 128 input columns.
+        # Matching that group size preserves the original {-scale, 0, +scale}.
+        block_size=128,
+        is_symmetric=False,
+        op_types_to_quantize=("MatMul",),
+    )
+    matmul_quantizer.process()
+    graph = matmul_quantizer.model.model
+
+    # The original Redux encoder weights are ternary. Store those blocks
+    # exactly as {-1, 0, +1} using 2-bit codes and an explicit zero point. The
+    # generic 2-bit quantizer uses four signed levels and cannot represent all
+    # three symmetric values exactly. Dense decoder/joiner blocks retain the
+    # generic asymmetric 2-bit quantization above.
+    replace_ternary_matmul_blocks(graph, source_weights, block_size=128)
+
+    # ORT's GatherBlockQuantized operator supports 4-bit weights, not 2-bit.
+    gather_quantizer = MatMulNBitsQuantizer(
+        graph,
+        bits=4,
+        block_size=128,
+        is_symmetric=False,
+        op_types_to_quantize=("Gather",),
+    )
+    gather_quantizer.process()
+    graph = gather_quantizer.model.model
+
+    props = {p.key: p.value for p in graph.metadata_props}
+    props.update({key: str(value) for key, value in meta_data.items()})
+    props.update(
+        {
+            "quantization": (
+                "INT2 MatMul (exact ternary Redux blocks, asymmetric other blocks) "
+                "and INT4 Gather weight-only; other weights and activations remain float32"
+            ),
+            "quantization_matmul_bits": "2",
+            "quantization_gather_bits": "4",
+            "quantization_block_size": "128",
+        }
+    )
+    props["modification"] = (
+        props.get("modification", "")
+        + "; blockwise INT2 MatMul and INT4 Gather weight quantization"
+    )
+    onnx.helper.set_model_props(graph, props)
+    graph.doc_string = props["modification"]
+    gather_quantizer.model.save_model_to_file(
+        str(destination), use_external_data_format=False
+    )
+    onnx.checker.check_model(str(destination))
+
+    counts = Counter(node.op_type for node in graph.graph.node)
+    print(
+        f"{destination}: {destination.stat().st_size / 2**20:.1f} MiB; "
+        f"{counts['MatMulNBits']} MatMulNBits, "
+        f"{counts['GatherBlockQuantized']} GatherBlockQuantized",
+        flush=True,
+    )
+
+
+def replace_ternary_matmul_blocks(
+    graph: onnx.ModelProto,
+    source_weights: Dict[str, np.ndarray],
+    block_size: int,
+) -> None:
+    """Pack exact ternary MatMul blocks into ORT's unsigned 2-bit layout."""
+    initializers = {tensor.name: tensor for tensor in graph.graph.initializer}
+    for node in graph.graph.node:
+        if node.op_type != "MatMulNBits" or len(node.input) < 4:
+            continue
+        packed_name, scale_name, zero_name = node.input[1:4]
+        source_name = packed_name.removesuffix("_Q2")
+        weight = source_weights.get(source_name)
+        if weight is None or weight.ndim != 2:
+            continue
+
+        k_size, n_size = weight.shape
+        blocks = (k_size + block_size - 1) // block_size
+        packed = np.asarray(
+            onnx.numpy_helper.to_array(initializers[packed_name])
+        ).copy()
+        scales = np.asarray(
+            onnx.numpy_helper.to_array(initializers[scale_name])
+        ).copy()
+        zero_points = np.asarray(
+            onnx.numpy_helper.to_array(initializers[zero_name])
+        ).copy()
+        changed = False
+
+        for n in range(n_size):
+            for block in range(blocks):
+                begin = block * block_size
+                end = min(begin + block_size, k_size)
+                values = weight[begin:end, n]
+                scale = float(np.max(np.abs(values))) if values.size else 0.0
+                if scale == 0.0:
+                    codes = np.ones(values.shape, dtype=np.uint8)
+                else:
+                    normalized = values / scale
+                    rounded = np.rint(normalized)
+                    if not np.allclose(normalized, rounded, atol=1e-5, rtol=1e-5):
+                        continue
+                    if not np.isin(rounded, (-1, 0, 1)).all():
+                        continue
+                    codes = (rounded.astype(np.int8) + 1).astype(np.uint8)
+
+                scales[n, block] = scale if scale > 0 else 1.0
+                for offset, code in enumerate(codes):
+                    packed[n, block, offset // 4] &= np.uint8(
+                        ~(0x3 << (2 * (offset % 4))) & 0xFF
+                    )
+                    packed[n, block, offset // 4] |= np.uint8(
+                        int(code) << (2 * (offset % 4))
+                    )
+
+                zero_byte = block // 2
+                zero_shift = 4 * (block % 2)
+                zero_points[n, zero_byte] &= np.uint8(~(0xF << zero_shift) & 0xFF)
+                zero_points[n, zero_byte] |= np.uint8(0x5 << zero_shift)
+                changed = True
+
+        if changed:
+            initializers[packed_name].CopyFrom(
+                onnx.numpy_helper.from_array(packed, packed_name)
+            )
+            initializers[scale_name].CopyFrom(
+                onnx.numpy_helper.from_array(scales, scale_name)
+            )
+            initializers[zero_name].CopyFrom(
+                onnx.numpy_helper.from_array(zero_points, zero_name)
+            )
+
+
 def local_or_download(local: str, repo: str, name: str, revision: str) -> Path:
     path = Path(local)
     return path if path.is_file() else Path(hf_hub_download(repo, name, revision=revision))
@@ -338,7 +497,9 @@ def main():
         "feat_dim": 128,
     }
 
+    logging.getLogger().setLevel(logging.WARNING)
     for m in ["encoder", "decoder", "joiner"]:
+        quantize_lowbit(m, meta_data)
         quantize_dynamic(
             model_input=f"./{m}.onnx",
             model_output=f"./{m}.int8.onnx",

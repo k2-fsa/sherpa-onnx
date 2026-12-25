@@ -41,7 +41,7 @@ tags:
 
 This package provides [Moondream's Parakeet Redux](https://huggingface.co/moondream/parakeet-redux) for sherpa-onnx. Redux is a 1.58-bit version of [NVIDIA's parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3): the same architecture, the same 8193-token vocabulary, but every encoder linear and pointwise-conv weight is -1, 0 or +1 with a scale per group of 128 columns. Moondream ships those weights packed, and the packing is what makes the checkpoint 178 MB. ONNX Runtime has no ternary kernel, so this export decodes the packing into a dense graph and then quantises it: the package here is a normal ONNX transducer, not a 178 MB one.
 
-It is one offline transducer — encoder, decoder and joiner — for 16 kHz mono audio in 25 languages, published as `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux` (fp32) and `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8` (int8).
+It is one offline transducer — encoder, decoder and joiner — for 16 kHz mono audio in 25 languages. The export provides FP32, INT8, and a low-bit package, `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int2`.
 
 ## Files
 
@@ -53,6 +53,19 @@ The fp32 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux/` contains:
 - `tokens.txt`
 - `ort.config` (disables ONNX Runtime weight prepacking)
 - `test_wavs/`
+
+The low-bit package `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int2/` contains:
+
+- `encoder.int2.onnx`, `decoder.int2.onnx`, and `joiner.int2.onnx`
+- `tokens.txt`, `bpe.vocab`, `ort.config`, `README.md`, and `test_wavs/`
+
+In this package, constant MatMul weights use 2-bit blocks of 128 values, and
+constant Gather weights use 4-bit blocks of 128 values. ONNX Runtime's
+`MatMulNBits` CPU operator supports 2-bit weights; its block-quantized Gather
+operator supports 4-bit weights. Weights for other operators, including the
+pointwise convolutions, and activations remain float32. The source graphs are
+exported after loading Redux's own checkpoint; this package is not made by
+taking the v3 FP32 model and quantizing it.
 
 The int8 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8/` contains the quantised graphs instead:
 
@@ -109,7 +122,7 @@ Redux is ahead of v3 on Maltese by 16.7 points and behind it on English, German,
 
 ## Limitations
 
-- **The int8 package costs more accuracy here than it does for v3 or Ultra.** On English, Redux measures 7.62% at fp32 and 13.86% at int8, while Ultra measures 5.33% and 8.51%. The ternary weights carry a scale per group of 128 columns, which a per-channel dynamic quantiser cannot represent; the quantisation error on the weights themselves is small, but the encoder output diverges and the transcript loses accuracy. Use the fp32 package when accuracy matters and the disk allows it.
+- **The int8 package costs more accuracy here than it does for v3 or Ultra.** On English, Redux measures 7.62% at fp32 and 13.86% at int8, while Ultra measures 5.33% and 8.51%. The ternary weights carry a scale per group of 128 columns, which a per-channel dynamic quantiser cannot represent; the quantisation error on the weights themselves is small, but the encoder output diverges and the transcript loses accuracy. Use the fp32 package when accuracy matters and the disk allows it. The low-bit package needs separate accuracy and runtime evaluation before it can be recommended.
 - **Long audio must be split at silences.** Decoding a whole recording as one clip degrades and grows memory; split at silences into 15-20 s chunks, never fixed windows. This is inherited from the v3 offline decoder and is not specific to Redux.
 - The model transcribes; it does not report which language it heard, and it is not a language identifier.
 - Very quiet input is affected by a frontend issue tracked upstream ([k2-fsa/sherpa-onnx#4024](https://github.com/k2-fsa/sherpa-onnx/issues/4024)); normalise gain before the model sees it.

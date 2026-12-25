@@ -107,6 +107,57 @@ class ReduxTests(unittest.TestCase):
 
 
 class ArtifactAndWorkflowTests(unittest.TestCase):
+    def test_int2_preserves_ternary_matmul_blocks(self):
+        import numpy as np
+        import onnx
+        import onnxruntime as ort
+        from onnx import TensorProto, helper, numpy_helper
+        from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
+
+        ternary = np.resize(np.array([-1, 0, 1], dtype=np.float32), 256)
+        weight = np.column_stack(
+            (
+                np.concatenate((0.25 * ternary[:128], 1.75 * ternary[128:])),
+                np.linspace(-0.93, 1.12, 256, dtype=np.float32),
+            )
+        )
+        model = helper.make_model(
+            helper.make_graph(
+                [helper.make_node('MatMul', ['x', 'w'], ['y'])],
+                'redux_int2_test',
+                [helper.make_tensor_value_info('x', TensorProto.FLOAT, [1, 256])],
+                [helper.make_tensor_value_info('y', TensorProto.FLOAT, [1, 2])],
+                [numpy_helper.from_array(weight, 'w')],
+            ),
+            opset_imports=[helper.make_opsetid('', 21)],
+        )
+        quantizer = MatMulNBitsQuantizer(
+            model,
+            bits=2,
+            block_size=128,
+            is_symmetric=False,
+            op_types_to_quantize=('MatMul',),
+        )
+        quantizer.process()
+        model = quantizer.model.model
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline_path = Path(tmp) / 'baseline.onnx'
+            exact_path = Path(tmp) / 'exact.onnx'
+            onnx.save(model, baseline_path)
+            export.replace_ternary_matmul_blocks(model, {'w': weight}, 128)
+            onnx.checker.check_model(model)
+            onnx.save(model, exact_path)
+            sample = np.ones((1, 256), dtype=np.float32)
+            baseline = ort.InferenceSession(
+                str(baseline_path), providers=['CPUExecutionProvider']
+            ).run(None, {'x': sample})[0]
+            actual = ort.InferenceSession(
+                str(exact_path), providers=['CPUExecutionProvider']
+            ).run(None, {'x': sample})[0]
+            expected_ternary = sample @ weight[:, :1]
+            np.testing.assert_allclose(actual[:, :1], expected_ternary, atol=1e-6)
+            np.testing.assert_allclose(actual[:, 1:], baseline[:, 1:], atol=1e-6)
+
     @unittest.skipUnless(os.environ.get('REDUX_ENCODER_INT8_ONNX'),
                          'set REDUX_ENCODER_INT8_ONNX to a generated encoder')
     def test_generated_encoder_metadata(self):
@@ -135,13 +186,15 @@ class ArtifactAndWorkflowTests(unittest.TestCase):
             script.parent.mkdir(parents=True)
             (script.parent / 'README.md').write_text('model card\n')
             script.write_text('#!/bin/bash\nset -e\nfor f in encoder.onnx encoder.weights '
-                              'decoder.onnx joiner.onnx encoder.int8.onnx '
-                              'decoder.int8.onnx joiner.int8.onnx tokens.txt en.wav; '
+                              'decoder.onnx joiner.onnx encoder.int8.onnx encoder.int8.weights '
+                              'decoder.int8.onnx joiner.int8.onnx encoder.int2.onnx '
+                              'decoder.int2.onnx joiner.int2.onnx tokens.txt bpe.vocab '
+                              'ort.config en.wav; '
                               'do echo fixture > "$f"; done\n')
             script.chmod(0o755)
             subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', step['run']],
                            cwd=stage, check=True, stdout=subprocess.DEVNULL)
-            for label in ('Collect files (fp32)', 'Collect files (int8)'):
+            for label in ('Collect files (fp32)', 'Collect files (int8)', 'Collect files (int2)'):
                 command = next(s['run'] for s in job['steps'] if s.get('name') == label)
                 command = command.replace('${{ matrix.version }}', 'redux')
                 subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', command],
@@ -149,11 +202,14 @@ class ArtifactAndWorkflowTests(unittest.TestCase):
             prefix = 'sherpa-onnx-nemo-parakeet-tdt-0.6b-redux'
             self.assertTrue((stage / prefix / 'encoder.weights').is_file())
             self.assertTrue((stage / (prefix + '-int8') / 'encoder.int8.onnx').is_file())
+            self.assertTrue((stage / (prefix + '-int2') / 'encoder.int2.onnx').is_file())
             self.assertTrue((stage / (prefix + '-int8.tar.bz2')).is_file())
+            self.assertTrue((stage / (prefix + '-int2.tar.bz2')).is_file())
         publisher = next(s for s in job['steps'] if s.get('name') == 'Publish to huggingface')
         command = publisher['with']['command']
         self.assertIn('sherpa-onnx-nemo-parakeet-tdt-0.6b-$version\n', command)
         self.assertIn('sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int8\n', command)
+        self.assertIn('sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int2', command)
         release = next(s for s in job['steps'] if s.get('name') == 'Release')
         self.assertEqual(release['with']['file'], './*.tar.bz2')
         self.assertTrue(release['with']['file_glob'])

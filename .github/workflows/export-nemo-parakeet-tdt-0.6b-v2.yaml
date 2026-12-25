@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - export-nemo-parakeet-tdt-0.6b-v2
+      - fix-ci-1
   workflow_dispatch:
 
 concurrency:
@@ -146,6 +147,28 @@ jobs:
 
           ls -lh *.tar.bz2
 
+      - name: Collect files (int2)
+        if: matrix.version == 'redux'
+        shell: bash
+        run: |
+          version=${{ matrix.version }}
+          d=sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int2
+          mkdir -p $d
+          cp -v encoder.int2.onnx $d
+          cp -v ort.config $d
+          cp -v decoder.int2.onnx $d
+          cp -v joiner.int2.onnx $d
+          cp -v tokens.txt $d
+          cp -v scripts/nemo/parakeet-tdt-0.6b-$version/README.md $d
+          cp -v bpe.vocab $d
+
+          mkdir $d/test_wavs
+          cp -v *.wav $d/test_wavs
+
+          tar cjfv $d.tar.bz2 $d
+
+          ls -lh *.tar.bz2
+
       - name: Publish to huggingface
         env:
           HF_TOKEN: ${{ secrets.HF_TOKENS0 }}
@@ -163,6 +186,9 @@ jobs:
               sherpa-onnx-nemo-parakeet-tdt-0.6b-$version
               sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int8
             )
+            if [[ "$version" == "redux" ]]; then
+              models+=(sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int2)
+            fi
 
             for m in ${models[@]}; do
               rm -rf huggingface
