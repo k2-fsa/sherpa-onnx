@@ -58,10 +58,9 @@ EOF
         Model(
             model_name="sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01",
             cmd="""
-            ./run-impl.sh \
-              --input $src/encoder-epoch-12-avg-2-chunk-16-left-64.onnx \
-              --output1 $dst/encoder-epoch-12-avg-2-chunk-16-left-64.onnx \
-              --output2 $dst/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx
+            for encoder in encoder-epoch-12-avg-2-chunk-16-left-64{,.int8}.onnx; do
+              ./fix-gigaspeech-batch.py $src/$encoder $dst/$encoder
+            done
 
             cp -v $src/bpe.model $dst/
             cp -v $src/README.md $dst/
