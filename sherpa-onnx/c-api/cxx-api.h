@@ -41,6 +41,23 @@
  *
  * Example programs are available in `cxx-api-examples/` and show concrete model
  * packages and end-to-end usage.
+ *
+ * When linking against the Linux x64 release built for GLIBC 2.17 with
+ * libstdc++, compile C++ callers with `-D_GLIBCXX_USE_CXX11_ABI=0`.
+ * Source builds must use the same libstdc++ ABI as their callers.
+ *
+ * To use a prebuilt Linux library with a different libstdc++ ABI, do not link
+ * `libsherpa-onnx-cxx-api.so`. Instead:
+ *
+ * 1. Add `sherpa-onnx/c-api/cxx-api.cc` from the same sherpa-onnx version to
+ *    your application. It also needs the header-only library nlohmann/json.
+ * 2. Compile it and its callers with your own compiler and ABI settings, and
+ *    with `-DSHERPA_ONNX_CXX_API_FROM_SOURCE`, which turns off the ABI check
+ *    for the prebuilt C++ library.
+ * 3. Link only `libsherpa-onnx-c-api.so`.
+ *
+ * This works because the C API passes only C-compatible types, so no C++
+ * standard library type crosses the boundary between the two ABIs.
  */
 #ifndef SHERPA_ONNX_C_API_CXX_API_H_
 #define SHERPA_ONNX_C_API_CXX_API_H_
@@ -52,6 +69,11 @@
 #include <vector>
 
 #include "sherpa-onnx/c-api/c-api.h"
+
+#if !defined(SHERPA_ONNX_CXX_API_FROM_SOURCE) && \
+    __has_include("cxx-api-build-config.h")
+#include "cxx-api-build-config.h"
+#endif
 
 namespace sherpa_onnx::cxx {
 
