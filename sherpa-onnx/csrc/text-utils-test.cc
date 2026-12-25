@@ -244,7 +244,7 @@ TEST(ChunkText, CutsHindiUrduAndArabicTextAtSentenceEnds) {
             (std::vector<std::string>{"आज मौसम अच्छा है।", "हम बाहर जाएंगे।"}));
   EXPECT_EQ(ChunkText("یہ کتاب ہے۔ وہ قلم ہے۔", 15),
             (std::vector<std::string>{"یہ کتاب ہے۔", "وہ قلم ہے۔"}));
-  EXPECT_EQ(ChunkText("كيف حالك؟ أنا بخير.", 12),
+  EXPECT_EQ(ChunkText("كيف حالك؟ أنا بخير.", 14),
             (std::vector<std::string>{"كيف حالك؟", "أنا بخير."}));
 
   // They fit in one chunk, so the text does not change.
