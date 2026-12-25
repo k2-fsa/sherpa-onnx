@@ -363,6 +363,14 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [Superscribe Lite](https://superscribe.io/lite)
+
+> Free dictation app for macOS (Apple silicon), Windows and Linux. It uses sherpa-onnx for on-device
+> streaming speech recognition with Zipformer transducer models in 16 languages, through the Swift package
+> on macOS and the NuGet package on Windows and Linux. The text goes in at the cursor of the app in use
+> (on Windows, not in apps that run as administrator). Works offline once a model is downloaded.
+> Closed source, no account needed.
+
 ### [x2-interaction-robot](https://github.com/AgibotTech/x2-interaction-robot)
 
 > An open-source interaction stack for the X2 robot. It uses sherpa-onnx's Python
