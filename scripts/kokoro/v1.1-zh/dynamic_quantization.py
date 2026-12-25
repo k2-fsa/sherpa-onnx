@@ -30,14 +30,20 @@ NodeArg(name='audio', type='tensor(float)', shape=['audio_length'])
 def main():
     show("./kokoro.onnx")
 
-    stft_convs = ["/decoder/generator/Conv", "/decoder/generator/Conv_1"]
+    # Keep these in float32. Quantizing the first two (STFT) can give NaN, and
+    # quantizing the last one (just before the iSTFT) adds 4.8 and 9.6 kHz tones.
+    float_convs = [
+        "/decoder/generator/Conv",
+        "/decoder/generator/Conv_1",
+        "/decoder/generator/conv_post/Conv",
+    ]
 
     quantize_dynamic(
         model_input="kokoro.onnx",
         model_output="kokoro.int8.onnx",
         #  op_types_to_quantize=["MatMul"],
         weight_type=QuantType.QUInt8,
-        nodes_to_exclude=stft_convs,
+        nodes_to_exclude=float_convs,
     )
 
 
