@@ -62,12 +62,38 @@ impl TenVadModelConfig {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
+/// FireRed VAD configuration.
+///
+/// The window size is fixed by the model, so there is no `window_size` field.
+pub struct FireRedVadModelConfig {
+    pub model: Option<String>,
+    pub threshold: f32,
+    pub min_silence_duration: f32,
+    pub min_speech_duration: f32,
+    pub max_speech_duration: f32,
+}
+
+impl FireRedVadModelConfig {
+    fn to_sys(&self, cstrings: &mut Vec<CString>) -> sys::FireRedVadModelConfig {
+        sys::FireRedVadModelConfig {
+            model: to_c_ptr(&self.model, cstrings),
+            threshold: self.threshold,
+            min_silence_duration: self.min_silence_duration,
+            min_speech_duration: self.min_speech_duration,
+            max_speech_duration: self.max_speech_duration,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 /// Top-level model configuration for [`VoiceActivityDetector`].
 ///
 /// Configure exactly one model family for typical use.
 pub struct VadModelConfig {
     pub silero_vad: SileroVadModelConfig,
     pub ten_vad: TenVadModelConfig,
+    pub fire_red_vad: FireRedVadModelConfig,
     pub sample_rate: i32,
     pub num_threads: i32,
     pub provider: Option<String>,
@@ -82,6 +108,9 @@ impl VadModelConfig {
                 .to_sys(cstrings),
             ten_vad: self
                 .ten_vad
+                .to_sys(cstrings),
+            fire_red_vad: self
+                .fire_red_vad
                 .to_sys(cstrings),
             sample_rate: self.sample_rate,
             num_threads: self.num_threads,
@@ -278,5 +307,38 @@ impl VoiceActivityDetector {
 impl Drop for VoiceActivityDetector {
     fn drop(&mut self) {
         unsafe { sys::SherpaOnnxDestroyVoiceActivityDetector(self.ptr) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::CStr;
+
+    #[test]
+    fn fire_red_vad_config_is_passed_to_c() {
+        let config = VadModelConfig {
+            fire_red_vad: FireRedVadModelConfig {
+                model: Some("fire_red_vad.onnx".to_string()),
+                threshold: 0.4,
+                min_silence_duration: 0.1,
+                min_speech_duration: 0.2,
+                max_speech_duration: 8.0,
+            },
+            ..Default::default()
+        };
+
+        let mut cstrings = Vec::new();
+        let c = config.to_sys(&mut cstrings);
+
+        assert!(c.silero_vad.model.is_null());
+        assert!(c.ten_vad.model.is_null());
+
+        let model = unsafe { CStr::from_ptr(c.fire_red_vad.model) };
+        assert_eq!(model.to_str().unwrap(), "fire_red_vad.onnx");
+        assert_eq!(c.fire_red_vad.threshold, 0.4);
+        assert_eq!(c.fire_red_vad.min_silence_duration, 0.1);
+        assert_eq!(c.fire_red_vad.min_speech_duration, 0.2);
+        assert_eq!(c.fire_red_vad.max_speech_duration, 8.0);
     }
 }
