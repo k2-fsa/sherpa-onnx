@@ -1574,6 +1574,7 @@ struct SupertonicSentence {
 // end one. The reference does not split at '。', '！' and '？'. They still end
 // a sentence here, so that CJK text longer than max_len is cut at a sentence
 // end, and space_after says not to add a space when joining the sentences.
+// '।' (Hindi), '۔' (Urdu) and '؟' (Arabic, Urdu) are treated like '.'.
 std::vector<SupertonicSentence> SplitSentencesLikeSupertonic(
     const std::string &text) {
   std::vector<SupertonicSentence> sentences;
@@ -1591,7 +1592,9 @@ std::vector<SupertonicSentence> SplitSentencesLikeSupertonic(
     bool space_follows = i + 1 < u32.size() && IsPythonSpace(u32[i + 1]);
     bool ends_sentence =
         c == U'。' || c == U'！' || c == U'？' ||
-        ((c == U'.' || c == U'!' || c == U'?') && space_follows &&
+        ((c == U'.' || c == U'!' || c == U'?' || c == U'।' || c == U'۔' ||
+          c == U'؟') &&
+         space_follows &&
          !EndsWithSupertonicAbbreviation(cur));
     if (ends_sentence) {
       flush(space_follows);
