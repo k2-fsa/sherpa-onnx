@@ -118,6 +118,43 @@ TEST(TEXT2TOKEN, TEST_bpe_unknown_hotword_is_all_or_nothing) {
   EXPECT_TRUE(scores.empty());
 }
 
+TEST(TEXT2TOKEN, TEST_cjkchar_oov_hotword_is_all_or_nothing) {
+  // 旗 is not in tokens.txt
+  std::string tokens = "<blk> 0\n山 1\n校 2\n区 3\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  std::istringstream iss("旗山\n旗山校区 :2.0");
+
+  std::vector<std::vector<int32_t>> ids = {{99}};
+  std::vector<float> scores = {99};
+  EXPECT_FALSE(EncodeHotwords(iss, "cjkchar", sym_table, nullptr, &ids,
+                              &scores));
+
+  // Without the fix, ids is {{1}, {1, 2, 3}}, i.e., 山 and 山校区 would be
+  // boosted instead.
+  EXPECT_TRUE(ids.empty());
+  EXPECT_TRUE(scores.empty());
+}
+
+TEST(TEXT2TOKEN, TEST_oov_keyword_is_all_or_nothing) {
+  std::string tokens = "<blk> 0\n▁HE 1\nLL 2\nO 3\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  std::istringstream iss("▁HE LL O :1.5 #0.3 @HELLO\n▁HE LL ▁WORLD @HELLWORLD");
+
+  std::vector<std::vector<int32_t>> ids;
+  std::vector<std::string> keywords;
+  std::vector<float> scores;
+  std::vector<float> thresholds;
+  EXPECT_FALSE(
+      EncodeKeywords(iss, sym_table, &ids, &keywords, &scores, &thresholds));
+
+  EXPECT_TRUE(ids.empty());
+  EXPECT_TRUE(keywords.empty());
+  EXPECT_TRUE(scores.empty());
+  EXPECT_TRUE(thresholds.empty());
+}
+
 TEST(TEXT2TOKEN, TEST_cjkchar_bpe) {
   std::ostringstream oss;
   oss << dir << "/text2token/tokens_mix.txt";
