@@ -1,0 +1,57 @@
+name: generate-lexicon-tr
+
+on:
+  push:
+    branches:
+      - generate-lexicon-tr
+  workflow_dispatch:
+
+concurrency:
+  group: generate-lexicon-tr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-lexicon-tr:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: generate Turkish lexicon
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install piper_phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html
+          pip install wordfreq==3.1.1
+
+      - name: Generate lexicon
+        shell: bash
+        run: |
+          cd scripts/piper/tr
+          python3 ./generate-lexicon-tr.py --output lexicon-tr.txt
+          ls -lh lexicon-tr.txt
+          wc -l lexicon-tr.txt
+
+      - name: Release
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: ./scripts/piper/tr/lexicon-tr.txt
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: tts-models
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: ./scripts/piper/tr/lexicon-tr.txt
+          overwrite: true
+          tag: tts-models
