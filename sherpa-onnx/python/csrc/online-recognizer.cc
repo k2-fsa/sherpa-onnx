@@ -140,8 +140,9 @@ static void PybindOnlineRecognizerResult(py::module *m) {
       .def_property_readonly(
           "text",
           [](PyClass &self) -> py::str {
-            return py::str(PyUnicode_DecodeUTF8(self.text.c_str(),
-                                                self.text.size(), "ignore"));
+            // PyUnicode_DecodeUTF8 returns a new reference.
+            return py::reinterpret_steal<py::str>(PyUnicode_DecodeUTF8(
+                self.text.c_str(), self.text.size(), "ignore"));
           })
       .def_property_readonly(
           "tokens",
