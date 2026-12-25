@@ -926,6 +926,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     list(APPEND sherpa_onnx_test_srcs
       fast-clustering-test.cc
       nemotron-diarization-test.cc
+      offline-speaker-diarization-test.cc
     )
   endif()
 
