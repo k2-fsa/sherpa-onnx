@@ -5,7 +5,7 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
-import '../sherpa_onnx.dart' show initBindings;
+import './init_native.dart';
 import './offline_stream.dart';
 import './sherpa_onnx_bindings.dart';
 import './utils.dart';
@@ -54,9 +54,11 @@ export './offline_recognizer_config.dart';
 /// [OfflineStream], feed waveform samples, call [decode], and fetch the final
 /// hypothesis with [getResult].
 class OfflineRecognizer {
-  OfflineRecognizer.fromPtr({required this.ptr, required this.config});
-
-  OfflineRecognizer._({required this.ptr, required this.config});
+  OfflineRecognizer.fromPtr({
+    required Pointer<SherpaOnnxOfflineRecognizer> ptr,
+    required OfflineRecognizerConfig config,
+  })  : _ptr = ptr,
+        _config = config;
 
   /// Release the native recognizer.
   void free() {
@@ -92,14 +94,15 @@ class OfflineRecognizer {
       );
     }
 
-    return OfflineRecognizer._(ptr: ptr, config: config);
+    return OfflineRecognizer.fromPtr(ptr: ptr, config: config);
   }
 
   /// Create a recognizer from [config] without blocking the calling isolate.
   ///
   /// Loading a model can take seconds. This runs the native create call in a
   /// short-lived isolate (see [Isolate.run]) and returns a recognizer that is
-  /// used from the calling isolate as usual, including [free].
+  /// used from the calling isolate as usual, including [free]. The worker
+  /// must load the same native library as the calling isolate.
   ///
   /// Throws the same exception as [OfflineRecognizer.new] if the config is
   /// invalid.
@@ -110,13 +113,14 @@ class OfflineRecognizer {
       throw Exception("Please initialize sherpa-onnx first");
     }
 
+    final path = nativeLibraryPath;
+    final handle = nativeLibraryHandle;
     final address = await Isolate.run(() {
-      // Bindings are per isolate.
-      initBindings();
+      initNativeBindings(path, expectedHandle: handle);
       return OfflineRecognizer(config).ptr.address;
     });
 
-    return OfflineRecognizer._(
+    return OfflineRecognizer.fromPtr(
       ptr: Pointer.fromAddress(address),
       config: config,
     );
@@ -423,6 +427,40 @@ class OfflineRecognizer {
     SherpaOnnxBindings.decodeOfflineStream?.call(ptr, stream.ptr);
   }
 
+  /// Decode [stream] in a background isolate on native platforms.
+  ///
+  /// Pass a complete, non-empty utterance to [OfflineStream.acceptWaveform]
+  /// first. Await this call before using [getResult] on the same stream.
+  /// Until it completes, operations on either native object, including
+  /// [free] and [setConfig], throw [StateError]. Keep both objects in the
+  /// calling isolate. Do not use their raw pointers from other isolates.
+  ///
+  /// Use handles created with this isolate's bindings. A worker that loads
+  /// a different library throws [StateError] before accessing either handle.
+  /// A timeout does not cancel the native call. Await the original future
+  /// before freeing either object. The caller remains responsible for both.
+  /// On web this returns an error of type [UnsupportedError].
+  Future<void> decodeAsync(OfflineStream stream) async {
+    if (SherpaOnnxBindings.decodeOfflineStream == null) {
+      throw Exception("Please initialize sherpa-onnx first");
+    }
+
+    await runOfflineDecode(_ptr, stream, _decodeInIsolate);
+  }
+
+  // Send only addresses and the library path, never the Dart wrappers.
+  static Future<void> _decodeInIsolate(int recognizer, int stream) {
+    final path = nativeLibraryPath;
+    final handle = nativeLibraryHandle;
+    return Isolate.run(() {
+      initNativeBindings(path, expectedHandle: handle);
+      SherpaOnnxBindings.decodeOfflineStream!(
+        Pointer.fromAddress(recognizer),
+        Pointer.fromAddress(stream),
+      );
+    });
+  }
+
   /// Fetch the current recognition result for [stream].
   OfflineRecognizerResult getResult(OfflineStream stream) {
     if (SherpaOnnxBindings.getOfflineStreamResultAsJson == null) {
@@ -468,6 +506,24 @@ class OfflineRecognizer {
     );
   }
 
-  Pointer<SherpaOnnxOfflineRecognizer> ptr;
-  OfflineRecognizerConfig config;
+  Pointer<SherpaOnnxOfflineRecognizer> _ptr;
+
+  Pointer<SherpaOnnxOfflineRecognizer> get ptr {
+    checkNotDecoding(_ptr);
+    return _ptr;
+  }
+
+  set ptr(Pointer<SherpaOnnxOfflineRecognizer> value) {
+    checkNotDecoding(_ptr);
+    _ptr = value;
+  }
+
+  OfflineRecognizerConfig _config;
+
+  OfflineRecognizerConfig get config => _config;
+
+  set config(OfflineRecognizerConfig value) {
+    checkNotDecoding(_ptr);
+    _config = value;
+  }
 }

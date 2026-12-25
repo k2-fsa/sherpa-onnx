@@ -10,6 +10,12 @@ pushd version
 ./run.sh
 popd
 
+echo '----------Offline decode guards----------'
+pushd ../flutter/sherpa_onnx
+dart pub get
+dart run test/offline_decode_async_test.dart
+popd
+
 "$SCRIPT_DIR/test-dart-vad.sh"
 
 echo '----------Vosk non-streaming ASR----------'

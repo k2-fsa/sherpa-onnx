@@ -3046,6 +3046,30 @@ class SherpaOnnxBindings {
         )
         .asFunction();
 
+    // The 2.0.4 platform packages predate stream-based VAD. Supply
+    // throwing stubs so the ??= lookups below don't block unrelated APIs.
+    if (!dynamicLibrary
+        .providesSymbol('SherpaOnnxVoiceActivityDetectorSampleRate')) {
+      Never unsupported(Pointer<SherpaOnnxVoiceActivityDetector> detector,
+          [Pointer<SherpaOnnxOnlineStream>? stream]) {
+        throw UnsupportedError(
+            'Stream-based VAD requires a newer native library');
+      }
+
+      voiceActivityDetectorSampleRate ??= unsupported;
+      voiceActivityDetectorCreateStream ??= unsupported;
+      voiceActivityDetectorIsReady ??= unsupported;
+      voiceActivityDetectorProcess ??= unsupported;
+      voiceActivityDetectorEmptyWithStream ??= unsupported;
+      voiceActivityDetectorDetectedWithStream ??= unsupported;
+      voiceActivityDetectorPopWithStream ??= unsupported;
+      voiceActivityDetectorClearWithStream ??= unsupported;
+      voiceActivityDetectorFrontWithStream ??= unsupported;
+      voiceActivityDetectorCurrentSegmentWithStream ??= unsupported;
+      voiceActivityDetectorResetWithStream ??= unsupported;
+      voiceActivityDetectorFlushWithStream ??= unsupported;
+    }
+
     voiceActivityDetectorSampleRate ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorSampleRateNative, SherpaOnnxVoiceActivityDetectorSampleRate>('SherpaOnnxVoiceActivityDetectorSampleRate');
     voiceActivityDetectorCreateStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorCreateStreamNative, SherpaOnnxVoiceActivityDetectorCreateStream>('SherpaOnnxVoiceActivityDetectorCreateStream');
     voiceActivityDetectorIsReady ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorIsReadyNative, SherpaOnnxVoiceActivityDetectorIsReady>('SherpaOnnxVoiceActivityDetectorIsReady');

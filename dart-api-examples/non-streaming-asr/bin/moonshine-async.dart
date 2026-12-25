@@ -1,15 +1,13 @@
 // Copyright (c)  2026  Xiaomi Corporation
 //
-// Same as moonshine.dart, but creates the recognizer with
-// OfflineRecognizer.createAsync() so the model loads in a background isolate
-// and the main isolate keeps running.
+// Load the model and decode in background isolates on native platforms.
 import 'dart:async';
 import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
 
-void main(List<String> arguments) async {
+Future<void> main(List<String> arguments) async {
   await sherpa_onnx.initBindingsAsync();
 
   final parser = ArgParser()
@@ -56,29 +54,36 @@ void main(List<String> arguments) async {
   );
   final config = sherpa_onnx.OfflineRecognizerConfig(model: modelConfig);
 
-  // The main isolate is not blocked while the model loads, so this timer
-  // keeps firing.
+  // Count callbacks on the main isolate separately for loading and decoding.
   var ticks = 0;
   final timer = Timer.periodic(
     const Duration(milliseconds: 10),
     (_) => ticks++,
   );
-  final start = DateTime.now();
-  final recognizer = await sherpa_onnx.OfflineRecognizer.createAsync(config);
-  timer.cancel();
-  final elapsed = DateTime.now().difference(start).inMilliseconds;
-  print('Model loaded in $elapsed ms, main isolate timer ticked $ticks times');
-
-  final waveData = sherpa_onnx.readWave(inputWav);
-  final stream = recognizer.createStream();
-
-  stream.acceptWaveform(
-      samples: waveData.samples, sampleRate: waveData.sampleRate);
-  recognizer.decode(stream);
-
-  final result = recognizer.getResult(stream);
-  print(result.text);
-
-  stream.free();
-  recognizer.free();
+  final watch = Stopwatch()..start();
+  try {
+    final recognizer = await sherpa_onnx.OfflineRecognizer.createAsync(config);
+    try {
+      print('Model loaded in ${watch.elapsedMilliseconds} ms, '
+          'main isolate timer ticked $ticks times');
+      final wave = sherpa_onnx.readWave(inputWav);
+      final stream = recognizer.createStream();
+      try {
+        stream.acceptWaveform(
+            samples: wave.samples, sampleRate: wave.sampleRate);
+        ticks = 0;
+        watch.reset();
+        await recognizer.decodeAsync(stream);
+        print('Decoded in ${watch.elapsedMilliseconds} ms, '
+            'main isolate timer ticked $ticks times');
+        print(recognizer.getResult(stream).text);
+      } finally {
+        stream.free();
+      }
+    } finally {
+      recognizer.free();
+    }
+  } finally {
+    timer.cancel();
+  }
 }
