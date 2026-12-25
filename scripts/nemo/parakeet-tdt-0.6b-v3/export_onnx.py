@@ -24,19 +24,17 @@ from generate_bpe_vocab import generate_bpe_vocab_from_model
 def get_args():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--external-data",
-        action="store_true",
-        help=(
-            "Save encoder.int8.onnx weights in a separate encoder.int8.weights "
-            "file so ONNX Runtime can mmap them as clean file-backed pages "
-            "instead of private dirty heap on memory-constrained devices."
-        ),
+        "--no-external-data",
+        dest="external_data",
+        action="store_false",
+        default=True,
+        help="Keep encoder.int8.onnx weights embedded in the graph.",
     )
     return parser.parse_args()
 
 
 def add_meta_data(
-    filename: str, meta_data: Dict[str, str], external_data: bool = False
+    filename: str, meta_data: Dict[str, str], external_data: bool = True
 ):
     """Add meta data to an ONNX model. It is changed in-place.
 
@@ -69,6 +67,8 @@ def add_meta_data(
             location=weights_name,
         )
     else:
+        weights_name = Path(filename).stem + ".weights"
+        Path(filename).with_name(weights_name).unlink(missing_ok=True)
         onnx.save(model, filename)
 
 
@@ -155,6 +155,7 @@ def main():
     )
     add_meta_data("encoder.onnx", meta_data, external_data=True)
     print("meta_data", meta_data)
+    Path("ort.config").write_text("SessionConfig.session.disable_prepacking=1\n")
 
 
 if __name__ == "__main__":

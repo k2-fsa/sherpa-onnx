@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - export-nemo-parakeet-tdt-0.6b-v2
-      - fix-ci-1
   workflow_dispatch:
 
 concurrency:
@@ -53,6 +52,7 @@ jobs:
 
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv -v bpe.vocab ../../..
           mv 2086-149220-0033.wav ../../../0.wav
@@ -67,6 +67,7 @@ jobs:
           ls -lh *.onnx
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv -v bpe.vocab ../../..
           mv *.wav ../../../
@@ -81,6 +82,7 @@ jobs:
           ls -lh *.onnx
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv -v bpe.vocab ../../..
           mv *.wav ../../../
@@ -95,6 +97,7 @@ jobs:
           ls -lh *.onnx
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv -v bpe.vocab ../../..
           mv *.wav ../../../
@@ -106,6 +109,7 @@ jobs:
           d=sherpa-onnx-nemo-parakeet-tdt-0.6b-$version
           mkdir -p $d
           cp -v encoder.onnx $d
+          cp -v ort.config $d
           cp -v encoder.weights $d
           cp -v decoder.onnx $d
           cp -v joiner.onnx $d
@@ -127,6 +131,8 @@ jobs:
           d=sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int8
           mkdir -p $d
           cp -v encoder.int8.onnx $d
+          cp -v ort.config $d
+          cp -v encoder.int8.weights $d
           cp -v decoder.int8.onnx $d
           cp -v joiner.int8.onnx $d
           cp -v tokens.txt $d
@@ -142,7 +148,7 @@ jobs:
 
       - name: Publish to huggingface
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+          HF_TOKEN: ${{ secrets.HF_TOKENS0 }}
         uses: nick-fields/retry@v3
         with:
           max_attempts: 20

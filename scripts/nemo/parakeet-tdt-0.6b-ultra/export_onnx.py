@@ -128,16 +128,15 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
         meta.key = key
         meta.value = str(value)
 
-    if filename == "encoder.onnx":
-        onnx.save(
-            model,
-            filename,
-            save_as_external_data=True,
-            all_tensors_to_one_file=True,
-            location="encoder.weights",
-        )
-    else:
-        onnx.save(model, filename)
+    weights_name = Path(filename).stem + ".weights"
+    Path(filename).with_name(weights_name).unlink(missing_ok=True)
+    onnx.save(
+        model,
+        filename,
+        save_as_external_data=True,
+        all_tensors_to_one_file=True,
+        location=weights_name,
+    )
 
 
 def float32_convs(filename: str) -> list:
@@ -233,6 +232,7 @@ def main():
     add_meta_data("encoder.int8.onnx", meta_data)
     add_meta_data("encoder.onnx", meta_data)
     print("meta_data", meta_data)
+    Path("ort.config").write_text("SessionConfig.session.disable_prepacking=1\n")
 
 
 if __name__ == "__main__":
