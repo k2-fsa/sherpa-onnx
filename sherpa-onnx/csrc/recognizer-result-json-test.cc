@@ -8,6 +8,7 @@
 
 #include "gtest/gtest.h"
 #include "nlohmann/json.hpp"
+#include "sherpa-onnx/csrc/keyword-spotter.h"
 #include "sherpa-onnx/csrc/offline-stream.h"
 #include "sherpa-onnx/csrc/online-recognizer.h"
 
@@ -28,6 +29,18 @@ std::vector<std::string> GetJsonStrings() {
 
 class RecognizerResultJsonTest : public ::testing::TestWithParam<std::string> {
 };
+
+TEST_P(RecognizerResultJsonTest, KeywordAndTokens) {
+  KeywordResult result;
+  result.keyword = GetParam();
+  result.tokens = {GetParam(), std::string(1, static_cast<char>(0xab))};
+  result.timestamps = {0.25f, 0.5f};
+  auto json = nlohmann::json::parse(result.AsJsonString(), nullptr, false);
+  ASSERT_FALSE(json.is_discarded());
+  EXPECT_EQ(json["keyword"].get<std::string>(), result.keyword);
+  EXPECT_EQ(json["tokens"][0].get<std::string>(), GetParam());
+  EXPECT_EQ(json["tokens"][1], "<0xAB>");
+}
 
 TEST_P(RecognizerResultJsonTest, OnlineText) {
   OnlineRecognizerResult result;
