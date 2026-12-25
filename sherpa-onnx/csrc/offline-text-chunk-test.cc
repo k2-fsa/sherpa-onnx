@@ -56,5 +56,26 @@ TEST(OfflineTextChunk, PreservesSentenceBoundaryAtCandidateEnd) {
             "one two three.");
 }
 
+TEST(OfflineTextChunk, PrefersHindiUrduAndArabicSentenceEnds) {
+  auto first_chunk = [](const std::string &text, size_t max_bytes) {
+    auto chunk = FindNextOfflineTextChunk(
+        text, 0, max_bytes, [](std::string_view) { return true; });
+    return text.substr(chunk.begin, chunk.end - chunk.begin);
+  };
+
+  // 5 bytes short of the end, so that the second sentence does not fit.
+  auto check = [&](const std::string &first, const std::string &second) {
+    const std::string text = first + second;
+    EXPECT_EQ(first_chunk(text, text.size() - 5), first);
+  };
+
+  check("आज मौसम अच्छा है।", " हम बाहर जाएंगे।");
+  check("یہ کتاب ہے۔", " وہ قلم ہے۔");
+  check("كيف حالك؟", " أنا بخير اليوم");
+
+  // The period of an abbreviation does not win over a danda.
+  check("डॉ. राव आए।", " वे कल जाएंगे।");
+}
+
 }  // namespace
 }  // namespace sherpa_onnx

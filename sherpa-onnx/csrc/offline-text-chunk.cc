@@ -70,8 +70,10 @@ OfflineTextChunk FindNextOfflineTextChunk(
   // candidate's latter half.
   if (end < text.size()) {
     const std::string_view candidate(text.data() + begin, end - begin);
-    const char *punctuation_boundaries[] = {"\n", ".",  "!", "?",
-                                            "。", "！", "？"};
+    // The danda and the Urdu full stop come before ".", since "." is mostly
+    // used for abbreviations and decimals in such text.
+    const char *punctuation_boundaries[] = {"\n", "।", "۔", ".", "!",
+                                            "?",  "。", "！", "？", "؟"};
     bool selected_punctuation = false;
     for (const auto *boundary : punctuation_boundaries) {
       size_t relative_pos = candidate.rfind(boundary);

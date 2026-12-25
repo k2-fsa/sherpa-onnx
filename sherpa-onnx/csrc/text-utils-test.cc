@@ -239,6 +239,19 @@ TEST(ChunkText, CutsLongJapaneseTextAtSentenceEnds) {
             expected);
 }
 
+TEST(ChunkText, CutsHindiUrduAndArabicTextAtSentenceEnds) {
+  EXPECT_EQ(ChunkText("आज मौसम अच्छा है। हम बाहर जाएंगे।", 25),
+            (std::vector<std::string>{"आज मौसम अच्छा है।", "हम बाहर जाएंगे।"}));
+  EXPECT_EQ(ChunkText("یہ کتاب ہے۔ وہ قلم ہے۔", 15),
+            (std::vector<std::string>{"یہ کتاب ہے۔", "وہ قلم ہے۔"}));
+  EXPECT_EQ(ChunkText("كيف حالك؟ أنا بخير.", 12),
+            (std::vector<std::string>{"كيف حالك؟", "أنا بخير."}));
+
+  // They fit in one chunk, so the text does not change.
+  EXPECT_EQ(ChunkText("आज मौसम अच्छा है। हम बाहर जाएंगे।", 300),
+            (std::vector<std::string>{"आज मौसम अच्छा है। हम बाहर जाएंगे।"}));
+}
+
 TEST(ChunkText, PacksSentencesUpToMaxLen) {
   std::vector<std::string> expected = {"One. Two.", "Three."};
   EXPECT_EQ(ChunkText("One. Two. Three.", 10), expected);
