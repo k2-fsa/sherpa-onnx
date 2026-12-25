@@ -72,8 +72,10 @@ class OnlineCtcFstDecoderTest : public ::testing::Test {
     results_ = std::vector<OnlineCtcDecoderResult>(2);
   }
 
-  std::string filename1_ = "online-ctc-fst-decoder-test-1.fst";
-  std::string filename2_ = "online-ctc-fst-decoder-test-2.fst";
+  std::string filename1_ =
+      ::testing::TempDir() + "online-ctc-fst-decoder-test-1.fst";
+  std::string filename2_ =
+      ::testing::TempDir() + "online-ctc-fst-decoder-test-2.fst";
   std::unique_ptr<OnlineCtcFstDecoder> decoder_;
   OnlineStream a_;
   OnlineStream b_;
