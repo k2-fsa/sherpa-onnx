@@ -48,7 +48,9 @@ For the Korean and Japanese TinyASR models exported by
 use the transducer configuration above with `encoder.onnx`, `decoder.onnx`,
 `joiner.onnx` and `tokens.txt` from the same package. Keep the 16 kHz sample
 rate and 80 feature bins. The joiner predicts token durations, which require
-`greedy_search`. This full-context export is intended for short utterances.
+`greedy_search`. Inputs with fewer than 16 feature frames produce an empty
+transcript. Full-context attention uses quadratic memory, so split long
+recordings at speech boundaries on memory-constrained devices.
 
 Include the model's GPL-3.0 license file when redistributing the package.
 

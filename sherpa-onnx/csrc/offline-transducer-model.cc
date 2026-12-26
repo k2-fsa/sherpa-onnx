@@ -305,7 +305,7 @@ class OfflineTransducerModel::Impl {
     Ort::AllocatorWithDefaultOptions allocator;  // used in the macro below
     SHERPA_ONNX_READ_META_DATA(vocab_size_, "vocab_size");
     SHERPA_ONNX_READ_META_DATA(context_size_, "context_size");
-    if (vocab_size_ <= 0 || context_size_ <= 0) {
+    if (vocab_size_ == 0 || context_size_ == 0) {
       SHERPA_ONNX_LOGE("Expected positive vocab_size and context_size");
       SHERPA_ONNX_EXIT(-1);
     }
@@ -343,13 +343,14 @@ class OfflineTransducerModel::Impl {
     // Check the decoder vocabulary against the actual joiner width (#3983).
     // TinyASR appends duration logits for jumps starting at 0 frames. A blank
     // must have at least one positive duration available.
-    auto shape = joiner_sess_->GetOutputTypeInfo(0)
-                     .GetTensorTypeAndShapeInfo()
-                     .GetShape();
+    auto output = joiner_sess_->GetOutputTypeInfo(0);
+    auto info = output.GetTensorTypeAndShapeInfo();
+    auto shape = info.GetShape();
     if (num_durations_ != 0 &&
-        (num_durations_ < 2 || shape.size() != 2 || shape.back() <= 0)) {
-      SHERPA_ONNX_LOGE("Expected a fixed-width TDT joiner with at least two "
-                       "duration logits");
+        (num_durations_ < 2 || shape.size() != 2 || shape.back() <= 0 ||
+         info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)) {
+      SHERPA_ONNX_LOGE("Expected a float TDT joiner with at least two "
+                       "duration logits and a fixed output width");
       SHERPA_ONNX_EXIT(-1);
     }
 

@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "sherpa-onnx/csrc/log.h"
+#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/math.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/packed-sequence.h"
@@ -22,25 +22,40 @@ namespace sherpa_onnx {
 // utterance therefore has its own frame cursor, unlike a packed RNN-T batch.
 static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
     OfflineTransducerModel *model, Ort::Value *encoder_out,
-    const Ort::Value &encoder_out_length, float blank_penalty) {
-  const auto shape = encoder_out->GetTensorTypeAndShapeInfo().GetShape();
-  const auto *lengths = encoder_out_length.GetTensorData<int64_t>();
-  SHERPA_ONNX_CHECK_EQ(shape.size(), 3);
-  SHERPA_ONNX_CHECK_EQ(
-      encoder_out_length.GetTensorTypeAndShapeInfo().GetElementCount(),
-      static_cast<size_t>(shape[0]));
+    const Ort::Value &encoder_out_length, int32_t n, float blank_penalty) {
+  const auto info = encoder_out->GetTensorTypeAndShapeInfo();
+  const auto shape = info.GetShape();
+  const auto length_shape =
+      encoder_out_length.GetTensorTypeAndShapeInfo().GetShape();
 
+  // DecodeStreams expects one result per input, even for a bad model output.
+  if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+      shape.size() != 3 || shape[2] == 0 || length_shape.size() != 1 ||
+      length_shape[0] != shape[0] || (n > 0 && shape[0] != n)) {
+    SHERPA_ONNX_LOGE("Expected TDT encoder output [N, T, C] and lengths [N]");
+    return std::vector<OfflineTransducerDecoderResult>(n);
+  }
+
+  const auto *lengths = encoder_out_length.GetTensorData<int64_t>();
   const std::array<int64_t, 2> frame_shape{1, shape[2]};
   auto memory =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
   auto *data = encoder_out->GetTensorMutableData<float>();
-  int32_t vocab_size = model->VocabSize();
-  int32_t context_size = model->ContextSize();
+  const int32_t vocab_size = model->VocabSize();
+  const int32_t num_durations = model->NumDurations();
+  const int32_t context_size = model->ContextSize();
   const std::array<int64_t, 2> history_shape{1, context_size};
 
   std::vector<OfflineTransducerDecoderResult> results(shape[0]);
   for (int32_t i = 0; i < shape[0]; ++i) {
-    SHERPA_ONNX_CHECK_LE(lengths[i], shape[1]);
+    if (lengths[i] < 0 || lengths[i] > shape[1]) {
+      SHERPA_ONNX_LOGE("Invalid TDT encoder length for stream %d", i);
+      continue;
+    }
+    if (lengths[i] == 0) {
+      continue;
+    }
+
     auto &r = results[i];
     // TinyASR uses an all-blank initial history.
     r.tokens.resize(context_size, 0);
@@ -61,11 +76,13 @@ static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
       if (blank_penalty > 0.0) {
         p[0] -= blank_penalty;
       }
-      auto *durations = p + vocab_size;
-      int32_t token = static_cast<int32_t>(std::max_element(p, durations) - p);
+
+      const auto *durations = p + vocab_size;
+      int32_t token = static_cast<int32_t>(
+          std::max_element(p, p + vocab_size) - p);
       // A blank chooses the best strictly positive duration.
-      auto *best = std::max_element(durations + (token == 0),
-                                    durations + model->NumDurations());
+      const auto *best = std::max_element(durations + (token == 0),
+                                          durations + num_durations);
       int32_t step = static_cast<int32_t>(best - durations);
       if (token != 0) {
         LogSoftmax(p, vocab_size);
@@ -75,6 +92,7 @@ static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
         r.ys_log_probs.push_back(p[token]);
         prediction = predict();
       }
+
       // Match TinyASR's limit of five zero-duration tokens per frame.
       repeats = step == 0 ? repeats + 1 : 0;
       if (repeats == 5) {
@@ -94,7 +112,8 @@ OfflineTransducerGreedySearchDecoder::Decode(Ort::Value encoder_out,
                                              OfflineStream **ss /*= nullptr*/,
                                              int32_t n /*= 0*/) {
   if (model_->NumDurations() != 0) {
-    return DecodeTdt(model_, &encoder_out, encoder_out_length, blank_penalty_);
+    return DecodeTdt(model_, &encoder_out, encoder_out_length, n,
+                     blank_penalty_);
   }
 
   PackedSequence packed_encoder_out = PackPaddedSequence(
