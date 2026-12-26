@@ -1,0 +1,35 @@
+name: export-tiny-asr
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        language: [ko, ja]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python3 -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install onnx==1.19.1 onnxruntime==1.23.2 safetensors kaldi-native-fbank soundfile
+
+      - name: Export and compare with PyTorch
+        working-directory: ${{ runner.temp }}
+        run: bash "$GITHUB_WORKSPACE/scripts/tiny_asr/run.sh" "${{ matrix.language }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
+          path: ${{ runner.temp }}/sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}/
+          if-no-files-found: error
