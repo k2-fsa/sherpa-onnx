@@ -5,6 +5,8 @@
 #include "sherpa-onnx/csrc/homophone-replacer.h"
 
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -30,6 +32,103 @@
 #include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
+
+namespace {
+
+bool IsHanOrFullwidthPunct(char32_t cp) {
+  // Han ideographs: CJK Unified Ideographs (BMP + Extensions A-I) and
+  // CJK Compatibility Ideographs.
+  if ((cp >= 0x3400 && cp <= 0x4DBF) || (cp >= 0x4E00 && cp <= 0x9FFF) ||
+      (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0x20000 && cp <= 0x2FFFF) ||
+      (cp >= 0x30000 && cp <= 0x323AF)) {
+    return true;
+  }
+
+  // CJK Symbols and Punctuation (excluding U+3000 ideographic space),
+  // CJK Compatibility Forms, and Fullwidth ASCII punctuation.
+  if ((cp >= 0x3001 && cp <= 0x303F) || (cp >= 0xFE30 && cp <= 0xFE4F) ||
+      (cp >= 0xFF01 && cp <= 0xFF0F) || (cp >= 0xFF1A && cp <= 0xFF20) ||
+      (cp >= 0xFF3B && cp <= 0xFF40) || (cp >= 0xFF5B && cp <= 0xFF60)) {
+    return true;
+  }
+
+  return false;
+}
+
+bool IsAsciiWordChar(char32_t cp) {
+  if (cp >= 0x80) {
+    return false;
+  }
+
+  auto c = static_cast<unsigned char>(cp);
+  if (std::isspace(c) != 0) {
+    return false;
+  }
+
+  if (c != '\'' && std::ispunct(c) != 0) {
+    return false;
+  }
+
+  return true;
+}
+
+std::vector<std::string> SplitTextForHomophoneReplacer(
+    const std::string &text) {
+  std::u32string u32 = Utf8ToUtf32(text);
+  std::vector<std::string> words;
+  words.reserve(u32.size());
+
+  size_t n = u32.size();
+  size_t i = 0;
+
+  while (i < n) {
+    char32_t cp = u32[i];
+
+    if (cp == U' ') {
+      size_t j = i + 1;
+      while (j < n && u32[j] == U' ') {
+        ++j;
+      }
+
+      // Drop spaces between Chinese characters or fullwidth punctuation so
+      // token-spaced Chinese text still matches multi-character rules, while
+      // keeping all other input spaces intact.
+      bool between_han_or_punct = i > 0 && j < n &&
+                                  IsHanOrFullwidthPunct(u32[i - 1]) &&
+                                  IsHanOrFullwidthPunct(u32[j]);
+      if (!between_han_or_punct) {
+        words.emplace_back(j - i, ' ');
+      }
+
+      i = j;
+      continue;
+    }
+
+    if (IsAsciiWordChar(cp)) {
+      size_t j = i + 1;
+      while (j < n && IsAsciiWordChar(u32[j])) {
+        ++j;
+      }
+
+      std::string token;
+      token.reserve(j - i);
+      for (size_t k = i; k < j; ++k) {
+        token.push_back(static_cast<char>(u32[k]));
+      }
+
+      words.push_back(std::move(token));
+      i = j;
+      continue;
+    }
+
+    words.push_back(Utf32ToUtf8(cp));
+    ++i;
+  }
+
+  return words;
+}
+
+}  // namespace
 
 void HomophoneReplacerConfig::Register(ParseOptions *po) {
   po->Register("hr-dict-dir", &dict_dir,
@@ -164,7 +263,12 @@ class HomophoneReplacer::Impl {
       return ans;
     }
 
-    std::vector<std::string> words = SplitUtf8(text);
+    std::string sanitized = RemoveInvalidUtf8Sequences(text);
+    if (sanitized.empty()) {
+      return ans;
+    }
+
+    std::vector<std::string> words = SplitTextForHomophoneReplacer(sanitized);
 
     if (config_.debug) {
 #if __OHOS__
@@ -202,9 +306,6 @@ class HomophoneReplacer::Impl {
           current_pronunciations.clear();
         }
         ans += w;
-        if (isalpha(w[0])) {
-          ans.push_back(' ');
-        }
         continue;
       }
 
@@ -223,10 +324,6 @@ class HomophoneReplacer::Impl {
 
     if (config_.debug) {
       SHERPA_ONNX_LOGE("Output text: '%s'", ans.c_str());
-    }
-
-    if (!ans.empty() && ans.back() == ' ') {
-      ans.pop_back();
     }
 
     return ans;

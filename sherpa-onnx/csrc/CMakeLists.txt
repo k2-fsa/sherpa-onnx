@@ -863,6 +863,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     cpu-limit-test.cc
     fa-lexicon-test.cc
     forced-aligner-test.cc
+    homophone-replacer-test.cc
     kaldi-decoder-test.cc
     kaldi-ivector-test.cc
     kaldi-model-config-test.cc
