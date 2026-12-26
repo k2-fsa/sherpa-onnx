@@ -5433,8 +5433,11 @@ SherpaOnnxOfflineSourceSeparationProcess(
 /**
  * @brief Progress callback for offline source separation.
  *
- * Return 0 to continue. Return non-zero to stop early; the output then has no
- * stems. Note that it is the opposite of the TTS callbacks, where 0 stops.
+ * Return 0 to continue. Return non-zero to stop early. The output is then
+ * still allocated, but has no stems and its sample_rate is 0; the caller must
+ * destroy it with SherpaOnnxDestroySourceSeparationOutput().
+ *
+ * Note that it is the opposite of the TTS callbacks, where 0 stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -5462,8 +5465,9 @@ typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallbackNoArg)(
  * @param sample_rate   Input sample rate in Hz.
  * @param callback      Progress callback. Return non-zero to stop early.
  * @param arg           User pointer forwarded to @p callback.
- * @return A newly allocated output on success, or NULL on error. Free it
- *         with SherpaOnnxDestroySourceSeparationOutput().
+ * @return A newly allocated output on success, without stems if @p callback
+ *         stopped early, or NULL on error. Free it with
+ *         SherpaOnnxDestroySourceSeparationOutput().
  *
  * @code
  * static int32_t ProgressCallback(int32_t done, int32_t total, void *arg) {
@@ -5491,8 +5495,9 @@ SherpaOnnxOfflineSourceSeparationProcessWithCallback(
  *                      the same length).
  * @param sample_rate   Input sample rate in Hz.
  * @param callback      Progress callback. Return non-zero to stop early.
- * @return A newly allocated output on success, or NULL on error. Free it
- *         with SherpaOnnxDestroySourceSeparationOutput().
+ * @return A newly allocated output on success, without stems if @p callback
+ *         stopped early, or NULL on error. Free it with
+ *         SherpaOnnxDestroySourceSeparationOutput().
  */
 SHERPA_ONNX_API const SherpaOnnxSourceSeparationOutput *
 SherpaOnnxOfflineSourceSeparationProcessWithCallbackNoArg(
