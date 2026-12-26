@@ -5,6 +5,7 @@
 #ifndef SHERPA_ONNX_CSRC_OFFLINE_TRANSDUCER_DECODER_H_
 #define SHERPA_ONNX_CSRC_OFFLINE_TRANSDUCER_DECODER_H_
 
+#include <string>
 #include <vector>
 
 #include "onnxruntime_cxx_api.h"  // NOLINT
@@ -27,6 +28,9 @@ struct OfflineTransducerDecoderResult {
 
   /// ys_log_probs[i] contains the log probability (confidence) for tokens[i].
   std::vector<float> ys_log_probs;
+
+  /// Empty on success, including silence and short utterances.
+  std::string error;
 };
 
 class OfflineTransducerDecoder {

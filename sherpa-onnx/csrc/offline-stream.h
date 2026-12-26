@@ -62,6 +62,9 @@ struct OfflineRecognitionResult {
   std::vector<float> segment_durations;    // duration of each segment
   std::vector<std::string> segment_texts;  // text of each segment
 
+  /// Empty on success, including silence and short utterances.
+  std::string error;
+
   std::string AsJsonString() const;
 };
 

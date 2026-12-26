@@ -609,6 +609,10 @@ std::string OfflineRecognitionResult::AsJsonString() const {
   }
   os << "]";
 
+  if (!error.empty()) {
+    os << ", \"error\": " << QuoteJsonString(error);
+  }
+
   // Add segment-level data if present (from Whisper timestamp token mode)
   if (!segment_timestamps.empty()) {
     os << ", ";

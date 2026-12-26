@@ -882,6 +882,9 @@ SHERPA_ONNX_API void SherpaOnnxPrint(const SherpaOnnxDisplay *display,
 
 /**
  * @brief Configuration for a non-streaming transducer model.
+ *
+ * For TinyASR Zapformer with token durations, use `greedy_search`.
+ * @see offline_asr_tiny_asr
  */
 typedef struct SherpaOnnxOfflineTransducerModelConfig {
   /** Path to the encoder ONNX model. */
@@ -1552,7 +1555,11 @@ typedef struct SherpaOnnxOfflineRecognizerResult {
   /** Array of @c count pointers into @c tokens. */
   const char *const *tokens_arr;
 
-  /** JSON serialization of the result. */
+  /**
+   * JSON serialization of the result. Invalid TDT encoder output adds an
+   * @c error string for the affected stream. A valid empty transcript has
+   * no @c error field.
+   */
   const char *json;
 
   /** Optional recognized language label. */
