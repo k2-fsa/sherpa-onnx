@@ -870,6 +870,7 @@ fn copy_windows_runtime_dlls(lib_dir: &Path) -> Result<(), DynError> {
         return Ok(());
     }
 
+    let mut copied = 0;
     let [profile_dir, examples_dir] = profile_output_dirs()?;
     for dest_dir in [profile_dir.clone(), examples_dir] {
         fs::create_dir_all(&dest_dir)?;
@@ -878,15 +879,32 @@ fn copy_windows_runtime_dlls(lib_dir: &Path) -> Result<(), DynError> {
                 dll.file_name()
                     .ok_or_else(|| format!("Invalid DLL path: {}", dll.display()))?,
             );
+            // Windows locks DLLs loaded by a running process, so overwriting
+            // them fails even if the contents are the same.
+            if has_same_contents(dll, &dest) {
+                continue;
+            }
             fs::copy(dll, &dest)?;
+            copied += 1;
         }
     }
 
-    println!(
-        "cargo:warning=Copied Windows runtime DLLs to {} and {}/examples",
-        profile_dir.display(),
-        profile_dir.display()
-    );
+    if copied > 0 {
+        println!(
+            "cargo:warning=Copied Windows runtime DLLs to {} and {}/examples",
+            profile_dir.display(),
+            profile_dir.display()
+        );
+    }
 
     Ok(())
+}
+
+fn has_same_contents(a: &Path, b: &Path) -> bool {
+    match (fs::metadata(a), fs::metadata(b)) {
+        (Ok(a_meta), Ok(b_meta)) if a_meta.len() == b_meta.len() => {
+            matches!((fs::read(a), fs::read(b)), (Ok(a), Ok(b)) if a == b)
+        }
+        _ => false,
+    }
 }
