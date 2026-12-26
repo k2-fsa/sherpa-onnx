@@ -129,6 +129,33 @@ TEST(ContextGraph, TestOneBonusPerFrame) {
 // the longer one from matching.
 TEST(ContextGraph, TestPrefixNonStrict) {
   std::vector<std::string> contexts_str({"CAT", "CATCH"});
+  std::vector<std::vector<int32_t>> contexts;
+  contexts.reserve(contexts_str.size());
+  for (const auto &c : contexts_str) {
+    contexts.emplace_back(c.begin(), c.end());
+  }
+  auto context_graph = ContextGraph(contexts, 1);
+
+  auto score = [&context_graph](const std::string &query, bool strict_mode) {
+    float total_scores = 0;
+    auto state = context_graph.Root();
+    for (auto q : query) {
+      auto res = context_graph.ForwardOneStep(state, q, strict_mode);
+      total_scores += std::get<0>(res);
+      state = std::get<1>(res);
+    }
+    return total_scores + context_graph.Finalize(state).first;
+  };
+
+  // CATCH gets its own bonus (5) on top of CAT's (3). An unfinished CATCH
+  // keeps only CAT's bonus, and so does CAT followed by something else.
+  auto queries = std::map<std::string, float>{
+      {"CAT", 3}, {"CATS", 3}, {"CATC", 3}, {"CATCH", 8}, {"CATCHES", 8}};
+  for (const auto &iter : queries) {
+    EXPECT_EQ(score(iter.first, false), iter.second) << iter.first;
+    EXPECT_EQ(score(iter.first, true), iter.second) << iter.first;
+  }
+}
 
 TEST(ContextGraph, Benchmark) {
   std::random_device rd;
