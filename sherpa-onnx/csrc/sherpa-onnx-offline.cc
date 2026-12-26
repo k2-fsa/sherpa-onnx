@@ -5,7 +5,6 @@
 #include <stdio.h>
 
 #include <chrono>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,7 +14,7 @@
 #include "sherpa-onnx/csrc/parse-options.h"
 #include "sherpa-onnx/csrc/wave-reader.h"
 
-int main(int32_t argc, char *argv[]) try {
+int main(int32_t argc, char *argv[]) {
   const char *kUsageMessage = R"usage(
 Speech recognition using non-streaming models with sherpa-onnx.
 
@@ -239,7 +238,4 @@ for a list of pre-trained models to download.
   }
 
   return 0;
-} catch (const std::invalid_argument &e) {
-  fprintf(stderr, "%s\n", e.what());
-  return 1;
 }

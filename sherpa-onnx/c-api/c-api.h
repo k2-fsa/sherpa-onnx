@@ -1555,11 +1555,7 @@ typedef struct SherpaOnnxOfflineRecognizerResult {
   /** Array of @c count pointers into @c tokens. */
   const char *const *tokens_arr;
 
-  /**
-   * JSON serialization of the result. Invalid TDT encoder output adds an
-   * @c error string for the affected stream. A valid empty transcript has
-   * no @c error field.
-   */
+  /** JSON serialization of the result. */
   const char *json;
 
   /** Optional recognized language label. */

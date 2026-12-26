@@ -8,7 +8,6 @@
 #include <chrono>
 #include <fstream>
 #include <mutex>
-#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -137,7 +136,7 @@ void AsrInference(const std::vector<std::vector<std::string>> &chunk_wav_paths,
   }
 }
 
-int main(int32_t argc, char *argv[]) try {
+int main(int32_t argc, char *argv[]) {
   const char *kUsageMessage = R"usage(
 Speech recognition using non-streaming models with sherpa-onnx.
 
@@ -307,7 +306,4 @@ for a list of pre-trained models to download.
   fprintf(stderr, "SPEEDUP: %.4f\n", 1.0 / rtf);
 
   return 0;
-} catch (const std::invalid_argument &e) {
-  fprintf(stderr, "%s\n", e.what());
-  return 1;
 }

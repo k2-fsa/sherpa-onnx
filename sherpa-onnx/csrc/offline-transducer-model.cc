@@ -339,7 +339,9 @@ class OfflineTransducerModel::Impl {
     }
 
     Ort::AllocatorWithDefaultOptions allocator;
-    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(num_durations_, "num_durations", 0);
+    const auto durations =
+        LookupCustomModelMetaData(meta_data, "num_durations", allocator);
+    num_durations_ = durations.empty() ? 0 : ToIntOrDefault(durations, -1);
 
     // Check the decoder vocabulary against the actual joiner width (#3983).
     // TinyASR appends duration logits for jumps starting at 0 frames. A blank

@@ -44,7 +44,7 @@ Example source: [zipformer-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/m
 @section offline_asr_tiny_asr TinyASR Zapformer
 
 For the Korean and Japanese TinyASR models exported by
-[run.sh](https://github.com/k2-fsa/sherpa-onnx/blob/0076782dde6b0892b36edccfe2ca2de1bfffa21d/scripts/tiny_asr/run.sh),
+[run.sh](https://github.com/k2-fsa/sherpa-onnx/blob/4ea1bede6b2ee2034d1f250ee71c40c49b32b2fd/scripts/tiny_asr/run.sh),
 use the transducer configuration above with `encoder.onnx`, `decoder.onnx`,
 `joiner.onnx` and `tokens.txt` from the same package. Keep the 16 kHz sample
 rate and 80 feature bins. The joiner predicts token durations, which require
@@ -52,10 +52,6 @@ rate and 80 feature bins. The joiner predicts token durations, which require
 SherpaOnnxCreateOfflineRecognizer() return NULL.
 
 Inputs with fewer than 16 feature frames produce a valid empty transcript.
-Check the result JSON for an `error` string if the encoder returns invalid
-output. An invalid length affects only its stream. An invalid batch layout
-affects every stream in the batch.
-
 Full-context attention uses quadratic memory, so split long
 recordings at speech boundaries on memory-constrained devices.
 
