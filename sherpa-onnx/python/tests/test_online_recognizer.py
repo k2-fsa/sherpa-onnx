@@ -456,8 +456,10 @@ class TestOnlineRecognizer(unittest.TestCase):
         tail_paddings = np.zeros(int(0.66 * sample_rate), dtype=np.float32)
         s.accept_waveform(sample_rate, tail_paddings)
         s.input_finished()
+        num_chunks = 0
         while recognizer.is_ready(s):
             recognizer.decode_stream(s)
+            num_chunks += 1
         result = recognizer.get_result(s)
         print(f"{wave2}\n{result}")
 
@@ -467,6 +469,18 @@ class TestOnlineRecognizer(unittest.TestCase):
         # sherpa-onnx/csrc/online-recognizer-paraformer-impl.h); with the
         # default frontend, 频繁 is misrecognized as 平繁/苹繁.
         self.assertEqual(result, "这个是频繁的啊不认识接下来 frequently 频繁的")
+
+        # Each full chunk advances by 60 frames of 10 ms, with one frame of overlap.
+        recognizer.reset(s)
+        next_result = recognizer.get_result_all(s)
+        self.assertEqual(next_result.segment, 1)
+        self.assertAlmostEqual(next_result.start_time, num_chunks * 0.6, places=5)
+
+        # Resetting again without decoding must not advance either counter.
+        recognizer.reset(s)
+        empty = recognizer.get_result_all(s)
+        self.assertEqual(empty.segment, next_result.segment)
+        self.assertEqual(empty.start_time, next_result.start_time)
 
     def test_wenet_ctc(self):
         models = [

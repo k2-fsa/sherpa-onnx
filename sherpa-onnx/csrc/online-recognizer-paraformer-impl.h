@@ -179,6 +179,9 @@ class OnlineRecognizerParaformerImpl : public OnlineRecognizerImpl {
     auto decoder_result = s->GetParaformerResult();
 
     auto r = Convert(decoder_result, sym_);
+    r.segment = s->GetCurrentSegment();
+    r.start_time = s->GetNumFramesSinceStart() *
+                   config_.feat_config.frame_shift_ms / 1000.0f;
     r.text = ApplyInverseTextNormalization(std::move(r.text));
     r.text = ApplyHomophoneReplacer(std::move(r.text));
     return r;
