@@ -4859,8 +4859,11 @@ SHERPA_ONNX_API void SherpaOnnxOfflineSpeakerDiarizationDestroySegment(
 /**
  * @brief Progress callback for offline speaker diarization.
  *
- * Return 0 to continue. Return non-zero to stop early; the result then has no
- * segments. Note that it is the opposite of the TTS callbacks, where 0 stops.
+ * Return 0 to continue. Return non-zero to stop early. The result is then
+ * still allocated, but has no segments; the caller must destroy it with
+ * SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
+ *
+ * Note that it is the opposite of the TTS callbacks, where 0 stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSpeakerDiarizationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -4894,7 +4897,8 @@ SherpaOnnxOfflineSpeakerDiarizationProcess(
  * @param n Number of input samples.
  * @param callback Progress callback. Return non-zero to stop early.
  * @param arg User pointer forwarded to @p callback.
- * @return A newly allocated diarization result. Free it with
+ * @return A newly allocated diarization result, without segments if
+ *         @p callback stopped early. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  *
  * @code
@@ -4918,7 +4922,8 @@ SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback(
  * @param samples Input mono PCM samples normalized to [-1, 1].
  * @param n Number of input samples.
  * @param callback Progress callback. Return non-zero to stop early.
- * @return A newly allocated diarization result. Free it with
+ * @return A newly allocated diarization result, without segments if
+ *         @p callback stopped early. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationResult *
@@ -4977,7 +4982,8 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStream(
  * @param callback Progress callback, or NULL to omit progress reporting.
  *        Return non-zero to stop early.
  * @param arg User pointer forwarded to @p callback.
- * @return A newly allocated result, or NULL on failure. Free it with
+ * @return A newly allocated result, without segments if @p callback stopped
+ *         early, or NULL on failure. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationResult *
@@ -4994,7 +5000,8 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
  * @param stream A diarization stream owned by the caller.
  * @param callback Progress callback, or NULL to omit progress reporting.
  *        Return non-zero to stop early.
- * @return A newly allocated result, or NULL on failure. Free it with
+ * @return A newly allocated result, without segments if @p callback stopped
+ *         early, or NULL on failure. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationResult *
