@@ -13,7 +13,42 @@ from torch import nn
 from decoder import Decoder
 from joiner import Joiner
 from zap_subsampling import Conv2dSubsampling
-from zapformer import Zapformer
+from zapformer import RelPosScores, Zapformer
+
+
+class RelativePositionBasis(nn.Module):
+    """Uncached triangular frequency basis for full-context ONNX inference."""
+
+    def __init__(self, freqs):
+        super().__init__()
+        self.register_buffer("freqs", freqs)
+
+    def forward(self, seq_len, left_context_len, device):
+        # The recipe caches 2*T-1 rows at trace time. Build them for the
+        # actual length instead. ORT's CPU Sin/Cos kernels require float32.
+        t = torch.arange(1 - seq_len, seq_len, device=device).float()[:, None]
+        widths = self.freqs[1:] - self.freqs[:-1]
+        left = torch.cat((widths[:1], widths))
+        right = torch.cat((widths, widths[-1:]))
+        a, b = t * left, t * right
+
+        # Factor out exp(i*freq*t) in compute_angular_freq_basis_triangular.
+        # The half-angle form avoids subtracting nearly equal cosines.
+        def sinc(x):
+            return torch.where(x == 0, 1.0, x.sin() / x)
+
+        real = (left * sinc(a / 2).square() + right * sinc(b / 2).square()) / (
+            left + right
+        )
+        # Near zero, expand the sinc difference through the cubic term.
+        imag = torch.where(
+            torch.maximum(a.abs(), b.abs()) < 0.15,
+            (a - b) / 3 * (1 - (a.square() + b.square()) / 20),
+            2 * (sinc(b) - sinc(a)) / (a + b),
+        )
+        phase = t * self.freqs
+        cos, sin = phase.cos(), phase.sin()
+        return torch.cat((cos * real - sin * imag, sin * real + cos * imag), dim=1)
 
 
 class Encoder(nn.Module):
@@ -42,12 +77,17 @@ class Encoder(nn.Module):
         self.register_buffer("lang", lang, persistent=False)
 
     def forward(self, x, x_lens):
-        x, x_lens = self.encoder_embed(x, x_lens)
+        # TinyASR's encode_audio returns no tokens below 16 feature frames.
+        # Pad only when the entire batch is short so the convolutions can run.
+        short = x_lens < 16
+        pad = (16 - x_lens.max()).clamp_min(0)
+        x = nn.functional.pad(x, (0, 0, 0, pad))
+        x, x_lens = self.encoder_embed(x, x_lens.clamp_min(16))
         mask = torch.arange(x.size(1)) >= x_lens.unsqueeze(1)
         x, x_lens = self.encoder(
             (x + self.lang).transpose(0, 1), x_lens, mask, aux_loss_scale=0.0
         )
-        return x.transpose(0, 1), x_lens
+        return x.transpose(0, 1), x_lens.masked_fill(short, 0)
 
 
 class PredictionNet(nn.Module):
@@ -85,11 +125,12 @@ class JointNet(nn.Module):
     def __init__(self, mask):
         super().__init__()
         self.joiner = Joiner(512, 512, 512, len(mask), num_durations=5)
-        self.register_buffer("mask", mask, persistent=False)
+        self.register_buffer("mask", mask if mask.any() else None, persistent=False)
 
     def forward(self, encoder_out, decoder_out):
         logits, durations = self.joiner.forward_tdt(encoder_out, decoder_out)
-        logits = logits.masked_fill(self.mask, -1e4)
+        if self.mask is not None:
+            logits = logits.masked_fill(self.mask, -1e4)
         # Keep token logits first, then TDT durations 0, 1, 2, 3, 4.
         return torch.cat((logits, durations), dim=-1)
 
@@ -144,8 +185,12 @@ def main():
     torch.set_num_threads(2)
     encoder, decoder, joiner, tokens = load_model(args.checkpoint, args.language)
     context = decoder.decoder.context_size
-    # The recipe slices a precomputed relative-position table during tracing.
-    encoder.encoder.warmup_angular_freq_bases(4096, 0, "cpu")
+    # Keep the original double-precision recipe as the test reference.
+    for module in encoder.modules():
+        if isinstance(module, RelPosScores):
+            module.angular_freq_basis = RelativePositionBasis(
+                module.angular_freq_basis.freqs
+            )
     export(
         encoder,
         (torch.zeros(1, 203, 80), torch.tensor([203])),
