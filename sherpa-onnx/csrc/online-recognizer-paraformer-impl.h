@@ -176,12 +176,15 @@ class OnlineRecognizerParaformerImpl : public OnlineRecognizerImpl {
   }
 
   OnlineRecognizerResult GetResult(OnlineStream *s) const override {
-    auto decoder_result = s->GetParaformerResult();
+    int32_t segment = 0;
+    int32_t frames_since_start = 0;
+    auto decoder_result =
+        s->CopyParaformerResult(&segment, &frames_since_start);
 
     auto r = Convert(decoder_result, sym_);
-    r.segment = s->GetCurrentSegment();
-    r.start_time = s->GetNumFramesSinceStart() *
-                   config_.feat_config.frame_shift_ms / 1000.0f;
+    r.segment = segment;
+    r.start_time =
+        frames_since_start * config_.feat_config.frame_shift_ms / 1000.0f;
     r.text = ApplyInverseTextNormalization(std::move(r.text));
     r.text = ApplyHomophoneReplacer(std::move(r.text));
     return r;
@@ -206,26 +209,7 @@ class OnlineRecognizerParaformerImpl : public OnlineRecognizerImpl {
                                 frame_shift_in_seconds);
   }
 
-  void Reset(OnlineStream *s) const override {
-    // segment is incremented only when the last result is not empty
-    const auto &r = s->GetParaformerResult();
-    if (!r.tokens.empty()) {
-      s->GetCurrentSegment() += 1;
-    }
-
-    OnlineParaformerDecoderResult empty;
-    s->SetParaformerResult(empty);
-
-    s->GetStates().clear();
-    s->GetParaformerEncoderOutCache().clear();
-    s->GetParaformerAlphaCache().clear();
-
-    // s->GetParaformerFeatCache().clear();
-
-    // Note: We only update counters. The underlying audio samples
-    // are not discarded.
-    s->Reset();
-  }
+  void Reset(OnlineStream *s) const override { s->ResetParaformer(); }
 
  private:
   void InitFeatConfig() {

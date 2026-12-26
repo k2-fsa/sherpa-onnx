@@ -111,6 +111,14 @@ class OnlineStream {
   void SetParaformerResult(const OnlineParaformerDecoderResult &r);
   OnlineParaformerDecoderResult &GetParaformerResult();
 
+  // Copy the hypothesis and its segment metadata together with respect to
+  // ResetParaformer(). The frame offset is relative to the start of the stream.
+  OnlineParaformerDecoderResult CopyParaformerResult(
+      int32_t *segment, int32_t *frames_since_start) const;
+
+  // Start a new segment, keeping buffered audio and overlapping features.
+  void ResetParaformer();
+
   void SetStates(std::vector<Ort::Value> states);
   std::vector<Ort::Value> &GetStates();
 
