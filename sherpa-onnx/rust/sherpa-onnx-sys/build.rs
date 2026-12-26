@@ -884,7 +884,8 @@ fn copy_windows_runtime_dlls(lib_dir: &Path) -> Result<(), DynError> {
             if has_same_contents(dll, &dest) {
                 continue;
             }
-            fs::copy(dll, &dest)?;
+            fs::copy(dll, &dest)
+                .map_err(|e| format!("Failed to copy runtime DLL to {}: {e}", dest.display()))?;
             copied += 1;
         }
     }
