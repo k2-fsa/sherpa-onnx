@@ -25,6 +25,7 @@ set(sources
   features.cc
   file-utils.cc
   forced-aligner-impl.cc
+  forced-aligner-mfa-impl.cc
   forced-aligner.cc
   fst-utils.cc
   homophone-replacer.cc
