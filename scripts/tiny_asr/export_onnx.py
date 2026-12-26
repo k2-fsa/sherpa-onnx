@@ -7,6 +7,7 @@ from pathlib import Path
 
 import onnx
 import torch
+from onnxruntime.quantization import QuantType, quantize_dynamic
 from safetensors.torch import load_file
 from torch import nn
 
@@ -219,6 +220,21 @@ def main():
         ["logits"],
         {"num_durations": joiner.joiner.duration_linear.out_features},
     )
+    # Quantize linear layers and the decoder embedding. Keep convolutions in
+    # FP32 so the models do not require ConvInteger kernels.
+    for name in ("encoder", "decoder", "joiner"):
+        output = f"{name}.int8.onnx"
+        quantize_dynamic(
+            f"{name}.onnx",
+            output,
+            op_types_to_quantize=(
+                ["MatMul", "Gather"] if name == "decoder" else ["MatMul"]
+            ),
+            per_channel=True,
+            weight_type=QuantType.QUInt8 if name == "encoder" else QuantType.QInt8,
+        )
+        onnx.checker.check_model(output)
+
     with open("tokens.txt", "w", encoding="utf-8") as f:
         for idx, token in enumerate(tokens):
             print(token, idx, file=f)

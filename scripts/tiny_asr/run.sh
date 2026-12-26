@@ -62,4 +62,15 @@ done
 cd "$package"
 args=(--checkpoint "../$checkpoint/$weights" --language "$lang")
 python3 "$scripts/export_onnx.py" "${args[@]}"
-python3 "$scripts/test_onnx.py" "${args[@]}" test_wavs/*.wav
+ls -lh *.onnx
+python3 "$scripts/verify_export.py" "${args[@]}" test_wavs/*.wav
+
+for suffix in onnx int8.onnx; do
+  echo "Testing encoder.$suffix, decoder.$suffix and joiner.$suffix"
+  python3 "$scripts/test_onnx.py" \
+    --encoder "encoder.$suffix" \
+    --decoder "decoder.$suffix" \
+    --joiner "joiner.$suffix" \
+    --tokens tokens.txt \
+    --wav "test_wavs/${samples[0]}"
+done

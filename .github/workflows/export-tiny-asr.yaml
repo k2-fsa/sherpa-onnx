@@ -33,3 +33,48 @@ jobs:
           name: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
           path: ${{ runner.temp }}/sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}/
           if-no-files-found: error
+
+  publish:
+    needs: export
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        language: [ko, ja]
+    env:
+      MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.MODEL }}
+          path: ${{ env.MODEL }}
+
+      - name: Collect files
+        run: tar cjf "$MODEL.tar.bz2" "$MODEL"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: python3 -m pip install huggingface_hub==1.3.5
+
+      - name: Publish to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+
+          model = os.environ["MODEL"]
+          HfApi().upload_folder(repo_id=f"csukuangfj/{model}", folder_path=model)
+          PY
+
+      - name: Release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: ${{ env.MODEL }}.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
