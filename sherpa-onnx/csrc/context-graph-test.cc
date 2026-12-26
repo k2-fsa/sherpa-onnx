@@ -129,6 +129,27 @@ TEST(ContextGraph, TestOneBonusPerFrame) {
 // the longer one from matching.
 TEST(ContextGraph, TestPrefixNonStrict) {
   std::vector<std::string> contexts_str({"CAT", "CATCH"});
+  std::vector<std::vector<int32_t>> contexts;
+  for (const auto &context : contexts_str) {
+    contexts.emplace_back(context.begin(), context.end());
+  }
+  auto context_graph = ContextGraph(contexts, 1);
+
+  auto score = [&context_graph](const std::string &query) {
+    float total_score = 0;
+    auto state = context_graph.Root();
+    for (auto token : query) {
+      auto res = context_graph.ForwardOneStep(state, token, false);
+      total_score += std::get<0>(res);
+      state = std::get<1>(res);
+    }
+    total_score += context_graph.Finalize(state).first;
+    return total_score;
+  };
+
+  EXPECT_FLOAT_EQ(score("CAT"), 3);
+  EXPECT_FLOAT_EQ(score("CATCH"), 8);
+}
 
 TEST(ContextGraph, Benchmark) {
   std::random_device rd;
