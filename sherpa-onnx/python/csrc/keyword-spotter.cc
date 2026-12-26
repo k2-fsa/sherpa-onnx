@@ -14,13 +14,18 @@ namespace sherpa_onnx {
 static void PybindKeywordResult(py::module *m) {
   using PyClass = KeywordResult;
   py::class_<PyClass>(*m, "KeywordResult")
-      .def_property_readonly(
-          "keyword",
-          [](PyClass &self) -> py::str {
-            // PyUnicode_DecodeUTF8 returns a new reference.
-            return py::reinterpret_steal<py::str>(PyUnicode_DecodeUTF8(
-                self.keyword.c_str(), self.keyword.size(), "ignore"));
-          })
+      .def_property_readonly("keyword",
+                             [](PyClass &self) -> py::str {
+                               auto *decoded = PyUnicode_DecodeUTF8(
+                                   self.keyword.c_str(), self.keyword.size(),
+                                   "ignore");
+                               if (decoded == nullptr) {
+                                 throw py::error_already_set();
+                               }
+
+                               // PyUnicode_DecodeUTF8 returns a new reference.
+                               return py::reinterpret_steal<py::str>(decoded);
+                             })
       .def_property_readonly(
           "tokens",
           [](PyClass &self) -> std::vector<std::string> { return self.tokens; })
