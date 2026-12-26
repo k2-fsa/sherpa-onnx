@@ -41,6 +41,17 @@ Model package: `sherpa-onnx-zipformer-small-en-2023-06-26`
 
 Example source: [zipformer-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/zipformer-c-api.c)
 
+@section offline_asr_tiny_asr TinyASR Zapformer
+
+For the Korean and Japanese TinyASR models exported by
+[run.sh](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/tiny_asr/run.sh),
+use the transducer configuration above with `encoder.onnx`, `decoder.onnx`,
+`joiner.onnx` and `tokens.txt` from the same package. Keep the 16 kHz sample
+rate and 80 feature bins. The joiner predicts token durations, which require
+`greedy_search`. This full-context export is intended for short utterances.
+
+Include the model's GPL-3.0 license file when redistributing the package.
+
 @section offline_asr_zipformer_ctc Zipformer CTC
 
 Zipformer CTC uses CTC decoding instead of transducer decoding.

@@ -5,10 +5,12 @@
 #include "sherpa-onnx/csrc/offline-transducer-greedy-search-decoder.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <utility>
 #include <vector>
 
+#include "sherpa-onnx/csrc/log.h"
 #include "sherpa-onnx/csrc/math.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/packed-sequence.h"
@@ -16,11 +18,85 @@
 
 namespace sherpa_onnx {
 
+// A stateless TDT decoder can stay on a frame or skip several. Each
+// utterance therefore has its own frame cursor, unlike a packed RNN-T batch.
+static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
+    OfflineTransducerModel *model, Ort::Value *encoder_out,
+    const Ort::Value &encoder_out_length, float blank_penalty) {
+  const auto shape = encoder_out->GetTensorTypeAndShapeInfo().GetShape();
+  const auto *lengths = encoder_out_length.GetTensorData<int64_t>();
+  SHERPA_ONNX_CHECK_EQ(shape.size(), 3);
+  SHERPA_ONNX_CHECK_EQ(
+      encoder_out_length.GetTensorTypeAndShapeInfo().GetElementCount(),
+      static_cast<size_t>(shape[0]));
+
+  const std::array<int64_t, 2> frame_shape{1, shape[2]};
+  auto memory =
+      Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+  auto *data = encoder_out->GetTensorMutableData<float>();
+  int32_t vocab_size = model->VocabSize();
+  int32_t context_size = model->ContextSize();
+  const std::array<int64_t, 2> history_shape{1, context_size};
+
+  std::vector<OfflineTransducerDecoderResult> results(shape[0]);
+  for (int32_t i = 0; i < shape[0]; ++i) {
+    SHERPA_ONNX_CHECK_LE(lengths[i], shape[1]);
+    auto &r = results[i];
+    // TinyASR uses an all-blank initial history.
+    r.tokens.resize(context_size, 0);
+    auto predict = [&]() {
+      auto history = Ort::Value::CreateTensor<int64_t>(
+          memory, r.tokens.data() + r.tokens.size() - context_size,
+          context_size, history_shape.data(), history_shape.size());
+      return model->RunDecoder(std::move(history));
+    };
+    auto prediction = predict();
+    int32_t repeats = 0;
+    for (int32_t t = 0; t < lengths[i];) {
+      auto frame = Ort::Value::CreateTensor<float>(
+          memory, data + (i * shape[1] + t) * shape[2], shape[2],
+          frame_shape.data(), frame_shape.size());
+      auto logits = model->RunJoiner(std::move(frame), View(&prediction));
+      auto *p = logits.GetTensorMutableData<float>();
+      if (blank_penalty > 0.0) {
+        p[0] -= blank_penalty;
+      }
+      auto *durations = p + vocab_size;
+      int32_t token = static_cast<int32_t>(std::max_element(p, durations) - p);
+      // A blank chooses the best strictly positive duration.
+      auto *best = std::max_element(durations + (token == 0),
+                                    durations + model->NumDurations());
+      int32_t step = static_cast<int32_t>(best - durations);
+      if (token != 0) {
+        LogSoftmax(p, vocab_size);
+        r.tokens.push_back(token);
+        r.timestamps.push_back(t);
+        r.durations.push_back(step);
+        r.ys_log_probs.push_back(p[token]);
+        prediction = predict();
+      }
+      // Match TinyASR's limit of five zero-duration tokens per frame.
+      repeats = step == 0 ? repeats + 1 : 0;
+      if (repeats == 5) {
+        step = 1;
+        repeats = 0;
+      }
+      t += step;
+    }
+    r.tokens.erase(r.tokens.begin(), r.tokens.begin() + context_size);
+  }
+  return results;
+}
+
 std::vector<OfflineTransducerDecoderResult>
 OfflineTransducerGreedySearchDecoder::Decode(Ort::Value encoder_out,
                                              Ort::Value encoder_out_length,
                                              OfflineStream **ss /*= nullptr*/,
                                              int32_t n /*= 0*/) {
+  if (model_->NumDurations() != 0) {
+    return DecodeTdt(model_, &encoder_out, encoder_out_length, blank_penalty_);
+  }
+
   PackedSequence packed_encoder_out = PackPaddedSequence(
       model_->Allocator(), &encoder_out, &encoder_out_length);
 

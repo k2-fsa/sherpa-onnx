@@ -7,6 +7,7 @@
 
 #include <vector>
 
+#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/offline-lm.h"
 #include "sherpa-onnx/csrc/offline-transducer-decoder.h"
 #include "sherpa-onnx/csrc/offline-transducer-model.h"
@@ -26,7 +27,12 @@ class OfflineTransducerModifiedBeamSearchDecoder
         max_active_paths_(max_active_paths),
         lm_scale_(lm_scale),
         unk_id_(unk_id),
-        blank_penalty_(blank_penalty) {}
+        blank_penalty_(blank_penalty) {
+    if (model_->NumDurations() != 0) {
+      SHERPA_ONNX_LOGE("Stateless TDT requires greedy_search");
+      SHERPA_ONNX_EXIT(-1);
+    }
+  }
 
   std::vector<OfflineTransducerDecoderResult> Decode(
       Ort::Value encoder_out, Ort::Value encoder_out_length,
