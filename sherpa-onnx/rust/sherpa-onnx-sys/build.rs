@@ -165,7 +165,9 @@ fn download_prebuilt_libs(
     let lib_dir_name = if is_ios_sim { "lib-sim" } else { "lib" };
     let lib_dir = extracted_dir.join(lib_dir_name);
 
-    if lib_dir.is_dir() {
+    // Tools that prune `target/`, such as the Swatinem/rust-cache GitHub action, can delete the
+    // libraries but keep their directories, so an existing directory is not enough to reuse it.
+    if has_link_libs(&lib_dir, link_mode, target_os) {
         return Ok((lib_dir, archive_stem.to_string()));
     }
 
@@ -176,10 +178,10 @@ fn download_prebuilt_libs(
     let android_lib_dir_alt = cache_root.join("jniLibs").join(android_abi(target_arch));
     // Only Android uses jniLibs/<abi>: iOS aarch64 maps to the same `arm64-v8a` name and would
     // otherwise pick up a cached Android build's libraries.
-    if target_os == "android" && android_lib_dir.is_dir() {
+    if target_os == "android" && has_link_libs(&android_lib_dir, link_mode, target_os) {
         return Ok((android_lib_dir, archive_stem.to_string()));
     }
-    if target_os == "android" && android_lib_dir_alt.is_dir() {
+    if target_os == "android" && has_link_libs(&android_lib_dir_alt, link_mode, target_os) {
         return Ok((android_lib_dir_alt, archive_stem.to_string()));
     }
     // Reuse an already extracted xcframework: re-extracting to add this target's lib dir would
@@ -301,6 +303,20 @@ fn download_prebuilt_libs(
     Ok((lib_dir, archive_stem.to_string()))
 }
 
+
+/// Return true if `lib_dir` contains every sherpa-onnx library that we tell rustc to link.
+fn has_link_libs(lib_dir: &Path, link_mode: LinkMode, target_os: &str) -> bool {
+    link_libs(link_mode, target_os).iter().all(|lib| {
+        let file_name = match (link_mode, target_os) {
+            // For shared builds, this is the import library of the DLL.
+            (_, "windows") => format!("{lib}.lib"),
+            (LinkMode::Static, _) => format!("lib{lib}.a"),
+            (LinkMode::Shared, "macos" | "ios") => format!("lib{lib}.dylib"),
+            (LinkMode::Shared, _) => format!("lib{lib}.so"),
+        };
+        lib_dir.join(file_name).is_file()
+    })
+}
 
 /// Map a Rust target architecture to the Android ABI directory name used
 /// in the prebuilt jniLibs/ layout.
@@ -437,18 +453,26 @@ fn archive_name(
     Ok(name)
 }
 
+/// Names of the sherpa-onnx libraries to link, without platform prefix or suffix.
+fn link_libs(link_mode: LinkMode, target_os: &str) -> &'static [&'static str] {
+    match (link_mode, target_os) {
+        (LinkMode::Static, _) => SHERPA_ONNX_STATIC_LIBS,
+        // The iOS shared-onnxruntime-static xcframework bundles onnxruntime
+        // statically into the sherpa-onnx dylib, so no separate onnxruntime
+        // dylib is needed.
+        (LinkMode::Shared, "ios") => &["sherpa-onnx-c-api"],
+        (LinkMode::Shared, _) => &["sherpa-onnx-c-api", "onnxruntime"],
+    }
+}
+
 fn emit_shared_link_directives(target_os: &str) {
-    println!("cargo:rustc-link-lib=dylib=sherpa-onnx-c-api");
-    // The iOS shared-onnxruntime-static xcframework bundles onnxruntime
-    // statically into the sherpa-onnx dylib, so no separate onnxruntime
-    // dylib is needed.
-    if target_os != "ios" {
-        println!("cargo:rustc-link-lib=dylib=onnxruntime");
+    for lib in link_libs(LinkMode::Shared, target_os) {
+        println!("cargo:rustc-link-lib=dylib={lib}");
     }
 }
 
 fn emit_static_link_directives(target_os: &str) {
-    for lib in SHERPA_ONNX_STATIC_LIBS {
+    for lib in link_libs(LinkMode::Static, target_os) {
         println!("cargo:rustc-link-lib=static={lib}");
     }
 
