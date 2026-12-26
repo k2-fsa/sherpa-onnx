@@ -32,8 +32,10 @@ static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
   if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
       shape.size() != 3 || shape[2] == 0 || length_shape.size() != 1 ||
       length_shape[0] != shape[0] || (n > 0 && shape[0] != n)) {
-    SHERPA_ONNX_LOGE("Expected TDT encoder output [N, T, C] and lengths [N]");
-    return std::vector<OfflineTransducerDecoderResult>(n);
+    OfflineTransducerDecoderResult failed;
+    failed.error = "Expected TDT encoder output [N, T, C] and lengths [N]";
+    SHERPA_ONNX_LOGE("%s", failed.error.c_str());
+    return std::vector<OfflineTransducerDecoderResult>(n, failed);
   }
 
   const auto *lengths = encoder_out_length.GetTensorData<int64_t>();
@@ -48,15 +50,16 @@ static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
 
   std::vector<OfflineTransducerDecoderResult> results(shape[0]);
   for (int32_t i = 0; i < shape[0]; ++i) {
+    auto &r = results[i];
     if (lengths[i] < 0 || lengths[i] > shape[1]) {
-      SHERPA_ONNX_LOGE("Invalid TDT encoder length for stream %d", i);
+      r.error = "Invalid TDT encoder length";
+      SHERPA_ONNX_LOGE("%s for stream %d", r.error.c_str(), i);
       continue;
     }
     if (lengths[i] == 0) {
       continue;
     }
 
-    auto &r = results[i];
     // TinyASR uses an all-blank initial history.
     r.tokens.resize(context_size, 0);
     auto predict = [&]() {

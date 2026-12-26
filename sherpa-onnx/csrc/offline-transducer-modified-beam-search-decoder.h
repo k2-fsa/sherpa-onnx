@@ -5,9 +5,9 @@
 #ifndef SHERPA_ONNX_CSRC_OFFLINE_TRANSDUCER_MODIFIED_BEAM_SEARCH_DECODER_H_
 #define SHERPA_ONNX_CSRC_OFFLINE_TRANSDUCER_MODIFIED_BEAM_SEARCH_DECODER_H_
 
+#include <stdexcept>
 #include <vector>
 
-#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/offline-lm.h"
 #include "sherpa-onnx/csrc/offline-transducer-decoder.h"
 #include "sherpa-onnx/csrc/offline-transducer-model.h"
@@ -29,8 +29,7 @@ class OfflineTransducerModifiedBeamSearchDecoder
         unk_id_(unk_id),
         blank_penalty_(blank_penalty) {
     if (model_->NumDurations() != 0) {
-      SHERPA_ONNX_LOGE("Stateless TDT requires greedy_search");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("Stateless TDT requires greedy_search");
     }
   }
 

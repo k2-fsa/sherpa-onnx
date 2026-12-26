@@ -40,6 +40,7 @@ static OfflineRecognitionResult Convert(
     int32_t frame_shift_ms, int32_t subsampling_factor,
     int32_t remove_cjk_space = 1) {
   OfflineRecognitionResult r;
+  r.error = src.error;
   r.tokens.reserve(src.tokens.size());
   r.timestamps.reserve(src.timestamps.size());
   r.durations.reserve(src.durations.size());

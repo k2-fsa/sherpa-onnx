@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -306,8 +307,8 @@ class OfflineTransducerModel::Impl {
     SHERPA_ONNX_READ_META_DATA(vocab_size_, "vocab_size");
     SHERPA_ONNX_READ_META_DATA(context_size_, "context_size");
     if (vocab_size_ == 0 || context_size_ == 0) {
-      SHERPA_ONNX_LOGE("Expected positive vocab_size and context_size");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument(
+          "Expected positive vocab_size and context_size");
     }
   }
 
@@ -349,18 +350,17 @@ class OfflineTransducerModel::Impl {
     if (num_durations_ != 0 &&
         (num_durations_ < 2 || shape.size() != 2 || shape.back() <= 0 ||
          info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)) {
-      SHERPA_ONNX_LOGE("Expected a float TDT joiner with at least two "
-                       "duration logits and a fixed output width");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument(
+          "Expected a float TDT joiner with at least two duration logits "
+          "and a fixed output width");
     }
 
     const int64_t expected = static_cast<int64_t>(vocab_size_) + num_durations_;
     if (!shape.empty() && shape.back() > 0 && shape.back() != expected) {
-      SHERPA_ONNX_LOGE(
-          "Joiner output width (%d) does not match vocab_size (%d) plus "
-          "num_durations (%d). Check that the model files belong together.",
-          static_cast<int32_t>(shape.back()), vocab_size_, num_durations_);
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument(
+          "Joiner output width (" + std::to_string(shape.back()) +
+          ") does not match vocab_size (" + std::to_string(vocab_size_) +
+          ") plus num_durations (" + std::to_string(num_durations_) + ")");
     }
   }
 

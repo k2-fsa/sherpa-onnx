@@ -31,6 +31,21 @@ std::string Decode(const std::vector<int64_t> &tokens, bool remove_cjk_space) {
   return Convert(decoded, symbols, 10, 4, remove_cjk_space).text;
 }
 
+TEST(OfflineTransducerConvert, DistinguishFailedAndEmptyResults) {
+  SymbolTable symbols(kSymbols, false);
+  OfflineTransducerDecoderResult decoded;
+  auto empty = Convert(decoded, symbols, 10, 4);
+  EXPECT_EQ(empty.AsJsonString().find("\"error\""), std::string::npos);
+
+  decoded.error = "Invalid TDT encoder length";
+  auto failed = Convert(decoded, symbols, 10, 4);
+  EXPECT_TRUE(failed.text.empty());
+  EXPECT_EQ(failed.error, decoded.error);
+  const auto json = failed.AsJsonString();
+  EXPECT_NE(json.find("\"error\""), std::string::npos);
+  EXPECT_NE(json.find(decoded.error), std::string::npos);
+}
+
 TEST(OfflineTransducerConvert, RemoveCjkSpaceEnabled) {
   // "你 好" -> "你好"
   EXPECT_EQ(Decode({2, 4, 3}, true), "你好");
