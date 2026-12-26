@@ -74,13 +74,18 @@ static void PybindOfflineRecognitionResult(py::module *m) {  // NOLINT
   py::class_<PyClass>(*m, "OfflineRecognitionResult",
                       kOfflineRecognitionResultDoc)
       .def("__str__", &PyClass::AsJsonString)
-      .def_property_readonly(
-          "text",
-          [](const PyClass &self) -> py::str {
-            // PyUnicode_DecodeUTF8 returns a new reference.
-            return py::reinterpret_steal<py::str>(PyUnicode_DecodeUTF8(
-                self.text.c_str(), self.text.size(), "ignore"));
-          })
+      .def_property_readonly("text",
+                             [](const PyClass &self) -> py::str {
+                               auto *decoded = PyUnicode_DecodeUTF8(
+                                   self.text.c_str(), self.text.size(),
+                                   "ignore");
+                               if (decoded == nullptr) {
+                                 throw py::error_already_set();
+                               }
+
+                               // PyUnicode_DecodeUTF8 returns a new reference.
+                               return py::reinterpret_steal<py::str>(decoded);
+                             })
       .def_property_readonly("lang",
          [](const PyClass &self) { return self.lang; })
       .def_property_readonly("emotion",

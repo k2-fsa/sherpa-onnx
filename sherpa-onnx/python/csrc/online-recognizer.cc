@@ -137,13 +137,18 @@ Args:
 static void PybindOnlineRecognizerResult(py::module *m) {
   using PyClass = OnlineRecognizerResult;
   py::class_<PyClass>(*m, "OnlineRecognizerResult", kOnlineRecognizerResultDoc)
-      .def_property_readonly(
-          "text",
-          [](PyClass &self) -> py::str {
-            // PyUnicode_DecodeUTF8 returns a new reference.
-            return py::reinterpret_steal<py::str>(PyUnicode_DecodeUTF8(
-                self.text.c_str(), self.text.size(), "ignore"));
-          })
+      .def_property_readonly("text",
+                             [](PyClass &self) -> py::str {
+                               auto *decoded = PyUnicode_DecodeUTF8(
+                                   self.text.c_str(), self.text.size(),
+                                   "ignore");
+                               if (decoded == nullptr) {
+                                 throw py::error_already_set();
+                               }
+
+                               // PyUnicode_DecodeUTF8 returns a new reference.
+                               return py::reinterpret_steal<py::str>(decoded);
+                             })
       .def_property_readonly(
           "tokens",
           [](PyClass &self) -> std::vector<std::string> { return self.tokens; })

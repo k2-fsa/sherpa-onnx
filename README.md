@@ -370,6 +370,13 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 > on macOS and the NuGet package on Windows and Linux. The text goes in at the cursor of the app in use
 > (on Windows, not in apps that run as administrator). Works offline once a model is downloaded.
 > Closed source, no account needed.
+### [Kurn](https://github.com/carlosmazzei/Kurn)
+
+> An open-source (MIT), local-first meeting recorder for iOS and iPadOS with an
+> Apple Watch companion. Kurn uses sherpa-onnx as an optional on-device speaker
+> diarization engine (CPU inference with pyannote segmentation and CAM++ embeddings).
+> See the [third-party notices](https://github.com/carlosmazzei/Kurn/blob/main/THIRD_PARTY_NOTICES.md#sherpa-onnx)
+> and the [project README](https://github.com/carlosmazzei/Kurn#readme).
 
 ### [x2-interaction-robot](https://github.com/AgibotTech/x2-interaction-robot)
 

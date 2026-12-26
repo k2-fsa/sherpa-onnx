@@ -53,7 +53,7 @@ The fp32 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3/` contains:
 
 The int8 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/` contains the quantised graphs instead:
 
-- `encoder.int8.onnx`
+- `encoder.int8.onnx`, with its external weights in `encoder.int8.weights`
 - `decoder.int8.onnx`
 - `joiner.int8.onnx`
 - `tokens.txt`
@@ -107,7 +107,7 @@ By default on ARM64 with bundled ONNX Runtime 1.28.2, weight prepacking (+~900 M
              all_tensors_to_one_file=True, location="encoder.int8.weights")
    ```
 
-   or pass `--external-data` to `export_onnx.py` when exporting from `.nemo`. Keep `encoder.int8.weights` next to `encoder.int8.onnx`. On Android, loading from `filesDir` with `assetManager = null` is required when using external data (loading through `AssetManager` reads the graph into an in-memory buffer and cannot resolve external weight files; note that copying assets to `filesDir` uses extra disk space).
+   the exporter writes this sidecar by default; pass `--no-external-data` only when you explicitly need embedded int8 weights. Keep `encoder.int8.weights` next to `encoder.int8.onnx`. On Android, loading from `filesDir` with `assetManager = null` is required when using external data (loading through `AssetManager` reads the graph into an in-memory buffer and cannot resolve external weight files; note that copying assets to `filesDir` uses extra disk space).
 
 Comparative measurements on one macOS ARM64 machine (`sherpa-onnx` 2.0.4, 4 threads, 15 s clip tiled from `test_wavs/en.wav`, isolated subprocess per row, identical transcript text across all rows):
 

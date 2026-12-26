@@ -267,6 +267,21 @@ jobs:
             cargo run --example version
           fi
 
+      # Swatinem/rust-cache deletes the files in target/sherpa-onnx-prebuilt but
+      # keeps the directories. build.rs must extract the archive again then.
+      - name: Rebuild with an empty prebuilt lib directory
+        if: matrix.lib_setup == 'archive_dir'
+        shell: bash
+        run: |
+          cd rust-api-examples
+          find target/sherpa-onnx-prebuilt ! -type d -delete
+          cargo clean -p sherpa-onnx-sys
+          if [[ "${{ matrix.link_mode }}" == "shared" ]]; then
+            cargo run --no-default-features --features shared --example version
+          else
+            cargo run --example version
+          fi
+
       # Run the sherpa-onnx crate's own unit + integration tests (serde
       # round-trips of the config structs, callback trampolines). They are pure
       # Rust and need no downloaded models, so they run fast and cover the

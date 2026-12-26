@@ -41,7 +41,7 @@ tags:
 
 This package provides [Moondream's Parakeet Redux](https://huggingface.co/moondream/parakeet-redux) for sherpa-onnx. Redux is a 1.58-bit version of [NVIDIA's parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3): the same architecture, the same 8193-token vocabulary, but every encoder linear and pointwise-conv weight is -1, 0 or +1 with a scale per group of 128 columns. Moondream ships those weights packed, and the packing is what makes the checkpoint 178 MB. ONNX Runtime has no ternary kernel, so this export decodes the packing into a dense graph and then quantises it: the package here is a normal ONNX transducer, not a 178 MB one.
 
-It is one offline transducer — encoder, decoder and joiner — for 16 kHz mono audio in 25 languages, published as `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux` (fp32) and `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8` (int8).
+It is one offline transducer — encoder, decoder and joiner — for 16 kHz mono audio in 25 languages. The export provides FP32, INT8, and mixed precision INT2 encoder and INT4 encoder packages.
 
 ## Files
 
@@ -51,17 +51,44 @@ The fp32 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux/` contains:
 - `decoder.onnx`
 - `joiner.onnx`
 - `tokens.txt`
+- `ort.config` (disables ONNX Runtime weight prepacking)
 - `test_wavs/`
+
+The INT4 encoder package `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int4/` contains:
+
+- `encoder.int4.onnx` and its external tensor file `encoder.int4.weights`
+- FP32 `decoder.onnx` and `joiner.onnx`
+- `tokens.txt`, `bpe.vocab`, `ort.config`, `README.md`, and `test_wavs/`
+
+In this package, the encoder's constant MatMul weights use 4-bit blocks of 128
+values. Before quantization, ungrouped, stride-1, unpadded pointwise Conv1d
+layers are rewritten as equivalent MatMul operations. The ternary Redux blocks
+are packed exactly; other encoder MatMul weights use asymmetric 4-bit
+quantization. Depthwise and subsampling convolution weights remain float32. The
+decoder, joiner, and activations also remain float32. The source graphs are
+exported after loading Redux's own checkpoint; this package is not made by
+taking the v3 FP32 model and quantizing it.
+
+The INT2 encoder package `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int2/`
+contains `encoder.int2.onnx` with `encoder.int2.weights`, plus INT8
+`decoder.int8.onnx` and `joiner.int8.onnx`. It also includes `tokens.txt`,
+`bpe.vocab`, `ort.config`, this README, and `test_wavs/`. The same pointwise
+Conv1d rewrite is applied before quantization. Only the encoder's constant
+MatMul weights use 2-bit blocks; depthwise and subsampling convolution weights
+remain float32. The decoder and joiner use INT8. This package is experimental
+and its accuracy and runtime should be evaluated for your workload.
 
 The int8 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8/` contains the quantised graphs instead:
 
-- `encoder.int8.onnx`
+- `encoder.int8.onnx`, with its external weights in `encoder.int8.weights`
 - `decoder.int8.onnx`
 - `joiner.int8.onnx`
 - `tokens.txt`
 - `test_wavs/`
 
-The two packages hold the same weights at different precision. The int8 tarball is 327,736,417 bytes against 487,131,623 for the Ultra int8 package, because the ternary alphabet survives int8 quantisation as very few distinct values and bzip2 compresses it well. Unpacked, both are about 670 MB; the saving is in the download, not on disk.
+The INT8 Redux archive is smaller than the Ultra INT8 archive because the
+ternary weights retain few distinct values after quantization, which bzip2
+compresses well. The archive size depends on the export and packaging revision.
 
 ## Usage
 
@@ -108,7 +135,7 @@ Redux is ahead of v3 on Maltese by 16.7 points and behind it on English, German,
 
 ## Limitations
 
-- **The int8 package costs more accuracy here than it does for v3 or Ultra.** On English, Redux measures 7.62% at fp32 and 13.86% at int8, while Ultra measures 5.33% and 8.51%. The ternary weights carry a scale per group of 128 columns, which a per-channel dynamic quantiser cannot represent; the quantisation error on the weights themselves is small, but the encoder output diverges and the transcript loses accuracy. Use the fp32 package when accuracy matters and the disk allows it.
+- **The INT4 encoder package needs separate accuracy and runtime evaluation.** It retains FP32 decoder and joiner graphs; use the FP32 or INT8 package when you need the tested accuracy profile documented above.
 - **Long audio must be split at silences.** Decoding a whole recording as one clip degrades and grows memory; split at silences into 15-20 s chunks, never fixed windows. This is inherited from the v3 offline decoder and is not specific to Redux.
 - The model transcribes; it does not report which language it heard, and it is not a language identifier.
 - Very quiet input is affected by a frontend issue tracked upstream ([k2-fsa/sherpa-onnx#4024](https://github.com/k2-fsa/sherpa-onnx/issues/4024)); normalise gain before the model sees it.
@@ -119,4 +146,4 @@ The weights were trained by Moondream from NVIDIA's parakeet-tdt-0.6b-v3 archite
 
 ## Export
 
-The export script is [`scripts/nemo/parakeet-tdt-0.6b-redux/`](https://github.com/k2-fsa/sherpa-onnx/tree/master/scripts/nemo/parakeet-tdt-0.6b-redux). The package is built and published by [`.github/workflows/export-nemo-parakeet-tdt-0.6b-v2.yaml`](https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/export-nemo-parakeet-tdt-0.6b-v2.yaml). The packing is decoded with the rule documented by the checkpoint's own `ternary.json` (`thrush-ternary-v2`), and `test_redux_regression.py` in that directory pins the decode, the conv gate and the package wiring. The request for this package is [k2-fsa/sherpa-onnx#4161](https://github.com/k2-fsa/sherpa-onnx/issues/4161).
+The export script is [`scripts/nemo/parakeet-tdt-0.6b-redux/`](https://github.com/k2-fsa/sherpa-onnx/tree/master/scripts/nemo/parakeet-tdt-0.6b-redux). The package is built and published by [`.github/workflows/export-nemo-parakeet-tdt-0.6b-redux.yaml`](https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/export-nemo-parakeet-tdt-0.6b-redux.yaml). The packing is decoded with the rule documented by the checkpoint's own `ternary.json` (`thrush-ternary-v2`), and `test_redux_regression.py` in that directory pins the decode, the conv gate and the package wiring. The request for this package is [k2-fsa/sherpa-onnx#4161](https://github.com/k2-fsa/sherpa-onnx/issues/4161).

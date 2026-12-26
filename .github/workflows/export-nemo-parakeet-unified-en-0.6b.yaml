@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
-        python-version: ["3.11"]
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
 
     steps:
       - uses: actions/checkout@v4
@@ -30,15 +30,6 @@ jobs:
       - name: Show disk space
         run: |
           df -h
-
-      # See https://github.com/vlayer-xyz/vlayer/pull/543/files
-      # Free up disk space as the macOS runners end up using most for Xcode
-      # versions we don't need and use iOS simulators.
-      - name: Free up disk space
-        run: |
-          echo '*** Delete iOS simulators and their caches'
-          xcrun simctl delete all
-          sudo rm -rf ~/Library/Developer/CoreSimulator/Caches/*
 
       - name: Show disk space
         run: |
@@ -60,6 +51,7 @@ jobs:
 
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv 2086-149220-0033.wav ../../../0.wav
 
@@ -69,6 +61,7 @@ jobs:
           d=sherpa-onnx-nemo-parakeet-unified-en-0.6b-non-streaming
           mkdir -p $d
           cp -v encoder.onnx $d
+          cp -v ort.config $d
           cp -v encoder.weights $d
           cp -v decoder.onnx $d
           cp -v joiner.onnx $d
@@ -96,6 +89,8 @@ jobs:
           d=sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming
           mkdir -p $d
           cp -v encoder.int8.onnx $d
+          cp -v ort.config $d
+          cp -v encoder.int8.weights $d
           cp -v decoder.int8.onnx $d
           cp -v joiner.int8.onnx $d
           cp -v tokens.txt $d

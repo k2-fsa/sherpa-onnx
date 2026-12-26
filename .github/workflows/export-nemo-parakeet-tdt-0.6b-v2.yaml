@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - export-nemo-parakeet-tdt-0.6b-v2
-      - fix-ci-1
   workflow_dispatch:
 
 concurrency:
@@ -15,19 +14,16 @@ env:
   HF_HUB_ENABLE_HF_TRANSFER: "0"
 
 jobs:
-  export-nemo-parakeet-tdt-0_6b:
-    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+  export_parakeet_others:
+    if: (github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj') && github.ref != 'refs/heads/fix-ci-1'
     name: parakeet tdt 0.6b ${{ matrix.version }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        # Not 3.10: on darwin-arm64 it resolves to 3.10.11, which lacks
-        # tarfile extract(filter=...) (PEP 706, backported in 3.10.12) and
-        # nemo_toolkit's restore_from() crashes on it.
-        python-version: ["3.11"]
-        version: ["v2", "v3", "ultra", "redux"]
+        python-version: ["3.12"]
+        version: ["v2", "v3", "ultra"]
 
     steps:
       - uses: actions/checkout@v4
@@ -53,6 +49,7 @@ jobs:
 
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv -v bpe.vocab ../../..
           mv 2086-149220-0033.wav ../../../0.wav
@@ -67,6 +64,7 @@ jobs:
           ls -lh *.onnx
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv -v bpe.vocab ../../..
           mv *.wav ../../../
@@ -81,20 +79,7 @@ jobs:
           ls -lh *.onnx
           mv -v *.onnx ../../..
           mv -v *.weights ../../..
-          mv -v tokens.txt ../../..
-          mv -v bpe.vocab ../../..
-          mv *.wav ../../../
-
-      - name: Run ${{ matrix.version }}
-        if: matrix.version == 'redux'
-        shell: bash
-        run: |
-          cd scripts/nemo/parakeet-tdt-0.6b-redux
-          ./run.sh
-
-          ls -lh *.onnx
-          mv -v *.onnx ../../..
-          mv -v *.weights ../../..
+          mv -v ort.config ../../..
           mv -v tokens.txt ../../..
           mv -v bpe.vocab ../../..
           mv *.wav ../../../
@@ -106,6 +91,7 @@ jobs:
           d=sherpa-onnx-nemo-parakeet-tdt-0.6b-$version
           mkdir -p $d
           cp -v encoder.onnx $d
+          cp -v ort.config $d
           cp -v encoder.weights $d
           cp -v decoder.onnx $d
           cp -v joiner.onnx $d
@@ -127,6 +113,8 @@ jobs:
           d=sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int8
           mkdir -p $d
           cp -v encoder.int8.onnx $d
+          cp -v ort.config $d
+          cp -v encoder.int8.weights $d
           cp -v decoder.int8.onnx $d
           cp -v joiner.int8.onnx $d
           cp -v tokens.txt $d
@@ -157,6 +145,10 @@ jobs:
               sherpa-onnx-nemo-parakeet-tdt-0.6b-$version
               sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int8
             )
+            if [[ "$version" == "redux" ]]; then
+              models+=(sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int2)
+              models+=(sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int4)
+            fi
 
             for m in ${models[@]}; do
               rm -rf huggingface

@@ -1,0 +1,161 @@
+name: export-nemo-parakeet-tdt-0.6b-redux
+
+on:
+  push:
+    branches:
+      - fix-ci-1
+  workflow_dispatch:
+
+concurrency:
+  group: export-nemo-parakeet-tdt-0.6b-redux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF_HUB_ENABLE_HF_TRANSFER: "0"
+
+jobs:
+  export_redux:
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: parakeet tdt 0.6b redux ${{ matrix.precision }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        precision: [fp32, int8, int4, int2]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show disk space
+        run: df -h
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Export and test ${{ matrix.precision }}
+        shell: bash
+        run: |
+          cd scripts/nemo/parakeet-tdt-0.6b-redux
+          PRECISION=${{ matrix.precision }} ./run.sh
+          ls -lh *.onnx *.weights
+          mv -v *.onnx *.weights ort.config tokens.txt bpe.vocab en.wav de.wav fr.wav es.wav ../../../
+
+      - name: Collect files (${{ matrix.precision }})
+        shell: bash
+        run: |
+          version=redux
+          d=sherpa-onnx-nemo-parakeet-tdt-0.6b-$version
+          if [[ "${{ matrix.precision }}" != fp32 ]]; then
+            d=$d-${{ matrix.precision }}
+          fi
+          mkdir -p "$d"
+
+          case "${{ matrix.precision }}" in
+            fp32)
+              cp -v encoder.onnx encoder.weights decoder.onnx joiner.onnx "$d"
+              ;;
+            int8)
+              cp -v encoder.int8.onnx encoder.int8.weights decoder.int8.onnx joiner.int8.onnx "$d"
+              ;;
+            int4)
+              cp -v encoder.int4.onnx encoder.int4.weights decoder.int8.onnx joiner.int8.onnx "$d"
+              ;;
+            int2)
+              cp -v encoder.int2.onnx encoder.int2.weights decoder.int8.onnx joiner.int8.onnx "$d"
+              ;;
+          esac
+
+          cp -v ort.config tokens.txt bpe.vocab scripts/nemo/parakeet-tdt-0.6b-redux/README.md "$d"
+          mkdir -p "$d/test_wavs"
+          cp -v en.wav de.wav fr.wav es.wav "$d/test_wavs"
+          tar cjfv "$d.tar.bz2" "$d"
+          ls -lh "$d.tar.bz2"
+
+      - name: Upload ${{ matrix.precision }} package
+        uses: actions/upload-artifact@v4
+        with:
+          name: redux-${{ matrix.precision }}
+          path: sherpa-onnx-nemo-parakeet-tdt-0.6b-redux*.tar.bz2
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish_redux:
+    needs: export_redux
+    if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+    name: publish parakeet tdt 0.6b redux
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Redux packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: redux-*
+          path: .
+          merge-multiple: true
+
+      - name: Extract Redux packages
+        shell: bash
+        run: |
+          for archive in sherpa-onnx-nemo-parakeet-tdt-0.6b-redux*.tar.bz2; do
+            tar xvf "$archive"
+          done
+          ls -lh ./*.tar.bz2
+
+      - name: Publish to huggingface
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+        uses: nick-fields/retry@v3
+        with:
+          max_attempts: 20
+          timeout_seconds: 200
+          shell: bash
+          command: |
+            set -euo pipefail
+
+            version=redux
+            git config --global user.email "csukuangfj@gmail.com"
+            git config --global user.name "Fangjun Kuang"
+
+            models=(
+              sherpa-onnx-nemo-parakeet-tdt-0.6b-$version
+              sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int8
+            )
+            if [[ "$version" == "redux" ]]; then
+              models+=(sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int2)
+              models+=(sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int4)
+            fi
+
+            for m in ${models[@]}; do
+              rm -rf huggingface
+              export GIT_LFS_SKIP_SMUDGE=1
+              export GIT_CLONE_PROTECTION_ACTIVE=false
+              git clone https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$m huggingface
+              find huggingface -mindepth 1 -maxdepth 1 \
+                ! -name .git ! -name .gitattributes -exec rm -rf {} +
+              cp -av $m/* huggingface
+              cd huggingface
+              git lfs track "*.onnx"
+              git lfs track "*.wav"
+              git lfs track "*.weights"
+              git status
+              git add .
+              git status
+              git commit -m "first commit"
+              git push https://csukuangfj:$HF_TOKEN@huggingface.co/csukuangfj/$m main
+              cd ..
+            done
+
+      - name: Release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./*.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
