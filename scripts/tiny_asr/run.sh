@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Run from an empty working directory. See export-tiny-asr.yaml for dependencies.
+set -euo pipefail
+
+scripts=$(cd "$(dirname "$0")" && pwd)
+revision=7a22af6ecb5b28aab96afb92be6b528b079a4d7d
+base=https://huggingface.co/TelegramMessenger/TinyASR/resolve/$revision
+lang=${1:-ko}
+case "$lang" in
+  ko)
+    weights=model.safetensors
+    sha256=a1f5fc11fbc3a370d5abb2e7c1e827d029091cd56b7a11e9b00385eea2cf8eb4
+    audio=https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/resolve/4eecf29bd7799383116985ee57ec79239dbab8b4
+    samples=(0.wav 1.wav 2.wav 3.wav trans.txt)
+    ;;
+  ja)
+    weights=model.dequantized.safetensors
+    sha256=7b9be41eb965c671307c74a477389b986192d01b4b35a2bf525268e3bc014121
+    audio=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07
+    samples=(ja.wav)
+    ;;
+  *)
+    echo "Usage: $0 [ko|ja]" >&2
+    exit 1
+    ;;
+esac
+
+package=sherpa-onnx-tiny-asr-zapformer-$lang
+checkpoint=checkpoint-$lang
+mkdir -p recipe "$checkpoint" "$package/test_wavs"
+fetch() {
+  curl -fLsS --retry 3 "$1" -o "$2"
+}
+
+# Only the inference layers are needed. Exclude imports used exclusively
+# by training and the recipe's standalone tests (k2 and icefall).
+for name in decoder encoder_interface joiner scaling zap_subsampling zapformer \
+            zapformer_modules zapformer_utils; do
+  fetch "$base/train/zapformer_v10/$name.py" "recipe/$name.py.orig"
+  sed -e '/^import k2$/d' -e '/^from icefall.utils import /d' \
+    "recipe/$name.py.orig" > "recipe/$name.py"
+done
+export PYTHONPATH="$PWD/recipe${PYTHONPATH:+:$PYTHONPATH}"
+
+for f in config.json tokens.json "$weights"; do
+  fetch "$base/checkpoints/float32/$lang/$f" "$checkpoint/$f"
+done
+python3 - "$checkpoint/$weights" "$sha256" <<'PY'
+import hashlib
+import sys
+
+with open(sys.argv[1], "rb") as f:
+    digest = hashlib.file_digest(f, "sha256").hexdigest()
+if digest != sys.argv[2]:
+    raise SystemExit("TinyASR checkpoint checksum mismatch")
+PY
+fetch "$base/LICENSE" "$package/LICENSE"
+for f in "${samples[@]}"; do
+  fetch "$audio/test_wavs/$f" "$package/test_wavs/$f"
+done
+
+cd "$package"
+args=(--checkpoint "../$checkpoint/$weights" --language "$lang")
+python3 "$scripts/export_onnx.py" "${args[@]}"
+python3 "$scripts/test_onnx.py" "${args[@]}" test_wavs/*.wav
