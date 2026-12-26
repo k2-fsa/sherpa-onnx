@@ -20,19 +20,7 @@ Please see
 for usages.
 */
 
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 extension TimeInterval {
   var hourMinuteSecondMS: String {
@@ -92,12 +80,16 @@ class SpeechSegment: CustomStringConvertible {
 }
 
 func run() {
+  guard CommandLine.arguments.count > 2 else {
+    print("Usage: generate-subtitles <model-type> <audio.wav>")
+    print("Supported model types: whisper, paraformer, sense_voice")
+    return
+  }
+
   var recognizer: SherpaOnnxOfflineRecognizer
   var modelConfig: SherpaOnnxOfflineModelConfig
-  let modelType = "whisper"
-  // modelType = "paraformer"
-  let filePath = "/Users/fangjun/Desktop/Obama.wav"  // English
-  // filePath = "/Users/fangjun/Desktop/lei-jun.wav"  // Chinese
+  let modelType = CommandLine.arguments[1]
+  let filePath = CommandLine.arguments[2]
   // please go to https://huggingface.co/csukuangfj/vad
   // to download the above two files
 
@@ -132,8 +124,22 @@ func run() {
       debug: 0,
       modelType: "paraformer"
     )
+  } else if modelType == "sense_voice" {
+    let model = "./sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx"
+    let tokens = "./sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt"
+    let senseVoiceConfig = sherpaOnnxOfflineSenseVoiceModelConfig(
+      model: model,
+      useInverseTextNormalization: true
+    )
+
+    modelConfig = sherpaOnnxOfflineModelConfig(
+      tokens: tokens,
+      debug: 0,
+      senseVoice: senseVoiceConfig
+    )
   } else {
-    print("Please specify a supported modelType \(modelType)")
+    print("Unsupported model type: \(modelType)")
+    print("Supported model types: whisper, paraformer, sense_voice")
     return
   }
 
@@ -149,72 +155,88 @@ func run() {
 
   recognizer = SherpaOnnxOfflineRecognizer(config: &config)
 
-  let audioFile = try! AVAudioFile(forReading: filePath.fileURL)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: filePath)
 
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.sampleRate == Double(sampleRate))
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
+  assert(wave.sampleRate == sampleRate)
 
   var sileroVadConfig = sherpaOnnxSileroVadModelConfig()
   var tenVadConfig = sherpaOnnxTenVadModelConfig()
-
-  var windowSize = 0
+  var fireRedVadConfig = sherpaOnnxFireRedVadModelConfig()
 
   if FileManager.default.fileExists(atPath: "./silero_vad.onnx") {
     sileroVadConfig = sherpaOnnxSileroVadModelConfig(
       model: "./silero_vad.onnx",
-      threshold: 0.25,
-      windowSize: 512
+      threshold: 0.25
     )
-    windowSize = 512
     print("Use silero-vad")
   } else if FileManager.default.fileExists(atPath: "./ten-vad.onnx") {
     tenVadConfig = sherpaOnnxTenVadModelConfig(
       model: "./ten-vad.onnx",
-      threshold: 0.25,
-      windowSize: 256
+      threshold: 0.25
     )
-    windowSize = 256
     print("Use ten-vad")
+  } else if FileManager.default.fileExists(atPath: "./fire_red_vad.onnx") {
+    fireRedVadConfig = sherpaOnnxFireRedVadModelConfig(
+      model: "./fire_red_vad.onnx",
+      threshold: 0.25
+    )
+    print("Use fire-red-vad")
   } else {
-    print("Please provide ./silero_vad.onnx or ./ten-vad.onnx")
+    print("Please provide ./silero_vad.onnx, ./ten-vad.onnx, or ./fire_red_vad.onnx")
     return
   }
 
   var vadModelConfig = sherpaOnnxVadModelConfig(
-    sileroVad: sileroVadConfig, tenVad: tenVadConfig)
+    sileroVad: sileroVadConfig, tenVad: tenVadConfig, fireRedVad: fireRedVadConfig)
 
   let vad = SherpaOnnxVoiceActivityDetectorWrapper(
     config: &vadModelConfig, buffer_size_in_seconds: 120)
 
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let array: [Float]! = audioFileBuffer?.array()
+  let samples = wave.samples
+  let vadStream = vad.createStream()
+  let inputSampleRate = wave.sampleRate
+  let chunkSize = max(1, wave.sampleRate / 5)
 
   var segments: [SpeechSegment] = []
 
-  for offset in stride(from: 0, to: array.count, by: windowSize) {
-    let end = min(offset + windowSize, array.count)
-    vad.acceptWaveform(samples: [Float](array[offset..<end]))
+  func drainSegments() {
+    while !vad.isEmpty(stream: vadStream) {
+      let s = vad.front(stream: vadStream)
+      vad.pop(stream: vadStream)
+      let result = recognizer.decode(samples: s.samples, sampleRate: vad.sampleRate())
+
+      segments.append(
+        SpeechSegment(
+          start: Double(s.start) / Double(vad.sampleRate()),
+          duration: Double(s.samples.count) / Double(vad.sampleRate()),
+          text: result.text))
+
+      print(segments.last!)
+    }
   }
 
-  vad.flush()
-  while !vad.isEmpty() {
-    let s = vad.front()
-    vad.pop()
-    let result = recognizer.decode(samples: s.samples)
-
-    segments.append(
-      SpeechSegment(
-        start: Double(s.start) / Double(sampleRate),
-        duration: Double(s.samples.count) / Double(sampleRate),
-        text: result.text))
-
-    print(segments.last!)
+  for offset in stride(from: 0, to: samples.count, by: chunkSize) {
+    let end = min(offset + chunkSize, samples.count)
+    vadStream.acceptWaveform(
+      samples: [Float](samples[offset..<end]), sampleRate: inputSampleRate)
+    while vad.isReady(stream: vadStream) {
+      vad.process(stream: vadStream)
+      if vad.isSpeechDetected(stream: vadStream) {
+        print("Speech is detected")
+      }
+      drainSegments()
+    }
   }
+
+  vad.flush(stream: vadStream)
+  while vad.isReady(stream: vadStream) {
+    vad.process(stream: vadStream)
+    if vad.isSpeechDetected(stream: vadStream) {
+      print("Speech is detected")
+    }
+    drainSegments()
+  }
+  drainSegments()
 
   let srt: String = zip(segments.indices, segments).map { (index, element) in
     return "\(index+1)\n\(element)"

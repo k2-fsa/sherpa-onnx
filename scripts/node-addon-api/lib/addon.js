@@ -1,6 +1,3 @@
-/** @typedef {import('./types').WaveObject} WaveObject */
-/** @typedef {import('./types').MultiChannelWaveObject} MultiChannelWaveObject */
-
 const os = require('os');
 const path = require('path');
 const addonStaticImport = require('./addon-static-import');
@@ -78,43 +75,3 @@ if (!addon) {
 
   throw new Error(msg)
 }
-
-/**
- * Read a wave file from disk.
- * @function module.exports.readWave
- * @param {string} filename
- * @param {boolean} [enableExternalBuffer=true]
- * @returns {WaveObject}
- */
-
-/**
- * Read a wave from binary buffer.
- * @function module.exports.readWaveFromBinary
- * @param {Uint8Array} data - Binary contents of a wave file.
- * @param {boolean} [enableExternalBuffer=true]
- * @returns {WaveObject}
- */
-
-/**
- * Write a wave file to disk.
- * @function module.exports.writeWave
- * @param {string} filename
- * @param {WaveObject} obj - { samples: Float32Array, sampleRate: number }
- * @returns {boolean}
- */
-
-/**
- * Read a multi-channel wave file from disk.
- * @function module.exports.readWaveMultiChannel
- * @param {string} filename
- * @param {boolean} [enableExternalBuffer=true]
- * @returns {MultiChannelWaveObject}
- */
-
-/**
- * Write a multi-channel wave file to disk.
- * @function module.exports.writeWaveMultiChannel
- * @param {string} filename
- * @param {MultiChannelWaveObject} obj - { samples: Float32Array[], sampleRate: number }
- * @returns {boolean}
- */

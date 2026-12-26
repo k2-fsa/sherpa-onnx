@@ -4,6 +4,7 @@
 /** @typedef {import('./types').SourceSeparationOutput} SourceSeparationOutput */
 
 const addon = require('./addon.js');
+const externalBuffer = require('./external-buffer.js');
 
 class OfflineSourceSeparation {
   /**
@@ -26,7 +27,11 @@ class OfflineSourceSeparation {
    * @returns {SourceSeparationOutput}
    */
   process(obj) {
-    return addon.offlineSourceSeparationProcess(this.handle, obj);
+    return addon.offlineSourceSeparationProcess(this.handle, {
+      ...obj,
+      enableExternalBuffer:
+          externalBuffer.shouldUseExternalBuffer(obj.enableExternalBuffer),
+    });
   }
 }
 

@@ -1,4 +1,13 @@
 // Copyright (c)  2023-2024  Xiaomi Corporation (authors: Fangjun Kuang)
+//
+// Detect speech in microphone audio using the VAD stream API.
+//
+// Run from nodejs-addon-examples with a working default input microphone:
+//   npm install
+//   wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+//   node ./test_vad_microphone.js
+//
+// Speak into the microphone; press Ctrl+C to stop.
 
 const cpal = require('node-cpal');
 
@@ -19,7 +28,6 @@ function createVad() {
       threshold: 0.5,
       minSpeechDuration: 0.25,
       minSilenceDuration: 0.5,
-      windowSize: 512,
     },
     tenVad: {
       model: '',
@@ -27,9 +35,7 @@ function createVad() {
       threshold: 0.5,
       minSpeechDuration: 0.25,
       minSilenceDuration: 0.5,
-      windowSize: 256,
     },
-    sampleRate: 16000,
     debug: true,
     numThreads: 1,
   };
@@ -40,21 +46,14 @@ function createVad() {
 }
 
 const vad = createVad();
-
-const bufferSizeInSeconds = 30;
-const buffer =
-    new sherpa_onnx.CircularBuffer(bufferSizeInSeconds * vad.config.sampleRate);
+const vadStream = vad.createStream();
 
 const inputDevice = cpal.getDefaultInputDevice();
 const deviceConfig = cpal.getDefaultInputConfig(inputDevice.deviceId);
 const nativeSampleRate = deviceConfig.sampleRate;
-const targetSampleRate = vad.config.sampleRate;
-const resampler =
-    new sherpa_onnx.LinearResampler(nativeSampleRate, targetSampleRate);
 
 console.log(
     `Device: ${inputDevice.name}, native sample rate: ${nativeSampleRate} Hz`);
-console.log(`Resampling from ${nativeSampleRate} to ${targetSampleRate} Hz`);
 
 let printed = false;
 let index = 0;
@@ -68,28 +67,22 @@ const inputStream = cpal.createStream(
       format: 'f32',
     },
     (data) => {
-      const windowSize = vad.config.sileroVad.model != '' ?
-          vad.config.sileroVad.windowSize :
-          vad.config.tenVad.windowSize;
+      vadStream.acceptWaveform({samples: data, sampleRate: nativeSampleRate});
+      while (vad.isReady(vadStream)) {
+        vad.process(vadStream);
 
-      const resampled = resampler.resample(data);
-      buffer.push(resampled);
-      while (buffer.size() >= windowSize) {
-        const samples = buffer.get(buffer.head(), windowSize);
-        buffer.pop(windowSize);
-        vad.acceptWaveform(samples);
-        if (vad.isDetected() && !printed) {
+        if (vad.isDetected(vadStream) && !printed) {
           console.log(`${index}: Detected speech`);
           printed = true;
         }
 
-        if (!vad.isDetected()) {
+        if (!vad.isDetected(vadStream)) {
           printed = false;
         }
 
-        while (!vad.isEmpty()) {
-          const segment = vad.front();
-          vad.pop();
+        while (!vad.isEmpty(vadStream)) {
+          const segment = vad.front(vadStream);
+          vad.pop(vadStream);
           const filename = `${index}-${
                                new Date()
                                    .toLocaleTimeString('en-US', {hour12: false})
@@ -97,8 +90,8 @@ const inputStream = cpal.createStream(
                                .replace(/:/g, '-');
           sherpa_onnx.writeWave(
               filename,
-              {samples: segment.samples, sampleRate: vad.config.sampleRate});
-          const duration = segment.samples.length / vad.config.sampleRate;
+              {samples: segment.samples, sampleRate: vad.sampleRate()});
+          const duration = segment.samples.length / vad.sampleRate();
           console.log(`${index} End of speech. Duration: ${duration} seconds`);
           console.log(`Saved to ${filename}`);
           index += 1;

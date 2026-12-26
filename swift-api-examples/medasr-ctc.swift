@@ -1,3 +1,5 @@
+import Foundation
+
 func run() {
   let model =
     "./sherpa-onnx-medasr-ctc-en-int8-2025-12-25/model.int8.onnx"

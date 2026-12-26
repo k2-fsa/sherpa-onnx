@@ -390,19 +390,29 @@ node ./test-offline-funasr-nano.js
 ## ./test-offline-cohere-transcribe.js
 
 [./test-offline-cohere-transcribe.js](./test-offline-cohere-transcribe.js)
-demonstrates how to decode a file with a Cohere Transcribe model. In the code
+demonstrates how to decode a file with Cohere Transcribe v2 Nano. In the code
 we use
-[sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2).
+[sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2).
 
 You can use the following command to run it:
 
 ```bash
-wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 
 node ./test-offline-cohere-transcribe.js
 ```
+
+In the example, replace `stream.setOption('language', 'en')` with
+`stream.setOption('language', 'auto')` to detect the spoken language. To remove
+fillers and repetitions, set `stream.setOption('transcript_mode', 'clean')`
+before decoding. The default mode is `verbatim`, which preserves them.
+
+v1 requires an explicit language code and has no transcript mode. Its
+`usePunct` and `useItn` options are not supported by v2. See the
+[model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for supported languages and model details.
 
 ## ./test-offline-qwen3-asr.js
 
@@ -579,10 +589,43 @@ tar xvf sherpa-onnx-zipformer-en-2023-06-26.tar.bz2
 node ./test-offline-transducer.js
 ```
 
+## Stream VAD API
+
+Create a VAD stream for each independent audio source. The stream accepts
+arbitrary sized chunks, but accepting audio alone does not run the VAD model.
+After each `acceptWaveform()` call, process every ready model window and query
+speech state or drain segments inside that loop:
+
+```js
+const vadStream = vad.createStream();
+vadStream.acceptWaveform(sampleRate, samples);
+while (vad.isReady(vadStream)) {
+  vad.process(vadStream);
+  if (vad.isDetected(vadStream)) {
+    // The stream is currently in speech.
+  }
+  while (!vad.isEmpty(vadStream)) {
+    const segment = vad.front(vadStream);
+    vad.pop(vadStream);
+    // Consume segment.samples and segment.start.
+  }
+}
+```
+
+Call `vad.flush(vadStream)` at end of input, continue processing ready windows,
+and drain the queue before resetting the stream. Call `vadStream.free()` when
+the stream is no longer needed. The detector-wide methods without a stream are
+kept only for compatibility; new code should use the stream-scoped methods.
+
 ## ./test-vad-with-non-streaming-asr-whisper.js
 
 [./test-vad-with-non-streaming-asr-whisper.js](./test-vad-with-non-streaming-asr-whisper.js)
 shows how to use VAD + whisper to decode a very long file.
+
+The example uses the stream-scoped VAD API and selects the first available
+model in this order: `silero_vad.onnx`, `ten-vad.onnx`, then
+`fire_red_vad.onnx`. Keep only the model you want to use in the current
+directory.
 
 You can use the following command to run it:
 
@@ -659,7 +702,10 @@ node ./test-offline-moonshine.js
 ## ./test-vad-with-non-streaming-asr-moonshine.js
 
 [./test-vad-with-non-streaming-asr-moonshine.js](./test-vad-with-non-streaming-asr-moonshine.js)
-shows how to use VAD + whisper to decode a very long file.
+shows how to use VAD + Moonshine to decode a very long file. It uses the
+stream-scoped VAD API and selects the first available model in this order:
+`silero_vad.onnx`, `ten-vad.onnx`, then `fire_red_vad.onnx`. Keep only the model
+you want to use in the current directory.
 
 You can use the following command to run it:
 
@@ -672,6 +718,13 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_v
 
 node ./test-vad-with-non-streaming-asr-moonshine.js
 ```
+
+## ./test-vad-with-non-streaming-asr-sense-voice.js
+
+[./test-vad-with-non-streaming-asr-sense-voice.js](./test-vad-with-non-streaming-asr-sense-voice.js)
+shows how to process speech segments from VAD with SenseVoice. It uses the
+stream-scoped VAD API and supports Silero, TEN, and FireRed VAD using the same
+model-file selection order described above.
 
 ## ./test-online-paraformer-microphone.js
 

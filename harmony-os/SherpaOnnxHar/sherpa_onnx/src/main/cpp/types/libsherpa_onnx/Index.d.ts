@@ -21,6 +21,9 @@ export const voiceActivityDetectorClear: (handle: object) => void;
 export const voiceActivityDetectorFront: (handle: object, enableExternalBuffer: boolean = true) => {samples: Float32Array, start: number};
 export const voiceActivityDetectorReset: (handle: object) => void;
 export const voiceActivityDetectorFlush: (handle: object) => void;
+export const voiceActivityDetectorSampleRate: (handle: object) => number;
+export const voiceActivityDetectorCreateStream: (handle: object) => object;
+export const voiceActivityDetectorStreamOp: (handle: object, streamHandle: object, op: string, enableExternalBuffer?: boolean) => any;
 
 export const createOfflineRecognizer: (config: object, mgr?: object) => object;
 export const createOfflineStream: (handle: object) => object;

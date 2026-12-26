@@ -2,10 +2,7 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 if [ ! -d ./vosk-model-small-en-us-0.15-onnx-int8 ]; then
   curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip
@@ -14,15 +11,13 @@ if [ ! -d ./vosk-model-small-en-us-0.15-onnx-int8 ]; then
 fi
 
 swiftc \
-  -lc++ \
-  -I ../build-macos/install/include \
+  "${sherpa_onnx_link_flags[@]}" \
+  -I "$sherpa_onnx_install_dir/include" \
   -import-objc-header ./SherpaOnnx-Bridging-Header.h \
   ./vosk-offline.swift ./SherpaOnnx.swift \
-  -L ../build-macos/install/lib/ \
+  -L "$sherpa_onnx_install_dir/lib" \
   -l sherpa-onnx-c-api \
   -l onnxruntime \
   -o vosk-offline
 
-strip vosk-offline
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./vosk-offline

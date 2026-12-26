@@ -58,6 +58,12 @@ set(sources
   offline-fire-red-asr-model.cc
   offline-lm-config.cc
   offline-lm.cc
+  offline-machine-translation-impl.cc
+  offline-machine-translation-model-config.cc
+  offline-machine-translation-voxnexus-impl.cc
+  offline-machine-translation-voxnexus-model-config.cc
+  offline-machine-translation-voxnexus-model.cc
+  offline-machine-translation.cc
   offline-medasr-ctc-model-config.cc
   offline-medasr-ctc-model.cc
   offline-model-config.cc
@@ -86,6 +92,8 @@ set(sources
   offline-source-separation-uvr-model.cc
   offline-source-separation.cc
   offline-stream.cc
+  offline-text-chunk.cc
+  offline-text-stream.cc
   offline-tdnn-ctc-model.cc
   offline-tdnn-model-config.cc
   offline-telespeech-ctc-model.cc
@@ -299,6 +307,7 @@ list(APPEND sources
   offline-qwen3-asr-model.cc
   offline-recognizer-qwen3-asr-impl.cc
   qwen-asr-tokenizer.cc
+  t5gemma2-tokenizer.cc
 )
 
 if(SHERPA_ONNX_ENABLE_TTS)
@@ -353,6 +362,9 @@ if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
   list(APPEND sources
     fast-clustering-config.cc
     fast-clustering.cc
+    nemotron-diarization-model.cc
+    nemotron-diarization.cc
+    online-speaker-diarization.cc
     offline-speaker-diarization-impl.cc
     offline-speaker-diarization-result.cc
     offline-speaker-diarization.cc
@@ -525,6 +537,7 @@ if(SHERPA_ONNX_ENABLE_BINARY)
   add_executable(sherpa-onnx-offline-denoiser sherpa-onnx-offline-denoiser.cc)
   add_executable(sherpa-onnx-offline-diacritization sherpa-onnx-offline-diacritization.cc)
   add_executable(sherpa-onnx-offline-language-identification sherpa-onnx-offline-language-identification.cc)
+  add_executable(sherpa-onnx-offline-machine-translation sherpa-onnx-offline-machine-translation.cc)
   add_executable(sherpa-onnx-offline-parallel sherpa-onnx-offline-parallel.cc)
   add_executable(sherpa-onnx-offline-punctuation sherpa-onnx-offline-punctuation.cc)
   add_executable(sherpa-onnx-offline-source-separation sherpa-onnx-offline-source-separation.cc)
@@ -542,6 +555,7 @@ if(SHERPA_ONNX_ENABLE_BINARY)
 
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     add_executable(sherpa-onnx-offline-speaker-diarization sherpa-onnx-offline-speaker-diarization.cc)
+    add_executable(sherpa-onnx-online-speaker-diarization sherpa-onnx-online-speaker-diarization.cc)
   endif()
 
   set(main_exes
@@ -553,6 +567,7 @@ if(SHERPA_ONNX_ENABLE_BINARY)
     sherpa-onnx-offline-denoiser
     sherpa-onnx-offline-diacritization
     sherpa-onnx-offline-language-identification
+    sherpa-onnx-offline-machine-translation
     sherpa-onnx-offline-parallel
     sherpa-onnx-offline-punctuation
     sherpa-onnx-offline-source-separation
@@ -572,6 +587,7 @@ if(SHERPA_ONNX_ENABLE_BINARY)
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     list(APPEND main_exes
       sherpa-onnx-offline-speaker-diarization
+      sherpa-onnx-online-speaker-diarization
     )
   endif()
 
@@ -860,10 +876,13 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-funasr-nano-impl-test.cc
     offline-recognizer-kaldi-impl-test.cc
     offline-recognizer-moonshine-v2-impl-test.cc
+    offline-recognizer-paraformer-impl-test.cc
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
     offline-stream-test.cc
+    offline-text-chunk-test.cc
+    offline-text-stream-test.cc
     offline-whisper-lang-probs-test.cc
     offline-whisper-language-candidates-test.cc
     offline-whisper-timestamp-rules-test.cc
@@ -878,6 +897,8 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     session-test.cc
     slice-test.cc
     stack-test.cc
+    symbol-table-test.cc
+    t5gemma2-tokenizer-test.cc
     text-utils-test.cc
     text2token-test.cc
     transpose-test.cc
@@ -904,6 +925,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION)
     list(APPEND sherpa_onnx_test_srcs
       fast-clustering-test.cc
+      nemotron-diarization-test.cc
     )
   endif()
 
@@ -932,6 +954,11 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   foreach(source IN LISTS sherpa_onnx_test_srcs)
     sherpa_onnx_add_test(${source})
   endforeach()
+
+  if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION AND SHERPA_ONNX_ENABLE_C_API)
+    target_link_libraries(nemotron-diarization-test PRIVATE sherpa-onnx-cxx-api)
+    target_compile_definitions(nemotron-diarization-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
+  endif()
 endif()
 
 set(srcs_to_check)

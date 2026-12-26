@@ -54,6 +54,8 @@ class SherpaOnnxWeb {
     // 1. Load all JS assets (async I/O).
     _log('Loading JS assets...');
     final glueSource = await _loadAsset('$prefix/sherpa-onnx-wasm-web.js');
+    final onlineStreamSource =
+        await _loadAsset('$prefix/sherpa-onnx-online-stream.js');
     final wrapperSources = await Future.wait([
       _loadAsset('$prefix/sherpa-onnx-asr.js'),
       _loadAsset('$prefix/sherpa-onnx-tts.js'),
@@ -81,6 +83,7 @@ class SherpaOnnxWeb {
     _evalJs('if (typeof module === "undefined") { var module = {}; }');
 
     // 5. Evaluate JS wrappers (they use Module._FunctionName).
+    _evalJs(onlineStreamSource);
     for (final src in wrapperSources) {
       _evalJs(src);
     }

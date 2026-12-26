@@ -3,13 +3,20 @@
 """Buffered streaming ONNX export for nvidia/parakeet-unified-en-0.6b."""
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Dict
 
-import nemo.collections.asr as nemo_asr
 import onnx
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from torch_jit_compat import restore_torch_jit_script
+
+restore_torch_jit_script(torch)
+
+import nemo.collections.asr as nemo_asr
 
 LATENCY_PRESETS = {
     "1120ms": {"left": 70, "chunk": 7, "right": 7},
@@ -42,13 +49,15 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
         meta.key = key
         meta.value = str(value)
 
-    if Path(filename).name == "encoder.onnx":
+    if Path(filename).name.startswith("encoder"):
+        weights_name = Path(filename).stem + ".weights"
+        Path(filename).with_name(weights_name).unlink(missing_ok=True)
         onnx.save(
             model,
             filename,
             save_as_external_data=True,
             all_tensors_to_one_file=True,
-            location="encoder.weights",
+            location=weights_name,
         )
     else:
         onnx.save(model, filename)
@@ -136,6 +145,7 @@ def main():
     add_meta_data("decoder.onnx", decoder_meta_data)
     add_meta_data("decoder.int8.onnx", decoder_meta_data)
     print("meta_data", meta_data)
+    Path("ort.config").write_text("SessionConfig.session.disable_prepacking=1\n")
 
 
 if __name__ == "__main__":

@@ -25,11 +25,12 @@ The fp32 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-v2/` contains:
 - `decoder.onnx`
 - `joiner.onnx`
 - `tokens.txt`
+- `ort.config` (disables ONNX Runtime weight prepacking)
 - `test_wavs/`
 
 The int8 package `sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/` contains the quantised graphs instead:
 
-- `encoder.int8.onnx`
+- `encoder.int8.onnx`, with its external weights in `encoder.int8.weights`
 - `decoder.int8.onnx`
 - `joiner.int8.onnx`
 - `tokens.txt`

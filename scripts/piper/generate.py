@@ -1142,7 +1142,6 @@ def get_pl_models():
         PiperModel(name="darkman", kind="medium", sr=22050, ns=1),
         PiperModel(name="gosia", kind="medium", sr=22050, ns=1),
         PiperModel(name="mc_speech", kind="medium", sr=22050, ns=1),
-        PiperModel(name="bass", kind="high", sr=22050, ns=1),
     ]
 
     pl_PL.extend(

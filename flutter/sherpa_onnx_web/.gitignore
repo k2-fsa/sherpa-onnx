@@ -10,3 +10,4 @@ assets/sherpa-onnx-speaker-diarization.js
 assets/sherpa-onnx-speech-enhancement.js
 assets/sherpa-onnx-tts.js
 assets/sherpa-onnx-vad.js
+assets/sherpa-onnx-online-stream.js

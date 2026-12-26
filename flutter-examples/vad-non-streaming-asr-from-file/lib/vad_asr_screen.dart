@@ -7,14 +7,16 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
-import './audio_decoder_native.dart'
-    if (dart.library.js_interop) './audio_decoder_web.dart';
-import './model.dart' if (dart.library.js_interop) './model_web.dart' as model;
+import './audio_decoder_web.dart'
+    if (dart.library.io) './audio_decoder_native.dart';
+import './model_web.dart'
+    if (dart.library.io) './model.dart' as model;
 import './model_config.dart' as cfg;
-import './vad_asr_manager.dart'
-    if (dart.library.js_interop) './vad_asr_manager_web.dart';
+import './vad_asr_manager_web.dart'
+    if (dart.library.io) './vad_asr_manager.dart';
 import './wav_encoder.dart';
-import './save_file.dart' if (dart.library.js_interop) './save_file_stub.dart'
+import './save_file_stub.dart'
+    if (dart.library.io) './save_file.dart'
     as save_file;
 import './web_blob_url.dart' if (dart.library.io) './web_blob_url_stub.dart';
 

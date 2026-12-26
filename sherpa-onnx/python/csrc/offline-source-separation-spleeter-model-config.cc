@@ -17,7 +17,7 @@ void PybindOfflineSourceSeparationSpleeterModelConfig(py::module *m) {
            py::arg("vocals") = "", py::arg("accompaniment") = "")
       .def_readwrite("vocals", &PyClass::vocals)
       .def_readwrite("accompaniment", &PyClass::accompaniment)
-      .def("validate", &PyClass::Validate)
+      .def("validate", [](const PyClass &self) { return self.Validate(); })
       .def("__str__", &PyClass::ToString);
 }
 

@@ -18,8 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
-        python-version: ["3.11"]
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
 
     steps:
       - uses: actions/checkout@v4
@@ -34,13 +34,12 @@ jobs:
         run: |
           pip install \
             nemo_toolkit['asr'] \
-            "numpy<2" \
             ipython \
             kaldi-native-fbank \
             librosa \
-            onnx==1.17.0 \
+            onnx==1.23.2 \
             onnxmltools==1.13.0 \
-            onnxruntime==1.17.1 \
+            onnxruntime==1.31.1 \
             soundfile
 
       - name: Run
@@ -63,7 +62,7 @@ jobs:
 
       - name: Publish to huggingface
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKENS0 }}
         uses: nick-fields/retry@v3
         with:
           max_attempts: 20
@@ -85,6 +84,7 @@ jobs:
               cp -av $m/* huggingface
               cd huggingface
               git lfs track "*.onnx"
+              git lfs track "*.weights"
               git lfs track "*.wav"
               git status
               git add .

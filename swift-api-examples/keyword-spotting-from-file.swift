@@ -1,16 +1,4 @@
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 func run() {
   let filePath = "./sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/test_wavs/3.wav"
@@ -47,20 +35,12 @@ func run() {
 
   let spotter = SherpaOnnxKeywordSpotterWrapper(config: &config)
 
-  let fileURL: NSURL = NSURL(fileURLWithPath: filePath)
-  let audioFile = try! AVAudioFile(forReading: fileURL as URL)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: filePath)
 
-  let audioFormat = audioFile.processingFormat
-  assert(audioFormat.sampleRate == 16000)
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
+  assert(wave.sampleRate == 16000)
 
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let array: [Float]! = audioFileBuffer?.array()
-  spotter.acceptWaveform(samples: array)
+  let samples = wave.samples
+  spotter.acceptWaveform(samples: samples)
 
   let tailPadding = [Float](repeating: 0.0, count: 3200)
   spotter.acceptWaveform(samples: tailPadding)

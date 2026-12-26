@@ -6,16 +6,19 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 
-import './model.dart' if (dart.library.js_interop) './model_web.dart' as model;
+import './model_web.dart'
+    if (dart.library.io) './model.dart' as model;
 import './model_config.dart' as cfg;
-import './play_bytes.dart' if (dart.library.js_interop) './play_bytes_stub.dart'
+import './play_bytes_stub.dart'
+    if (dart.library.io) './play_bytes.dart'
     as play_bytes;
-import './save_file.dart' if (dart.library.js_interop) './save_file_stub.dart'
+import './save_file_stub.dart'
+    if (dart.library.io) './save_file.dart'
     as save_file;
 import './web_audio.dart' if (dart.library.io) './web_audio_stub.dart'
     as web_audio;
-import './vad_asr_manager.dart'
-    if (dart.library.js_interop) './vad_asr_manager_web.dart';
+import './vad_asr_manager_web.dart'
+    if (dart.library.io) './vad_asr_manager.dart';
 import './wav_encoder.dart';
 
 class VadAsrScreen extends StatefulWidget {
@@ -43,9 +46,9 @@ class _VadAsrScreenState extends State<VadAsrScreen> {
   final List<VadAsrSegment> _segments = [];
   final Set<int> _editingIndices = {};
 
-  // Sample buffer for feeding exact window-size chunks to VAD.
+  // Sample buffer for feeding 0.1-second chunks to VAD.
   final List<double> _sampleBuffer = [];
-  int _windowSize = 512;
+  static const int _chunkSize = 1600;
 
   // Microphone selection.
   List<InputDevice> _devices = [];
@@ -139,7 +142,6 @@ class _VadAsrScreenState extends State<VadAsrScreen> {
           minSpeechDuration: minSpeechDuration,
           maxSpeechDuration: maxSpeechDuration,
         );
-        _windowSize = cfg.defaultVadConfig.sileroVad.windowSize;
       } catch (e) {
         if (mounted) setState(() => _logController.text = 'Init error: $e');
         _manager?.dispose();
@@ -206,10 +208,10 @@ class _VadAsrScreenState extends State<VadAsrScreen> {
           _sampleBuffer.addAll(samples);
 
           // Feed exact window-size chunks to VAD.
-          while (_sampleBuffer.length >= _windowSize) {
+          while (_sampleBuffer.length >= _chunkSize) {
             final chunk = Float32List.fromList(
-                _sampleBuffer.sublist(0, _windowSize));
-            _sampleBuffer.removeRange(0, _windowSize);
+                _sampleBuffer.sublist(0, _chunkSize));
+            _sampleBuffer.removeRange(0, _chunkSize);
             _manager?.acceptWaveform(chunk);
           }
         },

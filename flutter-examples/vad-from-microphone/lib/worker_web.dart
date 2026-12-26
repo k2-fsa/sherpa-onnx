@@ -56,11 +56,17 @@ class VadWorker {
     }.toJS;
 
     final jsGlueSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.js',
+    );
     final vadJsSource = await _loadAssetAsString(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-vad.js');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-vad.js',
+    );
+    final onlineStreamJsSource = await _loadAssetAsString(
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-online-stream.js',
+    );
     final wasmData = await _loadAssetBytes(
-        'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.wasm');
+      'packages/sherpa_onnx_web/assets/sherpa-onnx-wasm-web.wasm',
+    );
 
     final jsModelFiles = JSObject();
     for (final entry in modelFiles.entries) {
@@ -69,19 +75,37 @@ class VadWorker {
     }
 
     final jsConfig = m.configToJs(config);
-    // Override with user parameters.
+    // Override the selected model with user parameters.
     final sileroVad = jsConfig.getProperty('sileroVad'.toJS) as JSObject?;
-    if (sileroVad != null) {
+    final sileroModel = sileroVad?.getProperty('model'.toJS) as JSString?;
+    if (sileroVad != null && sileroModel?.toDart.isNotEmpty == true) {
       sileroVad['threshold'] = threshold.toJS;
       sileroVad['minSilenceDuration'] = minSilenceDuration.toJS;
       sileroVad['minSpeechDuration'] = minSpeechDuration.toJS;
       sileroVad['maxSpeechDuration'] = maxSpeechDuration.toJS;
+    }
+    final tenVad = jsConfig.getProperty('tenVad'.toJS) as JSObject?;
+    final tenModel = tenVad?.getProperty('model'.toJS) as JSString?;
+    if (tenVad != null && tenModel?.toDart.isNotEmpty == true) {
+      tenVad['threshold'] = threshold.toJS;
+      tenVad['minSilenceDuration'] = minSilenceDuration.toJS;
+      tenVad['minSpeechDuration'] = minSpeechDuration.toJS;
+      tenVad['maxSpeechDuration'] = maxSpeechDuration.toJS;
+    }
+    final fireRedVad = jsConfig.getProperty('fireRedVad'.toJS) as JSObject?;
+    final fireRedModel = fireRedVad?.getProperty('model'.toJS) as JSString?;
+    if (fireRedVad != null && fireRedModel?.toDart.isNotEmpty == true) {
+      fireRedVad['threshold'] = threshold.toJS;
+      fireRedVad['minSilenceDuration'] = minSilenceDuration.toJS;
+      fireRedVad['minSpeechDuration'] = minSpeechDuration.toJS;
+      fireRedVad['maxSpeechDuration'] = maxSpeechDuration.toJS;
     }
 
     final initMsg = JSObject();
     initMsg['type'] = 'init'.toJS;
     initMsg['jsGlueSource'] = jsGlueSource.toJS;
     initMsg['vadJsSource'] = vadJsSource.toJS;
+    initMsg['onlineStreamJsSource'] = onlineStreamJsSource.toJS;
     initMsg['wasmBinary'] = wasmData.buffer.toJS;
     initMsg['modelFiles'] = jsModelFiles;
     initMsg['config'] = jsConfig;
@@ -104,7 +128,9 @@ class VadWorker {
 
   static Future<String> _loadAssetAsString(String assetPath) async {
     final data = await rootBundle.load(assetPath);
-    return utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    return utf8.decode(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
   }
 
   static Future<Uint8List> _loadAssetBytes(String assetPath) async {
@@ -123,29 +149,25 @@ class VadWorker {
           (data.getProperty('isSpeaking'.toJS)! as JSBoolean).toDart;
       onSpeechStateChanged(isSpeaking);
     } else if (type == 'segmentCountChanged') {
-      final count =
-          (data.getProperty('count'.toJS)! as JSNumber).toDartInt;
+      final count = (data.getProperty('count'.toJS)! as JSNumber).toDartInt;
       onSegmentCountChanged(count);
     } else if (type == 'segmentDetected') {
-      final start =
-          (data.getProperty('start'.toJS)! as JSNumber).toDartDouble;
-      final end =
-          (data.getProperty('end'.toJS)! as JSNumber).toDartDouble;
-      final samplesBuffer =
-          data.getProperty('samples'.toJS)! as JSArrayBuffer;
+      final start = (data.getProperty('start'.toJS)! as JSNumber).toDartDouble;
+      final end = (data.getProperty('end'.toJS)! as JSNumber).toDartDouble;
+      final samplesBuffer = data.getProperty('samples'.toJS)! as JSArrayBuffer;
       final samplesArray = JSFloat32Array.new(samplesBuffer);
-      onSegmentDetected(VadSegment(
-        start: start,
-        end: end,
-        samples: Float32List.fromList(samplesArray.toDart),
-      ));
+      onSegmentDetected(
+        VadSegment(
+          start: start,
+          end: end,
+          samples: Float32List.fromList(samplesArray.toDart),
+        ),
+      );
     } else if (type == 'log') {
-      final msg =
-          (data.getProperty('message'.toJS)! as JSString).toDart;
+      final msg = (data.getProperty('message'.toJS)! as JSString).toDart;
       print('[vad-worker] $msg');
     } else if (type == 'error') {
-      final msg =
-          (data.getProperty('message'.toJS)! as JSString).toDart;
+      final msg = (data.getProperty('message'.toJS)! as JSString).toDart;
       onError(msg);
     }
   }

@@ -12,10 +12,10 @@ if [ ! -f ./sr-data/enroll/fangjun-sr-1.wav ]; then
   git clone https://github.com/csukuangfj/sr-data
 fi
 
-if [ ! -f ./silero_vad.onnx ]; then
-  curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+if [ ! -f ./silero_vad.onnx ] && [ ! -f ./ten-vad.onnx ] && [ ! -f ./fire_red_vad.onnx ]; then
+  curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 fi
 
 go mod tidy
 go build
-./vad-speaker-identification
+./vad-speaker-identification "$@"

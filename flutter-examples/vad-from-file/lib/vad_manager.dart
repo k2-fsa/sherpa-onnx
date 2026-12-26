@@ -7,13 +7,16 @@
 
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
 
-import './model.dart' if (dart.library.js_interop) './model_web.dart' as m;
-import './worker_web.dart' if (dart.library.io) './worker_stub.dart'
+import './model_web.dart'
+    if (dart.library.io) './model.dart' as m;
+import './worker_web.dart'
+    if (dart.library.io) './worker_stub.dart'
     as worker_lib;
 
 /// State of the VAD engine.
@@ -163,14 +166,16 @@ class VadManager {
         maxSpeechDuration: maxSpeechDuration,
       );
     } else {
-      _sendPort!.send(_RunVadRequest(
-        samples: samples,
-        sampleRate: sampleRate,
-        threshold: threshold,
-        minSilenceDuration: minSilenceDuration,
-        minSpeechDuration: minSpeechDuration,
-        maxSpeechDuration: maxSpeechDuration,
-      ));
+      _sendPort!.send(
+        _RunVadRequest(
+          samples: samples,
+          sampleRate: sampleRate,
+          threshold: threshold,
+          minSilenceDuration: minSilenceDuration,
+          minSpeechDuration: minSpeechDuration,
+          maxSpeechDuration: maxSpeechDuration,
+        ),
+      );
     }
   }
 
@@ -216,11 +221,13 @@ class VadManager {
           _progressController.add(progress);
         },
         onResult: (segments, elapsed, audioDuration) {
-          _resultController.add(VadResult(
-            segments: segments,
-            elapsed: elapsed,
-            audioDuration: audioDuration,
-          ));
+          _resultController.add(
+            VadResult(
+              segments: segments,
+              elapsed: elapsed,
+              audioDuration: audioDuration,
+            ),
+          );
         },
         onError: (msg) {
           _state = VadState.uninitialized;
@@ -263,11 +270,13 @@ class VadManager {
         } else if (message is _ProgressUpdate) {
           _progressController.add(message.progress);
         } else if (message is _VadDone) {
-          _resultController.add(VadResult(
-            segments: message.segments,
-            elapsed: message.elapsed,
-            audioDuration: message.audioDuration,
-          ));
+          _resultController.add(
+            VadResult(
+              segments: message.segments,
+              elapsed: message.elapsed,
+              audioDuration: message.audioDuration,
+            ),
+          );
         } else if (message is _WorkerError) {
           _state = VadState.uninitialized;
           _logController.add('Error: ${message.message}');
@@ -299,7 +308,9 @@ class VadManager {
           sherpa_onnx.initBindings();
           vadConfig = message;
           vad = sherpa_onnx.VoiceActivityDetector(
-              config: message, bufferSizeInSeconds: 30);
+            config: message,
+            bufferSizeInSeconds: 30,
+          );
           mainSendPort.send(_Ready());
         } catch (e) {
           mainSendPort.send(_WorkerError('$e'));
@@ -315,15 +326,15 @@ class VadManager {
 
           // Determine which model is active and apply user parameters.
           final isTenVad = vadConfig!.tenVad.model.isNotEmpty;
+          final isFireRedVad = vadConfig!.fireRedVad.model.isNotEmpty;
           final runConfig = sherpa_onnx.VadModelConfig(
-            sileroVad: isTenVad
+            sileroVad: isTenVad || isFireRedVad
                 ? vadConfig!.sileroVad
                 : sherpa_onnx.SileroVadModelConfig(
                     model: vadConfig!.sileroVad.model,
                     threshold: message.threshold,
                     minSilenceDuration: message.minSilenceDuration,
                     minSpeechDuration: message.minSpeechDuration,
-                    windowSize: vadConfig!.sileroVad.windowSize,
                     maxSpeechDuration: message.maxSpeechDuration,
                   ),
             tenVad: isTenVad
@@ -332,67 +343,85 @@ class VadManager {
                     threshold: message.threshold,
                     minSilenceDuration: message.minSilenceDuration,
                     minSpeechDuration: message.minSpeechDuration,
-                    windowSize: vadConfig!.tenVad.windowSize,
                     maxSpeechDuration: message.maxSpeechDuration,
                   )
                 : vadConfig!.tenVad,
+            fireRedVad: isFireRedVad
+                ? sherpa_onnx.FireRedVadModelConfig(
+                    model: vadConfig!.fireRedVad.model,
+                    threshold: message.threshold,
+                    minSilenceDuration: message.minSilenceDuration,
+                    minSpeechDuration: message.minSpeechDuration,
+                    maxSpeechDuration: message.maxSpeechDuration,
+                  )
+                : vadConfig!.fireRedVad,
             sampleRate: vadConfig!.sampleRate,
             numThreads: vadConfig!.numThreads,
             provider: vadConfig!.provider,
             debug: vadConfig!.debug,
           );
           vad = sherpa_onnx.VoiceActivityDetector(
-              config: runConfig, bufferSizeInSeconds: 30);
-
+            config: runConfig,
+            bufferSizeInSeconds: 30,
+          );
+          final vadStream = vad!.createStream();
           final stopwatch = Stopwatch()..start();
-          final windowSize = isTenVad
-              ? vadConfig!.tenVad.windowSize
-              : vadConfig!.sileroVad.windowSize;
-          final sampleRate = message.sampleRate;
-          final samples = message.samples;
-          final numSamples = samples.length;
-          final numIter = numSamples ~/ windowSize;
-          final audioDuration = numSamples / sampleRate;
-
+          final audioDuration = message.samples.length / message.sampleRate;
           final segments = <VadSegment>[];
+          try {
+            final sampleRate = message.sampleRate;
+            final chunkSize = math.max(1, (sampleRate * 0.1).round());
+            final samples = message.samples;
+            final numSamples = samples.length;
+            final numIter = (numSamples + chunkSize - 1) ~/ chunkSize;
 
-          for (int i = 0; i < numIter; i++) {
-            if (cancelled) break;
 
-            final start = i * windowSize;
-            final chunk = Float32List.sublistView(samples, start, start + windowSize);
-            vad!.acceptWaveform(chunk);
-
-            if (vad!.isDetected()) {
-              while (!vad!.isEmpty()) {
-                final seg = vad!.front();
-                final segStart = seg.start / sampleRate;
-                final segEnd = segStart + seg.samples.length / sampleRate;
-                segments.add(VadSegment(
-                  start: segStart,
-                  end: segEnd,
-                  samples: seg.samples,
-                ));
-                vad!.pop();
+            for (int i = 0; i < numIter; i++) {
+              if (cancelled) {
+                break;
               }
+
+              final start = i * chunkSize;
+              final chunk = Float32List.sublistView(
+                samples,
+                start,
+                math.min(start + chunkSize, numSamples),
+              );
+              vadStream.acceptWaveform(samples: chunk, sampleRate: sampleRate);
+              while (vad!.isReady(vadStream)) {
+                vad!.process(vadStream);
+                while (!vad!.isEmpty(vadStream)) {
+                  final seg = vad!.front(vadStream);
+                  final segStart = seg.start / sampleRate;
+                  final segEnd = segStart + seg.samples.length / sampleRate;
+                  segments.add(
+                    VadSegment(
+                      start: segStart,
+                      end: segEnd,
+                      samples: seg.samples,
+                    ),
+                  );
+                  vad!.pop(vadStream);
+                }
+              }
+
+              // Report progress.
+              final progress = (i + 1) / numIter;
+              mainSendPort.send(_ProgressUpdate(progress));
             }
 
-            // Report progress.
-            final progress = (i + 1) / numIter;
-            mainSendPort.send(_ProgressUpdate(progress));
-          }
-
-          vad!.flush();
-          while (!vad!.isEmpty()) {
-            final seg = vad!.front();
-            final segStart = seg.start / sampleRate;
-            final segEnd = segStart + seg.samples.length / sampleRate;
-            segments.add(VadSegment(
-              start: segStart,
-              end: segEnd,
-              samples: seg.samples,
-            ));
-            vad!.pop();
+            vad!.flush(vadStream);
+            while (!vad!.isEmpty(vadStream)) {
+              final seg = vad!.front(vadStream);
+              final segStart = seg.start / sampleRate;
+              final segEnd = segStart + seg.samples.length / sampleRate;
+              segments.add(
+                VadSegment(start: segStart, end: segEnd, samples: seg.samples),
+              );
+              vad!.pop(vadStream);
+            }
+          } finally {
+            vadStream.free();
           }
 
           stopwatch.stop();

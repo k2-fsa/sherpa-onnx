@@ -82,6 +82,7 @@ download() {
   local output="${2:-$(basename "$url")}"
   local max_retries="${3:-5}"
 
+  local i
   for ((i = 1; i <= max_retries; i++)); do
     log "Download attempt $i/$max_retries: $url"
     if curl -SL --fail -o "$output" "$url"; then
@@ -145,6 +146,7 @@ download_and_extract() {
   local max_retries="${3:-5}"
   local filename=$(basename "$url")
 
+  local i
   for ((i = 1; i <= max_retries; i++)); do
     log "Download and extract attempt $i/$max_retries: $url"
 

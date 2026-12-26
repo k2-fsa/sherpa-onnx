@@ -4,6 +4,7 @@
 /** @typedef {import('./types').AudioProcessRequest} AudioProcessRequest */
 
 const addon = require('./addon.js');
+const externalBuffer = require('./external-buffer.js');
 
 class OnlineSpeechDenoiser {
   /**
@@ -33,7 +34,7 @@ class OnlineSpeechDenoiser {
    */
   flush(enableExternalBuffer = true) {
     return addon.onlineSpeechDenoiserFlushWrapper(
-        this.handle, enableExternalBuffer);
+        this.handle, externalBuffer.shouldUseExternalBuffer(enableExternalBuffer));
   }
 
   reset() {

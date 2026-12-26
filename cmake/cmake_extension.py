@@ -71,6 +71,7 @@ def get_binaries():
         "sherpa-onnx-offline-denoiser",
         "sherpa-onnx-offline-diacritization",
         "sherpa-onnx-offline-language-identification",
+        "sherpa-onnx-offline-machine-translation",
         "sherpa-onnx-offline-parallel",
         "sherpa-onnx-offline-punctuation",
         "sherpa-onnx-offline-source-separation",

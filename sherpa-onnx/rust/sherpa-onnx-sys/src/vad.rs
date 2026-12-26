@@ -21,6 +21,15 @@ pub struct TenVadModelConfig {
 }
 
 #[repr(C)]
+pub struct FireRedVadModelConfig {
+    pub model: *const c_char,
+    pub threshold: c_float,
+    pub min_silence_duration: c_float,
+    pub min_speech_duration: c_float,
+    pub max_speech_duration: c_float,
+}
+
+#[repr(C)]
 pub struct VadModelConfig {
     pub silero_vad: SileroVadModelConfig,
     pub sample_rate: i32,
@@ -28,6 +37,7 @@ pub struct VadModelConfig {
     pub provider: *const c_char,
     pub debug: i32,
     pub ten_vad: TenVadModelConfig,
+    pub fire_red_vad: FireRedVadModelConfig,
 }
 
 #[repr(C)]

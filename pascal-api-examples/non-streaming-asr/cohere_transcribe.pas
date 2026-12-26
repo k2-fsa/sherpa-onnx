@@ -1,11 +1,17 @@
 { Copyright (c)  2026  Xiaomi Corporation }
 
 {
-This file shows how to use a non-streaming Cohere Transcribe model
-to decode files.
+This example decodes an audio file with Cohere Transcribe v2 Nano.
+From non-streaming-asr, run ./run-cohere-transcribe.sh to download the model,
+build, and run this example.
 
-You can download the model files from
-https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+Model documentation:
+https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html
+
+v2 supports explicit language codes or 'auto' for language detection, and
+transcript modes 'verbatim' (default) and 'clean'. v1 requires an explicit
+language code and does not support transcript modes. UsePunct and UseItn
+are supported only by v1; do not set them for v2.
 }
 
 program cohere_transcribe;
@@ -35,22 +41,28 @@ var
 begin
   Initialize(Config);
 
-  Config.ModelConfig.CohereTranscribe.Encoder := './sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx';
-  Config.ModelConfig.CohereTranscribe.Decoder := './sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/decoder.int8.onnx';
-  Config.ModelConfig.CohereTranscribe.UsePunct := True;
-  Config.ModelConfig.CohereTranscribe.UseItn := True;
-  Config.ModelConfig.Tokens := './sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/tokens.txt';
+  Config.ModelConfig.CohereTranscribe.Encoder := './sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-encoder.int8.onnx';
+  Config.ModelConfig.CohereTranscribe.Decoder := './sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-decoder.int8.onnx';
+  Config.ModelConfig.Tokens := './sherpa-onnx-cohere-transcribe-2.0-nano-int8/tokens.txt';
   Config.ModelConfig.Provider := 'cpu';
   Config.ModelConfig.NumThreads := 1;
   Config.ModelConfig.Debug := True;
 
-  WaveFilename := './sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/test_wavs/en.wav';
+  WaveFilename := './sherpa-onnx-cohere-transcribe-2.0-nano-int8/test_wavs/en_us-1671__row_000110.wav';
 
   Wave := SherpaOnnxReadWave(WaveFilename);
 
   Recognizer := TSherpaOnnxOfflineRecognizer.Create(Config);
   Stream := Recognizer.CreateStream();
   Stream.SetOption('language', 'en');
+  { For v2, replace 'en' above with 'auto' to detect the spoken language.
+    v1 requires an explicit language code such as 'en' or 'zh'. }
+  // Stream.SetOption('language', 'auto');
+
+  { For v2, uncomment this line to remove fillers and repetitions.
+    The default mode is 'verbatim', preserving fillers and repetitions. }
+  // Stream.SetOption('transcript_mode', 'clean');
+
   Start := Now;
 
   Stream.AcceptWaveform(Wave.Samples, Wave.SampleRate);

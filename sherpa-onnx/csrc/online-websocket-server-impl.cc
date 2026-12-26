@@ -13,6 +13,7 @@
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/log.h"
+#include "sherpa-onnx/csrc/online-websocket-options.h"
 
 namespace sherpa_onnx {
 
@@ -70,6 +71,8 @@ std::shared_ptr<Connection> OnlineWebsocketDecoder::GetOrCreateConnection(
   } else {
     // create a new connection
     std::shared_ptr<OnlineStream> s = recognizer_->CreateStream();
+    auto con = server_->GetServer().get_con_from_hdl(hdl);
+    ApplyWebsocketStreamOptions(con->get_uri()->get_query(), s.get());
     auto c = std::make_shared<Connection>(hdl, s);
     connections_.insert({hdl, c});
     return c;
@@ -255,9 +258,18 @@ OnlineWebsocketServer::OnlineWebsocketServer(
       });
 }
 
-void OnlineWebsocketServer::Run(uint16_t port) {
+void OnlineWebsocketServer::Run(uint16_t port, const std::string &host) {
   server_.set_reuse_addr(true);
-  server_.listen(asio::ip::tcp::v4(), port);
+
+  asio::error_code ec;
+  auto address = asio::ip::make_address(host, ec);
+  if (ec) {
+    SHERPA_ONNX_LOGE("Invalid host '%s': %s", host.c_str(),
+                     ec.message().c_str());
+    SHERPA_ONNX_EXIT(-1);
+  }
+
+  server_.listen(asio::ip::tcp::endpoint(address, port));
   server_.start_accept();
   auto recognizer_config = config_.decoder_config.recognizer_config;
   int32_t warm_up = recognizer_config.model_config.warm_up;

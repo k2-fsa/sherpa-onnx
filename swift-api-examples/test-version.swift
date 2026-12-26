@@ -1,3 +1,5 @@
+import Foundation
+
 func run() {
   let version = getSherpaOnnxVersion()
   let gitSha1 = getSherpaOnnxGitSha1()

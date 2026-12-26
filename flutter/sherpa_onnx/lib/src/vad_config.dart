@@ -92,6 +92,48 @@ class TenVadModelConfig {
   final double maxSpeechDuration;
 }
 
+/// FireRed VAD model configuration.
+class FireRedVadModelConfig {
+  const FireRedVadModelConfig(
+      {this.model = '',
+      this.threshold = 0.5,
+      this.minSilenceDuration = 0.25,
+      this.minSpeechDuration = 0.25,
+      this.maxSpeechDuration = 20.0});
+
+  factory FireRedVadModelConfig.fromJson(Map<String, dynamic> json) {
+    return FireRedVadModelConfig(
+      model: json['model'] as String? ?? '',
+      threshold: (json['threshold'] as num?)?.toDouble() ?? 0.5,
+      minSilenceDuration:
+          (json['minSilenceDuration'] as num?)?.toDouble() ?? 0.25,
+      minSpeechDuration:
+          (json['minSpeechDuration'] as num?)?.toDouble() ?? 0.25,
+      maxSpeechDuration:
+          (json['maxSpeechDuration'] as num?)?.toDouble() ?? 20.0,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'FireRedVadModelConfig(model: $model, threshold: $threshold, minSilenceDuration: $minSilenceDuration, minSpeechDuration: $minSpeechDuration, maxSpeechDuration: $maxSpeechDuration)';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'model': model,
+        'threshold': threshold,
+        'minSilenceDuration': minSilenceDuration,
+        'minSpeechDuration': minSpeechDuration,
+        'maxSpeechDuration': maxSpeechDuration,
+      };
+
+  final String model;
+  final double threshold;
+  final double minSilenceDuration;
+  final double minSpeechDuration;
+  final double maxSpeechDuration;
+}
+
 /// Top-level VAD model configuration.
 class VadModelConfig {
   VadModelConfig({
@@ -101,10 +143,12 @@ class VadModelConfig {
     this.provider = 'cpu',
     this.debug = true,
     this.tenVad = const TenVadModelConfig(),
+    this.fireRedVad = const FireRedVadModelConfig(),
   });
 
   final SileroVadModelConfig sileroVad;
   final TenVadModelConfig tenVad;
+  final FireRedVadModelConfig fireRedVad;
   final int sampleRate;
   final int numThreads;
   final String provider;
@@ -116,6 +160,8 @@ class VadModelConfig {
           json['sileroVad'] as Map<String, dynamic>? ?? const {}),
       tenVad: TenVadModelConfig.fromJson(
           json['tenVad'] as Map<String, dynamic>? ?? const {}),
+      fireRedVad: FireRedVadModelConfig.fromJson(
+          json['fireRedVad'] as Map<String, dynamic>? ?? const {}),
       sampleRate: json['sampleRate'] as int? ?? 16000,
       numThreads: json['numThreads'] as int? ?? 1,
       provider: json['provider'] as String? ?? 'cpu',
@@ -126,6 +172,7 @@ class VadModelConfig {
   Map<String, dynamic> toJson() => {
         'sileroVad': sileroVad.toJson(),
         'tenVad': tenVad.toJson(),
+        'fireRedVad': fireRedVad.toJson(),
         'sampleRate': sampleRate,
         'numThreads': numThreads,
         'provider': provider,
@@ -134,7 +181,7 @@ class VadModelConfig {
 
   @override
   String toString() {
-    return 'VadModelConfig(sileroVad: $sileroVad, tenVad: $tenVad, sampleRate: $sampleRate, numThreads: $numThreads, provider: $provider, debug: $debug)';
+    return 'VadModelConfig(sileroVad: $sileroVad, tenVad: $tenVad, fireRedVad: $fireRedVad, sampleRate: $sampleRate, numThreads: $numThreads, provider: $provider, debug: $debug)';
   }
 }
 

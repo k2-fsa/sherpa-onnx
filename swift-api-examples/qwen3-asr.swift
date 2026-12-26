@@ -1,3 +1,5 @@
+import Foundation
+
 func run() {
   let convFrontend =
     "./sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/conv_frontend.onnx"

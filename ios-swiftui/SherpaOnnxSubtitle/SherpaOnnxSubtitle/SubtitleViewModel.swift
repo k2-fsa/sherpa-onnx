@@ -34,7 +34,6 @@ class SubtitleViewModel: ObservableObject {
 
     var recognizer: SherpaOnnxOfflineRecognizer?
 
-    var vadModelConfig: SherpaOnnxVadModelConfig?
     var vad: SherpaOnnxVoiceActivityDetectorWrapper?
 
     @Published var loadState: LoadState = .initial
@@ -93,10 +92,7 @@ class SubtitleViewModel: ObservableObject {
             model: getResource("silero_vad", "onnx")
         )
 
-        self.vadModelConfig = sherpaOnnxVadModelConfig(sileroVad: sileroVadConfig)
-        guard var vadModelConfig else {
-            return
-        }
+        var vadModelConfig = sherpaOnnxVadModelConfig(sileroVad: sileroVadConfig)
         vad = SherpaOnnxVoiceActivityDetectorWrapper(
             config: &vadModelConfig, buffer_size_in_seconds: 120
         )
@@ -117,10 +113,6 @@ class SubtitleViewModel: ObservableObject {
         guard let recognizer else {
             return
         }
-        guard let vadModelConfig else {
-            return
-        }
-
         guard let vad else {
             return
         }
@@ -136,32 +128,58 @@ class SubtitleViewModel: ObservableObject {
             let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
 
             try audioFile.read(into: audioFileBuffer!)
-            var array: [Float]! = audioFileBuffer?.array()
+            guard let array = audioFileBuffer?.array() else {
+                return
+            }
 
-            let windowSize = Int(vadModelConfig.silero_vad.window_size)
+            let vadStream = vad.createStream()
+            let chunkSize = max(1, Int(audioFormat.sampleRate * 0.2))
+            let vadSampleRate = vad.sampleRate()
 
             var segments: [SpeechSegment] = []
 
-            while array.count > windowSize {
-                // todo(fangjun): avoid extra copies here
-                vad.acceptWaveform(samples: [Float](array[0 ..< windowSize]))
-                array = [Float](array[windowSize ..< array.count])
-
-                while !vad.isEmpty() {
-                    let s = vad.front()
-                    vad.pop()
-                    let result = recognizer.decode(samples: s.samples)
+            func drainSegments() {
+                while !vad.isEmpty(stream: vadStream) {
+                    let s = vad.front(stream: vadStream)
+                    vad.pop(stream: vadStream)
+                    let result = recognizer.decode(samples: s.samples, sampleRate: vadSampleRate)
 
                     segments.append(
                         SpeechSegment(
-                            start: Double(s.start) / Double(sampleRate),
-                            duration: Double(s.samples.count) / Double(sampleRate),
+                            start: Double(s.start) / Double(vadSampleRate),
+                            duration: Double(s.samples.count) / Double(vadSampleRate),
                             text: result.text
                         ))
 
                     print(segments.last!)
                 }
             }
+
+            for offset in stride(from: 0, to: array.count, by: chunkSize) {
+                let end = min(offset + chunkSize, array.count)
+                vadStream.acceptWaveform(
+                    samples: [Float](array[offset ..< end]), sampleRate: Int(audioFormat.sampleRate)
+                )
+
+                while vad.isReady(stream: vadStream) {
+                    vad.process(stream: vadStream)
+                    if vad.isSpeechDetected(stream: vadStream) {
+                        print("Speech is detected")
+                    }
+                    drainSegments()
+                }
+            }
+
+            vad.flush(stream: vadStream)
+            while vad.isReady(stream: vadStream) {
+                vad.process(stream: vadStream)
+                if vad.isSpeechDetected(stream: vadStream) {
+                    print("Speech is detected")
+                }
+                drainSegments()
+            }
+            drainSegments()
+
             content = zip(segments.indices, segments).map { index, element in
                 "\(index + 1)\n\(element)"
             }.joined(separator: "\n\n")

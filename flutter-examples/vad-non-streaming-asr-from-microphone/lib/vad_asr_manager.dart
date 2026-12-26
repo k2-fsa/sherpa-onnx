@@ -92,10 +92,13 @@ class VadAsrManager {
       );
 
       // Wait for ASR isolate to be ready.
-      final asrSegmentPort = await _asrReceivePort!.first.timeout(
-        const Duration(seconds: 30),
-        onTimeout: () => throw TimeoutException('ASR isolate init timed out'),
-      ) as SendPort;
+      final asrSegmentPort =
+          await _asrReceivePort!.first.timeout(
+                const Duration(seconds: 30),
+                onTimeout: () =>
+                    throw TimeoutException('ASR isolate init timed out'),
+              )
+              as SendPort;
 
       // Set up listener first, then spawn VAD.
       final vadReady = Completer<void>();
@@ -108,7 +111,9 @@ class VadAsrManager {
             _vadSendPort = message;
             vadReady.complete();
           } else {
-            vadReady.completeError(Exception('Unexpected first VAD message: $message'));
+            vadReady.completeError(
+              Exception('Unexpected first VAD message: $message'),
+            );
           }
         } else {
           _onWorkerMessage(message);
@@ -158,12 +163,16 @@ class VadAsrManager {
       final rtf = audioDuration > 0
           ? message.elapsedSeconds / audioDuration
           : 0.0;
-      print('ASR: segment #${message.index} → "${message.text}" '
-          '(audio: ${audioDuration.toStringAsFixed(2)}s, '
-          'elapsed: ${message.elapsedSeconds.toStringAsFixed(3)}s, '
-          'RTF: ${rtf.toStringAsFixed(3)})');
+      print(
+        'ASR: segment #${message.index} → "${message.text}" '
+        '(audio: ${audioDuration.toStringAsFixed(2)}s, '
+        'elapsed: ${message.elapsedSeconds.toStringAsFixed(3)}s, '
+        'RTF: ${rtf.toStringAsFixed(3)})',
+      );
       // ASR finished — update the segment text.
-      _textUpdateController.add(TextUpdate(message.index, message.text, message.elapsedSeconds));
+      _textUpdateController.add(
+        TextUpdate(message.index, message.text, message.elapsedSeconds),
+      );
     } else if (message is _SpeechState) {
       _speechController.add(message.isSpeech);
     } else if (message is _LogMessage) {
@@ -297,22 +306,19 @@ void _vadIsolateEntry(_VadInitRequest initReq) async {
   await sherpa_onnx.initBindingsAsync();
 
   final baseVadConfig = cfg.defaultVadConfig;
-  final vadConfig = sherpa_onnx.VadModelConfig(
-    sileroVad: sherpa_onnx.SileroVadModelConfig(
-      model: '${initReq.modelDir}/${baseVadConfig.sileroVad.model}',
-      threshold: initReq.threshold,
-      minSilenceDuration: initReq.minSilenceDuration,
-      minSpeechDuration: initReq.minSpeechDuration,
-      windowSize: baseVadConfig.sileroVad.windowSize,
-      maxSpeechDuration: initReq.maxSpeechDuration,
-    ),
-    numThreads: baseVadConfig.numThreads,
-    debug: baseVadConfig.debug,
+  final vadConfig = cfg.configureVad(
+    baseVadConfig,
+    modelDir: initReq.modelDir,
+    threshold: initReq.threshold,
+    minSilenceDuration: initReq.minSilenceDuration,
+    minSpeechDuration: initReq.minSpeechDuration,
+    maxSpeechDuration: initReq.maxSpeechDuration,
   );
   final vad = sherpa_onnx.VoiceActivityDetector(
     config: vadConfig,
     bufferSizeInSeconds: 300,
   );
+  final vadStream = vad.createStream();
 
   final receivePort = ReceivePort();
 
@@ -324,38 +330,48 @@ void _vadIsolateEntry(_VadInitRequest initReq) async {
   receivePort.listen((message) {
     if (message is _Reset) {
       // Reset VAD state for a new recording session.
-      vad.reset();
+      vad.reset(vadStream);
       segmentIndex = 0;
     } else if (message is _AudioChunk) {
-      vad.acceptWaveform(message.samples);
+      vadStream.acceptWaveform(samples: message.samples, sampleRate: 16000);
+      while (vad.isReady(vadStream)) {
+        vad.process(vadStream);
 
-      // Check speech state.
-      final isSpeech = vad.isDetected();
-      initReq.uiSendPort.send(_SpeechState(isSpeech));
+        // Check speech state after processing each ready window.
+        final isSpeech = vad.isDetected(vadStream);
+        initReq.uiSendPort.send(_SpeechState(isSpeech));
 
-      // Process completed segments — notify UI immediately, then send to ASR.
-      while (!vad.isEmpty()) {
-        final segSamples = vad.front().samples;
-        const sampleRate = 16000; // Always 16kHz from microphone
-        final startSec = vad.front().start / sampleRate;
-        final endSec = startSec + segSamples.length / sampleRate;
-        final idx = segmentIndex++;
+        // Process completed segments immediately after each process call.
+        while (!vad.isEmpty(vadStream)) {
+          final segment = vad.front(vadStream);
+          final segSamples = segment.samples;
+          const sampleRate = 16000;
+          final startSec = segment.start / sampleRate;
+          final endSec = startSec + segSamples.length / sampleRate;
+          final idx = segmentIndex++;
 
-        print('VAD: segment #$idx detected: ${startSec.toStringAsFixed(2)}-${endSec.toStringAsFixed(2)}s (${segSamples.length} samples)');
+          print(
+            'VAD: segment #$idx detected: ${startSec.toStringAsFixed(2)}-${endSec.toStringAsFixed(2)}s (${segSamples.length} samples)',
+          );
 
-        // Tell UI a segment was detected (shows "Decoding...").
-        initReq.uiSendPort.send(_SegmentDetected(idx, startSec, endSec, segSamples));
+          // Tell UI a segment was detected (shows "Decoding...").
+          initReq.uiSendPort.send(
+            _SegmentDetected(idx, startSec, endSec, segSamples),
+          );
 
-        // Send to ASR isolate for transcription.
-        initReq.asrSegmentPort.send(_AsrSegmentRequest(
-          index: idx,
-          samples: segSamples,
-          sampleRate: sampleRate,
-          start: startSec,
-          end: endSec,
-        ));
+          // Send to ASR isolate for transcription.
+          initReq.asrSegmentPort.send(
+            _AsrSegmentRequest(
+              index: idx,
+              samples: segSamples,
+              sampleRate: sampleRate,
+              start: startSec,
+              end: endSec,
+            ),
+          );
 
-        vad.pop();
+          vad.pop(vadStream);
+        }
       }
     }
   });
@@ -392,21 +408,25 @@ void _asrIsolateEntry(_AsrInitRequest initReq) async {
       final sw = Stopwatch()..start();
       final stream = recognizer.createStream();
       stream.acceptWaveform(
-          samples: message.samples, sampleRate: message.sampleRate);
+        samples: message.samples,
+        sampleRate: message.sampleRate,
+      );
       recognizer.decode(stream);
       final result = recognizer.getResult(stream);
       stream.free();
       sw.stop();
 
       // Send result back to UI.
-      initReq.resultPort.send(_SegmentFound(
-        index: message.index,
-        start: message.start,
-        end: message.end,
-        samples: message.samples,
-        text: result.text,
-        elapsedSeconds: sw.elapsedMilliseconds / 1000.0,
-      ));
+      initReq.resultPort.send(
+        _SegmentFound(
+          index: message.index,
+          start: message.start,
+          end: message.end,
+          samples: message.samples,
+          text: result.text,
+          elapsedSeconds: sw.elapsedMilliseconds / 1000.0,
+        ),
+      );
     }
   });
 }

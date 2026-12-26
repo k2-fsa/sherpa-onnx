@@ -2,7 +2,7 @@
 
 This example demonstrates how to use Voice Activity Detection (VAD) from a file in Flutter with sherpa-onnx.
 
-It uses the [Silero VAD v4](https://k2-fsa.github.io/sherpa/onnx/vad/silero-vad.html) model.
+It supports [Silero VAD v4](https://k2-fsa.github.io/sherpa/onnx/vad/silero-vad.html), [TEN VAD](https://k2-fsa.github.io/sherpa/onnx/vad/ten-vad.html), and [FireRed VAD](https://k2-fsa.github.io/sherpa/onnx/vad/firered-vad.html).
 
 It works on the following platforms:
 
@@ -26,15 +26,17 @@ It works on the following platforms:
 
 ```bash
 cd flutter-examples/vad-from-file/assets
-wget https://github.com/k2-fsa/sherpa-onnx/releases/download/vad-models/silero_vad.onnx
-mkdir -p silero_vad
-mv silero_vad.onnx silero_vad/
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 cd ..
 
 ./generate-asset-list.py
 ```
 
 Note: `generate-asset-list.py` is a symlink to `../tts/generate-asset-list.py`.
+
+To use TEN VAD or FireRed VAD, download `ten-vad.onnx` or `fire_red_vad.onnx` from the [asr-models release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models), then select the model using the Dart define below.
+
+You can select a model for a build without editing the source by adding `--dart-define=VAD_MODEL_INDEX=1` for TEN VAD or `--dart-define=VAD_MODEL_INDEX=2` for FireRed VAD to the `flutter build` command. Silero VAD is the default (`0`).
 
 ### 2. Build the APP
 

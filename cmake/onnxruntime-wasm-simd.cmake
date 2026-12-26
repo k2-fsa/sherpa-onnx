@@ -10,18 +10,18 @@ if(BUILD_SHARED_LIBS)
   message(FATAL_ERROR "BUILD_SHARED_LIBS should be OFF for WebAssembly")
 endif()
 
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-wasm-static_lib-simd-1.28.2.zip")
-set(onnxruntime_HASH "SHA256=88688849b67fed9ca0e9fb2bf92ce19a5def9e8c2c8c2df34eb235d25893232a")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-wasm-static_lib-simd-1.32.0.zip")
+set(onnxruntime_HASH "SHA256=0af654aa509070f52f11a7f61cf461f428dfb015dc582c9ad33f9b2d1a56a789")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
 # You can add more if you want.
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-wasm-static_lib-simd-1.28.2.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-wasm-static_lib-simd-1.28.2.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-wasm-static_lib-simd-1.28.2.zip
-  /tmp/onnxruntime-wasm-static_lib-simd-1.28.2.zip
-  /star-fj/fangjun/download/github/onnxruntime-wasm-static_lib-simd-1.28.2.zip
+  $ENV{HOME}/Downloads/onnxruntime-wasm-static_lib-simd-1.32.0.zip
+  ${CMAKE_SOURCE_DIR}/onnxruntime-wasm-static_lib-simd-1.32.0.zip
+  ${CMAKE_BINARY_DIR}/onnxruntime-wasm-static_lib-simd-1.32.0.zip
+  /tmp/onnxruntime-wasm-static_lib-simd-1.32.0.zip
+  /star-fj/fangjun/download/github/onnxruntime-wasm-static_lib-simd-1.32.0.zip
 )
 
 foreach(f IN LISTS possible_file_locations)

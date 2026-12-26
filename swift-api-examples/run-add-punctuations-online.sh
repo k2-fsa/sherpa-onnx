@@ -2,10 +2,7 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 # Download and extract the online punctuation model if not exists
 if [ ! -d ./sherpa-onnx-online-punct-en-2024-08-06 ]; then
@@ -15,22 +12,18 @@ if [ ! -d ./sherpa-onnx-online-punct-en-2024-08-06 ]; then
 fi
 
 if [ ! -e ./add-punctuation-online ]; then
-  # Note: We use -lc++ to link against libc++ instead of libstdc++
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    "${sherpa_onnx_link_flags[@]}" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
-    ./add-punctuation-online.swift  ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    ./add-punctuation-online.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o ./add-punctuation-online
-
-  strip ./add-punctuation-online
 else
   echo "./add-punctuation-online exists - skip building"
 fi
 
 # Set library path and run the executable
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
-./add-punctuation-online 
+./add-punctuation-online

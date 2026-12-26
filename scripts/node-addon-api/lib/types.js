@@ -179,11 +179,21 @@
  */
 
 /**
+ * FireRed VAD model config
+ * @typedef {Object} FireRedVadModelConfig
+ * @property {string} [model]
+ * @property {number} [threshold]
+ * @property {number} [minSilenceDuration]
+ * @property {number} [minSpeechDuration]
+ * @property {number} [maxSpeechDuration]
+ */
+
+/**
  * Voice activity detector configuration.
  * @typedef {Object} VadConfig
  * @property {SileroVadModelConfig} [sileroVad]
  * @property {TenVadModelConfig} [tenVad]
- * @property {number} [sampleRate]
+ * @property {FireRedVadModelConfig} [fireRedVad]
  * @property {number} [numThreads]
  * @property {string} [provider]
  * @property {boolean|number} [debug]

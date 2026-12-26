@@ -1,5 +1,8 @@
 # File description
 
+See [Nemotron 3 diarization](../scripts/nemo/nemotron-3-diarization/README.md)
+for model preparation and an end-to-end Python example.
+
 All VAD examples below, including VAD+ASR and speaker identification, use an
 explicit stream created with `vad.create_stream()`. Feed chunks with
 `vad_stream.accept_waveform(input_sample_rate, samples)`, process ready windows
@@ -21,6 +24,9 @@ VAD stream.
 - [Orukeet](./orukeet.md) Download and serve the multilingual Orukeet model
   using the existing NeMo transducer runtime. The same server options support
   Parakeet TDT v3.
+- [online-nemotron-3-speaker-diarization.py](./online-nemotron-3-speaker-diarization.py)
+  It streams 16 kHz mono audio to the Nemotron 3 online speaker diarization API
+  and prints the detected speaker turns.
 - [vad-remove-non-speech-segments.py](./vad-remove-non-speech-segments.py) It uses
   [silero-vad](https://github.com/snakers4/silero-vad) to remove non-speech
   segments from microphone input and concatenate completed speech segments

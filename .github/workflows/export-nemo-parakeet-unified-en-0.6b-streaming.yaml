@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
-        python-version: ["3.11"]
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
 
     steps:
       - uses: actions/checkout@v4
@@ -30,15 +30,6 @@ jobs:
       - name: Show disk space
         run: |
           df -h
-
-      # See https://github.com/vlayer-xyz/vlayer/pull/543/files
-      # Free up disk space as the macOS runners end up using most for Xcode
-      # versions we don't need and use iOS simulators.
-      - name: Free up disk space
-        run: |
-          echo '*** Delete iOS simulators and their caches'
-          xcrun simctl delete all
-          sudo rm -rf ~/Library/Developer/CoreSimulator/Caches/*
 
       - name: Show disk space
         run: |

@@ -89,6 +89,24 @@ static bool EncodeBase(const std::vector<std::string> &lines,
     tmp_phrases.push_back(phrase);
     tmp_thresholds.push_back(threshold);
   }
+
+  if (has_oov) {
+    // All or nothing: a line with a token missing from tokens.txt must not
+    // be kept with that token dropped, e.g., "A <oov> C" would become "A C"
+    // and boost or trigger on a different token sequence.
+    ids->clear();
+    if (scores != nullptr) {
+      scores->clear();
+    }
+    if (phrases != nullptr) {
+      phrases->clear();
+    }
+    if (thresholds != nullptr) {
+      thresholds->clear();
+    }
+    return false;
+  }
+
   if (scores != nullptr) {
     if (has_scores) {
       scores->swap(tmp_scores);
@@ -110,7 +128,7 @@ static bool EncodeBase(const std::vector<std::string> &lines,
       thresholds->clear();
     }
   }
-  return !has_oov;
+  return true;
 }
 
 bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
