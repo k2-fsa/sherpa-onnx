@@ -111,6 +111,7 @@ in your own Cargo project, see
 | 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
 | 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
 | 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
+| 71 | [zipformer_ctc](#example-71-asr-with-non-streaming-zipformer-ctc-chinese) | Decode a WAV file with greedy CTC decoding (Chinese) |
 
 ## Run it
 
@@ -592,4 +593,13 @@ audio duration, and RTF. The scripts download the small English int8 model
 
 ```bash
 ./run-fire-red-asr.sh
+```
+
+### Example 71: ASR with non-streaming Zipformer CTC (Chinese)
+
+Decode `test_wavs/0.wav` on CPU with the
+[Chinese int8 model](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-ctc/icefall/zipformer.html#decode-wave-files):
+
+```bash
+./run-zipformer-ctc.sh
 ```
