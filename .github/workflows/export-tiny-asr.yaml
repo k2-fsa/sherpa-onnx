@@ -49,8 +49,12 @@ jobs:
           name: ${{ env.MODEL }}
           path: ${{ env.MODEL }}
 
-      - name: Collect files
-        run: tar cjf "$MODEL.tar.bz2" "$MODEL"
+      - name: Package FP32 and INT8 models separately
+        run: |
+          mkdir "$MODEL-int8"
+          cp -r "$MODEL"/{LICENSE,tokens.txt,test_wavs} "$MODEL"/*.int8.onnx "$MODEL-int8/"
+          tar cjf "$MODEL.tar.bz2" --exclude='*.int8.onnx' "$MODEL"
+          tar cjf "$MODEL-int8.tar.bz2" "$MODEL-int8"
 
       - uses: actions/setup-python@v5
         with:
@@ -73,7 +77,8 @@ jobs:
       - name: Release
         uses: svenstaro/upload-release-action@v2
         with:
-          file: ${{ env.MODEL }}.tar.bz2
+          file_glob: true
+          file: ${{ env.MODEL }}*.tar.bz2
           overwrite: true
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
