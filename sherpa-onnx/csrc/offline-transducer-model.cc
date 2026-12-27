@@ -303,10 +303,12 @@ class OfflineTransducerModel::Impl {
       SHERPA_ONNX_LOGE("%s\n", os.str().c_str());
     }
 
-    Ort::AllocatorWithDefaultOptions allocator;  // used in the macro below
-    SHERPA_ONNX_READ_META_DATA(vocab_size_, "vocab_size");
-    SHERPA_ONNX_READ_META_DATA(context_size_, "context_size");
-    if (vocab_size_ == 0 || context_size_ == 0) {
+    Ort::AllocatorWithDefaultOptions allocator;
+    vocab_size_ = ToIntOrDefault(
+        LookupCustomModelMetaData(meta_data, "vocab_size", allocator), -1);
+    context_size_ = ToIntOrDefault(
+        LookupCustomModelMetaData(meta_data, "context_size", allocator), -1);
+    if (vocab_size_ <= 0 || context_size_ <= 0) {
       throw std::invalid_argument(
           "Expected positive vocab_size and context_size");
     }

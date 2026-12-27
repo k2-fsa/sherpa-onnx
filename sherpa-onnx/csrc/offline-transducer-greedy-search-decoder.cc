@@ -44,6 +44,7 @@ static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
   auto *data = encoder_out->GetTensorMutableData<float>();
   const int32_t vocab_size = model->VocabSize();
   const int32_t num_durations = model->NumDurations();
+  const size_t num_logits = static_cast<size_t>(vocab_size) + num_durations;
   const int32_t context_size = model->ContextSize();
   const std::array<int64_t, 2> history_shape{1, context_size};
 
@@ -73,6 +74,13 @@ static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
           memory, data + (i * shape[1] + t) * shape[2], shape[2],
           frame_shape.data(), frame_shape.size());
       auto logits = model->RunJoiner(std::move(frame), View(&prediction));
+      // The loader checks the width. Each frame must produce exactly one row.
+      if (logits.GetTensorTypeAndShapeInfo().GetElementCount() != num_logits) {
+        SHERPA_ONNX_LOGE("Invalid TDT joiner output for stream %d", i);
+        r = {};
+        break;
+      }
+
       auto *p = logits.GetTensorMutableData<float>();
       if (blank_penalty > 0.0) {
         p[0] -= blank_penalty;
@@ -102,7 +110,9 @@ static std::vector<OfflineTransducerDecoderResult> DecodeTdt(
       }
       t += step;
     }
-    r.tokens.erase(r.tokens.begin(), r.tokens.begin() + context_size);
+    if (!r.tokens.empty()) {
+      r.tokens.erase(r.tokens.begin(), r.tokens.begin() + context_size);
+    }
   }
   return results;
 }
