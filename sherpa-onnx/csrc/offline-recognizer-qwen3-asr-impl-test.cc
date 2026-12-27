@@ -175,6 +175,70 @@ TEST(QwenAsrTokenizer, EncodesSpecialAddedControlTokensAtomically) {
   RemoveDir(tmp_dir);
 }
 
+TEST(QwenAsrTokenizer, ParsesVocabAndMergesWithNonIntFieldsAndCrlf) {
+  const std::string tmp_dir = "sherpa_onnx_qwen_tok_sax_test_tmp";
+  const std::string vocab_path = tmp_dir + "/vocab.json";
+  const std::string merges_path = tmp_dir + "/merges.txt";
+  const std::string config_path = tmp_dir + "/tokenizer_config.json";
+  MakeDir(tmp_dir);
+
+  {
+    std::ofstream f(vocab_path);
+    f << R"({
+      "ignored_obj": {"nested": 99},
+      "ignored_arr": [1, 2],
+      "ignored_str": "x",
+      "ignored_float": 1.5,
+      "ignored_bool": true,
+      "ignored_null": null,
+      "ignored_neg": -1,
+      "h": 1,
+      "i": 2,
+      "hi": 3,
+      "Ġ": 4,
+      "Ġhi": 5,
+      "\u00e4": 6,
+      "\u00b8": 7,
+      "\u0143": 8
+    })";
+  }
+  {
+    std::ofstream f(merges_path, std::ios::binary);
+    f << "#version: 0.2\r\n"
+      << "\r\n"
+      << "malformed_single_col\r\n"
+      << "h i\r\n"
+      << "Ġ   hi\r\n";
+  }
+  {
+    std::ofstream f(config_path);
+    f << R"({
+      "added_tokens_decoder": {
+        "10": {"content": "<|im_start|>", "special": true},
+        "11": {"content": "<|im_end|>", "special": true}
+      }
+    })";
+  }
+
+  QwenAsrTokenizer tok(tmp_dir);
+  const std::vector<int64_t> ids = tok.Encode("<|im_start|>hi hi<|im_end|>");
+  EXPECT_EQ(ids, (std::vector<int64_t>{10, 3, 5, 11}));
+  EXPECT_EQ(tok.Decode(ids), "hi hi");
+
+  // Multi-byte UTF-8 ("中" = E4 B8 AD) decoded across byte-level tokens.
+  EXPECT_EQ(tok.Decode({6, 7, 8}), "中");
+  std::string pending;
+  EXPECT_EQ(tok.GetTokenStringStreaming(6, &pending), "");
+  EXPECT_EQ(tok.GetTokenStringStreaming(7, &pending), "");
+  EXPECT_EQ(tok.GetTokenStringStreaming(8, &pending), "中");
+  EXPECT_TRUE(pending.empty());
+
+  std::remove(vocab_path.c_str());
+  std::remove(merges_path.c_str());
+  std::remove(config_path.c_str());
+  RemoveDir(tmp_dir);
+}
+
 TEST(BuildQwen3SystemPromptText, PrependsDefaultControlTokensWhenApplicable) {
   const std::string ctl = "<digits><nofiller><verbatim>";
   EXPECT_EQ(BuildQwen3SystemPromptText("", ctl), ctl);

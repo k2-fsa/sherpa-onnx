@@ -14,11 +14,12 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <limits>
-#include <sstream>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -274,8 +275,7 @@ static Utf8ConsumeResult ConsumeValidUtf8Prefix(std::string *pending) {
 }
 
 static inline void ByteLevelDecodeTokenToBytes(
-    const std::string &token,
-    const std::unordered_map<std::string, uint8_t> &unicode_to_byte,
+    const std::string &token, const std::array<int16_t, 324> &cp_to_byte,
     std::string *out_bytes) {
   if (!out_bytes) return;
 
@@ -289,12 +289,10 @@ static inline void ByteLevelDecodeTokenToBytes(
       i += 1;
       continue;
     }
-    std::string ch = token.substr(i, n);
-    auto it = unicode_to_byte.find(ch);
-    if (it != unicode_to_byte.end()) {
-      out_bytes->push_back(static_cast<char>(it->second));
+    if (cp < cp_to_byte.size() && cp_to_byte[cp] >= 0) {
+      out_bytes->push_back(static_cast<char>(cp_to_byte[cp]));
     } else {
-      out_bytes->append(ch);
+      out_bytes->append(token, i, n);
     }
     i += n;
   }
@@ -594,9 +592,8 @@ static inline int64_t TokenToIdOrDefault(
 }  // namespace
 
 // Build bytes_to_unicode mapping (ByteLevel encoder/decoder).
-static void BuildBytesToUnicode(
-    std::string byte_to_unicode[256],
-    std::unordered_map<std::string, uint8_t> *unicode_to_byte) {
+static void BuildBytesToUnicode(std::string byte_to_unicode[256],
+                                std::array<int16_t, 324> *cp_to_byte) {
   std::vector<uint32_t> bs;
   bs.reserve(256);
   for (uint32_t c = 33; c <= 126; ++c) bs.push_back(c);
@@ -617,15 +614,15 @@ static void BuildBytesToUnicode(
     }
   }
 
-  if (unicode_to_byte) unicode_to_byte->clear();
+  if (cp_to_byte) cp_to_byte->fill(-1);
   for (size_t i = 0; i < bs.size(); ++i) {
     uint32_t b = bs[i];
     uint32_t c = cs[i];
     std::string u;
     AppendUtf8(c, &u);
     byte_to_unicode[b] = u;
-    if (unicode_to_byte) {
-      (*unicode_to_byte)[u] = static_cast<uint8_t>(b);
+    if (cp_to_byte && c < cp_to_byte->size()) {
+      (*cp_to_byte)[c] = static_cast<int16_t>(b);
     }
   }
 }
@@ -635,6 +632,9 @@ static bool ParseVocabJson(const std::string &blob,
                            std::unordered_map<std::string, int32_t> *out) {
   if (!out) return false;
   out->clear();
+  if (blob.size() >= 16) {
+    out->reserve(blob.size() / 16);
+  }
   JsonReader r(blob);
   r.SkipWs();
   if (!r.Consume('{')) return false;
@@ -648,7 +648,7 @@ static bool ParseVocabJson(const std::string &blob,
     int64_t id64 = 0;
     if (!r.ParseInt64(&id64)) return false;
     if (id64 < 0 || id64 > std::numeric_limits<int32_t>::max()) return false;
-    (*out)[key] = static_cast<int32_t>(id64);
+    (*out)[std::move(key)] = static_cast<int32_t>(id64);
 
     r.SkipWs();
     if (r.Consume('}')) return true;
@@ -661,21 +661,48 @@ static bool ParseMergesTxt(const std::string &blob,
                            std::unordered_map<std::string, int32_t> *out) {
   if (!out) return false;
   out->clear();
-  std::istringstream is(blob);
-  std::string line;
+  const size_t line_count =
+      static_cast<size_t>(std::count(blob.begin(), blob.end(), '\n')) + 1;
+  out->reserve(line_count);
+
+  const char *p = blob.data();
+  const char *end = p + blob.size();
   int32_t rank = 0;
-  while (std::getline(is, line)) {
-    if (line.empty()) continue;
-    if (line.rfind("#version", 0) == 0) continue;
-    std::string left, right;
-    {
-      std::istringstream ls(line);
-      if (!(ls >> left >> right)) continue;
-    }
-    std::string key = left;
+
+  auto is_space = [](char c) {
+    return std::isspace(static_cast<unsigned char>(c)) != 0;
+  };
+
+  while (p < end) {
+    const char *nl = static_cast<const char *>(
+        std::memchr(p, '\n', static_cast<size_t>(end - p)));
+    const char *line_end = nl ? nl : end;
+    const char *cur = p;
+    p = nl ? nl + 1 : end;
+
+    const size_t line_len = static_cast<size_t>(line_end - cur);
+    if (line_len == 0) continue;
+    if (line_len >= 8 && std::memcmp(cur, "#version", 8) == 0) continue;
+
+    while (cur < line_end && is_space(*cur)) ++cur;
+    const char *left_begin = cur;
+    while (cur < line_end && !is_space(*cur)) ++cur;
+    const char *left_end = cur;
+
+    while (cur < line_end && is_space(*cur)) ++cur;
+    const char *right_begin = cur;
+    while (cur < line_end && !is_space(*cur)) ++cur;
+    const char *right_end = cur;
+
+    if (left_begin == left_end || right_begin == right_end) continue;
+
+    std::string key;
+    key.reserve(static_cast<size_t>((left_end - left_begin) +
+                                    (right_end - right_begin) + 1));
+    key.append(left_begin, static_cast<size_t>(left_end - left_begin));
     key.push_back('\t');
-    key.append(right);
-    (*out)[key] = rank++;
+    key.append(right_begin, static_cast<size_t>(right_end - right_begin));
+    (*out)[std::move(key)] = rank++;
   }
   return true;
 }
@@ -942,14 +969,6 @@ static std::vector<std::string> SplitUtf8ToChars(const std::string &s) {
   return out;
 }
 
-static inline std::string MakeMergeKey(const std::string &a,
-                                       const std::string &b) {
-  std::string k = a;
-  k.push_back('\t');
-  k.append(b);
-  return k;
-}
-
 }  // namespace
 
 // Parse tokenizer.json added_tokens: extract objects with {id, content, ...}
@@ -1024,8 +1043,7 @@ static void BuildAddedTokensTrie(
   for (int32_t i = 0; i < static_cast<int32_t>(tokens.size()); ++i) {
     const auto &tok = tokens[i];
     int32_t node = 0;
-    for (uint8_t b :
-         std::vector<uint8_t>(tok.content.begin(), tok.content.end())) {
+    for (unsigned char b : tok.content) {
       auto it = (*trie)[node].next.find(b);
       if (it == (*trie)[node].next.end()) {
         int32_t new_node = static_cast<int32_t>(trie->size());
@@ -1174,7 +1192,7 @@ void FunASRNanoTokenizer::Init(const std::string &tokenizer_dir) {
   }
 
   // Build ByteLevel bytes_to_unicode mapping
-  BuildBytesToUnicode(byte_to_unicode_, &unicode_to_byte_);
+  BuildBytesToUnicode(byte_to_unicode_, &unicode_cp_to_byte_);
 
   if (!ParseVocabJson(vocab_blob, &token2id_)) {
     SHERPA_ONNX_LOGE("Failed to parse vocab.json: %s", vocab_json.c_str());
@@ -1217,7 +1235,7 @@ void FunASRNanoTokenizer::Init(Manager *mgr, const std::string &tokenizer_dir) {
     SHERPA_ONNX_EXIT(-1);
   }
 
-  BuildBytesToUnicode(byte_to_unicode_, &unicode_to_byte_);
+  BuildBytesToUnicode(byte_to_unicode_, &unicode_cp_to_byte_);
 
   if (!ParseVocabJson(vocab_blob, &token2id_)) {
     SHERPA_ONNX_LOGE("Failed to parse vocab.json: %s", vocab_json.c_str());
@@ -1300,28 +1318,38 @@ static inline std::string ByteLevelEncode(
 static std::vector<std::string> BpeEncodeWithCache(
     const std::string &word,
     const std::unordered_map<std::string, int32_t> &merges_rank,
-    std::unordered_map<std::string, std::vector<std::string>> *cache) {
-  if (!cache) return {};
-  auto it = cache->find(word);
-  if (it != cache->end()) return it->second;
+    std::unordered_map<std::string, std::vector<std::string>> *cache,
+    std::mutex *cache_mutex) {
+  if (!cache || !cache_mutex) return {};
+  {
+    std::scoped_lock lock(*cache_mutex);
+    auto it = cache->find(word);
+    if (it != cache->end()) return it->second;
+  }
 
   std::vector<std::string> symbols = SplitUtf8ToChars(word);
   if (symbols.empty()) {
+    std::scoped_lock lock(*cache_mutex);
     (*cache)[word] = {};
     return {};
   }
   if (symbols.size() == 1) {
+    std::scoped_lock lock(*cache_mutex);
     (*cache)[word] = symbols;
     return symbols;
   }
 
+  std::string merge_key;
   while (symbols.size() > 1) {
     int32_t best_rank = std::numeric_limits<int32_t>::max();
     int32_t best_pos = -1;
 
     for (int32_t i = 0; i + 1 < static_cast<int32_t>(symbols.size()); ++i) {
-      std::string key = MakeMergeKey(symbols[i], symbols[i + 1]);
-      auto it2 = merges_rank.find(key);
+      merge_key.clear();
+      merge_key.append(symbols[i]);
+      merge_key.push_back('\t');
+      merge_key.append(symbols[i + 1]);
+      auto it2 = merges_rank.find(merge_key);
       if (it2 != merges_rank.end()) {
         int32_t r = it2->second;
         if (r < best_rank) {
@@ -1338,7 +1366,10 @@ static std::vector<std::string> BpeEncodeWithCache(
     symbols.erase(symbols.begin() + best_pos + 1);
   }
 
-  (*cache)[word] = symbols;
+  {
+    std::scoped_lock lock(*cache_mutex);
+    (*cache)[word] = symbols;
+  }
   return symbols;
 }
 
@@ -1373,7 +1404,8 @@ std::vector<int64_t> FunASRNanoTokenizer::Encode(const std::string &text) {
         auto pieces = SplitByQwen3Pattern(seg);
         for (const auto &p : pieces) {
           std::string bl = ByteLevelEncode(p, byte_to_unicode_);
-          auto bpe_toks = BpeEncodeWithCache(bl, merges_rank_, &bpe_cache_);
+          auto bpe_toks = BpeEncodeWithCache(bl, merges_rank_, &bpe_cache_,
+                                             &bpe_cache_mutex_);
           for (const auto &bt : bpe_toks) {
             auto it = token2id_.find(bt);
             if (it == token2id_.end()) {
@@ -1400,7 +1432,8 @@ std::vector<int64_t> FunASRNanoTokenizer::Encode(const std::string &text) {
     auto pieces = SplitByQwen3Pattern(seg);
     for (const auto &p : pieces) {
       std::string bl = ByteLevelEncode(p, byte_to_unicode_);
-      auto bpe_toks = BpeEncodeWithCache(bl, merges_rank_, &bpe_cache_);
+      auto bpe_toks =
+          BpeEncodeWithCache(bl, merges_rank_, &bpe_cache_, &bpe_cache_mutex_);
       for (const auto &bt : bpe_toks) {
         auto it = token2id_.find(bt);
         if (it == token2id_.end()) continue;
@@ -1429,7 +1462,7 @@ std::string FunASRNanoTokenizer::GetTokenStringStreaming(
   const std::string &token = id2token_[static_cast<size_t>(id)];
   if (token.empty()) return "";
 
-  ByteLevelDecodeTokenToBytes(token, unicode_to_byte_, pending_bytes);
+  ByteLevelDecodeTokenToBytes(token, unicode_cp_to_byte_, pending_bytes);
 
   std::string out;
 
@@ -1484,30 +1517,9 @@ std::string FunASRNanoTokenizer::Decode(const std::vector<int64_t> &token_ids) {
     for (const auto &t : toks) merged.append(t);
   }
 
-  std::vector<uint8_t> bytes;
-  bytes.reserve(merged.size());
-
-  size_t i = 0;
-  while (i < merged.size()) {
-    size_t t = i;
-    uint32_t cp = 0;
-    size_t n = 0;
-    if (!Utf8Next(merged, &t, &cp, &n) || n == 0) {
-      bytes.push_back(static_cast<uint8_t>(merged[i]));
-      i += 1;
-      continue;
-    }
-    std::string ch = merged.substr(i, n);
-    auto it = unicode_to_byte_.find(ch);
-    if (it != unicode_to_byte_.end()) {
-      bytes.push_back(it->second);
-    } else {
-      for (unsigned char b : ch) bytes.push_back(b);
-    }
-    i += n;
-  }
-
-  std::string out(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+  std::string out;
+  out.reserve(merged.size());
+  ByteLevelDecodeTokenToBytes(merged, unicode_cp_to_byte_, &out);
 
   for (const char *sp : {"<|im_end|>", "<|im_start|>", "<|endoftext|>"}) {
     std::string needle(sp);
