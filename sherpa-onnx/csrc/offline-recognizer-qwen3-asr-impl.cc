@@ -170,7 +170,8 @@ int32_t Qwen3PlanAudioTruncation(int32_t before_len, int32_t audio_token_len,
     return audio_token_len;
   }
 
-  const int32_t reserve_kv = std::min<int32_t>(max_decode_kv, available / 4);
+  const int32_t reserve_kv =
+      std::min<int32_t>(max_decode_kv, std::max<int32_t>(1, available / 4));
   const int32_t max_fit = available / one_audio_len;
   const int32_t target = std::max<int32_t>(1, (available - reserve_kv) /
                                                   one_audio_len);
@@ -388,14 +389,20 @@ int64_t Qwen3SampleTokenWithTemperatureAndTopP(
 
   const float r = draw_uniform(sum);
   float cumsum = 0.0f;
+  int32_t last_nonzero = 0;
   for (int32_t i = 0; i < vocab_size; ++i) {
-    cumsum += probs[static_cast<size_t>(i)];
+    const float p = probs[static_cast<size_t>(i)];
+    if (p <= 0.0f) {
+      continue;
+    }
+    last_nonzero = i;
+    cumsum += p;
     if (r <= cumsum) {
       return i;
     }
   }
 
-  return vocab_size - 1;
+  return last_nonzero;
 }
 
 Ort::Value TrimAudioFeatures(Ort::Value audio_features, OrtAllocator *allocator,

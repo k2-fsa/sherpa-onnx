@@ -228,6 +228,15 @@ TEST(Qwen3PlanAudioTruncation, ReportsScaffoldOverflowAndNoAudioRoom) {
   EXPECT_EQ(Qwen3PlanAudioTruncation(504, 10, 1, 8, 512, 128), 0);
 }
 
+TEST(Qwen3PlanAudioTruncation, ReservesDecodeSlotForSmallBudgets) {
+  // available = 2 or 3: reserve at least 1 decode slot while keeping >= 1
+  // audio token.
+  EXPECT_EQ(Qwen3PlanAudioTruncation(502, 3, 1, 8, 512, 128), 1);
+  EXPECT_EQ(Qwen3PlanAudioTruncation(501, 3, 1, 8, 512, 128), 2);
+  // available = 1: still keeps the single audio placeholder.
+  EXPECT_EQ(Qwen3PlanAudioTruncation(503, 3, 1, 8, 512, 128), 1);
+}
+
 namespace {
 
 int64_t ReferenceFullSortTopP(const std::vector<float> &logits,
@@ -342,6 +351,20 @@ TEST(Qwen3SampleTokenWithTemperatureAndTopP,
                 std::numeric_limits<float>::quiet_NaN(), 0.8f, &rng_greedy, &mu,
                 /*avoid_id=*/15),
             14);
+
+  // 4) Full-vocab draw (top_p == 1.0) must never pick zero-probability or
+  // avoided tokens at index 0 or vocab_size - 1.
+  std::vector<float> zero_ends = {
+      -std::numeric_limits<float>::infinity(), 1.0f,
+      -std::numeric_limits<float>::infinity()};
+  std::mt19937 rng_full(0);
+  for (int32_t draw = 0; draw < 64; ++draw) {
+    EXPECT_EQ(Qwen3SampleTokenWithTemperatureAndTopP(
+                  zero_ends.data(), /*is_fp16=*/false, 3,
+                  /*temperature=*/1.0f, /*top_p=*/1.0f, &rng_full, &mu,
+                  /*avoid_id=*/0),
+              1);
+  }
 }
 
 }  // namespace sherpa_onnx
