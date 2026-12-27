@@ -38,11 +38,11 @@ std::string FunASRNanoBuildUserPrompt(
     const OfflineFunASRNanoModelConfig &config, const OfflineStream &stream);
 
 struct FunASRNanoContextPlan {
-  // Audio placeholders to keep (>= 0), or -1 when the prompt scaffold alone
-  // exceeds max_seq_len and callers must keep a suffix of source_ids.
+  // Audio placeholders to keep (> 0 when audio fits), 0 when the prompt
+  // scaffold fills max_seq_len with no room for audio, or -1 when the scaffold
+  // exceeds max_seq_len.
   int32_t keep_audio = 0;
-  // Number of suffix tokens to keep when keep_audio < 0.
-  int32_t fallback_context_len = 0;
+
   bool truncated = false;
 };
 

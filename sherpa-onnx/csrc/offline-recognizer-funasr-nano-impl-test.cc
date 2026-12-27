@@ -242,14 +242,40 @@ TEST(FunASRNanoPlanContextTruncation, HandlesExactCapacityBoundary) {
   EXPECT_EQ(single.keep_audio, 487);
 }
 
-TEST(FunASRNanoPlanContextTruncation, FallbackSuffixReservesDecodeRoom) {
-  const auto plan = FunASRNanoPlanContextTruncation(
+TEST(FunASRNanoPlanContextTruncation, ReportsNoAudioRoomWhenScaffoldFillsCache) {
+  const auto overflow = FunASRNanoPlanContextTruncation(
       /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/20,
       /*max_seq_len=*/512, /*max_new_tokens=*/128);
-  EXPECT_TRUE(plan.truncated);
-  EXPECT_EQ(plan.keep_audio, -1);
-  EXPECT_EQ(plan.fallback_context_len, 385);
-  EXPECT_LT(plan.fallback_context_len, 512);
+  EXPECT_TRUE(overflow.truncated);
+  EXPECT_LT(overflow.keep_audio, 0);
+
+  const auto exact_scaffold = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/12,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(exact_scaffold.truncated);
+  EXPECT_EQ(exact_scaffold.keep_audio, 0);
+}
+
+TEST(FunASRNanoPlanContextTruncation, ReservesDecodeSlotForSmallBudgets) {
+  // available = 1: retain 1 audio token rather than dropping all audio.
+  const auto avail1 = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/11,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(avail1.truncated);
+  EXPECT_EQ(avail1.keep_audio, 1);
+
+  // available = 2 or 3: reserve at least 1 decode slot while keeping audio.
+  const auto avail2 = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/10,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(avail2.truncated);
+  EXPECT_EQ(avail2.keep_audio, 1);
+
+  const auto avail3 = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/9,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(avail3.truncated);
+  EXPECT_EQ(avail3.keep_audio, 2);
 }
 
 TEST(FunASRNanoPrepareStep, AdvancesContiguouslyWithoutHoleAtContextEnd) {

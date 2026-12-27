@@ -214,16 +214,20 @@ FunASRNanoContextPlan FunASRNanoPlanContextTruncation(int32_t before_len,
 
   const int32_t available = max_seq_len - before_len - after_len;
   if (available < 0) {
-    const int32_t reserve_kv =
-        std::min<int32_t>(max_decode_kv, max_seq_len / 4);
     plan.keep_audio = -1;
-    plan.fallback_context_len = std::max<int32_t>(1, max_seq_len - reserve_kv);
     plan.truncated = true;
     return plan;
   }
+  if (available == 0) {
+    plan.keep_audio = 0;
+    plan.truncated = (audio_token_len > 0);
+    return plan;
+  }
 
-  const int32_t reserve_kv = std::min<int32_t>(max_decode_kv, available / 4);
-  plan.keep_audio = std::min<int32_t>(audio_token_len, available - reserve_kv);
+  const int32_t reserve_kv =
+      std::min<int32_t>(max_decode_kv, std::max<int32_t>(1, available / 4));
+  const int32_t target_audio = std::max<int32_t>(1, available - reserve_kv);
+  plan.keep_audio = std::min<int32_t>(audio_token_len, target_audio);
   plan.truncated = (plan.keep_audio < audio_token_len);
   return plan;
 }
@@ -555,13 +559,12 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
         before_len, fake_token_len, after_len, max_seq_len,
         funasr_config.max_new_tokens);
     if (plan.truncated) {
-      if (plan.keep_audio < 0) {
-        const int32_t keep_len = std::min<int32_t>(
-            plan.fallback_context_len, static_cast<int32_t>(source_ids.size()));
+      if (plan.keep_audio <= 0) {
         SHERPA_ONNX_LOGE(
-            "Context_len (%d) too large for KV capacity (%d) and prompts "
-            "already exceed capacity. Falling back to keep last %d tokens.",
-            context_len, max_seq_len, keep_len);
+            "Context_len (%d) exceeds KV capacity (%d) and prompt scaffold "
+            "(before=%d after=%d) leaves no room for audio tokens. Skipping "
+            "decoding.",
+            context_len, max_seq_len, before_len, after_len);
         SHERPA_ONNX_LOGE(
             "The model max_total_len (%d) limits total context (prompt + audio "
             "tokens). Suggestions:",
@@ -578,13 +581,8 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
             "https://github.com/Wasser1462/FunASR-nano-onnx , or download "
             "from https://modelscope.cn/models/zengshuishui/FunASR-nano-onnx/",
             max_seq_len);
-        // Fallback: keep the suffix while reserving decode room.
-        source_ids.erase(source_ids.begin(), source_ids.end() - keep_len);
-        // Audio alignment is no longer controllable, skip injecting audio
-        // embeddings.
-        fbank_beg_idx = -1;
-        fake_token_len = 0;
-        context_len = static_cast<int32_t>(source_ids.size());
+        result.text = "";
+        return result;
       } else {
         int32_t keep_audio = std::min(plan.keep_audio, audio_token_len);
 
