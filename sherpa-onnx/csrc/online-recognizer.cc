@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cassert>
 #include <iomanip>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -35,6 +36,7 @@ namespace {
 template <typename T>
 std::string VecToString(const std::vector<T> &vec, int32_t precision = 6) {
   std::ostringstream oss;
+  oss.imbue(std::locale::classic());
   if (precision != 0) {
     oss << std::fixed << std::setprecision(precision);
   }
@@ -67,6 +69,7 @@ std::string VecToString<std::string>(const std::vector<std::string> &vec,
 
 std::string OnlineRecognizerResult::AsJsonString() const {
   std::ostringstream os;
+  os.imbue(std::locale::classic());
   os << "{ ";
   os << "\"text\": " << QuoteJsonString(text) << ", ";
   os << "\"tokens\": " << VecToString(tokens) << ", ";
