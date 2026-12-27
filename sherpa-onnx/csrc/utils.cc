@@ -5,8 +5,10 @@
 #include "sherpa-onnx/csrc/utils.h"
 
 #include <cassert>
-#include <cstddef>
-#include <exception>
+#include <cctype>
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -32,21 +34,23 @@ static bool ContainsUnknownToken(const std::string &line) {
   return false;
 }
 
-// Parse the whole of s as a float. Return false if s is empty, has trailing
-// characters, e.g., "1.5x", or is otherwise malformed, e.g., "x" or "1e999".
+// Parse the whole of s as a finite float without throwing. Return false if s
+// is empty, has leading whitespace or trailing characters, e.g., "1.5x", or is
+// otherwise malformed, e.g., "x", "1e999", "nan", or "inf".
 //
-// std::stof throws on malformed input. An exception must not escape from
-// here since the C API cannot catch it and the process would abort.
+// Avoid std::stof: it throws on malformed input, and an escaping exception
+// aborts C API callers (and can fail to match catch (const std::exception &)
+// across static/visibility boundaries on macOS).
 static bool ParseFloat(const std::string &s, float *value) {
-  std::size_t pos = 0;
-  float f = 0;
-  try {
-    f = std::stof(s, &pos);
-  } catch (const std::exception &) {
+  if (s.empty() || std::isspace(static_cast<unsigned char>(s[0]))) {
     return false;
   }
 
-  if (pos != s.size()) {
+  char *end = nullptr;
+  errno = 0;
+  float f = std::strtof(s.c_str(), &end);
+
+  if (end != s.c_str() + s.size() || errno == ERANGE || !std::isfinite(f)) {
     return false;
   }
 

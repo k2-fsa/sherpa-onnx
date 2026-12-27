@@ -164,9 +164,10 @@ TEST(TEXT2TOKEN, TEST_malformed_score_or_threshold_does_not_throw) {
   auto sym_table = SymbolTable(tokens, false);
 
   const char *bad_lines[] = {"#",         "a#",       "#a",         "a #b",
-                             "a :x",      "a :1e999", "a:x",        "a: x",
-                             "a :",       "a ::",     "a :1.23abc", "a :1.5x",
-                             "a #0.2abc", "a :1.5:2", "a #0.1#"};
+                             "a :x",      "a :1e999", "a :nan",     "a :inf",
+                             "a :-inf",   "a:x",      "a: x",       "a :",
+                             "a ::",      "a :1.23abc", "a :1.5x",  "a #0.2abc",
+                             "a :1.5:2",  "a #0.1#"};
   for (const char *line : bad_lines) {
     std::istringstream iss(line);
     std::vector<std::vector<int32_t>> ids = {{99}};
