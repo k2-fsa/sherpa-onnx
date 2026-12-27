@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/csrc/offline-nemo-enc-dec-ctc-model.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
@@ -61,7 +62,9 @@ class OfflineNemoEncDecCtcModel::Impl {
     const int64_t *src = features_length.GetTensorData<int64_t>();
     int64_t *dst = out_features_length.GetTensorMutableData<int64_t>();
     for (int64_t i = 0; i != shape[0]; ++i) {
-      dst[i] = src[i] / subsampling_factor_;
+      // The subsampling layers pad their input, so the input frames left over
+      // at the end, fewer than subsampling_factor_, also give an output frame.
+      dst[i] = (src[i] + subsampling_factor_ - 1) / subsampling_factor_;
     }
 
     // (B, T, C) -> (B, C, T)
@@ -72,6 +75,13 @@ class OfflineNemoEncDecCtcModel::Impl {
     auto out =
         sess_->Run({}, input_names_ptr_.data(), inputs.data(), inputs.size(),
                    output_names_ptr_.data(), output_names_ptr_.size());
+
+    // Never read past the output of the model.
+    int64_t num_output_frames =
+        out[0].GetTensorTypeAndShapeInfo().GetShape()[1];
+    for (int64_t i = 0; i != shape[0]; ++i) {
+      dst[i] = std::min(dst[i], num_output_frames);
+    }
 
     std::vector<Ort::Value> ans;
     ans.reserve(2);
