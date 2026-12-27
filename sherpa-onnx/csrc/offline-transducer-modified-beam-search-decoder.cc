@@ -238,8 +238,10 @@ OfflineTransducerModifiedBeamSearchDecoder::Decode(
       int32_t row_end = hyps_row_splits[i + 1];
 
       candidates.clear();
+      int32_t per_hyp_candidates = std::max<int32_t>(
+          0, std::min<int32_t>(vocab_size, max_active_paths_));
       candidates.reserve(static_cast<size_t>(row_end - row_start) *
-                         std::max<int32_t>(0, max_active_paths_));
+                         per_hyp_candidates);
 
       for (int32_t hyp_idx = row_start; hyp_idx < row_end; ++hyp_idx) {
         int32_t uniq_row = hyp_to_unique_row[hyp_idx];
