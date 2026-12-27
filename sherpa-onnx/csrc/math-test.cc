@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/csrc/math.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -240,6 +241,85 @@ TEST(NemoNormalizePerFeature, SingleFrameSampleVariance) {
   NemoNormalizePerFeature(x.data(), 1, 2, true);
   EXPECT_EQ(x[0], 0.0f);
   EXPECT_EQ(x[1], 0.0f);
+}
+
+TEST(LogSumExp, MatchesDoublePrecisionReference) {
+  std::vector<float> logits = {1000.0f, 999.0f, 998.5f, 995.0f, -10.0f};
+  float got = LogSumExp(logits.data(), static_cast<int32_t>(logits.size()));
+
+  double m = 1000.0;
+  double sum = 0.0;
+  for (float v : logits) {
+    sum += std::exp(static_cast<double>(v) - m);
+  }
+  double expected = m + std::log(sum);
+
+  EXPECT_FALSE(std::isnan(got));
+  EXPECT_FALSE(std::isinf(got));
+  EXPECT_NEAR(got, static_cast<float>(expected), 1e-4f);
+}
+
+TEST(LogSoftmax, MatchesReference1DAnd2D) {
+  std::vector<float> logits = {2.5f, -1.0f, 0.25f, 3.75f, 100.0f, 99.0f, 98.0f,
+                               97.0f};
+  std::vector<float> got = logits;
+  LogSoftmax(got.data(), 4, 2);
+
+  for (int32_t row = 0; row < 2; ++row) {
+    double m = -1e30;
+    for (int32_t col = 0; col < 4; ++col) {
+      m = std::max(m, static_cast<double>(logits[row * 4 + col]));
+    }
+    double sum = 0.0;
+    for (int32_t col = 0; col < 4; ++col) {
+      sum += std::exp(static_cast<double>(logits[row * 4 + col]) - m);
+    }
+    double offset = m + std::log(sum);
+    for (int32_t col = 0; col < 4; ++col) {
+      double expected = static_cast<double>(logits[row * 4 + col]) - offset;
+      EXPECT_NEAR(got[row * 4 + col], static_cast<float>(expected), 1e-5f);
+    }
+  }
+}
+
+TEST(LogSoftmax, HandlesSingleAndEmptyInput) {
+  float single = -42.0f;
+  LogSoftmax(&single, 1);
+  EXPECT_NEAR(single, 0.0f, 1e-6f);
+
+  float untouched = 7.0f;
+  LogSoftmax(&untouched, 0);
+  EXPECT_EQ(untouched, 7.0f);
+}
+
+TEST(TopkIndex, SmallKBoundaryTiesAndClamping) {
+  std::vector<float> values = {1.0f, 5.0f, 3.0f, 5.0f, -2.0f, 4.0f, 5.0f};
+
+  EXPECT_TRUE(TopkIndex(values.data(), 7, 0).empty());
+  EXPECT_TRUE(TopkIndex(values.data(), 7, -3).empty());
+
+  // Ties prefer smaller indices.
+  EXPECT_EQ(TopkIndex(values.data(), 7, 1), (std::vector<int32_t>{1}));
+  EXPECT_EQ(TopkIndex(values.data(), 7, 4), (std::vector<int32_t>{1, 3, 6, 5}));
+  EXPECT_EQ(TopkIndex(values.data(), 7, 10),
+            (std::vector<int32_t>{1, 3, 6, 5, 2, 0, 4}));
+
+  // Compare small-k boundary (32) and fallback path (33) on 80 elements.
+  std::vector<float> large(80);
+  for (int32_t i = 0; i < 80; ++i) {
+    large[i] = static_cast<float>((i * 37) % 80) - 40.0f;
+  }
+
+  auto top32 = TopkIndex(large.data(), 80, 32);
+  auto top33 = TopkIndex(large.data(), 80, 33);
+  ASSERT_EQ(top32.size(), 32u);
+  ASSERT_EQ(top33.size(), 33u);
+  for (int32_t i = 0; i < 32; ++i) {
+    EXPECT_EQ(top32[i], top33[i]);
+    if (i > 0) {
+      EXPECT_GE(large[top32[i - 1]], large[top32[i]]);
+    }
+  }
 }
 
 TEST(NemoNormalizePerFeature, ConstantLogFloorSampleVariance) {

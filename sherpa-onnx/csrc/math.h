@@ -8,6 +8,7 @@
 #define SHERPA_ONNX_CSRC_MATH_H_
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -75,20 +76,28 @@ struct LogAdd<float> {
 };
 
 template <class T>
+T LogSumExp(const T *input, int32_t input_len) {
+  assert(input);
+  assert(input_len > 0);
+
+  Eigen::Map<const Eigen::Array<T, Eigen::Dynamic, 1>> vec(input, input_len);
+  T m = vec.maxCoeff();
+  T sum = (vec - m).exp().sum();
+  return m + std::log(sum);
+}
+
+template <class T>
 void LogSoftmax(T *input, int32_t input_len) {
   assert(input);
-
-  T m = *std::max_element(input, input + input_len);
-
-  T sum = 0.0;
-  for (int32_t i = 0; i < input_len; i++) {
-    sum += std::exp(input[i] - m);
+  if (input_len <= 0) {
+    return;
   }
 
+  Eigen::Map<Eigen::Array<T, Eigen::Dynamic, 1>> vec(input, input_len);
+  T m = vec.maxCoeff();
+  T sum = (vec - m).exp().sum();
   T offset = m + std::log(sum);
-  for (int32_t i = 0; i < input_len; i++) {
-    input[i] -= offset;
-  }
+  vec -= offset;
 }
 
 template <typename T>
@@ -149,12 +158,60 @@ std::vector<int32_t> TopkIndex(const T *vec, int32_t size, int32_t topk) {
   // behavior by reading past the end of vec_index. A negative topk would
   // be UB for the same reason.
   int32_t k_num = std::max<int32_t>(0, std::min<int32_t>(size, topk));
+  if (k_num == 0) {
+    return {};
+  }
+
+  constexpr int32_t kSmallTopkThreshold = 32;
+  if (k_num <= kSmallTopkThreshold) {
+    struct Entry {
+      T value;
+      int32_t index;
+    };
+
+    std::array<Entry, kSmallTopkThreshold> top;
+    int32_t count = 0;
+    for (int32_t i = 0; i < k_num; ++i) {
+      T val = vec[i];
+      int32_t pos = count;
+      while (pos > 0 && val > top[pos - 1].value) {
+        top[pos] = top[pos - 1];
+        --pos;
+      }
+      top[pos] = {val, i};
+      ++count;
+    }
+
+    T min_val = top[k_num - 1].value;
+    for (int32_t i = k_num; i < size; ++i) {
+      T val = vec[i];
+      if (val > min_val) {
+        int32_t pos = k_num - 1;
+        while (pos > 0 && val > top[pos - 1].value) {
+          top[pos] = top[pos - 1];
+          --pos;
+        }
+        top[pos] = {val, i};
+        min_val = top[k_num - 1].value;
+      }
+    }
+
+    std::vector<int32_t> ans(k_num);
+    for (int32_t i = 0; i < k_num; ++i) {
+      ans[i] = top[i].index;
+    }
+    return ans;
+  }
+
   std::vector<int32_t> vec_index(size);
   std::iota(vec_index.begin(), vec_index.end(), 0);
 
   std::partial_sort(vec_index.begin(), vec_index.begin() + k_num,
                     vec_index.end(), [vec](int32_t index_1, int32_t index_2) {
-                      return vec[index_1] > vec[index_2];
+                      if (vec[index_1] != vec[index_2]) {
+                        return vec[index_1] > vec[index_2];
+                      }
+                      return index_1 < index_2;
                     });
 
   if (k_num == size) {
