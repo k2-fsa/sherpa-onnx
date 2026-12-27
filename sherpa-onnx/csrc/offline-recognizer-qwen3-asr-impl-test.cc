@@ -199,8 +199,16 @@ TEST(QwenAsrTokenizer, ParsesVocabAndMergesWithNonIntFieldsAndCrlf) {
       "Ġhi": 5,
       "\u00e4": 6,
       "\u00b8": 7,
-      "\u0143": 8
-    })";
+      "\u0143": 8,
+      "dup": 12,
+      "dup": 13,
+      "cleared_null": 14,
+      "cleared_null": null,
+      "cleared_obj": 15,
+      "cleared_obj": {"nested": 1},
+      "z_col": 16,
+      "a_col": 16
+    }   )";
   }
   {
     std::ofstream f(merges_path, std::ios::binary);
@@ -232,6 +240,14 @@ TEST(QwenAsrTokenizer, ParsesVocabAndMergesWithNonIntFieldsAndCrlf) {
   EXPECT_EQ(tok.GetTokenStringStreaming(7, &pending), "");
   EXPECT_EQ(tok.GetTokenStringStreaming(8, &pending), "中");
   EXPECT_TRUE(pending.empty());
+
+  // Repeated keys retain only their final valid value; overwritten keys leave
+  // no stale reverse entry; duplicate IDs keep the lexicographically last key.
+  EXPECT_EQ(tok.Decode({12}), "");
+  EXPECT_EQ(tok.Decode({13}), "dup");
+  EXPECT_EQ(tok.Decode({14}), "");
+  EXPECT_EQ(tok.Decode({15}), "");
+  EXPECT_EQ(tok.Decode({16}), "z_col");
 
   std::remove(vocab_path.c_str());
   std::remove(merges_path.c_str());

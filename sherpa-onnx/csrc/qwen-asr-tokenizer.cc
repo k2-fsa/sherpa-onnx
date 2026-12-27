@@ -795,9 +795,8 @@ bool ParseInt32String(const std::string &s, int32_t *value) {
 
 class VocabSaxHandler : public json::json_sax_t {
  public:
-  VocabSaxHandler(std::unordered_map<std::string, int32_t> *token2id,
-                  std::vector<std::string> *id2token)
-      : token2id_(token2id), id2token_(id2token) {}
+  explicit VocabSaxHandler(std::unordered_map<std::string, int32_t> *token2id)
+      : token2id_(token2id) {}
 
   bool null() override { return RejectOrClearKey(); }
   bool boolean(bool /*val*/) override { return RejectOrClearKey(); }
@@ -821,6 +820,8 @@ class VocabSaxHandler : public json::json_sax_t {
       has_key_ = false;
       if (val <= static_cast<uint64_t>(std::numeric_limits<int32_t>::max())) {
         RecordId(static_cast<int64_t>(val));
+      } else {
+        token2id_->erase(current_key_);
       }
     }
     return true;
@@ -837,6 +838,9 @@ class VocabSaxHandler : public json::json_sax_t {
     if (!saw_root_) {
       saw_root_ = true;
       root_is_object_ = true;
+    } else if (depth_ == 1 && has_key_) {
+      has_key_ = false;
+      token2id_->erase(current_key_);
     }
     ++depth_;
     return true;
@@ -861,6 +865,10 @@ class VocabSaxHandler : public json::json_sax_t {
   bool start_array(std::size_t /*elements*/) override {
     if (!saw_root_) {
       return false;
+    }
+    if (depth_ == 1 && has_key_) {
+      has_key_ = false;
+      token2id_->erase(current_key_);
     }
     ++depth_;
     return true;
@@ -887,26 +895,22 @@ class VocabSaxHandler : public json::json_sax_t {
     if (!saw_root_) {
       return false;
     }
-    if (depth_ == 1) {
+    if (depth_ == 1 && has_key_) {
       has_key_ = false;
+      token2id_->erase(current_key_);
     }
     return true;
   }
 
   void RecordId(int64_t id64) {
     if (id64 < 0 || id64 > std::numeric_limits<int32_t>::max()) {
+      token2id_->erase(current_key_);
       return;
     }
-    int32_t id = static_cast<int32_t>(id64);
-    if (static_cast<size_t>(id) >= id2token_->size()) {
-      id2token_->resize(static_cast<size_t>(id) + 1);
-    }
-    (*id2token_)[static_cast<size_t>(id)] = current_key_;
-    (*token2id_)[std::move(current_key_)] = id;
+    (*token2id_)[std::move(current_key_)] = static_cast<int32_t>(id64);
   }
 
   std::unordered_map<std::string, int32_t> *token2id_;
-  std::vector<std::string> *id2token_;
   std::string current_key_;
   int32_t depth_ = 0;
   bool saw_root_ = false;
@@ -924,20 +928,35 @@ bool ParseVocab(const std::string &content,
   token2id->clear();
   id2token->clear();
 
-  // Stream vocab.json directly into token2id/id2token via SAX instead of
-  // materializing a ~151k-node DOM tree in memory.
+  // Stream vocab.json directly into token2id via SAX instead of materializing
+  // a ~151k-node DOM tree, then build id2token in a single linear pass.
   const size_t est = content.size() / 16;
   if (est > 0) {
     token2id->reserve(est);
-    id2token->reserve(est);
   }
 
-  VocabSaxHandler handler(token2id, id2token);
-  if (!json::sax_parse(content, &handler, json::input_format_t::json, false) ||
+  VocabSaxHandler handler(token2id);
+  if (!json::sax_parse(content, &handler, json::input_format_t::json, true) ||
       !handler.RootIsObject()) {
     token2id->clear();
     id2token->clear();
     return false;
+  }
+
+  int32_t max_id = -1;
+  for (const auto &kv : *token2id) {
+    if (kv.second > max_id) {
+      max_id = kv.second;
+    }
+  }
+  if (max_id >= 0) {
+    id2token->assign(static_cast<size_t>(max_id) + 1, std::string{});
+    for (const auto &kv : *token2id) {
+      auto &slot = (*id2token)[static_cast<size_t>(kv.second)];
+      if (slot.empty() || kv.first > slot) {
+        slot = kv.first;
+      }
+    }
   }
 
   return !token2id->empty();
