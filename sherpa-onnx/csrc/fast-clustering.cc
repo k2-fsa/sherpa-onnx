@@ -79,7 +79,11 @@ class FastClustering::Impl {
 
     std::vector<int32_t> labels(num_rows);
     if (config_.num_clusters > 0) {
-      fastclustercpp::cutree_k(num_rows, merge.data(), config_.num_clusters,
+      // cutree_k() puts every point into cluster 0 if it is asked for more
+      // clusters than there are points
+      int32_t num_clusters = std::min(config_.num_clusters, num_rows);
+
+      fastclustercpp::cutree_k(num_rows, merge.data(), num_clusters,
                                labels.data());
     } else {
       fastclustercpp::cutree_cdist(num_rows, merge.data(), height.data(),
