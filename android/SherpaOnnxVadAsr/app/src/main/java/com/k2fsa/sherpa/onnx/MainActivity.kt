@@ -55,6 +55,50 @@ private fun copyModelDirectory(context: Context, assetPath: String): String {
 
 
 
+private fun assetExists(assetManager: android.content.res.AssetManager, path: String): Boolean {
+    val dir = path.substringBeforeLast('/', "")
+    val fileName = path.substringAfterLast('/')
+    return assetManager.list(dir)?.contains(fileName) == true
+}
+
+private fun copyAssetToInternalStorage(path: String, context: Context): String {
+    val target = File(context.filesDir, path)
+    if (!assetExists(context.assets, path)) {
+        return target.absolutePath
+    }
+    target.parentFile?.mkdirs()
+    context.assets.open(path).use { input ->
+        target.outputStream().use { output -> input.copyTo(output) }
+    }
+    return target.absolutePath
+}
+
+private fun assetHasExternalData(
+    assetManager: android.content.res.AssetManager, path: String
+): Boolean {
+    if (!path.endsWith(".onnx")) return false
+    val stem = path.removeSuffix(".onnx")
+    return listOf("$stem.weights", "$stem.data").any {
+        assetExists(assetManager, it)
+    }
+}
+
+private fun copyModelFileWithExternalData(path: String, context: Context): String {
+    val copied = copyAssetToInternalStorage(path, context)
+    val stem = path.removeSuffix(".onnx")
+    for (suffix in listOf(".weights", ".data")) {
+        copyAssetToInternalStorage(stem + suffix, context)
+    }
+    return copied
+}
+
+private fun copyOrtConfigForModel(path: String, context: Context): String? {
+    val dir = path.substringBeforeLast('/', "")
+    val assetPath = if (dir.isEmpty()) "ort.config" else "$dir/ort.config"
+    if (!assetExists(context.assets, assetPath)) return null
+    return copyAssetToInternalStorage(assetPath, context)
+}
+
 private const val TAG = "sherpa-onnx"
 private const val REQUEST_RECORD_AUDIO_PERMISSION = 200
 
@@ -259,12 +303,42 @@ class MainActivity : AppCompatActivity() {
         }
 
         val kaldi = config.modelConfig.kaldi
+        var assetManager: android.content.res.AssetManager? = application.assets
         if (kaldi.modelDir.isNotEmpty()) {
             kaldi.modelDir = copyModelDirectory(this, kaldi.modelDir)
+            assetManager = null
+        }
+
+        // External ONNX data cannot be resolved through Android AssetManager.
+        // Copy the complete Nemo model set and ort.config to filesDir when an
+        // encoder/model has a neighboring .weights or .data file, then use
+        // filesystem paths and disable ORT prepacking.
+        val transducer = config.modelConfig.transducer
+        val transducerEncoderAsset = transducer.encoder
+        if (assetHasExternalData(application.assets, transducerEncoderAsset)) {
+            transducer.encoder = copyModelFileWithExternalData(transducerEncoderAsset, this)
+            transducer.decoder = copyModelFileWithExternalData(transducer.decoder, this)
+            transducer.joiner = copyModelFileWithExternalData(transducer.joiner, this)
+            config.modelConfig.tokens = copyAssetToInternalStorage(config.modelConfig.tokens, this)
+            copyOrtConfigForModel(transducerEncoderAsset, this)?.let {
+                config.modelConfig.provider = "cpu:$it"
+            }
+            assetManager = null
+        }
+
+        val nemo = config.modelConfig.nemo
+        val nemoModelAsset = nemo.model
+        if (assetHasExternalData(application.assets, nemoModelAsset)) {
+            nemo.model = copyModelFileWithExternalData(nemoModelAsset, this)
+            config.modelConfig.tokens = copyAssetToInternalStorage(config.modelConfig.tokens, this)
+            copyOrtConfigForModel(nemoModelAsset, this)?.let {
+                config.modelConfig.provider = "cpu:$it"
+            }
+            assetManager = null
         }
 
         offlineRecognizer = OfflineRecognizer(
-            assetManager = if (kaldi.modelDir.isEmpty()) application.assets else null,
+            assetManager = assetManager,
             config = config,
         )
     }

@@ -8,6 +8,7 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/windows-x86.yaml'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - '.github/scripts/test-online-transducer.sh'
       - '.github/scripts/test-online-paraformer.sh'
       - '.github/scripts/test-offline-transducer.sh'
@@ -38,6 +39,11 @@ jobs:
         use_static_crt: [ON, OFF]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -145,6 +151,15 @@ jobs:
         with:
           name: release-windows-x86-${{ matrix.shared_lib }}-${{ matrix.with_tts }}-static-crt-${{ matrix.use_static_crt }}-${{ matrix.build_type }}
           path: build/install/*
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation.exe
+
+          .github/scripts/test-offline-machine-translation.sh
 
       - name: Copy files
         shell: bash

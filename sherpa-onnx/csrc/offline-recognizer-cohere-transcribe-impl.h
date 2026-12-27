@@ -51,20 +51,24 @@ inline bool CohereHasSignal(const float *features, int32_t n) {
 }
 
 inline std::vector<std::string> CohereTranscribePromptStrings(
-    bool is_v2, const std::string &language, bool use_punct, bool use_itn) {
+    bool is_v2, const std::string &language, bool use_punct, bool use_itn,
+    const std::string &transcript_mode = "verbatim") {
   std::vector<std::string> prompt_str;
   if (is_v2) {
     // v2 prompt, see prompt_template/prompt_slots in the checkpoint's
-    // processor_config.json: <|pnc|> is a fixed literal, <|verbatim|> is
-    // the transcript_mode slot, and there is no punctuation or ITN slot,
+    // processor_config.json: <|pnc|> is a fixed literal; transcript_mode
+    // selects <|verbatim|> or <|clean|>; there is no punctuation or ITN slot,
     // so use_punct/use_itn cannot change the v2 prompt. The language
     // slot maps "auto" to <|unklang|>.
+    if (transcript_mode != "verbatim" && transcript_mode != "clean") {
+      return prompt_str;
+    }
     prompt_str.reserve(6);
     prompt_str.emplace_back("\xe2\x96\x81");
     prompt_str.emplace_back("<|startofcontext|>");
     prompt_str.emplace_back("<|startoftranscript|>");
     prompt_str.emplace_back("<|pnc|>");
-    prompt_str.emplace_back("<|verbatim|>");
+    prompt_str.push_back(std::string("<|") + transcript_mode + "|>");
     if (language == "auto") {
       prompt_str.emplace_back("<|unklang|>");
     } else {
@@ -135,8 +139,15 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
     }
 
     config_.feat_config.feature_dim = 128;
-    config_.feat_config.nemo_normalize_type = "per_feature";
     config_.feat_config.low_freq = 0;
+    config_.feat_config.high_freq = 8000;
+    config_.feat_config.use_nemo_fbank = true;
+    config_.feat_config.nemo_sample_variance = true;
+    config_.feat_config.nemo_normalize_type = "per_feature";
+    // Match the original centered STFT and sample-variance normalization.
+    // Dither is omitted for deterministic inference.
+    config_.feat_config.dither = 0;
+    config_.feat_config.normalize_samples = true;
     config_.feat_config.remove_dc_offset = false;
     config_.feat_config.window_type = "hann";
     config_.feat_config.is_librosa = true;
@@ -188,8 +199,24 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
       return;
     }
 
-    auto prompt_str = CohereTranscribePromptStrings(model_->IsV2(), language,
-                                                    use_punct, use_itn);
+    std::string transcript_mode = "verbatim";
+    // Cohere Transcribe v2 supports the per-stream transcript_mode option.
+    // The original processor accepts only "verbatim" and "clean"; v1 has
+    // no transcript-mode slot and always uses the legacy prompt.
+    if (model_->IsV2() && s->HasOption("transcript_mode")) {
+      transcript_mode = s->GetOption("transcript_mode");
+      if (transcript_mode != "verbatim" && transcript_mode != "clean") {
+        SHERPA_ONNX_LOGE(
+            "Invalid Cohere Transcribe v2 transcript_mode: '%s'. "
+            "Expected verbatim or clean",
+            transcript_mode.c_str());
+        s->SetResult(OfflineRecognitionResult());
+        return;
+      }
+    }
+
+    auto prompt_str = CohereTranscribePromptStrings(
+        model_->IsV2(), language, use_punct, use_itn, transcript_mode);
 
     if (model_->IsV2()) {
       if (!use_punct) {

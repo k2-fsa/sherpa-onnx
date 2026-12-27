@@ -70,6 +70,7 @@ fn main() -> anyhow::Result<()> {
         num_threads: 1,
         provider: Some("cpu".to_string()),
         debug: false,
+        ..Default::default()
     };
 
     let vad = VoiceActivityDetector::create(&vad_config, 30.0)

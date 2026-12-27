@@ -14,14 +14,14 @@ if(NOT BUILD_SHARED_LIBS)
   message(FATAL_ERROR "This file is for building shared libraries. BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 endif()
 
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip")
-set(onnxruntime_HASH "SHA256=01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-android-1.32.0.zip")
+set(onnxruntime_HASH "SHA256=e251f0ef368717ddf1f12da0bd8b9e175edb07ec96eea7a6cbc21c3d29547989")
 
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-android-1.28.2.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-android-1.28.2.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-android-1.28.2.zip
-  /tmp/onnxruntime-android-1.28.2.zip
+  $ENV{HOME}/Downloads/onnxruntime-android-1.32.0.zip
+  ${CMAKE_SOURCE_DIR}/onnxruntime-android-1.32.0.zip
+  ${CMAKE_BINARY_DIR}/onnxruntime-android-1.32.0.zip
+  /tmp/onnxruntime-android-1.32.0.zip
 )
 
 foreach(f IN LISTS possible_file_locations)

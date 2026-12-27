@@ -63,7 +63,7 @@ jobs:
             echo "pwd: $PWD"
             ls -lh ../scripts/melo-tts/zh_en
 
-            rm -rf ./
+            rm -rf ./*
 
             cp -v ../scripts/melo-tts/zh_en/*.onnx .
             cp -v ../scripts/melo-tts/zh_en/lexicon.txt .
@@ -125,7 +125,7 @@ jobs:
             echo "pwd: $PWD"
             ls -lh ../scripts/melo-tts/en
 
-            rm -rf ./
+            rm -rf ./*
 
             cp -v ../scripts/melo-tts/en/*.onnx .
             cp -v ../scripts/melo-tts/en/lexicon.txt .

@@ -64,6 +64,7 @@
 
 let Module = null;
 let vad = null;
+let vadStream = null;
 let recognizer = null;
 let savedVadConfig = null;
 let savedAsrConfig = null;
@@ -163,11 +164,11 @@ self.onmessage = async function(e) {
       const vadConfig = {
         sileroVad: savedVadConfig.sileroVad || {
           model: '', threshold: 0.5, minSilenceDuration: 0.5,
-          minSpeechDuration: 0.25, windowSize: 512, maxSpeechDuration: 5.0,
+          minSpeechDuration: 0.25, maxSpeechDuration: 5.0,
         },
         tenVad: savedVadConfig.tenVad || {
           model: '', threshold: 0.5, minSilenceDuration: 0.5,
-          minSpeechDuration: 0.25, windowSize: 256, maxSpeechDuration: 5.0,
+          minSpeechDuration: 0.25, maxSpeechDuration: 5.0,
         },
         fireRedVad: savedVadConfig.fireRedVad || {
           model: '', threshold: 0.5, minSilenceDuration: 0.25,
@@ -180,6 +181,7 @@ self.onmessage = async function(e) {
         bufferSizeInSeconds: 30,
       };
       vad = createVad(Module, vadConfig);
+      vadStream = vad.createStream();
 
       // 9. Create ASR OfflineRecognizer instance.
       savedAsrConfig = msg.asrConfig;
@@ -202,7 +204,13 @@ self.onmessage = async function(e) {
       self.postMessage({ type: 'started', runId: _runId });
 
       // Re-create VAD with the requested parameters.
-      if (vad) vad.free();
+      if (vadStream) {
+        vadStream.free();
+        vadStream = null;
+      }
+      if (vad) {
+        vad.free();
+      }
 
       const activeVadKey = ['sileroVad', 'tenVad', 'fireRedVad'].find(
           (key) => savedVadConfig[key] && savedVadConfig[key].model);
@@ -226,21 +234,22 @@ self.onmessage = async function(e) {
       };
       Object.assign(runConfig[activeVadKey], userParams);
       vad = createVad(Module, runConfig);
+      vadStream = vad.createStream();
 
       const startTime = performance.now();
       const samples = new Float32Array(msg.samples);
       const sampleRate = msg.sampleRate || 16000;
-      const windowSize = Math.max(1, Math.round(sampleRate * 0.1));
+      const chunkSize = Math.max(1, Math.round(sampleRate * 0.1));
       const numSamples = samples.length;
-      const numIter = Math.ceil(numSamples / windowSize);
+      const numIter = Math.ceil(numSamples / chunkSize);
       const audioDuration = numSamples / sampleRate;
 
       const segments = [];
 
       // Process VAD and run ASR on each segment immediately.
       function processDetectedSegments() {
-        while (Module._SherpaOnnxVoiceActivityDetectorEmpty(vad.handle) !== 1) {
-          const seg = extractSegment(vad.handle, sampleRate);
+        while (!vad.isEmpty(vadStream)) {
+          const seg = extractSegment(sampleRate);
 
           // Run ASR on this segment right away.
           const stream = recognizer.createStream();
@@ -262,25 +271,24 @@ self.onmessage = async function(e) {
             text: seg.text,
           });
 
-          Module._SherpaOnnxVoiceActivityDetectorPop(vad.handle);
+          vad.pop(vadStream);
         }
       }
 
       for (let i = 0; i < numIter; i++) {
-        if (_cancelled) break;
+        if (_cancelled) {
+          break;
+        }
 
-        const start = i * windowSize;
-        const chunk = samples.slice(start, start + windowSize);
+        const start = i * chunkSize;
+        const chunk = samples.slice(start, start + chunkSize);
 
         // Accept waveform chunk.
-        const pointer = Module._malloc(chunk.length * 4);
-        Module.HEAPF32.set(chunk, pointer / 4);
-        Module._SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-            vad.handle, pointer, chunk.length);
-        Module._free(pointer);
+        vadStream.acceptWaveform(sampleRate, chunk);
 
         // Detect and process segments immediately.
-        if (Module._SherpaOnnxVoiceActivityDetectorDetected(vad.handle) === 1) {
+        while (vad.isReady(vadStream)) {
+          vad.process(vadStream);
           processDetectedSegments();
         }
 
@@ -289,7 +297,7 @@ self.onmessage = async function(e) {
 
       // Flush remaining segments.
       if (!_cancelled) {
-        Module._SherpaOnnxVoiceActivityDetectorFlush(vad.handle);
+        vad.flush(vadStream);
         processDetectedSegments();
       }
 
@@ -308,32 +316,24 @@ self.onmessage = async function(e) {
   }
 
   else if (msg.type === 'dispose') {
-    if (vad) { vad.free(); vad = null; }
+    if (vadStream) {
+      vadStream.free();
+      vadStream = null;
+    }
+    if (vad) {
+      vad.free();
+      vad = null;
+    }
     if (recognizer) { recognizer.free(); recognizer = null; }
     self.close();
   }
 };
 
-function extractSegment(vadHandle, sampleRate) {
-  const h = Module._SherpaOnnxVoiceActivityDetectorFront(vadHandle);
-  // SherpaOnnxSpeechSegment (wasm32): int64 start @0, float *samples @8, int32 n @12
-  // Rebuild the 64-bit `start` from its two little-endian 32-bit heap halves:
-  //   value = high * 2^32 + low, where 2^32 = 4294967296 = 0x100000000.
-  // `>>> 0` reads the low half unsigned (HEAP32 is signed).
-  // A JS Number is an IEEE754 double and holds integers exactly up to
-  // 2^53, i.e. ~17,800 years of 16 kHz samples, so no BigInt is needed.
-  const segStartLo = Module.HEAP32[h / 4] >>> 0;
-  const segStartHi = Module.HEAP32[h / 4 + 1];
-  const segStart = segStartHi * 4294967296 /* 2^32 */ + segStartLo;
-  const samplesPtr = Module.HEAP32[h / 4 + 2] / 4;
-  const numSegSamples = Module.HEAP32[h / 4 + 3];
-
-  const segSamples = new Float32Array(numSegSamples);
-  for (let j = 0; j < numSegSamples; j++) {
-    segSamples[j] = Module.HEAPF32[samplesPtr + j];
-  }
-
-  Module._SherpaOnnxDestroySpeechSegment(h);
+function extractSegment(sampleRate) {
+  const segment = vad.front(vadStream);
+  const segStart = segment.start;
+  const segSamples = segment.samples;
+  const numSegSamples = segSamples.length;
 
   return {
     start: segStart / sampleRate,

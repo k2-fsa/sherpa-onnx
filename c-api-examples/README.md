@@ -9,6 +9,9 @@ for details.
 
 ## File descriptions
 
+- [Offline speaker diarization](./offline-speaker-diarization-c-api.c) and
+  [streaming Nemotron 3 examples](../sherpa-onnx/c-api/docs/speaker-diarization.dox).
+
 - [vad-whisper-c-api.c](./vad-whisper-c-api.c),
   [vad-moonshine-c-api.c](./vad-moonshine-c-api.c), and
   [vad-sense-voice-c-api.c](./vad-sense-voice-c-api.c) combine VAD with offline
@@ -38,6 +41,11 @@ for details.
 
 - [offline-tts-c-api.c](./offline-tts-c-api.c) This file shows how to use the C API
   to convert text to speech with a non-streaming model.
+
+- [offline-machine-translation-c-api.c](./offline-machine-translation-c-api.c)
+  shows how to configure the VoxNexus offline machine translation C API, set
+  source text and stream options, receive chunk callbacks, and retrieve the
+  result as JSON.
 
 - [speech-enhancement-gtcrn-c-api.c](./speech-enhancement-gtcrn-c-api.c)
   This file shows how to use the C API for speech enhancement with GTCRN

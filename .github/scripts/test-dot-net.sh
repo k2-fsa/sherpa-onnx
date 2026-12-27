@@ -5,6 +5,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 cd dotnet-examples/
 
+run_vad_example() {
+  local example="$1"
+  local runner
+  pushd "$example"
+  for runner in ./run-silero-vad.sh ./run-ten-vad.sh ./run-fire-red-vad.sh; do
+    echo "===== $example: $runner ====="
+    "$runner"
+    rm -f silero_vad.onnx ten-vad.onnx fire_red_vad.onnx
+  done
+  cleanup_model_files
+  popd
+}
+
 cd ./version-test
 ./run.sh
 cleanup_model_files
@@ -140,12 +153,7 @@ cd ../non-streaming-cohere-transcribe-decode-files
 cleanup_model_files
 ls -lh
 
-cd ../vad-non-streaming-qwen3-asr
-./run-ten-vad.sh
-rm -fv *.onnx
-
-./run.sh
-cleanup_model_files
+run_vad_example ../vad-non-streaming-qwen3-asr
 
 cd ../non-streaming-qwen3-asr-decode-files
 ./run.sh
@@ -227,12 +235,7 @@ cleanup_model_files
 ./run-tdnn-yesno.sh
 cleanup_model_files
 
-cd ../vad-non-streaming-funasr-nano
-./run-ten-vad.sh
-rm -fv *.onnx
-
-./run.sh
-cleanup_model_files
+run_vad_example ../vad-non-streaming-funasr-nano
 
 cd ../non-streaming-funasr-nano-decode-files
 ./run.sh
@@ -245,12 +248,10 @@ cd ../offline-audio-tagging
 cleanup_model_files
 ls -lh
 
-cd ../vad-non-streaming-asr-paraformer
-./run-ten-vad.sh
-rm -fv *.onnx
+run_vad_example ../vad-non-streaming-asr-paraformer
 
-./run.sh
-cleanup_model_files
+run_vad_example ../vad
+run_vad_example ../vad-with-sense-voice
 
 cd ../non-streaming-canary-decode-files
 

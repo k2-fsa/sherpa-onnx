@@ -123,6 +123,24 @@ TEST(SplitUtf8, TruncatedSequenceAtEndIsSkipped) {
   EXPECT_EQ(SplitUtf8(text2), std::vector<std::string>{"0123456789abcdef"});
 }
 
+TEST(SplitUtf8, KeepsSenegaleseLettersInsideWords) {
+  // Wolof eng, at the start, inside and at the end of a word
+  EXPECT_EQ(SplitUtf8("ŋexalul kamiyoŋ ñaaŋŋi"),
+            (std::vector<std::string>{"ŋexalul", "kamiyoŋ", "ñaaŋŋi"}));
+
+  // Capitals
+  EXPECT_EQ(SplitUtf8("ŊOY"), std::vector<std::string>{"ŊOY"});
+
+  // Pulaar, Serer, Mandinka and Soninke letters
+  EXPECT_EQ(SplitUtf8("ɓaleeɓe ɗemngal ƴiiƴam ɔɛɲ ƁƊƳƆƐƝ"),
+            (std::vector<std::string>{"ɓaleeɓe", "ɗemngal", "ƴiiƴam", "ɔɛɲ",
+                                      "ƁƊƳƆƐƝ"}));
+
+  // Letters that were already merged are unaffected
+  EXPECT_EQ(SplitUtf8("ñeneen öffnen"),
+            (std::vector<std::string>{"ñeneen", "öffnen"}));
+}
+
 TEST(RemoveInvalidUtf8Sequences, ByteLevelBpeTokenFragment) {
   // Whisper byte-level-BPE tokens can split a multi-byte UTF-8 character
   // across two tokens. Each fragment alone is invalid UTF-8 and is
@@ -219,6 +237,19 @@ TEST(ChunkText, CutsLongJapaneseTextAtSentenceEnds) {
                       "に始まり、Apple と Google を比べました。",
                       40),
             expected);
+}
+
+TEST(ChunkText, CutsHindiUrduAndArabicTextAtSentenceEnds) {
+  EXPECT_EQ(ChunkText("आज मौसम अच्छा है। हम बाहर जाएंगे।", 25),
+            (std::vector<std::string>{"आज मौसम अच्छा है।", "हम बाहर जाएंगे।"}));
+  EXPECT_EQ(ChunkText("یہ کتاب ہے۔ وہ قلم ہے۔", 15),
+            (std::vector<std::string>{"یہ کتاب ہے۔", "وہ قلم ہے۔"}));
+  EXPECT_EQ(ChunkText("كيف حالك؟ أنا بخير.", 14),
+            (std::vector<std::string>{"كيف حالك؟", "أنا بخير."}));
+
+  // They fit in one chunk, so the text does not change.
+  EXPECT_EQ(ChunkText("आज मौसम अच्छा है। हम बाहर जाएंगे।", 300),
+            (std::vector<std::string>{"आज मौसम अच्छा है। हम बाहर जाएंगे।"}));
 }
 
 TEST(ChunkText, PacksSentencesUpToMaxLen) {

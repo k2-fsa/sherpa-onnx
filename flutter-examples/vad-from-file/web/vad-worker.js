@@ -50,6 +50,7 @@
 
 let Module = null;
 let vad = null;
+let vadStream = null;
 let savedConfig = null;
 let _cancelled = false;
 
@@ -127,7 +128,6 @@ self.onmessage = async function(e) {
           threshold: 0.5,
           minSilenceDuration: 0.5,
           minSpeechDuration: 0.25,
-          windowSize: 512,
           maxSpeechDuration: 5.0,
         },
         tenVad: config.tenVad || {
@@ -135,7 +135,6 @@ self.onmessage = async function(e) {
           threshold: 0.5,
           minSilenceDuration: 0.5,
           minSpeechDuration: 0.25,
-          windowSize: 256,
           maxSpeechDuration: 5.0,
         },
         fireRedVad: config.fireRedVad || {
@@ -153,6 +152,7 @@ self.onmessage = async function(e) {
       };
 
       vad = createVad(Module, vadConfig);
+      vadStream = vad.createStream();
 
       self.postMessage({ type: 'ready' });
     } catch (e) {
@@ -170,6 +170,10 @@ self.onmessage = async function(e) {
 
       // Re-create VAD with the requested parameters.
       if (vad) {
+        if (vadStream) {
+          vadStream.free();
+          vadStream = null;
+        }
         vad.free();
       }
 
@@ -189,13 +193,11 @@ self.onmessage = async function(e) {
             : {
                 model: savedConfig.sileroVad.model,
                 ...userParams,
-                windowSize: savedConfig.sileroVad.windowSize || 512,
               },
         tenVad: isTenVad
             ? {
                 model: savedConfig.tenVad.model,
                 ...userParams,
-                windowSize: savedConfig.tenVad.windowSize || 256,
               }
             : (savedConfig.tenVad || { model: '' }),
         fireRedVad: isFireRedVad
@@ -208,54 +210,37 @@ self.onmessage = async function(e) {
         bufferSizeInSeconds: 30,
       };
       vad = createVad(Module, runConfig);
+      vadStream = vad.createStream();
 
       const startTime = performance.now();
       const samples = new Float32Array(msg.samples);
       const sampleRate = msg.sampleRate || 16000;
-      const windowSize = isTenVad
-          ? (savedConfig.tenVad.windowSize || 256)
-          : isFireRedVad ? 1600 : (savedConfig.sileroVad.windowSize || 512);
+      const chunkSize = Math.max(1, Math.round(sampleRate * 0.1));
       const numSamples = samples.length;
-      const numIter = Math.ceil(numSamples / windowSize);
+      const numIter = Math.ceil(numSamples / chunkSize);
       const audioDuration = numSamples / sampleRate;
 
       const segments = [];
 
       for (let i = 0; i < numIter; i++) {
-        if (_cancelled) break;
+        if (_cancelled) {
+          break;
+        }
 
-        const start = i * windowSize;
-        const chunk = samples.slice(start, Math.min(start + windowSize, numSamples));
+        const start = i * chunkSize;
+        const chunk = samples.slice(start, Math.min(start + chunkSize, numSamples));
 
         // Accept waveform chunk.
-        const pointer = Module._malloc(chunk.length * 4);
-        Module.HEAPF32.set(chunk, pointer / 4);
-        Module._SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-            vad.handle, pointer, chunk.length);
-        Module._free(pointer);
+        vadStream.acceptWaveform(sampleRate, chunk);
 
         // Check for detected speech segments.
-        if (Module._SherpaOnnxVoiceActivityDetectorDetected(vad.handle) === 1) {
-          while (Module._SherpaOnnxVoiceActivityDetectorEmpty(vad.handle) !== 1) {
-            const h = Module._SherpaOnnxVoiceActivityDetectorFront(vad.handle);
-            // SherpaOnnxSpeechSegment (wasm32): int64 start @0, float *samples @8, int32 n @12
-            // Rebuild the 64-bit `start` from its two little-endian 32-bit heap halves:
-            //   value = high * 2^32 + low, where 2^32 = 4294967296 = 0x100000000.
-            // `>>> 0` reads the low half unsigned (HEAP32 is signed).
-            // A JS Number is an IEEE754 double and holds integers exactly up to
-            // 2^53, i.e. ~17,800 years of 16 kHz samples, so no BigInt is needed.
-            const segStartLo = Module.HEAP32[h / 4] >>> 0;
-            const segStartHi = Module.HEAP32[h / 4 + 1];
-            const segStart = segStartHi * 4294967296 /* 2^32 */ + segStartLo;
-            const samplesPtr = Module.HEAP32[h / 4 + 2] / 4;
-            const numSegSamples = Module.HEAP32[h / 4 + 3];
-
-            const segSamples = new Float32Array(numSegSamples);
-            for (let j = 0; j < numSegSamples; j++) {
-              segSamples[j] = Module.HEAPF32[samplesPtr + j];
-            }
-
-            Module._SherpaOnnxDestroySpeechSegment(h);
+        while (vad.isReady(vadStream)) {
+          vad.process(vadStream);
+          while (!vad.isEmpty(vadStream)) {
+            const segment = vad.front(vadStream);
+            const segStart = segment.start;
+            const segSamples = segment.samples;
+            const numSegSamples = segSamples.length;
 
             const segStartTime = segStart / sampleRate;
             const segEndTime = segStartTime + numSegSamples / sampleRate;
@@ -265,7 +250,7 @@ self.onmessage = async function(e) {
               samples: segSamples,
             });
 
-            Module._SherpaOnnxVoiceActivityDetectorPop(vad.handle);
+            vad.pop(vadStream);
           }
         }
 
@@ -275,27 +260,12 @@ self.onmessage = async function(e) {
       }
 
       // Flush remaining segments.
-      Module._SherpaOnnxVoiceActivityDetectorFlush(vad.handle);
-      while (Module._SherpaOnnxVoiceActivityDetectorEmpty(vad.handle) !== 1) {
-        const h = Module._SherpaOnnxVoiceActivityDetectorFront(vad.handle);
-        // SherpaOnnxSpeechSegment (wasm32): int64 start @0, float *samples @8, int32 n @12
-        // Rebuild the 64-bit `start` from its two little-endian 32-bit heap halves:
-        //   value = high * 2^32 + low, where 2^32 = 4294967296 = 0x100000000.
-        // `>>> 0` reads the low half unsigned (HEAP32 is signed).
-        // A JS Number is an IEEE754 double and holds integers exactly up to
-        // 2^53, i.e. ~17,800 years of 16 kHz samples, so no BigInt is needed.
-        const segStartLo = Module.HEAP32[h / 4] >>> 0;
-        const segStartHi = Module.HEAP32[h / 4 + 1];
-        const segStart = segStartHi * 4294967296 /* 2^32 */ + segStartLo;
-        const samplesPtr = Module.HEAP32[h / 4 + 2] / 4;
-        const numSegSamples = Module.HEAP32[h / 4 + 3];
-
-        const segSamples = new Float32Array(numSegSamples);
-        for (let j = 0; j < numSegSamples; j++) {
-          segSamples[j] = Module.HEAPF32[samplesPtr + j];
-        }
-
-        Module._SherpaOnnxDestroySpeechSegment(h);
+      vad.flush(vadStream);
+      while (!vad.isEmpty(vadStream)) {
+        const segment = vad.front(vadStream);
+        const segStart = segment.start;
+        const segSamples = segment.samples;
+        const numSegSamples = segSamples.length;
 
         const segStartTime = segStart / sampleRate;
         const segEndTime = segStartTime + numSegSamples / sampleRate;
@@ -305,7 +275,7 @@ self.onmessage = async function(e) {
           samples: segSamples,
         });
 
-        Module._SherpaOnnxVoiceActivityDetectorPop(vad.handle);
+        vad.pop(vadStream);
       }
 
       const elapsed = (performance.now() - startTime) / 1000;
@@ -323,6 +293,10 @@ self.onmessage = async function(e) {
 
   else if (msg.type === 'dispose') {
     if (vad) {
+      if (vadStream) {
+        vadStream.free();
+        vadStream = null;
+      }
       vad.free();
       vad = null;
     }

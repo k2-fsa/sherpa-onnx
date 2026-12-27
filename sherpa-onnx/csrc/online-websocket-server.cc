@@ -28,6 +28,15 @@ Usage:
   --max-batch-size=5 \
   --loop-interval-ms=10
 
+Optional per-stream settings in the WebSocket URL, for example
+  ws://localhost:6006/?keep_leading_punct=1&remove_cjk_space=0
+
+  keep_leading_punct=1 preserves leading punctuation (default 0).
+  remove_cjk_space=0 disables space removal between CJK characters and
+  before punctuation for streaming transducers (default 1).
+  Only literal 0 and 1 are accepted. Unknown keys and invalid values are
+  ignored. If a key is repeated, the last valid value wins.
+
 Please refer to
 https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html
 for a list of pre-trained models to download.

@@ -1,36 +1,30 @@
+// Segment microphone or WAV audio using Silero, TEN, or FireRed VAD, then run spoken language identification.
+// Run: ./run.sh [audio.wav]. Omit audio.wav to use a microphone.
+// Model download URLs are in vad_config.go and run.sh.
 package main
 
 import (
 	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"sync"
+
 	iso639 "github.com/barbashov/iso639-3"
 	portaudio "github.com/csukuangfj/portaudio-go"
 	sherpa "github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx"
-	"log"
 )
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 
-	// 1. Create VAD
-	config := sherpa.VadModelConfig{}
-
-	// Please download silero_vad.onnx from
-	// https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
-
-	config.SileroVad.Model = "./silero_vad.onnx"
-	config.SileroVad.Threshold = 0.5
-	config.SileroVad.MinSilenceDuration = 0.5
-	config.SileroVad.MinSpeechDuration = 0.25
-	config.SileroVad.WindowSize = 512
-	config.SampleRate = 16000
-	config.NumThreads = 1
-	config.Provider = "cpu"
-	config.Debug = 1
-
-	var bufferSizeInSeconds float32 = 20
-
-	vad := sherpa.NewVoiceActivityDetector(&config, bufferSizeInSeconds)
+	vad := createVad()
 	defer sherpa.DeleteVoiceActivityDetector(vad)
+	vadStream := vad.CreateStream()
+	if vadStream == nil {
+		log.Fatal("Failed to create VAD stream")
+	}
+	defer sherpa.DeleteOnlineStream(vadStream)
 
 	// 2. Create spoken language identifier
 
@@ -43,6 +37,55 @@ func main() {
 
 	slid := sherpa.NewSpokenLanguageIdentification(&c)
 	defer sherpa.DeleteSpokenLanguageIdentification(slid)
+
+	var pending sync.WaitGroup
+	printed := false
+	k := 0
+	drain := func() {
+		if vad.IsSpeechWithStream(vadStream) && !printed {
+			printed = true
+			if len(os.Args) == 1 {
+				log.Print("Detected speech\n")
+			}
+		}
+
+		if !vad.IsSpeechWithStream(vadStream) {
+			printed = false
+		}
+
+		for !vad.IsEmptyWithStream(vadStream) {
+			speechSegment := vad.FrontWithStream(vadStream)
+			vad.PopWithStream(vadStream)
+
+			duration := float32(len(speechSegment.Samples)) / float32(vad.SampleRate())
+
+			audio := &sherpa.Wave{}
+			audio.Samples = speechSegment.Samples
+			audio.SampleRate = vad.SampleRate()
+
+			pending.Add(1)
+			go func(audio *sherpa.Wave, id int) {
+				defer pending.Done()
+				decode(slid, audio, id)
+			}(audio, k)
+
+			k += 1
+
+			log.Printf("Duration: %.2f seconds\n", duration)
+		}
+	}
+	process := func() {
+		for vad.IsReady(vadStream) {
+			vad.Process(vadStream)
+			drain()
+		}
+		drain()
+	}
+	if len(os.Args) > 1 {
+		processVadFile(vad, vadStream, os.Args[1], process)
+		pending.Wait()
+		return
+	}
 
 	err := portaudio.Initialize()
 	if err != nil {
@@ -60,7 +103,7 @@ func main() {
 	param.Input.Channels = 1
 	param.Input.Latency = default_device.DefaultHighInputLatency
 
-	param.SampleRate = float64(config.SampleRate)
+	param.SampleRate = float64(vad.SampleRate())
 	param.FramesPerBuffer = 0
 	param.Flags = portaudio.ClipOff
 
@@ -76,43 +119,26 @@ func main() {
 	defer s.Close()
 	chk(s.Start())
 
-	log.Print("Started! Please speak")
-	printed := false
-
-	k := 0
+	log.Print("Started! Please speak. Press Ctrl+C to stop")
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt)
+	defer signal.Stop(stop)
+recording:
 	for {
-		chk(s.Read())
-		vad.AcceptWaveform(samples)
-
-		if vad.IsSpeech() && !printed {
-			printed = true
-			log.Print("Detected speech\n")
-		}
-
-		if !vad.IsSpeech() {
-			printed = false
-		}
-
-		for !vad.IsEmpty() {
-			speechSegment := vad.Front()
-			vad.Pop()
-
-			duration := float32(len(speechSegment.Samples)) / float32(config.SampleRate)
-
-			audio := &sherpa.Wave{}
-			audio.Samples = speechSegment.Samples
-			audio.SampleRate = config.SampleRate
-
-			// Now decode it
-			go decode(slid, audio, k)
-
-			k += 1
-
-			log.Printf("Duration: %.2f seconds\n", duration)
+		select {
+		case <-stop:
+			break recording
+		default:
+			chk(s.Read())
+			vadStream.AcceptWaveform(int(param.SampleRate), samples)
+			process()
 		}
 	}
+	vad.FlushWithStream(vadStream)
+	process()
 
 	chk(s.Stop())
+	pending.Wait()
 }
 
 func decode(slid *sherpa.SpokenLanguageIdentification, audio *sherpa.Wave, id int) {
@@ -128,9 +154,10 @@ func decode(slid *sherpa.SpokenLanguageIdentification, audio *sherpa.Wave, id in
 
 	filename := fmt.Sprintf("seg-%d-%.2f-seconds-%s.wav", id, duration, lang)
 	ok := audio.Save(filename)
-	if ok {
-		log.Printf("Saved to %s", filename)
+	if !ok {
+		log.Fatalf("Failed to save %s", filename)
 	}
+	log.Printf("Saved to %s", filename)
 	log.Print("----------\n")
 }
 

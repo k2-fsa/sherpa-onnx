@@ -77,7 +77,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
-          key: macos-xcframework-${{ hashFiles('build-macos-shared-sherpa-with-static-onnxruntime.sh', 'CMakeLists.txt') }}
+          key: macos-xcframework-${{ hashFiles('build-macos-shared-sherpa-with-static-onnxruntime.sh', 'CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version*', 'sherpa-onnx/c-api/**') }}
           restore-keys: |
             macos-xcframework-
 
@@ -244,12 +244,20 @@ jobs:
           dart --version
           flutter doctor
 
+      - name: Cache native libraries
+        id: cache-native-libraries
+        uses: actions/cache@v4
+        with:
+          path: build/install
+          key: ${{ runner.os }}-flutter-native-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version*', 'sherpa-onnx/c-api/**') }}
+
       - name: Build sherpa-onnx from source
         shell: bash
+        if: steps.cache-native-libraries.outputs.cache-hit != 'true'
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          mkdir build
+          mkdir -p build
           cd build
           cmake \
             -DBUILD_SHARED_LIBS=ON \
@@ -397,10 +405,18 @@ jobs:
           dart --version
           flutter doctor
 
+      - name: Cache native libraries
+        id: cache-native-libraries
+        uses: actions/cache@v4
+        with:
+          path: build/install
+          key: ${{ runner.os }}-flutter-native-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version*', 'sherpa-onnx/c-api/**') }}
+
       - name: Build sherpa-onnx from source
         shell: bash
+        if: steps.cache-native-libraries.outputs.cache-hit != 'true'
         run: |
-          mkdir build
+          mkdir -p build
           cd build
           cmake \
             -DBUILD_SHARED_LIBS=ON \
@@ -549,8 +565,16 @@ jobs:
           dart --version
           flutter doctor
 
+      - name: Cache Android libraries
+        id: cache-android-libraries
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.build_dir }}/install
+          key: android-flutter-${{ matrix.abi }}-${{ hashFiles('build-android*.sh', 'CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version*', 'sherpa-onnx/c-api/**') }}
+
       - name: Build ${{ matrix.abi }} from source
         shell: bash
+        if: steps.cache-android-libraries.outputs.cache-hit != 'true'
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"

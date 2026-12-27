@@ -307,6 +307,10 @@ void OnlineRecognizer::WarmpUpRecognizer(int32_t warmup, int32_t mbs) const {
 }
 
 void OnlineRecognizer::DecodeStreams(OnlineStream **ss, int32_t n) const {
+  if (n <= 0) {
+    return;
+  }
+
   impl_->DecodeStreams(ss, n);
 }
 

@@ -1,0 +1,155 @@
+name: apk-mt
+
+on:
+  push:
+    branches:
+      - android-mt-2
+      - android-mt
+      - apk
+  workflow_dispatch:
+
+concurrency:
+  group: apk-mt-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build_apk:
+    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa'
+    runs-on: ubuntu-latest
+    name: Build machine translation APK (${{ matrix.abi }})
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        shell: bash
+        run: |
+          ./new-release.sh
+          git diff .
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Python dependencies
+        shell: bash
+        run: python3 -m pip install --upgrade pip jinja2
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-android-machine-translation-${{ matrix.abi }}
+
+      - name: Display NDK HOME
+        shell: bash
+        run: |
+          echo "ANDROID_NDK_LATEST_HOME: ${ANDROID_NDK_LATEST_HOME}"
+          ls -lh "${ANDROID_NDK_LATEST_HOME}"
+
+      - name: Setup Android build tools version
+        shell: bash
+        run: |
+          BUILD_TOOL_VERSION=$(ls /usr/local/lib/android/sdk/build-tools/ | tail -n 1)
+          echo "BUILD_TOOL_VERSION=$BUILD_TOOL_VERSION" >> "$GITHUB_ENV"
+
+      - name: Generate build script
+        shell: bash
+        run: |
+          cd scripts/apk
+          python3 ./generate-machine-translation-apk-script.py
+          chmod +x ./build-apk-machine-translation.sh
+          mv ./build-apk-machine-translation.sh ../..
+
+      - name: Build APK
+        shell: bash
+        run: |
+          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          export ANDROID_NDK="$ANDROID_NDK_LATEST_HOME"
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt/3"
+            if ./build-apk-machine-translation.sh "${{ matrix.abi }}"; then
+              exit 0
+            fi
+
+            if (( attempt < 3 )); then
+              echo "APK build failed; retrying in 10 seconds"
+              sleep 10
+            fi
+          done
+
+          echo "APK build failed after 3 attempts"
+          exit 1
+
+      - name: Sign APK
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: ./apks
+          signingKeyBase64: ${{ secrets.ANDROID_SIGNING_KEY }}
+          alias: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          keyStorePassword: ${{ secrets.ANDROID_SIGNING_KEY_STORE_PASSWORD }}
+        env:
+          BUILD_TOOLS_VERSION: ${{ env.BUILD_TOOL_VERSION }}
+
+      - name: Remove signing suffixes
+        shell: bash
+        run: |
+          cd apks
+          rm -fv signingKey.jks *.apk.idsig *-aligned.apk
+          for apk in *-signed.apk; do
+            mv "$apk" "${apk/-signed/}"
+          done
+          cd ..
+          ls -lh ./apks/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-machine-translation-${{ matrix.abi }}
+          path: ./apks/*.apk
+          if-no-files-found: error
+
+  release_apks:
+    needs: build_apk
+    if: needs.build_apk.result == 'success' && (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sherpa-onnx-machine-translation-*
+          path: ./apks
+          merge-multiple: true
+
+      - name: Display APKs
+        shell: bash
+        run: ls -lh ./apks/
+
+      - name: Release APKs (csukuangfj)
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./apks/sherpa-onnx-*.apk
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: mt-models
+
+      - name: Release APKs (k2-fsa)
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: ./apks/sherpa-onnx-*.apk
+          tag: mt-models

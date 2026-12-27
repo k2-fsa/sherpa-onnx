@@ -39,7 +39,6 @@ Future<sherpa_onnx.VadModelConfig> prepareModelConfig() async {
       threshold: cfg.sileroVad.threshold,
       minSilenceDuration: cfg.sileroVad.minSilenceDuration,
       minSpeechDuration: cfg.sileroVad.minSpeechDuration,
-      windowSize: cfg.sileroVad.windowSize,
       maxSpeechDuration: cfg.sileroVad.maxSpeechDuration,
     ),
     tenVad: sherpa_onnx.TenVadModelConfig(
@@ -47,7 +46,6 @@ Future<sherpa_onnx.VadModelConfig> prepareModelConfig() async {
       threshold: cfg.tenVad.threshold,
       minSilenceDuration: cfg.tenVad.minSilenceDuration,
       minSpeechDuration: cfg.tenVad.minSpeechDuration,
-      windowSize: cfg.tenVad.windowSize,
       maxSpeechDuration: cfg.tenVad.maxSpeechDuration,
     ),
     fireRedVad: sherpa_onnx.FireRedVadModelConfig(

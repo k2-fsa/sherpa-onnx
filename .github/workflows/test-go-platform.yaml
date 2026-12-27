@@ -21,6 +21,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Cache built libraries
+        id: cache-libs
+        uses: actions/cache@v4
+        with:
+          path: |
+            scripts/go/_internal/lib
+            to-upload
+          key: go-libs-${{ inputs.os }}-${{ inputs.arch }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**') }}-v10
+
       - name: Update version
         shell: bash
         run: |
@@ -28,6 +37,7 @@ jobs:
           git diff .
 
       - name: ccache
+        if: inputs.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-${{ inputs.arch }}-go
@@ -67,15 +77,6 @@ jobs:
           go env -w GOARCH=386
           go env -w CGO_ENABLED=1
 
-      - name: Cache built libraries
-        id: cache-libs
-        uses: actions/cache@v4
-        with:
-          path: |
-            scripts/go/_internal/lib
-            to-upload
-          key: go-libs-${{ inputs.os }}-${{ inputs.arch }}-${{ hashFiles('CMakeLists.txt') }}-v9
-
       - name: Build sherpa-onnx
         if: steps.cache-libs.outputs.cache-hit != 'true'
         shell: bash
@@ -83,7 +84,7 @@ jobs:
           upload_dir=$PWD/to-upload
           mkdir -p $upload_dir
 
-          if [[ "${{ inputs.os }}" != "windows-2022" && "${{ inputs.os }}" != "windows-11-arm" ]]; then
+          if [[ "${{ inputs.os }}" != "windows-2022" && "${{ inputs.os }}" != "windows-11-arm" && "${{ inputs.os }}" != "macos-15-intel" ]]; then
             export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
           fi
           mkdir build
@@ -97,8 +98,8 @@ jobs:
           fi
 
           cmake \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_C_COMPILER_LAUNCHER=${{ inputs.os != 'macos-15-intel' && 'ccache' || '' }} \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=${{ inputs.os != 'macos-15-intel' && 'ccache' || '' }} \
             -DBUILD_SHARED_LIBS=ON \
             -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
             -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
@@ -208,6 +209,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - index: vad-silero
+            tests: "vad"
+            vad_model: silero
+          - index: vad-ten
+            tests: "vad"
+            vad_model: ten
+          - index: vad-fire-red
+            tests: "vad"
+            vad_model: fire-red
           - index: 0
             tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
           - index: 1
@@ -230,6 +240,11 @@ jobs:
             tests: "forced-alignment-english forced-alignment-chinese"
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
@@ -290,6 +305,7 @@ jobs:
       - name: Run tests
         shell: bash
         env:
+          VAD_MODEL: ${{ matrix.vad_model }}
           CC: ${{ inputs.os == 'windows-11-arm' && 'clang' || '' }}
           CXX: ${{ inputs.os == 'windows-11-arm' && 'clang++' || '' }}
         run: |

@@ -37,6 +37,7 @@
 
 let Module = null;
 let vad = null;
+let vadStream = null;
 let segmentCount = 0;
 let isSpeaking = false;
 
@@ -101,7 +102,6 @@ self.onmessage = async function(e) {
           threshold: 0.5,
           minSilenceDuration: 0.5,
           minSpeechDuration: 0.25,
-          windowSize: 512,
           maxSpeechDuration: 5.0,
         },
         tenVad: config.tenVad || {
@@ -109,7 +109,6 @@ self.onmessage = async function(e) {
           threshold: 0.5,
           minSilenceDuration: 0.5,
           minSpeechDuration: 0.25,
-          windowSize: 256,
           maxSpeechDuration: 5.0,
         },
         fireRedVad: config.fireRedVad || {
@@ -127,6 +126,7 @@ self.onmessage = async function(e) {
       };
 
       vad = createVad(Module, vadConfig);
+      vadStream = vad.createStream();
       segmentCount = 0;
       isSpeaking = false;
 
@@ -140,52 +140,36 @@ self.onmessage = async function(e) {
     try {
       const samples = new Float32Array(msg.samples);
 
-      const pointer = Module._malloc(samples.length * 4);
-      Module.HEAPF32.set(samples, pointer / 4);
-      Module._SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-          vad.handle, pointer, samples.length);
-      Module._free(pointer);
+      vadStream.acceptWaveform(16000, samples);
 
-      const detected = Module._SherpaOnnxVoiceActivityDetectorDetected(vad.handle) === 1;
-      if (detected !== isSpeaking) {
-        isSpeaking = detected;
-        self.postMessage({ type: 'speechStateChanged', isSpeaking: isSpeaking });
-      }
-
-      // Collect completed segments (available after speech ends).
-      while (Module._SherpaOnnxVoiceActivityDetectorEmpty(vad.handle) !== 1) {
-        const h = Module._SherpaOnnxVoiceActivityDetectorFront(vad.handle);
-        // SherpaOnnxSpeechSegment (wasm32): int64 start @0, float *samples @8, int32 n @12
-        // Rebuild the 64-bit `start` from its two little-endian 32-bit heap halves:
-        //   value = high * 2^32 + low, where 2^32 = 4294967296 = 0x100000000.
-        // `>>> 0` reads the low half unsigned (HEAP32 is signed).
-        // A JS Number is an IEEE754 double and holds integers exactly up to
-        // 2^53, i.e. ~17,800 years of 16 kHz samples, so no BigInt is needed.
-        const segStartLo = Module.HEAP32[h / 4] >>> 0;
-        const segStartHi = Module.HEAP32[h / 4 + 1];
-        const segStart = segStartHi * 4294967296 /* 2^32 */ + segStartLo;
-        const samplesPtr = Module.HEAP32[h / 4 + 2] / 4;
-        const numSegSamples = Module.HEAP32[h / 4 + 3];
-
-        const segSamples = new Float32Array(numSegSamples);
-        for (let j = 0; j < numSegSamples; j++) {
-          segSamples[j] = Module.HEAPF32[samplesPtr + j];
+      while (vad.isReady(vadStream)) {
+        vad.process(vadStream);
+        const detected = vad.isDetected(vadStream);
+        if (detected !== isSpeaking) {
+          isSpeaking = detected;
+          self.postMessage({ type: 'speechStateChanged', isSpeaking: isSpeaking });
         }
 
-        Module._SherpaOnnxDestroySpeechSegment(h);
+        // Collect completed segments (available after speech ends).
+        while (!vad.isEmpty(vadStream)) {
+          const segment = vad.front(vadStream);
+          const segStart = segment.start;
+          const segSamples = segment.samples;
+          const numSegSamples = segSamples.length;
 
-        const segStartTime = segStart / 16000;
-        const segEndTime = segStartTime + numSegSamples / 16000;
+          const segStartTime = segStart / 16000;
+          const segEndTime = segStartTime + numSegSamples / 16000;
 
-        self.postMessage({
-          type: 'segmentDetected',
-          start: segStartTime,
-          end: segEndTime,
-          samples: segSamples.buffer,
-        }, [segSamples.buffer]);
+          self.postMessage({
+            type: 'segmentDetected',
+            start: segStartTime,
+            end: segEndTime,
+            samples: segSamples.buffer,
+          }, [segSamples.buffer]);
 
-        Module._SherpaOnnxVoiceActivityDetectorPop(vad.handle);
-        segmentCount++;
+          vad.pop(vadStream);
+          segmentCount++;
+        }
       }
       self.postMessage({ type: 'segmentCountChanged', count: segmentCount });
     } catch (e) {
@@ -195,6 +179,10 @@ self.onmessage = async function(e) {
 
   else if (msg.type === 'dispose') {
     if (vad) {
+      if (vadStream) {
+        vadStream.free();
+        vadStream = null;
+      }
       vad.free();
       vad = null;
     }

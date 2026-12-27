@@ -16,7 +16,7 @@ popd
 d=sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8
 
 mkdir -p $d
-mv -v model.int8.onnx $d/
+mv -v model.int8.onnx model.int8.weights ort.config $d/
 cp -v tokens.txt $d/
 cp -av test_wavs $d
 ls -lh $d

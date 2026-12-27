@@ -9,9 +9,12 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/aarch64-linux-gnu-static.yaml'
+      - '.github/scripts/test-online-speaker-diarization.sh'
+      - '.github/scripts/common.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
+      - '.github/scripts/test-offline-machine-translation.sh'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
       - 'toolchains/aarch64-linux-gnu.toolchain.cmake'
@@ -108,6 +111,23 @@ jobs:
 
               rm -rf install/lib/pkgconfig
             '
+
+      - name: Test offline machine translation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation
+
+          .github/scripts/test-offline-machine-translation.sh
+
+      - name: Test online speaker diarization
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export EXE="$PWD/build/bin/sherpa-onnx-online-speaker-diarization"
+
+          .github/scripts/test-online-speaker-diarization.sh
 
       - name: Copy files
         shell: bash

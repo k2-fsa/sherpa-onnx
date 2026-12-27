@@ -109,6 +109,7 @@ INPUT                  = mainpage.md \
                          docs/speaker-embedding.dox \
                          docs/spoken-language-id.dox \
                          docs/keyword-spotting.dox \
+                         docs/machine-translation.dox \
                          docs/resampler.dox
 INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.h \

@@ -349,6 +349,7 @@ mod serde_tests {
             AudioTaggingConfig,
             AudioTaggingModelConfig,
             FastClusteringConfig,
+            FireRedVadModelConfig,
             ForcedAlignerConfig,
             ForcedAlignmentOptions,
             GenerationConfig,
