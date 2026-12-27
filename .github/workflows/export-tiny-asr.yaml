@@ -34,7 +34,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           mkdir "$MODEL-int8"
-          cp -r "$MODEL"/{LICENSE,tokens.txt,test_wavs} "$MODEL-int8/"
+          cp -r "$MODEL"/{LICENSE,README.md,tokens.txt,test_wavs} "$MODEL-int8/"
           mv "$MODEL"/*.int8.onnx "$MODEL-int8/"
 
       - uses: actions/upload-artifact@v4

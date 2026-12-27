@@ -8,12 +8,14 @@ base=https://huggingface.co/TelegramMessenger/TinyASR/resolve/$revision
 lang=${1:-ko}
 case "$lang" in
   ko)
+    source_model="original Korean"
     weights=model.safetensors
     sha256=a1f5fc11fbc3a370d5abb2e7c1e827d029091cd56b7a11e9b00385eea2cf8eb4
     audio=https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/resolve/4eecf29bd7799383116985ee57ec79239dbab8b4
     samples=(0.wav 1.wav 2.wav 3.wav trans.txt)
     ;;
   ja)
+    source_model="dequantized Japanese"
     weights=model.dequantized.safetensors
     sha256=7b9be41eb965c671307c74a477389b986192d01b4b35a2bf525268e3bc014121
     audio=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07
@@ -55,6 +57,30 @@ if digest != sys.argv[2]:
     raise SystemExit("TinyASR checkpoint checksum mismatch")
 PY
 fetch "$base/LICENSE" "$package/LICENSE"
+cat > "$package/README.md" <<EOF
+---
+language: $lang
+license: gpl-3.0
+pipeline_tag: automatic-speech-recognition
+base_model: TelegramMessenger/TinyASR
+---
+
+# TinyASR Zapformer ($lang)
+
+These ONNX models come from the [$source_model checkpoint](${base/resolve/blob}/checkpoints/float32/$lang/$weights)
+in [TelegramMessenger/TinyASR](${base/resolve/tree}).
+
+The checkpoint's SHA-256 digest is \`$sha256\`.
+
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) exports the encoder,
+decoder and joiner with \`scripts/tiny_asr/export_onnx.py\`. The exporter uses
+ONNX Runtime dynamic quantization to produce the \`*.int8.onnx\` files from
+the FP32 graphs. It converts the upstream \`tokens.json\` to \`tokens.txt\`.
+
+See [LICENSE](LICENSE) for the upstream model license.
+The [test audio](${audio/resolve/tree}/test_wavs) comes from a separate repository.
+EOF
+
 for f in "${samples[@]}"; do
   fetch "$audio/test_wavs/$f" "$package/test_wavs/$f"
 done
