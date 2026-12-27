@@ -153,6 +153,7 @@ TEST(TEXT2TOKEN, TEST_oov_keyword_is_all_or_nothing) {
   EXPECT_TRUE(keywords.empty());
   EXPECT_TRUE(scores.empty());
   EXPECT_TRUE(thresholds.empty());
+}
 
 // A malformed boosting score (":") or threshold ("#") must not let
 // std::stof's exception escape: the C API cannot catch it and the process
