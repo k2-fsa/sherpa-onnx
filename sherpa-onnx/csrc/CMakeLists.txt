@@ -905,11 +905,15 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     unbind-test.cc
     utfcpp-test.cc
     utils-test.cc
+    vad-model-config-test.cc
     vad-stream-state-test.cc
     wave-reader-test.cc
   )
   if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    list(APPEND sherpa_onnx_test_srcs vad-model-test.cc)
+    list(APPEND sherpa_onnx_test_srcs
+      vad-model-test.cc
+      vad-stream-isolation-test.cc
+    )
   endif()
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
