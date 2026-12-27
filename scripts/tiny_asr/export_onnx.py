@@ -199,9 +199,13 @@ def main():
         ["x", "x_lens"],
         ["encoder_out", "encoder_out_lens"],
         {
-            "model_type": "zapformer",
+            "model_type": "tiny_asr",
+            "version": 1,
             "language": args.language,
             "author": "TelegramMessenger",
+            "maintainer": "k2-fsa",
+            "url": "https://huggingface.co/TelegramMessenger/TinyASR",
+            "license": "GPL-3.0",
         },
     )
     export(
