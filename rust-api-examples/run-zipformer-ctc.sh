@@ -10,4 +10,7 @@ if [[ ! -f "$model/model.int8.onnx" || ! -f "$model/tokens.txt" || ! -f "$model/
   rm "$model.tar.bz2"
 fi
 
-cargo run --example zipformer_ctc
+cargo run --example zipformer_ctc -- \
+  --model "$model/model.int8.onnx" \
+  --tokens "$model/tokens.txt" \
+  --wav "$model/test_wavs/0.wav"

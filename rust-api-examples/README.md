@@ -603,3 +603,11 @@ Decode `test_wavs/0.wav` on CPU with the
 ```bash
 ./run-zipformer-ctc.sh
 ```
+
+To decode your own WAV file with the downloaded model:
+
+```bash
+model=sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03
+cargo run --example zipformer_ctc -- \
+  --model "$model/model.int8.onnx" --tokens "$model/tokens.txt" --wav path/to/audio.wav
+```
