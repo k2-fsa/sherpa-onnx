@@ -7,29 +7,7 @@ fn detector() -> VoiceActivityDetector {
 }
 
 #[test]
-#[ignore = "requires silero_vad.onnx from run-silero-vad-remove-silence.sh"]
-fn foreign_detector_cannot_change_stream_state() {
-    let vad = detector();
-    let other = detector();
-    let mut stream = vad.create_stream().unwrap();
-    let samples = [0.0; 800];
-    assert!(stream.accept_waveform(8000, &samples));
-    assert!(!stream.accept_waveform(16000, &samples));
-    other.flush_with_stream(&mut stream);
-    assert!(stream.accept_waveform(8000, &samples));
-    vad.flush_with_stream(&mut stream);
-    other.reset_with_stream(&mut stream);
-    assert!(!stream.accept_waveform(8000, &samples));
-    vad.reset_with_stream(&mut stream);
-    assert!(!stream.accept_waveform(0, &samples));
-    assert!(!stream.accept_waveform(-1, &samples));
-    assert!(stream.accept_waveform(16000, &samples));
-    stream.input_finished();
-    assert!(!stream.accept_waveform(16000, &samples));
-}
-
-#[test]
-#[ignore = "requires silero_vad.onnx and lei-jun-test.wav from run-silero-vad-remove-silence.sh"]
+#[ignore = "requires silero_vad.onnx and lei-jun-test.wav from run-vad-remove-silence.sh"]
 fn default_and_explicit_streams_are_independent() {
     let vad = detector();
     let mut stream = vad.create_stream().unwrap();
@@ -44,7 +22,7 @@ fn default_and_explicit_streams_are_independent() {
 
     let mut saw_speech = false;
     for chunk in samples.chunks(1234) {
-        assert!(stream.accept_waveform(wave.sample_rate(), chunk));
+        stream.accept_waveform(wave.sample_rate(), chunk);
         while vad.is_ready(&stream) {
             vad.process(&mut stream);
         }
@@ -69,4 +47,28 @@ fn default_and_explicit_streams_are_independent() {
     assert!(!vad.is_empty());
     vad.clear();
     assert!(vad.is_empty());
+}
+
+#[test]
+#[ignore = "requires silero_vad.onnx from run-vad-remove-silence.sh"]
+fn only_the_creating_detector_can_flush_or_reset_a_stream() {
+    let vad = detector();
+    let other = detector();
+    let mut stream = vad.create_stream().unwrap();
+    let silence = [0.0; 3200];
+
+    other.flush_with_stream(&mut stream);
+    stream.accept_waveform(16000, &silence);
+    assert!(vad.is_ready(&stream));
+    assert!(!other.is_ready(&stream));
+
+    vad.flush_with_stream(&mut stream);
+    assert!(!vad.is_ready(&stream));
+    other.reset_with_stream(&mut stream);
+    stream.accept_waveform(16000, &silence);
+    assert!(!vad.is_ready(&stream));
+
+    vad.reset_with_stream(&mut stream);
+    stream.accept_waveform(8000, &silence);
+    assert!(vad.is_ready(&stream));
 }

@@ -90,7 +90,7 @@ impl SpeakerEmbeddingExtractor {
         if ptr.is_null() {
             None
         } else {
-            Some(OnlineStream { ptr, state: () })
+            Some(OnlineStream { ptr })
         }
     }
 

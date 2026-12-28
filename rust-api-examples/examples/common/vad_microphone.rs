@@ -1,5 +1,5 @@
 // Shared by the simulated streaming microphone examples.
-use anyhow::{bail, Result};
+use anyhow::Result;
 use sherpa_onnx::{DisplayManager, OfflineRecognizer, SpeechSegment, VoiceActivityDetector};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -40,9 +40,7 @@ pub fn recognize(
             rx.recv().ok()
         };
         if let Some(samples) = &samples {
-            if !stream.accept_waveform(mic_sample_rate, samples) {
-                bail!("VAD rejected input at {mic_sample_rate} Hz");
-            }
+            stream.accept_waveform(mic_sample_rate, samples);
             while vad.is_ready(&stream) {
                 vad.process(&mut stream);
             }

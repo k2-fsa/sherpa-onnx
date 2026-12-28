@@ -10,7 +10,7 @@ download_and_extract() {
   if [ -e "$directory" ]; then
     for file in "$@"; do
       if [ ! -s "$directory/$file" ]; then
-        echo "Incomplete model: missing $directory/$file. Move $directory aside and retry." >&2
+        echo "Incomplete model: missing '$directory/$file'. Move '$directory' aside and retry." >&2
         return 1
       fi
     done

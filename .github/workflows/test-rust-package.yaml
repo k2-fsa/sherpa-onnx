@@ -159,7 +159,7 @@ jobs:
       - name: Run shared tests
         shell: bash
         run: |
-          ./.github/scripts/test-rust-shared.sh
+          SHERPA_ONNX_TEST_RELEASE=1 ./.github/scripts/test-rust-shared.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -358,7 +358,7 @@ jobs:
             echo ""
 
             # Run all tests (Android only supports shared linking)
-            bash .github/scripts/test-rust-shared.sh
+            SHERPA_ONNX_TEST_RELEASE=1 bash .github/scripts/test-rust-shared.sh
           '
 
       - uses: actions/upload-artifact@v4

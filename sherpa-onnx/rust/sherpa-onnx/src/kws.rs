@@ -141,7 +141,7 @@ impl KeywordSpotter {
     /// Create a stream that uses the keywords configured in [`KeywordSpotterConfig`].
     pub fn create_stream(&self) -> OnlineStream {
         let ptr = unsafe { sys::SherpaOnnxCreateKeywordStream(self.ptr) };
-        OnlineStream { ptr, state: () }
+        OnlineStream { ptr }
     }
 
     /// Create a stream that uses `keywords` instead of the configured keyword list.
@@ -149,7 +149,7 @@ impl KeywordSpotter {
         let keywords = CString::new(keywords).unwrap();
         let ptr =
             unsafe { sys::SherpaOnnxCreateKeywordStreamWithKeywords(self.ptr, keywords.as_ptr()) };
-        OnlineStream { ptr, state: () }
+        OnlineStream { ptr }
     }
 
     /// Return `true` if `stream` has enough audio for another decode step.

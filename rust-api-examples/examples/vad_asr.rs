@@ -186,9 +186,7 @@ fn main() -> Result<()> {
         .samples()
         .chunks((wave.sample_rate() / 5).max(1) as usize)
     {
-        if !stream.accept_waveform(wave.sample_rate(), chunk) {
-            bail!("VAD rejected input at {} Hz", wave.sample_rate());
-        }
+        stream.accept_waveform(wave.sample_rate(), chunk);
         while vad.is_ready(&stream) {
             vad.process(&mut stream);
         }
