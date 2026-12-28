@@ -27,6 +27,11 @@ class OnlineCtcFstDecoder : public OnlineCtcDecoder {
       const override;
 
  private:
+  // Per-stream option "decoding_graph": path to the graph of the stream. Empty
+  // (default) uses the graph of the recognizer.
+  void UpdateDecodingGraph(OnlineStream *s) const;
+
+ private:
   OnlineCtcFstDecoderConfig config_;
   kaldi_decoder::FasterDecoderOptions options_;
 

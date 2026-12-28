@@ -27,6 +27,9 @@ VAD stream.
 - [online-nemotron-3-speaker-diarization.py](./online-nemotron-3-speaker-diarization.py)
   It streams 16 kHz mono audio to the Nemotron 3 online speaker diarization API
   and prints the detected speaker turns.
+- [online-zipformer-ctc-graph-per-stream.py](./online-zipformer-ctc-graph-per-stream.py)
+  It decodes streams of a single streaming zipformer CTC model with different
+  graphs, an HLG graph and one that accepts only the given phrases.
 - [vad-remove-non-speech-segments.py](./vad-remove-non-speech-segments.py) It uses
   [silero-vad](https://github.com/snakers4/silero-vad) to remove non-speech
   segments from microphone input and concatenate completed speech segments

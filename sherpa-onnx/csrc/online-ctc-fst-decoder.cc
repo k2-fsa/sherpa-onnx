@@ -30,6 +30,25 @@ OnlineCtcFstDecoder::CreateFasterDecoder() const {
   return std::make_unique<kaldi_decoder::FasterDecoder>(*fst_, options_);
 }
 
+void OnlineCtcFstDecoder::UpdateDecodingGraph(OnlineStream *s) const {
+  const std::string &filename = s->GetOption("decoding_graph");
+  if (filename == s->GetDecodingGraphFilename()) {
+    return;
+  }
+
+  std::shared_ptr<const fst::Fst<fst::StdArc>> graph;
+  if (!filename.empty()) {
+    graph = ReadCtcGraph(filename);
+    if (!graph) {
+      SHERPA_ONNX_LOGE("Use the decoding graph of the recognizer instead.");
+    }
+  }
+
+  auto decoder = std::make_unique<kaldi_decoder::FasterDecoder>(
+      graph ? *graph : *fst_, options_);
+  s->SetFasterDecoder(std::move(decoder), std::move(graph), filename);
+}
+
 static void DecodeOne(const float *log_probs, int32_t num_rows,
                       int32_t num_cols, OnlineCtcDecoderResult *result,
                       OnlineStream *s, int32_t blank_id) {
@@ -110,6 +129,10 @@ void OnlineCtcFstDecoder::Decode(const float *log_probs, int32_t batch_size,
   const float *p = log_probs;
 
   for (int32_t i = 0; i != batch_size; ++i) {
+    if (ss[i]->GetFasterDecoderProcessedFrames() == 0) {
+      UpdateDecodingGraph(ss[i]);
+    }
+
     DecodeOne(p + i * num_frames * vocab_size, num_frames, vocab_size,
               &(*results)[i], ss[i], blank_id_);
   }
