@@ -303,15 +303,9 @@ class OfflineTransducerModel::Impl {
       SHERPA_ONNX_LOGE("%s\n", os.str().c_str());
     }
 
-    Ort::AllocatorWithDefaultOptions allocator;
-    vocab_size_ = ToIntOrDefault(
-        LookupCustomModelMetaData(meta_data, "vocab_size", allocator), -1);
-    context_size_ = ToIntOrDefault(
-        LookupCustomModelMetaData(meta_data, "context_size", allocator), -1);
-    if (vocab_size_ <= 0 || context_size_ <= 0) {
-      throw std::invalid_argument(
-          "Expected positive vocab_size and context_size");
-    }
+    Ort::AllocatorWithDefaultOptions allocator;  // used in the macro below
+    SHERPA_ONNX_READ_META_DATA(vocab_size_, "vocab_size");
+    SHERPA_ONNX_READ_META_DATA(context_size_, "context_size");
   }
 
   void InitJoiner(void *model_data, size_t model_data_length) {
@@ -341,26 +335,14 @@ class OfflineTransducerModel::Impl {
     }
 
     Ort::AllocatorWithDefaultOptions allocator;
-    const auto durations =
-        LookupCustomModelMetaData(meta_data, "num_durations", allocator);
-    num_durations_ = durations.empty() ? 0 : ToIntOrDefault(durations, -1);
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(num_durations_, "num_durations", 0);
 
-    // Check the decoder vocabulary against the actual joiner width (#3983).
-    // TinyASR appends duration logits for jumps starting at 0 frames. A blank
-    // must have at least one positive duration available.
-    auto output = joiner_sess_->GetOutputTypeInfo(0);
-    auto info = output.GetTensorTypeAndShapeInfo();
-    auto shape = info.GetShape();
-    if (num_durations_ != 0 &&
-        (num_durations_ < 2 || shape.size() != 2 || shape.back() <= 0 ||
-         info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)) {
-      throw std::invalid_argument(
-          "Expected a float TDT joiner with at least two duration logits "
-          "and a fixed output width");
-    }
-
-    const int64_t expected = static_cast<int64_t>(vocab_size_) + num_durations_;
-    if (!shape.empty() && shape.back() > 0 && shape.back() != expected) {
+    // TinyASR appends duration logits to the token logits. Check the width
+    // when it is known at load time, as in #3983.
+    auto shape = joiner_sess_->GetOutputTypeInfo(0)
+                     .GetTensorTypeAndShapeInfo()
+                     .GetShape();
+    if (shape.back() != -1 && vocab_size_ + num_durations_ != shape.back()) {
       throw std::invalid_argument(
           "Joiner output width (" + std::to_string(shape.back()) +
           ") does not match vocab_size (" + std::to_string(vocab_size_) +
