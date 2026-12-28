@@ -8,6 +8,7 @@
 #include <cassert>
 #include <fstream>
 #include <iomanip>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -31,6 +32,7 @@ namespace sherpa_onnx {
 
 std::string KeywordResult::AsJsonString() const {
   std::ostringstream os;
+  os.imbue(std::locale::classic());
   os << "{";
   os << "\"start_time\":" << std::fixed << std::setprecision(2) << start_time
      << ", ";
