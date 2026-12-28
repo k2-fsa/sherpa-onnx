@@ -49,7 +49,7 @@ fn main() -> anyhow::Result<()> {
     let mut speech_samples = Vec::with_capacity(wave.num_samples() as usize);
     const CHUNK_SIZE: usize = 1600;
 
-    let drain_segments = |vad: &VoiceActivityDetector, stream: &mut VadStream| {
+    let mut drain_segments = |vad: &VoiceActivityDetector, stream: &mut VadStream| {
         while let Some(segment) = vad.front_with_stream(stream) {
             speech_samples.extend_from_slice(segment.samples());
             vad.pop_with_stream(stream);

@@ -202,6 +202,7 @@ pub struct VadStream {
     pub(crate) ptr: *const sys::OnlineStream,
     sample_rate: i32,
     input_sample_rate: Option<i32>,
+    input_finished: bool,
 }
 
 // SAFETY: The native stream synchronizes its own state. Mutating methods on
@@ -214,6 +215,9 @@ impl VadStream {
     /// Append one chunk of waveform samples. Returns `false` if its sample
     /// rate differs from the first chunk in this stream.
     pub fn accept_waveform(&mut self, sample_rate: i32, samples: &[f32]) -> bool {
+        if self.input_finished {
+            return false;
+        }
         match self.input_sample_rate {
             Some(expected) if sample_rate != expected => return false,
             None => self.input_sample_rate = Some(sample_rate),
@@ -232,7 +236,10 @@ impl VadStream {
 
     /// Mark the end of input so the detector can flush trailing context.
     pub fn input_finished(&mut self) {
-        unsafe { sys::SherpaOnnxOnlineStreamInputFinished(self.ptr) }
+        if !self.input_finished {
+            unsafe { sys::SherpaOnnxOnlineStreamInputFinished(self.ptr) }
+            self.input_finished = true;
+        }
     }
 
     /// Return the model sample rate expected by this stream.
@@ -320,6 +327,7 @@ impl VoiceActivityDetector {
                 ptr,
                 sample_rate,
                 input_sample_rate: None,
+                input_finished: false,
             })
         }
     }
@@ -387,11 +395,14 @@ impl VoiceActivityDetector {
     /// Reset a stream for a new recording.
     pub fn reset_with_stream(&self, stream: &mut VadStream) {
         unsafe { sys::SherpaOnnxVoiceActivityDetectorResetWithStream(self.ptr, stream.ptr) }
+        stream.input_sample_rate = None;
+        stream.input_finished = false;
     }
 
     /// Finish input, process trailing windows, and finalize ongoing speech.
     pub fn flush_with_stream(&self, stream: &mut VadStream) {
         unsafe { sys::SherpaOnnxVoiceActivityDetectorFlushWithStream(self.ptr, stream.ptr) }
+        stream.input_finished = true;
     }
 
     /// Feed waveform samples to the detector.
