@@ -487,6 +487,9 @@ fn emit_static_link_directives(target_os: &str) {
             println!("cargo:rustc-link-lib=dylib=c++");
             println!("cargo:rustc-link-lib=framework=Foundation");
         }
+        "windows" => {
+            println!("cargo:rustc-link-lib=dylib=shell32");
+        }
         _ => {}
     }
 }
