@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decode a 16 kHz WAV file with an exported TinyASR TDT model."""
+"""Decode a WAV file with an exported TinyASR transducer."""
 
 import argparse
 import time
@@ -16,7 +16,7 @@ def get_args():
     parser.add_argument("--decoder", required=True, help="Path to decoder.onnx")
     parser.add_argument("--joiner", required=True, help="Path to joiner.onnx")
     parser.add_argument("--tokens", required=True, help="Path to tokens.txt")
-    parser.add_argument("--wav", required=True, help="Path to a 16 kHz WAV file")
+    parser.add_argument("--wav", required=True, help="Path to a WAV file")
     return parser.parse_args()
 
 
@@ -40,11 +40,14 @@ def compute_features(audio, fbank):
 
 def read_audio(path):
     audio, sample_rate = sf.read(path, dtype="float32", always_2d=True)
-    if sample_rate != 16000:
-        raise ValueError(f"Expected 16000 Hz, got {sample_rate} Hz in '{path}'")
     if len(audio) == 0:
         raise ValueError(f"Empty audio file: '{path}'")
-    return audio[:, 0]
+    audio = audio[:, 0]
+    if sample_rate != 16000:
+        import soxr
+
+        audio = soxr.resample(audio, sample_rate, 16000)
+    return audio
 
 
 def display(sess, model):
@@ -79,8 +82,12 @@ class OnnxModel:
         # x: (N, T, 80)
         return self.encoder.run(None, {"x": x, "x_lens": x_lens})
 
-    def run_decoder(self, y: np.ndarray):
-        return self.decoder.run(None, {"y": y})[0]
+    def run_decoder(self, y: np.ndarray, state):
+        inputs = {"y": y}
+        if state is not None:
+            inputs["state"] = state
+        outputs = self.decoder.run(None, inputs)
+        return outputs[0], outputs[1] if state is not None else None
 
     def run_joiner(self, encoder_out: np.ndarray, decoder_out: np.ndarray):
         return self.joiner.run(
@@ -89,40 +96,54 @@ class OnnxModel:
 
     def decode(self, encoder_out, out_lens):
         """Decode one utterance, excluding padding even for a very short clip."""
+        inputs = self.decoder.get_inputs()
+        state = None
+        if len(inputs) == 2:
+            state = np.zeros((1, *inputs[1].shape[1:]), dtype=np.float32)
         return greedy_search(
             encoder_out[0, : out_lens[0]],
             self.context_size,
             self.vocab_size,
             self.run_decoder,
             self.run_joiner,
+            state,
         )
 
 
-def greedy_search(encoder_out, context_size, vocab_size, run_decoder, run_joiner):
+def greedy_search(
+    encoder_out, context_size, vocab_size, run_decoder, run_joiner, state=None
+):
     # TinyASR starts with an all-blank context. A blank must advance time.
     ids = [0] * context_size
     frames = []
     steps = []
     t = repeats = 0
-    decoder_out = run_decoder(np.array([ids], dtype=np.int64))
+    decoder_out, state = run_decoder(np.array([ids], dtype=np.int64), state)
 
     while t < len(encoder_out):
         logits = run_joiner(encoder_out[t : t + 1], decoder_out)[0]
         token = int(logits[:vocab_size].argmax())
         durations = logits[vocab_size:]
 
-        if token == 0:
+        if not len(durations):
+            step = int(token == 0)
+        elif token == 0:
             step = 1 + int(durations[1:].argmax())
         else:
             step = int(durations.argmax())
+
+        if token != 0:
             ids.append(token)
             frames.append(t)
-            steps.append(step)
-            decoder_out = run_decoder(np.array([ids[-context_size:]], dtype=np.int64))
+            if len(durations):
+                steps.append(step)
+            decoder_out, state = run_decoder(
+                np.array([ids[-context_size:]], dtype=np.int64), state
+            )
 
         repeats = repeats + 1 if step == 0 else 0
-        # TinyASR allows at most five zero-duration emissions per frame.
-        if repeats == 5:
+        # Upstream caps TDT zero-duration runs at five and RNN-T emissions at three.
+        if repeats == (5 if len(durations) else 3):
             step, repeats = 1, 0
         t += step
 

@@ -2,18 +2,40 @@ name: export-tiny-asr
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: "A model ID (ko, ja, zh-hans, en, etc.) or all"
+        type: string
+        default: all
+        required: true
 
 permissions:
   contents: read
 
 jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      models: ${{ steps.list.outputs.models }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        env:
+          TARGET: ${{ inputs.target }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          models=$(bash "$GITHUB_WORKSPACE/scripts/tiny_asr/run.sh" --matrix "$TARGET")
+          echo "models=$models" >> "$GITHUB_OUTPUT"
+
   export:
+    needs: prepare
     runs-on: ubuntu-22.04
     strategy:
+      fail-fast: false
       matrix:
-        language: [ko, ja]
+        model: ${{ fromJSON(needs.prepare.outputs.models) }}
     env:
-      MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
+      MODEL: ${{ matrix.model.name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,11 +46,11 @@ jobs:
       - name: Install dependencies
         run: |
           python3 -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-          python3 -m pip install onnx==1.19.1 onnxruntime==1.23.2 safetensors kaldi-native-fbank soundfile
+          python3 -m pip install onnx==1.19.1 onnxruntime==1.23.2 safetensors kaldi-native-fbank soundfile soxr
 
       - name: Export and compare with PyTorch
         working-directory: ${{ runner.temp }}
-        run: bash "$GITHUB_WORKSPACE/scripts/tiny_asr/run.sh" "${{ matrix.language }}"
+        run: bash "$GITHUB_WORKSPACE/scripts/tiny_asr/run.sh" "${{ matrix.model.id }}"
 
       - name: Separate FP32 and INT8 models
         working-directory: ${{ runner.temp }}
@@ -36,6 +58,9 @@ jobs:
           mkdir "$MODEL-int8"
           cp -r "$MODEL"/{LICENSE,README.md,tokens.txt,test_wavs} "$MODEL-int8/"
           mv "$MODEL"/*.int8.onnx "$MODEL-int8/"
+          if [[ ! -f "$MODEL-int8/decoder.int8.onnx" ]]; then
+            cp "$MODEL/decoder.onnx" "$MODEL-int8/"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,15 +75,16 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: export
+    needs: [prepare, export]
     if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
     runs-on: ubuntu-22.04
     strategy:
+      fail-fast: false
       matrix:
-        language: [ko, ja]
+        model: ${{ fromJSON(needs.prepare.outputs.models) }}
         suffix: ["", "-int8"]
     env:
-      MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}${{ matrix.suffix }}
+      MODEL: ${{ matrix.model.name }}${{ matrix.suffix }}
     steps:
       - uses: actions/download-artifact@v4
         with:

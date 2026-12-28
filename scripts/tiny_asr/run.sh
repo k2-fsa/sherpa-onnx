@@ -5,97 +5,114 @@ set -euo pipefail
 scripts=$(cd "$(dirname "$0")" && pwd)
 revision=7a22af6ecb5b28aab96afb92be6b528b079a4d7d
 base=https://huggingface.co/TelegramMessenger/TinyASR/resolve/$revision
-lang=${1:-ko}
-case "$lang" in
-  ko)
-    source_model="original Korean"
-    weights=model.safetensors
-    sha256=a1f5fc11fbc3a370d5abb2e7c1e827d029091cd56b7a11e9b00385eea2cf8eb4
-    audio=https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/resolve/4eecf29bd7799383116985ee57ec79239dbab8b4
-    samples=(0.wav 1.wav 2.wav 3.wav trans.txt)
-    ;;
-  ja)
-    source_model="dequantized Japanese"
-    weights=model.dequantized.safetensors
-    sha256=7b9be41eb965c671307c74a477389b986192d01b4b35a2bf525268e3bc014121
-    audio=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07
-    samples=(ja.wav)
-    ;;
-  *)
-    echo "Usage: $0 [ko|ja]" >&2
-    exit 1
-    ;;
-esac
+target=${1:-ko}
 
-package=sherpa-onnx-tiny-asr-zapformer-$lang
-checkpoint=checkpoint-$lang
-mkdir -p recipe "$checkpoint" "$package/test_wavs"
 fetch() {
   curl -fLsS --retry 3 "$1" -o "$2"
 }
 
-# Only the inference layers are needed. Exclude imports used exclusively
-# by training and the recipe's standalone tests (k2 and icefall).
-for name in decoder encoder_interface joiner scaling zap_subsampling zapformer \
-            zapformer_modules zapformer_utils; do
-  fetch "$base/train/zapformer_v10/$name.py" "recipe/$name.py.orig"
-  sed -e '/^import k2$/d' -e '/^from icefall.utils import /d' \
-    "recipe/$name.py.orig" > "recipe/$name.py"
+fetch "$base/checkpoints/manifest.json" manifest.json
+if [[ $target == --matrix ]]; then
+  python3 "$scripts/models.py" --matrix "${2:-all}"
+  exit
+fi
+
+model=$(python3 "$scripts/models.py" "$target")
+read -r package arch lang source_path origin sha256 <<<"$model"
+
+checkpoint=${source_path%/*}
+mkdir -p recipe "$checkpoint" "$package/test_wavs"
+names=(decoder encoder_interface joiner scaling)
+if [[ $arch == zapformer ]]; then
+  recipe=zapformer_v10
+  names+=(zap_subsampling zapformer zapformer_modules zapformer_utils)
+else
+  recipe=zipformer_v9a
+  names+=(scaling_converter subsampling zipformer)
+fi
+
+# Only the training code requires k2 and icefall.
+for name in "${names[@]}"; do
+  fetch "$base/train/$recipe/$name.py" "recipe/$name.py.orig"
+  sed -e '/^import k2$/d' \
+    -e 's/^from icefall.utils import torch_autocast$/from torch.cuda.amp import autocast as torch_autocast/' \
+    -e '/^from icefall.utils import /d' "recipe/$name.py.orig" >"recipe/$name.py"
 done
 export PYTHONPATH="$PWD/recipe${PYTHONPATH:+:$PYTHONPATH}"
 
-for f in config.json tokens.json "$weights"; do
-  fetch "$base/checkpoints/float32/$lang/$f" "$checkpoint/$f"
+for f in config.json tokens.json "${source_path##*/}"; do
+  fetch "$base/$checkpoint/$f" "$checkpoint/$f"
 done
-python3 - "$checkpoint/$weights" "$sha256" <<'PY'
-import hashlib
-import sys
+echo "$sha256  $source_path" | sha256sum -c -
 
-with open(sys.argv[1], "rb") as f:
-    digest = hashlib.file_digest(f, "sha256").hexdigest()
-if digest != sys.argv[2]:
-    raise SystemExit("TinyASR checkpoint checksum mismatch")
-PY
+audio=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+case "$lang" in
+ko)
+  audio=https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/resolve/4eecf29bd7799383116985ee57ec79239dbab8b4/test_wavs
+  samples=(0.wav 1.wav 2.wav 3.wav trans.txt)
+  ;;
+ja* | zh-* | yue)
+  audio=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/test_wavs
+  samples=("${lang%%-*}.wav")
+  ;;
+en | es | fr | de)
+  samples=("$lang.wav")
+  ;;
+*)
+  samples=(0.wav)
+  audio=
+  ;;
+esac
+
+if [[ -n $audio ]]; then
+  for f in "${samples[@]}"; do
+    fetch "$audio/$f" "$package/test_wavs/$f"
+  done
+  credit="The [sample audio]($audio/${samples[0]}) is for testing inference."
+else
+  credit=$(python3 "$scripts/download_test_wav.py" "$lang" "$package/test_wavs/0.wav")
+fi
+
 fetch "$base/LICENSE" "$package/LICENSE"
-cat > "$package/README.md" <<EOF
+cat >"$package/README.md" <<EOF
 ---
-language: $lang
+language: "${lang%%[-_]*}"
 license: gpl-3.0
 pipeline_tag: automatic-speech-recognition
 base_model: TelegramMessenger/TinyASR
 ---
 
-# TinyASR Zapformer ($lang)
+# TinyASR ${arch^} ($lang)
 
-These ONNX models come from the [$source_model checkpoint](${base/resolve/blob}/checkpoints/float32/$lang/$weights)
+These ONNX models come from the [$origin checkpoint](${base/resolve/blob}/$source_path)
 in [TelegramMessenger/TinyASR](${base/resolve/tree}).
 
 The checkpoint's SHA-256 digest is \`$sha256\`.
 
-[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) exports the encoder,
-decoder and joiner with \`scripts/tiny_asr/export_onnx.py\`. The exporter uses
-ONNX Runtime dynamic quantization to produce the \`*.int8.onnx\` files from
-the FP32 graphs. It converts the upstream \`tokens.json\` to \`tokens.txt\`.
+Run [run.sh](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/tiny_asr/run.sh)
+with the model ID \`$target\` to reproduce this export. The exporter fixes the
+language to \`$lang\`, converts the vocabulary to \`tokens.txt\` and uses ONNX
+Runtime dynamic quantization for \`*.int8.onnx\`. Recurrent decoders stay in
+FP32. Use all three graphs from the same package with greedy search.
 
 See [LICENSE](LICENSE) for the upstream model license.
-The [test audio](${audio/resolve/tree}/test_wavs) comes from a separate repository.
+$credit
 EOF
 
-for f in "${samples[@]}"; do
-  fetch "$audio/test_wavs/$f" "$package/test_wavs/$f"
-done
-
 cd "$package"
-args=(--checkpoint "../$checkpoint/$weights" --language "$lang")
+args=(--checkpoint "../$source_path" --language "$lang")
 python3 "$scripts/export_onnx.py" "${args[@]}"
-ls -lh *.onnx
+ls -lh ./*.onnx
 python3 "$scripts/verify_export.py" "${args[@]}" test_wavs/*.wav
 
 for suffix in onnx int8.onnx; do
-  echo "Testing encoder.$suffix, decoder.$suffix and joiner.$suffix"
+  decoder=decoder.$suffix
+  if [[ ! -f $decoder ]]; then
+    decoder=decoder.onnx
+  fi
   python3 "$scripts/test_onnx.py" \
     --encoder "encoder.$suffix" \
-    --decoder "decoder.$suffix" \
+    --decoder "$decoder" \
     --joiner "joiner.$suffix" \
     --tokens tokens.txt \
     --wav "test_wavs/${samples[0]}"
