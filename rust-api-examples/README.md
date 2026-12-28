@@ -132,8 +132,10 @@ in your own Cargo project, see
 | 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
 | 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
 | 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
-| 71 | [fire_red_vad_stream_remove_silence](#example-71-remove-silences-from-a-file-using-the-firered-vad-stream-api) | Remove silences using the FireRed VAD stream API |
-| 72 | [vad_stream_asr](#example-72-stream-vad-with-offline-asr) | Run the six VAD + ASR combinations using the stream API |
+| 71 | [fire_red_vad_remove_silence](#example-71-remove-silences-from-a-file-using-firered-vad) | Remove silences from an audio file using FireRed VAD |
+| 72 | [vad_asr](#example-72-vad-with-offline-asr) | Run Silero, TEN, or FireRed VAD with Whisper or SenseVoice |
+| 73 | [fire_red_vad_stream_remove_silence](#example-73-remove-silences-from-a-file-using-firered-vad-stream-api) | Remove silences using the FireRed VAD stream API |
+| 74 | [vad_stream_asr](#example-74-vad-stream-with-offline-asr) | Run stream VAD with Whisper or SenseVoice |
 
 ## Run it
 
@@ -617,20 +619,33 @@ audio duration, and RTF. The scripts download the small English int8 model
 ./run-fire-red-asr.sh
 ```
 
-### Example 71: Remove silences from a file using the FireRed VAD stream API
+### Example 71: Remove silences from a file using FireRed VAD
 
-The stream is created from the detector and receives each waveform chunk with
-its actual sample rate. The model sample rate is read from VAD metadata.
+```bash
+./run-fire-red-vad-remove-silence.sh
+```
+
+### Example 72: VAD with offline ASR
+
+This example runs all six combinations of Silero, TEN, or FireRed VAD with
+Whisper tiny.en or SenseVoice and verifies that each combination produces a
+speech segment and a non-empty ASR result.
+
+```bash
+./run-vad-asr.sh
+```
+
+### Example 73: Remove silences from a file using FireRed VAD stream API
 
 ```bash
 ./run-fire-red-vad-stream-remove-silence.sh
 ```
 
-### Example 72: Stream VAD with offline ASR
+### Example 74: VAD stream with offline ASR
 
-This example runs all six Silero, TEN, or FireRed VAD combinations with
-Whisper tiny.en and SenseVoice through the VAD stream API. It verifies that
-each combination produces a speech segment and a non-empty ASR result.
+This example runs the six VAD and ASR combinations through the detector-owned
+stream API and verifies that each combination produces a speech segment and a
+non-empty ASR result.
 
 ```bash
 ./run-vad-stream-asr.sh
