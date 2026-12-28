@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
 set -ex
 
-if [ ! -f ./fire_red_vad.onnx ]; then
-  curl -SL -o fire_red_vad.onnx \
-    https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx
-fi
+download() {
+  local url="$1"
+  local output="$2"
+  if [ ! -f "$output" ]; then
+    (
+      local tmp
+      tmp=$(mktemp "${output}.tmp.XXXXXX")
+      trap 'rm -f "$tmp"' EXIT
+      curl -fSL -o "$tmp" "$url"
+      mv "$tmp" "$output"
+    )
+  fi
+}
 
-if [ ! -f ./lei-jun-test.wav ]; then
-  curl -SL -o lei-jun-test.wav \
-    https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
-fi
+download \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/fire_red_vad.onnx \
+  ./fire_red_vad.onnx
+download \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav \
+  ./lei-jun-test.wav
 
 cargo run --example fire_red_vad_remove_silence -- \
   --input ./lei-jun-test.wav \

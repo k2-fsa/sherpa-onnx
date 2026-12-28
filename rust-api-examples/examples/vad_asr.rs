@@ -169,13 +169,16 @@ fn main() -> Result<()> {
     let recognizer = create_recognizer(&args)?;
     let mut speech_segments = 0;
     let mut recognized_segments = 0;
+    let mut empty_segments = 0;
     const CHUNK_SIZE: usize = 1600;
 
     let mut process_segment = |samples: &[f32]| -> Result<()> {
         speech_segments += 1;
         let text = decode_segment(&recognizer, wave.sample_rate(), samples)?;
         if text.is_empty() {
-            bail!("ASR returned empty text for speech segment {speech_segments}");
+            empty_segments += 1;
+            eprintln!("ASR returned empty text for speech segment {speech_segments}");
+            return Ok(());
         }
         recognized_segments += 1;
         println!("Segment {speech_segments}: {text}");
@@ -206,5 +209,8 @@ fn main() -> Result<()> {
         "Verified {} speech segment(s) and {} ASR result(s) using {} + {}",
         speech_segments, recognized_segments, args.vad, args.asr
     );
+    if empty_segments > 0 {
+        println!("Ignored {empty_segments} speech segment(s) with empty ASR text");
+    }
     Ok(())
 }

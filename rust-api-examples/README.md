@@ -28,6 +28,12 @@ The first build may download the matching sherpa-onnx native libraries for your
 platform automatically. This process is usually automatic and mostly invisible
 to the user.
 
+The FireRed VAD and VAD + offline ASR examples use Rust APIs from the current
+repository checkout. Run the commands below from this checkout so the included
+`.cargo/config.toml` selects the matching local crates. The crates.io `2.0.4`
+package does not contain these newer Rust VAD APIs when the examples are copied
+to a separate project.
+
 If you want **shared** libraries instead of the default static behavior, use:
 
 ```bash
