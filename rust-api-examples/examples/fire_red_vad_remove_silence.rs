@@ -22,12 +22,6 @@ fn main() -> anyhow::Result<()> {
         .ok_or_else(|| anyhow::anyhow!("Failed to read WAV file: {}", args.input))?;
     let sample_rate = wave.sample_rate();
     let input_num_samples = wave.num_samples();
-    if sample_rate != 16000 {
-        anyhow::bail!(
-            "FireRed VAD expects a sample rate of 16000 Hz, but the input file has {} Hz",
-            sample_rate
-        );
-    }
     if input_num_samples <= 0 {
         anyhow::bail!("Input WAV file is empty: {}", args.input);
     }
@@ -40,31 +34,42 @@ fn main() -> anyhow::Result<()> {
             min_speech_duration: 0.25,
             max_speech_duration: 20.0,
         },
-        sample_rate,
         num_threads: 1,
         provider: Some("cpu".to_string()),
         ..Default::default()
     };
     let vad = VoiceActivityDetector::create(&vad_config, 100.0)
         .ok_or_else(|| anyhow::anyhow!("Failed to create VoiceActivityDetector"))?;
-    let mut speech_samples = Vec::with_capacity(input_num_samples as usize);
-    const CHUNK_SIZE: usize = 1600;
-    for chunk in wave.samples().chunks(CHUNK_SIZE) {
-        vad.accept_waveform(chunk);
-        while let Some(segment) = vad.front() {
+    let mut stream = vad
+        .create_stream()
+        .ok_or_else(|| anyhow::anyhow!("Failed to create VAD stream"))?;
+    let mut speech_samples = Vec::new();
+    // Feed 0.2 seconds at a time. The stream handles resampling and windowing.
+    for chunk in wave.samples().chunks((sample_rate / 5).max(1) as usize) {
+        if !stream.accept_waveform(sample_rate, chunk) {
+            anyhow::bail!("VAD rejected input at {sample_rate} Hz");
+        }
+        while vad.is_ready(&stream) {
+            vad.process(&mut stream);
+        }
+        while let Some(segment) = vad.front_with_stream(&mut stream) {
             speech_samples.extend_from_slice(segment.samples());
-            vad.pop();
+            vad.pop_with_stream(&mut stream);
         }
     }
-    vad.flush();
-    while let Some(segment) = vad.front() {
+    vad.flush_with_stream(&mut stream);
+    while let Some(segment) = vad.front_with_stream(&mut stream) {
         speech_samples.extend_from_slice(segment.samples());
-        vad.pop();
+        vad.pop_with_stream(&mut stream);
     }
-    if !sherpa_onnx::write(&args.output, &speech_samples, sample_rate) {
-        return Err(anyhow::anyhow!("Failed to write WAV file: {}", args.output));
+
+    let output_rate = vad.sample_rate();
+    if !sherpa_onnx::write(&args.output, &speech_samples, output_rate) {
+        anyhow::bail!("Failed to save speech-only audio to {}", args.output);
     }
-    let output_duration = speech_samples.len() as f32 / sample_rate as f32;
+    println!("Saved speech-only audio to {}", args.output);
+
+    let output_duration = speech_samples.len() as f32 / output_rate as f32;
     println!(
         "Input: {:.2}s, output: {:.2}s, removed: {:.2}%",
         input_duration,

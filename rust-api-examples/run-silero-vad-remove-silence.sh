@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 set -ex
 
-# https://k2-fsa.github.io/sherpa/onnx/vad/silero-vad.html
-if [ ! -f "./silero_vad.onnx" ]; then
-  curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
-fi
+source "$(dirname "$0")/vad-common.sh"
 
-if [ ! -f ./lei-jun-test.wav ]; then
-  curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
-fi
+download "$base_url/silero_vad.onnx" ./silero_vad.onnx
+download "$base_url/lei-jun-test.wav" ./lei-jun-test.wav
 
 cargo run --example silero_vad_remove_silence -- \
     --input ./lei-jun-test.wav \

@@ -1,21 +1,21 @@
 // Copyright (c) 2026 Xiaomi Corporation
 //
 // This file demonstrates running offline ASR on the speech segments emitted
-// by a detector-level VAD. The same example covers the Silero, TEN, and
+// by a VAD stream. The same example covers the Silero, TEN, and
 // FireRed VADs with Whisper tiny.en and SenseVoice.
 
 use anyhow::{bail, Result};
 use clap::Parser;
 use sherpa_onnx::{
     FireRedVadModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
-    OfflineSenseVoiceModelConfig, OfflineWhisperModelConfig, SileroVadModelConfig,
+    OfflineSenseVoiceModelConfig, OfflineWhisperModelConfig, SileroVadModelConfig, SpeechSegment,
     TenVadModelConfig, VadModelConfig, VoiceActivityDetector, Wave,
 };
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 struct Args {
-    /// Input WAV file. The VAD models used here expect 16 kHz audio.
+    /// Input WAV file. The VAD stream handles resampling.
     #[arg(long)]
     input: String,
 
@@ -50,7 +50,6 @@ struct Args {
 
 fn create_vad(args: &Args) -> Result<VoiceActivityDetector> {
     let mut config = VadModelConfig {
-        sample_rate: 16_000,
         num_threads: 1,
         provider: Some("cpu".to_string()),
         ..Default::default()
@@ -63,8 +62,8 @@ fn create_vad(args: &Args) -> Result<VoiceActivityDetector> {
                 threshold: 0.5,
                 min_silence_duration: 0.25,
                 min_speech_duration: 0.25,
-                window_size: 512,
                 max_speech_duration: 20.0,
+                ..Default::default()
             };
         }
         "ten" => {
@@ -73,8 +72,8 @@ fn create_vad(args: &Args) -> Result<VoiceActivityDetector> {
                 threshold: 0.5,
                 min_silence_duration: 0.25,
                 min_speech_duration: 0.25,
-                window_size: 256,
                 max_speech_duration: 20.0,
+                ..Default::default()
             };
         }
         "fire-red" => {
@@ -154,13 +153,6 @@ fn main() -> Result<()> {
     let args = Args::parse();
     let wave = Wave::read(&args.input)
         .ok_or_else(|| anyhow::anyhow!("Failed to read WAV file: {}", args.input))?;
-    if wave.sample_rate() != 16_000 {
-        bail!(
-            "The VAD examples expect a sample rate of 16000 Hz, but {} has {} Hz",
-            args.input,
-            wave.sample_rate()
-        );
-    }
     if wave.samples().is_empty() {
         bail!("Input WAV file is empty: {}", args.input);
     }
@@ -170,32 +162,45 @@ fn main() -> Result<()> {
     let mut speech_segments = 0;
     let mut recognized_segments = 0;
     let mut empty_segments = 0;
-    const CHUNK_SIZE: usize = 1600;
+    let mut stream = vad
+        .create_stream()
+        .ok_or_else(|| anyhow::anyhow!("Failed to create VAD stream"))?;
+    let rate = vad.sample_rate();
 
-    let mut process_segment = |samples: &[f32]| -> Result<()> {
+    let mut process_segment = |segment: SpeechSegment| -> Result<()> {
         speech_segments += 1;
-        let text = decode_segment(&recognizer, wave.sample_rate(), samples)?;
+        let text = decode_segment(&recognizer, rate, segment.samples())?;
         if text.is_empty() {
             empty_segments += 1;
             eprintln!("ASR returned empty text for speech segment {speech_segments}");
             return Ok(());
         }
         recognized_segments += 1;
-        println!("Segment {speech_segments}: {text}");
+        let start = segment.start() as f64 / rate as f64;
+        let stop = start + segment.samples().len() as f64 / rate as f64;
+        println!("{start:.3} -- {stop:.3}: {text}");
         Ok(())
     };
 
-    for chunk in wave.samples().chunks(CHUNK_SIZE) {
-        vad.accept_waveform(chunk);
-        while let Some(segment) = vad.front() {
-            process_segment(segment.samples())?;
-            vad.pop();
+    for chunk in wave
+        .samples()
+        .chunks((wave.sample_rate() / 5).max(1) as usize)
+    {
+        if !stream.accept_waveform(wave.sample_rate(), chunk) {
+            bail!("VAD rejected input at {} Hz", wave.sample_rate());
+        }
+        while vad.is_ready(&stream) {
+            vad.process(&mut stream);
+        }
+        while let Some(segment) = vad.front_with_stream(&mut stream) {
+            process_segment(segment)?;
+            vad.pop_with_stream(&mut stream);
         }
     }
-    vad.flush();
-    while let Some(segment) = vad.front() {
-        process_segment(segment.samples())?;
-        vad.pop();
+    vad.flush_with_stream(&mut stream);
+    while let Some(segment) = vad.front_with_stream(&mut stream) {
+        process_segment(segment)?;
+        vad.pop_with_stream(&mut stream);
     }
 
     if speech_segments == 0 || recognized_segments == 0 {

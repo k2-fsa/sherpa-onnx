@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 set -ex
 
-# https://k2-fsa.github.io/sherpa/onnx/vad/index.html
-if [ ! -f "./ten-vad.onnx" ]; then
-  curl -SLf -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
-fi
+source "$(dirname "$0")/vad-common.sh"
 
-if [ ! -f ./lei-jun-test.wav ]; then
-  curl -SLf -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
-fi
+download "$base_url/ten-vad.onnx" ./ten-vad.onnx
+download "$base_url/lei-jun-test.wav" ./lei-jun-test.wav
 
 cargo run --example ten_vad_remove_silence -- \
     --input ./lei-jun-test.wav \

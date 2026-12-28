@@ -28,7 +28,7 @@ The first build may download the matching sherpa-onnx native libraries for your
 platform automatically. This process is usually automatic and mostly invisible
 to the user.
 
-The FireRed VAD and VAD + offline ASR examples use Rust APIs and native symbols
+The VAD examples use Rust APIs and native symbols
 from the current repository checkout. Build and install the native library from
 this checkout first as described in
 [for-advanced-users.md](./for-advanced-users.md#build-from-source), then point
@@ -134,8 +134,6 @@ in your own Cargo project, see
 | 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
 | 71 | [fire_red_vad_remove_silence](#example-71-remove-silences-from-a-file-using-firered-vad) | Remove silences from an audio file using FireRed VAD |
 | 72 | [vad_asr](#example-72-vad-with-offline-asr) | Run Silero, TEN, or FireRed VAD with Whisper or SenseVoice |
-| 73 | [fire_red_vad_stream_remove_silence](#example-73-remove-silences-from-a-file-using-firered-vad-stream-api) | Remove silences using the FireRed VAD stream API |
-| 74 | [vad_stream_asr](#example-74-vad-stream-with-offline-asr) | Run stream VAD with Whisper or SenseVoice |
 
 ## Run it
 
@@ -324,6 +322,20 @@ for details.
 ```
 
 ### Example 28: Remove silences from a file using SileroVAD
+
+The Silero, TEN and FireRed examples use `vad.create_stream()`. Each
+`OnlineStream<VadState>` keeps its detector alive and owns an independent
+queue. Use it only with the detector that created it. The no-stream methods
+use a separate private stream and expect audio at `vad.sample_rate()`.
+
+Pass the actual input rate to `stream.accept_waveform(rate, samples)`.
+The stream handles resampling and windowing. Process ready windows with
+`while vad.is_ready(&stream) { vad.process(&mut stream); }`. At the end,
+`vad.flush_with_stream(&mut stream)` finishes input and processes trailing
+audio. Drain completed segments with `front_with_stream` and `pop_with_stream`.
+Call `reset_with_stream` before a new recording. It discards queued segments
+and lets you change the input rate. The stream rejects a rate change mid-recording
+or more input after finishing.
 
 ```bash
 ./run-silero-vad-remove-silence.sh
@@ -629,24 +641,9 @@ audio duration, and RTF. The scripts download the small English int8 model
 
 This example runs all six combinations of Silero, TEN, or FireRed VAD with
 Whisper tiny.en or SenseVoice and verifies that each combination produces a
-speech segment and a non-empty ASR result.
+speech segment and a non-empty ASR result. Each transcript line includes the
+segment start and end in seconds at the VAD model rate.
 
 ```bash
 ./run-vad-asr.sh
-```
-
-### Example 73: Remove silences from a file using FireRed VAD stream API
-
-```bash
-./run-fire-red-vad-stream-remove-silence.sh
-```
-
-### Example 74: VAD stream with offline ASR
-
-This example runs the six VAD and ASR combinations through the detector-owned
-stream API and verifies that each combination produces a speech segment and a
-non-empty ASR result.
-
-```bash
-./run-vad-stream-asr.sh
 ```
