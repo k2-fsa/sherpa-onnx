@@ -44,11 +44,15 @@ inline OnlineRecognizerResult Convert(const OnlineTransducerDecoderResult &src,
                                       int32_t remove_cjk_space = 1) {
   OnlineRecognizerResult r;
   r.tokens.reserve(src.tokens.size());
-  r.timestamps.reserve(src.tokens.size());
+  r.timestamps.reserve(src.timestamps.size());
+  r.ys_probs.reserve(src.ys_probs.size());
+  r.lm_probs.reserve(src.lm_probs.size());
+  r.context_scores.reserve(src.context_scores.size());
 
+  float frame_shift_s = frame_shift_ms / 1000. * subsampling_factor;
   std::string text;
-  for (auto i : src.tokens) {
-    auto sym = sym_table[i];
+  for (size_t i = 0; i != src.tokens.size(); ++i) {
+    auto sym = sym_table[src.tokens[i]];
     if (sym == "<unk>") {
       continue;
     }
@@ -66,6 +70,18 @@ inline OnlineRecognizerResult Convert(const OnlineTransducerDecoderResult &src,
     }
 
     r.tokens.push_back(std::move(sym));
+    if (i < src.timestamps.size()) {
+      r.timestamps.push_back(frame_shift_s * src.timestamps[i]);
+    }
+    if (i < src.ys_probs.size()) {
+      r.ys_probs.push_back(src.ys_probs[i]);
+    }
+    if (i < src.lm_probs.size()) {
+      r.lm_probs.push_back(src.lm_probs[i]);
+    }
+    if (i < src.context_scores.size()) {
+      r.context_scores.push_back(src.context_scores[i]);
+    }
   }
 
   if (sym_table.IsByteBpe()) {
@@ -77,16 +93,6 @@ inline OnlineRecognizerResult Convert(const OnlineTransducerDecoderResult &src,
   }
 
   r.text = std::move(text);
-
-  float frame_shift_s = frame_shift_ms / 1000. * subsampling_factor;
-  for (auto t : src.timestamps) {
-    float time = frame_shift_s * t;
-    r.timestamps.push_back(time);
-  }
-
-  r.ys_probs = src.ys_probs;
-  r.lm_probs = src.lm_probs;
-  r.context_scores = src.context_scores;
   r.num_trailing_blanks = src.num_trailing_blanks;
 
   r.segment = segment;
