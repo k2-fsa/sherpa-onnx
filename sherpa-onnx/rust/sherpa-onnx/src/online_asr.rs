@@ -467,7 +467,8 @@ impl Drop for OnlineRecognizer {
     }
 }
 
-/// Input stream used by [`OnlineRecognizer`].
+/// Input stream shared by online recognizers, keyword spotting, speaker
+/// embedding and VAD.
 pub struct OnlineStream {
     pub(crate) ptr: *const sys::OnlineStream,
 }
@@ -479,6 +480,9 @@ unsafe impl Sync for OnlineStream {}
 impl OnlineStream {
     /// Append one chunk of waveform samples.
     pub fn accept_waveform(&self, sample_rate: i32, samples: &[f32]) {
+        if sample_rate <= 0 || samples.is_empty() || samples.len() > i32::MAX as usize {
+            return;
+        }
         unsafe {
             sys::SherpaOnnxOnlineStreamAcceptWaveform(
                 self.ptr,

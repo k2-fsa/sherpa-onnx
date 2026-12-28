@@ -28,7 +28,7 @@ The first build may download the matching sherpa-onnx native libraries for your
 platform automatically. This process is usually automatic and mostly invisible
 to the user.
 
-The FireRed VAD and VAD + offline ASR examples use Rust APIs and native symbols
+The VAD examples use Rust APIs and native symbols
 from the current repository checkout. Build and install the native library from
 this checkout first as described in
 [for-advanced-users.md](./for-advanced-users.md#build-from-source), then point
@@ -91,7 +91,7 @@ in your own Cargo project, see
 | 25 | [sense_voice](#example-25-asr-with-non-streaming-sensevoice) | Non-streaming ASR with SenseVoice (Chinese, English, Japanese, Korean, Cantonese) |
 | 26 | [qwen3_asr](#example-26-asr-with-non-streaming-qwen3-asr) | Non-streaming ASR with Qwen3 ASR (multilingual) |
 | 27 | [cohere_transcribe](#example-27-asr-with-non-streaming-cohere-transcribe) | Non-streaming ASR with Cohere Transcribe (multilingual) |
-| 28 | [silero_vad_remove_silence](#example-28-remove-silences-from-a-file-using-silerovad) | Remove silences from an audio file using Silero VAD |
+| 28 | [vad_remove_silence](#example-28-remove-silences-from-a-file-using-vad) | Remove silences from an audio file using Silero, TEN, or FireRed VAD |
 | 29 | [offline_speech_enhancement_gtcrn](#example-29-offline-speech-enhancement-with-gtcrn) | Offline speech enhancement with GTCRN |
 | 30 | [offline_speech_enhancement_dpdfnet](#example-30-offline-speech-enhancement-with-dpdfnet) | Offline speech enhancement with DPDFNet |
 | 31 | [streaming_speech_enhancement_gtcrn](#example-31-streaming-speech-enhancement-with-gtcrn) | Streaming speech enhancement with GTCRN |
@@ -132,7 +132,6 @@ in your own Cargo project, see
 | 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
 | 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
 | 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
-| 71 | [fire_red_vad_remove_silence](#example-71-remove-silences-from-a-file-using-firered-vad) | Remove silences from an audio file using FireRed VAD |
 | 72 | [vad_asr](#example-72-vad-with-offline-asr) | Run Silero, TEN, or FireRed VAD with Whisper or SenseVoice |
 
 ## Run it
@@ -321,10 +320,28 @@ for details.
 ./run-cohere-transcribe.sh
 ```
 
-### Example 28: Remove silences from a file using SileroVAD
+### Example 28: Remove silences from a file using VAD
+
+The Silero, TEN and FireRed options all use `vad.create_stream()`. Each
+`OnlineStream` is the native stream returned by the detector and owns its VAD
+buffer and lifecycle. Use it only with the detector that created it and
+drop the stream before dropping the detector. Methods without a stream
+argument use a separate private stream and expect audio at
+`vad.sample_rate()`.
+
+Pass the actual input rate to `stream.accept_waveform(rate, samples)`.
+The stream handles resampling and windowing. Process ready windows with
+`while vad.is_ready(&stream) { vad.process(&mut stream); }`. At the end,
+`vad.flush_with_stream(&mut stream)` finishes input and processes trailing
+audio. Drain completed segments with `front_with_stream` and `pop_with_stream`.
+Call `reset_with_stream` before a new recording. It discards queued segments
+and lets you change the input rate. Keep the input rate fixed and positive
+throughout each recording.
 
 ```bash
-./run-silero-vad-remove-silence.sh
+./run-vad-remove-silence.sh silero
+./run-vad-remove-silence.sh ten
+./run-vad-remove-silence.sh fire-red
 ```
 
 ### Example 29: Offline speech enhancement with GTCRN
@@ -509,12 +526,6 @@ Qwen3 ASR recognizer on each detected segment.
 ./run-funasr-nano.sh
 ```
 
-### Example 54: Remove silences from a file using ten-vad
-
-```bash
-./run-ten-vad-remove-silence.sh
-```
-
 ### Example 55: ASR with non-streaming Paraformer
 
 ```bash
@@ -617,17 +628,12 @@ audio duration, and RTF. The scripts download the small English int8 model
 ./run-fire-red-asr.sh
 ```
 
-### Example 71: Remove silences from a file using FireRed VAD
-
-```bash
-./run-fire-red-vad-remove-silence.sh
-```
-
 ### Example 72: VAD with offline ASR
 
 This example runs all six combinations of Silero, TEN, or FireRed VAD with
 Whisper tiny.en or SenseVoice and verifies that each combination produces a
-speech segment and a non-empty ASR result.
+speech segment and a non-empty ASR result. Each transcript line includes the
+segment start and end in seconds at the VAD model rate.
 
 ```bash
 ./run-vad-asr.sh

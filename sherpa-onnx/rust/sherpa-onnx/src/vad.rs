@@ -1,12 +1,14 @@
 //! Voice activity detection and buffering helpers.
 //!
-//! See `rust-api-examples/examples/silero_vad_remove_silence.rs` for a complete
+//! See `rust-api-examples/examples/vad_remove_silence.rs` for a complete
 //! example that removes non-speech segments from a WAV file.
 
 use crate::utils::to_c_ptr;
+use crate::OnlineStream;
 use serde::{Deserialize, Serialize};
 use std::ffi::CString;
 use std::slice;
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use sherpa_onnx_sys as sys;
 
@@ -94,6 +96,7 @@ pub struct VadModelConfig {
     pub silero_vad: SileroVadModelConfig,
     pub ten_vad: TenVadModelConfig,
     pub fire_red_vad: FireRedVadModelConfig,
+    /// Retained for compatibility. VAD reads the rate from model metadata.
     pub sample_rate: i32,
     pub num_threads: i32,
     pub provider: Option<String>,
@@ -112,7 +115,7 @@ impl VadModelConfig {
             fire_red_vad: self
                 .fire_red_vad
                 .to_sys(cstrings),
-            sample_rate: self.sample_rate,
+            sample_rate: 0,
             num_threads: self.num_threads,
             provider: to_c_ptr(&self.provider, cstrings),
             debug: self.debug as i32,
@@ -198,7 +201,7 @@ unsafe impl Send for SpeechSegment {}
 unsafe impl Sync for SpeechSegment {}
 
 impl SpeechSegment {
-    /// Start index, in samples, relative to the input seen so far.
+    /// Start index in samples at the VAD model rate.
     pub fn start(&self) -> i64 {
         unsafe { (*self.ptr).start }
     }
@@ -223,9 +226,11 @@ impl Drop for SpeechSegment {
 /// Voice activity detector that emits speech segments.
 pub struct VoiceActivityDetector {
     ptr: *const sys::VoiceActivityDetector,
+    default_stream: OnceLock<Mutex<OnlineStream>>,
 }
 
-// SAFETY: The sherpa-onnx C library is thread-safe for single-object usage.
+// SAFETY: Native inference is serialized. The default stream is protected
+// by a mutex and queue mutations require exclusive access to explicit streams.
 unsafe impl Send for VoiceActivityDetector {}
 unsafe impl Sync for VoiceActivityDetector {}
 
@@ -242,49 +247,70 @@ impl VoiceActivityDetector {
         if ptr.is_null() {
             None
         } else {
-            Some(Self { ptr })
+            Some(Self {
+                ptr,
+                default_stream: OnceLock::new(),
+            })
         }
     }
 
-    /// Feed waveform samples to the detector.
-    pub fn accept_waveform(&self, samples: &[f32]) {
-        unsafe {
-            sys::SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-                self.ptr,
-                samples.as_ptr(),
-                samples.len() as i32,
-            )
+    /// Return the sample rate used by the loaded VAD model.
+    pub fn sample_rate(&self) -> i32 {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorSampleRate(self.ptr) }
+    }
+
+    /// Create an independent native VAD stream.
+    ///
+    /// Use it only with this detector and drop it before the detector.
+    /// Supply a fixed positive sample rate for each recording. After flushing,
+    /// reset the stream before sending more audio or changing the rate.
+    pub fn create_stream(&self) -> Option<OnlineStream> {
+        let ptr = unsafe { sys::SherpaOnnxVoiceActivityDetectorCreateStream(self.ptr) };
+        if ptr.is_null() {
+            None
+        } else {
+            Some(OnlineStream { ptr })
         }
     }
 
-    /// Return `true` if there are no queued speech segments.
-    pub fn is_empty(&self) -> bool {
-        unsafe { sys::SherpaOnnxVoiceActivityDetectorEmpty(self.ptr) != 0 }
+    /// Check whether the stream has a VAD model window ready to process.
+    pub fn is_ready(&self, stream: &OnlineStream) -> bool {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorIsReady(self.ptr, stream.ptr) != 0 }
     }
 
-    /// Return `true` if speech is currently being detected.
-    pub fn detected(&self) -> bool {
-        unsafe { sys::SherpaOnnxVoiceActivityDetectorDetected(self.ptr) != 0 }
+    /// Process one ready VAD model window.
+    pub fn process(&self, stream: &mut OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorProcess(self.ptr, stream.ptr) }
     }
 
-    /// Drop the front speech segment, if any.
-    pub fn pop(&self) {
-        unsafe { sys::SherpaOnnxVoiceActivityDetectorPop(self.ptr) }
+    /// Return `true` when the stream has no completed speech segments.
+    pub fn is_empty_with_stream(&self, stream: &OnlineStream) -> bool {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorEmptyWithStream(self.ptr, stream.ptr) != 0 }
     }
 
-    /// Remove all queued segments.
-    pub fn clear(&self) {
-        unsafe { sys::SherpaOnnxVoiceActivityDetectorClear(self.ptr) }
+    /// Return `true` while the stream is currently inside a speech segment.
+    pub fn detected_with_stream(&self, stream: &OnlineStream) -> bool {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorDetectedWithStream(self.ptr, stream.ptr) != 0 }
     }
 
-    /// Borrow the front speech segment, if available.
-    pub fn front(&self) -> Option<SpeechSegment> {
-        if self.is_empty() {
+    /// Remove the first completed segment from a stream.
+    pub fn pop_with_stream(&self, stream: &mut OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorPopWithStream(self.ptr, stream.ptr) }
+    }
+
+    /// Remove all completed segments from a stream without resetting detection.
+    pub fn clear_with_stream(&self, stream: &mut OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorClearWithStream(self.ptr, stream.ptr) }
+    }
+
+    /// Return and own the first completed speech segment, if any.
+    pub fn front_with_stream(&self, stream: &mut OnlineStream) -> Option<SpeechSegment> {
+        if self.is_empty_with_stream(stream) {
             return None;
         }
 
         unsafe {
-            let ptr = sys::SherpaOnnxVoiceActivityDetectorFront(self.ptr);
+            let ptr = sys::SherpaOnnxVoiceActivityDetectorFrontWithStream(self.ptr, stream.ptr);
             if ptr.is_null() {
                 None
             } else {
@@ -293,19 +319,96 @@ impl VoiceActivityDetector {
         }
     }
 
-    /// Reset the detector state.
-    pub fn reset(&self) {
-        unsafe { sys::SherpaOnnxVoiceActivityDetectorReset(self.ptr) }
+    /// Return and own the current in-progress speech segment, if any.
+    pub fn current_segment(&self, stream: &mut OnlineStream) -> Option<SpeechSegment> {
+        unsafe {
+            let ptr =
+                sys::SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(self.ptr, stream.ptr);
+            if ptr.is_null() {
+                None
+            } else {
+                Some(SpeechSegment { ptr })
+            }
+        }
     }
 
-    /// Flush any buffered trailing speech into the output queue.
+    /// Reset a stream for a new recording.
+    pub fn reset_with_stream(&self, stream: &mut OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorResetWithStream(self.ptr, stream.ptr) }
+    }
+
+    /// Finish input, process trailing windows, and finalize ongoing speech.
+    pub fn flush_with_stream(&self, stream: &mut OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorFlushWithStream(self.ptr, stream.ptr) }
+    }
+
+    fn default_stream(&self) -> MutexGuard<'_, OnlineStream> {
+        self.default_stream
+            .get_or_init(|| {
+                Mutex::new(
+                    self.create_stream()
+                        .expect("Failed to create VAD stream"),
+                )
+            })
+            .lock()
+            .unwrap()
+    }
+
+    /// Feed audio at the model rate to the private default stream.
+    /// Call [`Self::reset`] before feeding more audio after [`Self::flush`].
+    pub fn accept_waveform(&self, samples: &[f32]) {
+        let mut stream = self.default_stream();
+        let rate = self.sample_rate();
+        for chunk in samples.chunks((rate / 5).max(1) as usize) {
+            stream.accept_waveform(rate, chunk);
+            while self.is_ready(&stream) {
+                self.process(&mut stream);
+            }
+        }
+    }
+
+    /// Return true if the default stream has no queued segments.
+    pub fn is_empty(&self) -> bool {
+        self.is_empty_with_stream(&self.default_stream())
+    }
+
+    /// Return true if the default stream is detecting speech.
+    pub fn detected(&self) -> bool {
+        self.detected_with_stream(&self.default_stream())
+    }
+
+    /// Drop the front speech segment, if any.
+    pub fn pop(&self) {
+        self.pop_with_stream(&mut self.default_stream());
+    }
+
+    /// Remove all queued segments.
+    pub fn clear(&self) {
+        self.clear_with_stream(&mut self.default_stream());
+    }
+
+    /// Copy the first queued segment, if any.
+    pub fn front(&self) -> Option<SpeechSegment> {
+        self.front_with_stream(&mut self.default_stream())
+    }
+
+    /// Reset the default stream for a new recording.
+    pub fn reset(&self) {
+        self.reset_with_stream(&mut self.default_stream());
+    }
+
+    /// Finalize any buffered speech on the default stream.
     pub fn flush(&self) {
-        unsafe { sys::SherpaOnnxVoiceActivityDetectorFlush(self.ptr) }
+        self.flush_with_stream(&mut self.default_stream());
     }
 }
 
 impl Drop for VoiceActivityDetector {
     fn drop(&mut self) {
+        drop(
+            self.default_stream
+                .take(),
+        );
         unsafe { sys::SherpaOnnxDestroyVoiceActivityDetector(self.ptr) }
     }
 }
@@ -331,14 +434,46 @@ mod tests {
         let mut cstrings = Vec::new();
         let c = config.to_sys(&mut cstrings);
 
-        assert!(c.silero_vad.model.is_null());
-        assert!(c.ten_vad.model.is_null());
+        assert!(c
+            .silero_vad
+            .model
+            .is_null());
+        assert!(c
+            .ten_vad
+            .model
+            .is_null());
 
-        let model = unsafe { CStr::from_ptr(c.fire_red_vad.model) };
-        assert_eq!(model.to_str().unwrap(), "fire_red_vad.onnx");
-        assert_eq!(c.fire_red_vad.threshold, 0.4);
-        assert_eq!(c.fire_red_vad.min_silence_duration, 0.1);
-        assert_eq!(c.fire_red_vad.min_speech_duration, 0.2);
-        assert_eq!(c.fire_red_vad.max_speech_duration, 8.0);
+        let model = unsafe {
+            CStr::from_ptr(
+                c.fire_red_vad
+                    .model,
+            )
+        };
+        assert_eq!(
+            model
+                .to_str()
+                .unwrap(),
+            "fire_red_vad.onnx"
+        );
+        assert_eq!(
+            c.fire_red_vad
+                .threshold,
+            0.4
+        );
+        assert_eq!(
+            c.fire_red_vad
+                .min_silence_duration,
+            0.1
+        );
+        assert_eq!(
+            c.fire_red_vad
+                .min_speech_duration,
+            0.2
+        );
+        assert_eq!(
+            c.fire_red_vad
+                .max_speech_duration,
+            8.0
+        );
     }
 }

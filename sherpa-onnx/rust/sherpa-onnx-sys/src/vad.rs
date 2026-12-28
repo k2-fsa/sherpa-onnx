@@ -77,19 +77,49 @@ extern "C" {
         buffer_size_in_seconds: c_float,
     ) -> *const VoiceActivityDetector;
     pub fn SherpaOnnxDestroyVoiceActivityDetector(p: *const VoiceActivityDetector);
-    pub fn SherpaOnnxVoiceActivityDetectorAcceptWaveform(
+    pub fn SherpaOnnxVoiceActivityDetectorSampleRate(p: *const VoiceActivityDetector) -> i32;
+    pub fn SherpaOnnxVoiceActivityDetectorCreateStream(
         p: *const VoiceActivityDetector,
-        samples: *const f32,
-        n: i32,
+    ) -> *const super::online_asr::OnlineStream;
+    pub fn SherpaOnnxVoiceActivityDetectorIsReady(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    ) -> i32;
+    pub fn SherpaOnnxVoiceActivityDetectorProcess(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
     );
-    pub fn SherpaOnnxVoiceActivityDetectorEmpty(p: *const VoiceActivityDetector) -> i32;
-    pub fn SherpaOnnxVoiceActivityDetectorDetected(p: *const VoiceActivityDetector) -> i32;
-    pub fn SherpaOnnxVoiceActivityDetectorPop(p: *const VoiceActivityDetector);
-    pub fn SherpaOnnxVoiceActivityDetectorClear(p: *const VoiceActivityDetector);
-    pub fn SherpaOnnxVoiceActivityDetectorFront(
+    pub fn SherpaOnnxVoiceActivityDetectorEmptyWithStream(
         p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    ) -> i32;
+    pub fn SherpaOnnxVoiceActivityDetectorDetectedWithStream(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    ) -> i32;
+    pub fn SherpaOnnxVoiceActivityDetectorPopWithStream(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    );
+    pub fn SherpaOnnxVoiceActivityDetectorClearWithStream(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    );
+    pub fn SherpaOnnxVoiceActivityDetectorFrontWithStream(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
     ) -> *const SpeechSegment;
+    pub fn SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    ) -> *const SpeechSegment;
+    pub fn SherpaOnnxVoiceActivityDetectorResetWithStream(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    );
+    pub fn SherpaOnnxVoiceActivityDetectorFlushWithStream(
+        p: *const VoiceActivityDetector,
+        stream: *const super::online_asr::OnlineStream,
+    );
     pub fn SherpaOnnxDestroySpeechSegment(p: *const SpeechSegment);
-    pub fn SherpaOnnxVoiceActivityDetectorReset(p: *const VoiceActivityDetector);
-    pub fn SherpaOnnxVoiceActivityDetectorFlush(p: *const VoiceActivityDetector);
 }
