@@ -160,22 +160,14 @@ rm -rf sherpa-onnx-telespeech-ctc-int8-zh-2024-06-04
 bash ./run-omnilingual-asr-ctc.sh
 rm -rf sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12
 
-# The published v2.0.4 libraries predate the VAD stream API. Source
-# builds with the same version already include it.
-if [[ "${SHERPA_ONNX_TEST_RELEASE:-0}" == 1 ]] &&
-   grep -Fq 'set(SHERPA_ONNX_VERSION "2.0.4")' ../CMakeLists.txt; then
-  echo "Skipping VAD stream tests with the v2.0.4 release libraries"
-else
-  bash ./run-vad-remove-silence.sh silero
-  # Windows loads the system ONNX Runtime ahead of PATH for test executables.
-  if [[ "$OSTYPE" != msys* && "$OSTYPE" != cygwin* ]]; then
-    cargo test --test vad -- --ignored
-  fi
-  bash ./run-vad-remove-silence.sh ten
-  bash ./run-vad-remove-silence.sh fire-red
-  bash ./run-vad-asr.sh
+bash ./run-vad-remove-silence.sh silero
+# Windows loads the system ONNX Runtime ahead of PATH for test executables.
+if [[ "$OSTYPE" != msys* && "$OSTYPE" != cygwin* ]]; then
+  cargo test --test vad -- --ignored
 fi
-
+bash ./run-vad-remove-silence.sh ten
+bash ./run-vad-remove-silence.sh fire-red
+bash ./run-vad-asr.sh
 bash ./run-nemo-parakeet-en.sh
 bash ./run-nemo-canary.sh
 rm -rf sherpa-onnx-nemo-canary-*

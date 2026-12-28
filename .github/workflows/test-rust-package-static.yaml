@@ -118,7 +118,7 @@ jobs:
       - name: Run static tests
         shell: bash
         run: |
-          SHERPA_ONNX_TEST_RELEASE=1 ./.github/scripts/test-rust-static.sh
+          ./.github/scripts/test-rust-static.sh
 
       - uses: actions/upload-artifact@v4
         with:
