@@ -154,13 +154,36 @@ class OfflineTransducerModel::Impl {
                           ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, Allocator())};
   }
 
-  Ort::Value RunDecoder(Ort::Value decoder_input) {
+  Ort::Value RunDecoder(Ort::Value decoder_input, Ort::Value *state) {
     decoder_input = CastIntTensor(std::move(decoder_input), decoder_input_type_,
                                   Allocator());
-    auto decoder_out = decoder_sess_->Run(
-        {}, decoder_input_names_ptr_.data(), &decoder_input, 1,
-        decoder_output_names_ptr_.data(), decoder_output_names_ptr_.size());
-    return std::move(decoder_out[0]);
+    std::array<Ort::Value, 2> inputs{std::move(decoder_input),
+                                     Ort::Value{nullptr}};
+    if (hidden_size_ != 0) {
+      if (!state) {
+        throw std::invalid_argument(
+            "TinyASR requires a per-stream decoder state");
+      }
+
+      if (!*state) {
+        const std::array<int64_t, 3> shape{1, 2, hidden_size_};
+        *state = Ort::Value::CreateTensor<float>(Allocator(), shape.data(),
+                                                 shape.size());
+        std::fill_n(state->GetTensorMutableData<float>(), 2 * hidden_size_,
+                    0.f);
+      }
+
+      inputs[1] = std::move(*state);
+    }
+
+    auto outputs = decoder_sess_->Run({}, decoder_input_names_ptr_.data(),
+                                      inputs.data(), hidden_size_ ? 2 : 1,
+                                      decoder_output_names_ptr_.data(),
+                                      decoder_output_names_ptr_.size());
+    if (hidden_size_) {
+      *state = std::move(outputs[1]);
+    }
+    return std::move(outputs[0]);
   }
 
   Ort::Value RunJoiner(Ort::Value encoder_out, Ort::Value decoder_out) {
@@ -174,6 +197,9 @@ class OfflineTransducerModel::Impl {
     return std::move(logit[0]);
   }
 
+  bool RequiresGreedySearch() const {
+    return is_tiny_asr_ || num_durations_ != 0;
+  }
   int32_t NumDurations() const { return num_durations_; }
   int32_t VocabSize() const { return vocab_size_; }
   int32_t ContextSize() const { return context_size_; }
@@ -259,6 +285,9 @@ class OfflineTransducerModel::Impl {
 
     // get meta data
     Ort::ModelMetadata meta_data = encoder_sess_->GetModelMetadata();
+    Ort::AllocatorWithDefaultOptions allocator;
+    is_tiny_asr_ = LookupCustomModelMetaData(meta_data, "model_type",
+                                             allocator) == "tiny_asr";
     if (config_.debug) {
       std::ostringstream os;
       os << "---encoder---\n";
@@ -306,6 +335,39 @@ class OfflineTransducerModel::Impl {
     Ort::AllocatorWithDefaultOptions allocator;  // used in the macro below
     SHERPA_ONNX_READ_META_DATA(vocab_size_, "vocab_size");
     SHERPA_ONNX_READ_META_DATA(context_size_, "context_size");
+    if (vocab_size_ <= 0 || context_size_ <= 0) {
+      throw std::invalid_argument(
+          "Expected positive vocab_size and context_size");
+    }
+
+    if (is_tiny_asr_) {
+      const auto inputs = decoder_input_names_.size();
+      const auto history = decoder_sess_->GetInputTypeInfo(0)
+                               .GetTensorTypeAndShapeInfo()
+                               .GetShape();
+      if ((inputs != 1 && inputs != 2) ||
+          decoder_output_names_.size() != inputs || history.size() != 2 ||
+          history[1] != context_size_) {
+        throw std::invalid_argument(
+            "Invalid TinyASR decoder history or state count");
+      }
+
+      if (inputs == 2) {
+        auto input = decoder_sess_->GetInputTypeInfo(1);
+        auto output = decoder_sess_->GetOutputTypeInfo(1);
+        auto in = input.GetTensorTypeAndShapeInfo();
+        auto out = output.GetTensorTypeAndShapeInfo();
+        const auto shape = in.GetShape();
+        if (in.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+            out.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+            shape.size() != 3 || shape[1] != 2 || shape[2] <= 0 ||
+            shape[2] > INT32_MAX || out.GetShape() != shape) {
+          throw std::invalid_argument(
+              "Expected TinyASR float decoder state [N, 2, hidden_size]");
+        }
+        hidden_size_ = shape[2];
+      }
+    }
   }
 
   void InitJoiner(void *model_data, size_t model_data_length) {
@@ -336,17 +398,20 @@ class OfflineTransducerModel::Impl {
 
     Ort::AllocatorWithDefaultOptions allocator;
     SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(num_durations_, "num_durations", 0);
+    if (num_durations_ == 1) {
+      throw std::invalid_argument("A TDT blank needs a positive duration");
+    }
 
     // TinyASR appends duration logits to the token logits. Check the width
     // when it is known at load time, as in #3983.
     auto shape = joiner_sess_->GetOutputTypeInfo(0)
                      .GetTensorTypeAndShapeInfo()
                      .GetShape();
-    if (shape.back() != -1 && vocab_size_ + num_durations_ != shape.back()) {
+    const int64_t expected = static_cast<int64_t>(vocab_size_) + num_durations_;
+    if (shape.empty() || (shape.back() != -1 && shape.back() != expected)) {
       throw std::invalid_argument(
-          "Joiner output width (" + std::to_string(shape.back()) +
-          ") does not match vocab_size (" + std::to_string(vocab_size_) +
-          ") plus num_durations (" + std::to_string(num_durations_) + ")");
+          "Expected joiner output width vocab_size + num_durations = " +
+          std::to_string(expected));
     }
   }
 
@@ -383,6 +448,8 @@ class OfflineTransducerModel::Impl {
   ONNXTensorElementDataType decoder_input_type_ =
       ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED;
 
+  bool is_tiny_asr_ = false;
+  int64_t hidden_size_ = 0;
   int32_t num_durations_ = 0;
   int32_t vocab_size_ = 0;    // initialized in InitDecoder
   int32_t context_size_ = 0;  // initialized in InitDecoder
@@ -403,8 +470,9 @@ std::pair<Ort::Value, Ort::Value> OfflineTransducerModel::RunEncoder(
   return impl_->RunEncoder(std::move(features), std::move(features_length));
 }
 
-Ort::Value OfflineTransducerModel::RunDecoder(Ort::Value decoder_input) {
-  return impl_->RunDecoder(std::move(decoder_input));
+Ort::Value OfflineTransducerModel::RunDecoder(Ort::Value decoder_input,
+                                              Ort::Value *state /*= nullptr*/) {
+  return impl_->RunDecoder(std::move(decoder_input), state);
 }
 
 Ort::Value OfflineTransducerModel::RunJoiner(Ort::Value encoder_out,
@@ -413,6 +481,10 @@ Ort::Value OfflineTransducerModel::RunJoiner(Ort::Value encoder_out,
 }
 
 int32_t OfflineTransducerModel::VocabSize() const { return impl_->VocabSize(); }
+
+bool OfflineTransducerModel::RequiresGreedySearch() const {
+  return impl_->RequiresGreedySearch();
+}
 
 int32_t OfflineTransducerModel::NumDurations() const {
   return impl_->NumDurations();

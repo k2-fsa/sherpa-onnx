@@ -321,8 +321,9 @@ class OfflineRecognizerTransducerImpl : public OfflineRecognizerImpl {
 
  private:
   void CheckModifiedBeamSearch() const {
-    if (model_->NumDurations() != 0) {
-      throw std::invalid_argument("Stateless TDT requires greedy_search");
+    if (model_->RequiresGreedySearch()) {
+      throw std::invalid_argument(
+          "TDT and TinyASR models require greedy_search");
     }
   }
 

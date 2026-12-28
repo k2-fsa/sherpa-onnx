@@ -10,6 +10,19 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
+log "test TinyASR"
+
+repo=sherpa-onnx-tiny-asr-zapformer-ko-int8
+download_and_extract "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$repo.tar.bz2"
+python3 ./python-api-examples/offline-tiny-asr-decode-file.py
+
+mkdir -p /tmp/icefall-models
+test ! -e "/tmp/icefall-models/$repo"
+mv "$repo" /tmp/icefall-models/
+_sherpa_register_cleanup "/tmp/icefall-models/$repo"
+python3 ./sherpa-onnx/python/tests/test_offline_recognizer.py TestOfflineRecognizer.test_tiny_asr
+rm -rf "/tmp/icefall-models/$repo"
+
 log "test kaldi nnet3 (vosk ONNX)"
 
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/vosk-model-small-en-us-0.15-onnx-int8.zip

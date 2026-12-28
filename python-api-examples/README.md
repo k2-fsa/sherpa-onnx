@@ -21,6 +21,9 @@ VAD stream.
   Files are saved in [./web](./web).
 - [non_streaming_server.py](./non_streaming_server.py) WebSocket server for
   non-streaming models.
+- [offline-tiny-asr-decode-file.py](./offline-tiny-asr-decode-file.py) uses
+  `OfflineRecognizer.from_transducer` with the Korean INT8 package. Run
+  [run.sh](../scripts/tiny_asr/run.sh) to export other TinyASR languages.
 - [Orukeet](./orukeet.md) Download and serve the multilingual Orukeet model
   using the existing NeMo transducer runtime. The same server options support
   Parakeet TDT v3.

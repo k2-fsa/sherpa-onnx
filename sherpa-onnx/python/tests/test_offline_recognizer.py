@@ -48,6 +48,39 @@ def read_wave(wave_filename: str) -> Tuple[np.ndarray, int]:
 
 
 class TestOfflineRecognizer(unittest.TestCase):
+    def test_tiny_asr(self):
+        encoder = f"{d}/sherpa-onnx-tiny-asr-zapformer-ko-int8/encoder.int8.onnx"
+        decoder = f"{d}/sherpa-onnx-tiny-asr-zapformer-ko-int8/decoder.int8.onnx"
+        joiner = f"{d}/sherpa-onnx-tiny-asr-zapformer-ko-int8/joiner.int8.onnx"
+
+        tokens = f"{d}/sherpa-onnx-tiny-asr-zapformer-ko-int8/tokens.txt"
+        wave0 = f"{d}/sherpa-onnx-tiny-asr-zapformer-ko-int8/test_wavs/0.wav"
+
+        if not Path(encoder).is_file():
+            print("skipping test_tiny_asr()")
+            return
+
+        recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
+            encoder=encoder,
+            decoder=decoder,
+            joiner=joiner,
+            tokens=tokens,
+            num_threads=1,
+            provider="cpu",
+        )
+
+        samples, sample_rate = read_wave(wave0)
+        streams = [recognizer.create_stream() for _ in range(3)]
+        for stream, audio in zip(streams, (samples, samples[:800], samples)):
+            stream.accept_waveform(sample_rate, audio)
+        recognizer.decode_streams(streams)
+        first, short, last = [s.result for s in streams]
+        self.assertTrue(first.text)
+        self.assertEqual(first.text, last.text)
+        self.assertEqual(len(first.tokens), len(first.timestamps))
+        self.assertEqual(len(first.tokens), len(first.durations))
+        self.assertFalse(short.text)
+
     def test_transducer_single_file(self):
         for use_int8 in [True, False]:
             if use_int8:

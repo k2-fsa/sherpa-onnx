@@ -42,15 +42,14 @@ class OfflineTransducerModel {
 
   /** Run the decoder network.
    *
-   * Caution: We assume there are no recurrent connections in the decoder and
-   *          the decoder is stateless. See
-   * https://github.com/k2-fsa/icefall/blob/master/egs/librispeech/ASR/pruned_transducer_stateless2/decoder.py
-   *          for an example
-   *
-   * @param decoder_input It is usually of shape (N, context_size)
+   * @param decoder_input It is usually of shape (N, context_size).
+   * @param state For a recurrent TinyASR decoder, pass a per-utterance
+   *              value initialized to nullptr. It is updated on each call
+   *              and holds [1, 2, hidden_size] float hidden and cell states.
+   *              Stateless decoders ignore this argument.
    * @return Return a tensor of shape (N, decoder_dim).
    */
-  Ort::Value RunDecoder(Ort::Value decoder_input);
+  Ort::Value RunDecoder(Ort::Value decoder_input, Ort::Value *state = nullptr);
 
   /** Run the joint network.
    *
@@ -66,6 +65,9 @@ class OfflineTransducerModel {
   /** Return the vocabulary size of the model
    */
   int32_t VocabSize() const;
+
+  /** True for TDT and TinyASR RNN-T models. */
+  bool RequiresGreedySearch() const;
 
   /** Number of duration logits after the token logits, or 0 for RNN-T.
    *  The duration at index i advances the encoder by i output frames.
