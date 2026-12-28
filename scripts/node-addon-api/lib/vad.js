@@ -110,6 +110,7 @@ class Vad {
     this.handle =
         addon.createVoiceActivityDetector(config, bufferSizeInSeconds);
     this.config = config;
+    this._defaultStream = null;
   }
 
   /** Return the sample rate reported by the loaded VAD model. */
@@ -122,56 +123,54 @@ class Vad {
     return new OnlineStream(handle);
   }
 
+  _getDefaultStream() {
+    if (this._defaultStream === null) {
+      this._defaultStream = this.createStream();
+    }
+    return this._defaultStream;
+  }
+
   /**
-   * Legacy detector-level input API. Prefer createStream() and
-   * OnlineStream.acceptWaveform() for new code.
-   * @deprecated Retained for backward compatibility.
+   * Feed audio to the lazily created default stream. Prefer createStream()
+   * when managing more than one VAD stream.
    * @param {Float32Array} samples
    */
   acceptWaveform(samples) {
-    addon.voiceActivityDetectorAcceptWaveform(this.handle, samples);
+    const stream = this._getDefaultStream();
+    stream.acceptWaveform({
+      samples,
+      sampleRate: this.sampleRate(),
+    });
+    while (this.isReady(stream)) {
+      this.process(stream);
+    }
   }
 
-  /** Query the legacy detector queue, or the given VAD stream. */
+  /** Query the default VAD stream, or the given VAD stream. */
   isEmpty(stream) {
-    if (stream) {
-      return this._streamOp(stream, 'empty');
-    }
-    return addon.voiceActivityDetectorIsEmpty(this.handle);
+    return this._streamOp(stream || this._getDefaultStream(), 'empty');
   }
 
-  /** Query legacy detector state, or speech state for the given stream. */
+  /** Query speech state for the default VAD stream or the given stream. */
   isDetected(stream) {
-    if (stream) {
-      return this._streamOp(stream, 'detected');
-    }
-    return addon.voiceActivityDetectorIsDetected(this.handle);
+    return this._streamOp(stream || this._getDefaultStream(), 'detected');
   }
 
   /**
-   * Pop a segment from the VAD stream, or the legacy detector queue when
-   * called without a stream.
+   * Pop a segment from the default VAD stream or the given stream.
    * @param {OnlineStreamClass} [stream]
    */
   pop(stream) {
-    if (stream) {
-      this._streamOp(stream, 'pop');
-    } else {
-      addon.voiceActivityDetectorPop(this.handle);
-    }
+    this._streamOp(stream || this._getDefaultStream(), 'pop');
   }
 
   /** @param {OnlineStreamClass} [stream] */
   clear(stream) {
-    if (stream) {
-      this._streamOp(stream, 'clear');
-    } else {
-      addon.voiceActivityDetectorClear(this.handle);
-    }
+    this._streamOp(stream || this._getDefaultStream(), 'clear');
   }
 
   /**
-   * Return the segment at the front of a stream or the legacy detector queue.
+   * Return the segment at the front of the default stream or a given stream.
    * Stream calls accept an optional enableExternalBuffer argument, which
    * defaults to true like the legacy API. Electron uses copied buffers.
    * @param {OnlineStreamClass|boolean} [streamOrEnableExternalBuffer=true]
@@ -187,26 +186,19 @@ class Vad {
     if (typeof streamOrEnableExternalBuffer !== 'boolean') {
       throw new TypeError('front() expects a VAD stream or a boolean');
     }
-    return addon.voiceActivityDetectorFront(
-        this.handle, streamOrEnableExternalBuffer);
+    return this._streamOp(
+        this._getDefaultStream(), 'front',
+        externalBuffer.shouldUseExternalBuffer(streamOrEnableExternalBuffer));
   }
 
   /** @param {OnlineStreamClass} [stream] */
   reset(stream) {
-    if (stream) {
-      this._streamOp(stream, 'reset');
-    } else {
-      addon.voiceActivityDetectorReset(this.handle);
-    }
+    this._streamOp(stream || this._getDefaultStream(), 'reset');
   }
 
   /** @param {OnlineStreamClass} [stream] */
   flush(stream) {
-    if (stream) {
-      this._streamOp(stream, 'flush');
-    } else {
-      addon.voiceActivityDetectorFlush(this.handle);
-    }
+    this._streamOp(stream || this._getDefaultStream(), 'flush');
   }
 
   /** @param {OnlineStreamClass} stream @returns {boolean} */

@@ -163,10 +163,14 @@ rm -rf sherpa-onnx-telespeech-ctc-int8-zh-2024-06-04
 bash ./run-omnilingual-asr-ctc.sh
 rm -rf sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12
 
-bash ./run-silero-vad-remove-silence.sh
-
-bash ./run-ten-vad-remove-silence.sh
-
+bash ./run-vad-remove-silence.sh silero
+# Windows loads the system ONNX Runtime ahead of PATH for test executables.
+if [[ "$OSTYPE" != msys* && "$OSTYPE" != cygwin* ]]; then
+  cargo test --test vad -- --ignored
+fi
+bash ./run-vad-remove-silence.sh ten
+bash ./run-vad-remove-silence.sh fire-red
+bash ./run-vad-asr.sh
 bash ./run-nemo-parakeet-en.sh
 bash ./run-nemo-canary.sh
 rm -rf sherpa-onnx-nemo-canary-*

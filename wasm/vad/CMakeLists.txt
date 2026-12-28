@@ -20,15 +20,6 @@ set(exported_functions
   SherpaOnnxCircularBufferReset
   SherpaOnnxCreateVoiceActivityDetector
   SherpaOnnxDestroyVoiceActivityDetector
-  # Deprecated detector-wide VAD functions are kept exported for compatibility.
-  SherpaOnnxVoiceActivityDetectorAcceptWaveform
-  SherpaOnnxVoiceActivityDetectorEmpty
-  SherpaOnnxVoiceActivityDetectorDetected
-  SherpaOnnxVoiceActivityDetectorPop
-  SherpaOnnxVoiceActivityDetectorClear
-  SherpaOnnxVoiceActivityDetectorFront
-  SherpaOnnxVoiceActivityDetectorReset
-  SherpaOnnxVoiceActivityDetectorFlush
   SherpaOnnxVoiceActivityDetectorSampleRate
   SherpaOnnxVoiceActivityDetectorCreateStream
   SherpaOnnxVoiceActivityDetectorIsReady

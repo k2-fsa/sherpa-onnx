@@ -1099,7 +1099,36 @@ VoiceActivityDetector VoiceActivityDetector::Create(
 
 VoiceActivityDetector::VoiceActivityDetector(
     const SherpaOnnxVoiceActivityDetector *p)
-    : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(p) {}
+    : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(p),
+      default_stream_(nullptr) {}
+
+VoiceActivityDetector::VoiceActivityDetector(
+    VoiceActivityDetector &&other) noexcept
+    : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(
+          std::move(other)),
+      default_stream_(std::move(other.default_stream_)) {}
+
+VoiceActivityDetector &VoiceActivityDetector::operator=(
+    VoiceActivityDetector &&other) noexcept {
+  if (this == &other) {
+    return *this;
+  }
+
+  default_stream_ = OnlineStream(nullptr);
+  MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>::operator=(
+      std::move(other));
+  default_stream_ = std::move(other.default_stream_);
+
+  return *this;
+}
+
+const OnlineStream *VoiceActivityDetector::GetDefaultStream() const {
+  if (default_stream_.Get() == nullptr && p_ != nullptr) {
+    default_stream_ = CreateStream();
+  }
+
+  return default_stream_.Get() == nullptr ? nullptr : &default_stream_;
+}
 
 int32_t VoiceActivityDetector::SampleRate() const {
   return SherpaOnnxVoiceActivityDetectorSampleRate(p_);
@@ -1168,59 +1197,86 @@ void VoiceActivityDetector::Destroy(
   SherpaOnnxDestroyVoiceActivityDetector(p);
 }
 
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
 void VoiceActivityDetector::AcceptWaveform(const float *samples,
                                            int32_t n) const {
-  SherpaOnnxVoiceActivityDetectorAcceptWaveform(p_, samples, n);
+  if (samples == nullptr || n <= 0) {
+    return;
+  }
+
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream == nullptr) {
+    return;
+  }
+
+  int32_t sample_rate = SampleRate();
+  int32_t chunk_size = sample_rate / 5;
+  if (chunk_size < 1) {
+    chunk_size = 1;
+  }
+
+  int32_t offset = 0;
+  while (offset < n) {
+    int32_t num_samples = n - offset;
+    if (num_samples > chunk_size) {
+      num_samples = chunk_size;
+    }
+
+    stream->AcceptWaveform(sample_rate, samples + offset, num_samples);
+    while (IsReady(stream)) {
+      Process(stream);
+    }
+    offset += num_samples;
+  }
 }
 
 bool VoiceActivityDetector::IsEmpty() const {
-  return SherpaOnnxVoiceActivityDetectorEmpty(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  return stream == nullptr || IsEmpty(stream);
 }
 
 bool VoiceActivityDetector::IsDetected() const {
-  return SherpaOnnxVoiceActivityDetectorDetected(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  return stream != nullptr && IsDetected(stream);
 }
 
 void VoiceActivityDetector::Pop() const {
-  SherpaOnnxVoiceActivityDetectorPop(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Pop(stream);
+  }
 }
 
 void VoiceActivityDetector::Clear() const {
-  SherpaOnnxVoiceActivityDetectorClear(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Clear(stream);
+  }
 }
 
 SpeechSegment VoiceActivityDetector::Front() const {
-  auto f = SherpaOnnxVoiceActivityDetectorFront(p_);
-
-  SpeechSegment segment;
-  if (!f) return segment;
-  segment.start = f->start;
-  segment.samples = std::vector<float>{f->samples, f->samples + f->n};
-
-  SherpaOnnxDestroySpeechSegment(f);
-
-  return segment;
+  const OnlineStream *stream = GetDefaultStream();
+  return stream == nullptr ? SpeechSegment{} : Front(stream);
 }
 
 std::shared_ptr<SpeechSegment> VoiceActivityDetector::FrontPtr() const {
-  auto segment = Front();
+  const OnlineStream *stream = GetDefaultStream();
+  auto segment = stream == nullptr ? SpeechSegment{} : Front(stream);
   return std::make_shared<SpeechSegment>(segment);
 }
 
 void VoiceActivityDetector::Reset() const {
-  SherpaOnnxVoiceActivityDetectorReset(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Reset(stream);
+  }
 }
 
 void VoiceActivityDetector::Flush() const {
-  SherpaOnnxVoiceActivityDetectorFlush(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Flush(stream);
+  }
 }
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic pop
-#endif
 
 LinearResampler LinearResampler::Create(int32_t samp_rate_in_hz,
                                         int32_t samp_rate_out_hz,

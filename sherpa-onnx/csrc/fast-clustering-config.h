@@ -16,6 +16,9 @@ struct FastClusteringConfig {
   //
   // We strongly recommend that you set it if you know the number of clusters
   // in advance
+  //
+  // If it is larger than the number of points to cluster, then each point gets
+  // its own cluster.
   int32_t num_clusters = -1;
 
   // distance threshold.
