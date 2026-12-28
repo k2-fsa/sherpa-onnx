@@ -28,6 +28,27 @@ The first build may download the matching sherpa-onnx native libraries for your
 platform automatically. This process is usually automatic and mostly invisible
 to the user.
 
+The FireRed VAD and VAD + offline ASR examples use Rust APIs and native symbols
+from the current repository checkout. Build and install the native library from
+this checkout first as described in
+[for-advanced-users.md](./for-advanced-users.md#build-from-source), then point
+Cargo at it before running the examples:
+
+```bash
+export SHERPA_ONNX_LIB_DIR="$PWD/../build/install/lib"
+```
+
+On PowerShell, use
+
+```powershell
+$env:SHERPA_ONNX_LIB_DIR = "$PWD\..\build\install\lib"
+```
+
+Run the commands below from this checkout so the included `.cargo/config.toml`
+selects the matching local crates. The crates.io `2.0.4` package does not
+contain these newer Rust VAD APIs or native symbols when the examples are copied
+to a separate project.
+
 If you want **shared** libraries instead of the default static behavior, use:
 
 ```bash
@@ -111,6 +132,8 @@ in your own Cargo project, see
 | 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
 | 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
 | 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
+| 71 | [fire_red_vad_remove_silence](#example-71-remove-silences-from-a-file-using-firered-vad) | Remove silences from an audio file using FireRed VAD |
+| 72 | [vad_asr](#example-72-vad-with-offline-asr) | Run Silero, TEN, or FireRed VAD with Whisper or SenseVoice |
 
 ## Run it
 
@@ -592,4 +615,20 @@ audio duration, and RTF. The scripts download the small English int8 model
 
 ```bash
 ./run-fire-red-asr.sh
+```
+
+### Example 71: Remove silences from a file using FireRed VAD
+
+```bash
+./run-fire-red-vad-remove-silence.sh
+```
+
+### Example 72: VAD with offline ASR
+
+This example runs all six combinations of Silero, TEN, or FireRed VAD with
+Whisper tiny.en or SenseVoice and verifies that each combination produces a
+speech segment and a non-empty ASR result.
+
+```bash
+./run-vad-asr.sh
 ```
