@@ -389,6 +389,13 @@ jobs:
             lib_setup: archive_dir
 
     steps:
+      # The 32-bit Termux image cannot run natively on the ARM64 runner.
+      - name: Set up ARMv7 emulation
+        if: matrix.arch == 'arm'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -424,7 +431,7 @@ jobs:
             set -e
 
             apt update -y
-            apt install -y cmake make git libc++ clang python
+            apt install -y cmake make git libc++ clang python openssl
             apt install -y android-liblog || true
             apt install -y libandroid-dev || true
             apt install -y android-libandroid || true
@@ -523,7 +530,7 @@ jobs:
             set -ex
 
             apt update -y
-            apt install -y libc++ clang git
+            apt install -y libc++ clang git openssl
 
             # Install Rust via Termux package manager (bypasses rustup file locking issues)
             apt install -y rust
