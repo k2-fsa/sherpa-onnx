@@ -2,6 +2,7 @@
 """Compare the exported TinyASR model with the original PyTorch checkpoint."""
 
 import argparse
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import numpy as np
@@ -130,12 +131,18 @@ def main():
         assert actual == expected, (path, actual, expected)
         # Quantization may change token choices and timing.
         quantized = int8_model.decode(*int8_model.run_encoder(x, lengths))
+        texts = []
         for name, ids in [("FP32", actual[0]), ("INT8", quantized[0])]:
             text = "".join(tokens[i] for i in ids).replace("▁", " ").strip()
             print(path, name, text)
             assert any(
                 c.isalpha() for c in text
             ), f"No speech recognized in {path} with {name}"
+            texts.append(text)
+
+        # Compare text so small changes in token boundaries and timing are OK.
+        similarity = SequenceMatcher(None, *texts, autojunk=False).ratio()
+        assert similarity >= 0.85, f"{path}: FP32/INT8 text similarity {similarity:.1%}"
 
 
 if __name__ == "__main__":

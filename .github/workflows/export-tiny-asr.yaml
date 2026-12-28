@@ -75,6 +75,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    # Publish only after every selected export passes. Retry a single model by ID.
     needs: [prepare, export]
     if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
     runs-on: ubuntu-22.04

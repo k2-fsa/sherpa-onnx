@@ -95,6 +95,10 @@ language to \`$lang\`, converts the vocabulary to \`tokens.txt\` and uses ONNX
 Runtime dynamic quantization for \`*.int8.onnx\`. Recurrent decoders stay in
 FP32. Use all three graphs from the same package with greedy search.
 
+The export is verified with [test_onnx.py](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/tiny_asr/test_onnx.py)
+using ONNX Runtime. Recurrent Zipformer TDT and TinyASR RNN-T models require
+additional sherpa-onnx runtime support beyond [#4611](https://github.com/k2-fsa/sherpa-onnx/pull/4611).
+
 See [LICENSE](LICENSE) for the upstream model license.
 $credit
 EOF

@@ -378,7 +378,7 @@ def quantize(zipformer, hidden_size):
             ),
             per_channel=True,
             # Reduce the signed weight range to avoid saturation on AVX2.
-            reduce_range=zipformer,
+            reduce_range=zipformer or name == "joiner",
             weight_type=(
                 QuantType.QUInt8
                 if not zipformer and name == "encoder"
