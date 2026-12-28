@@ -79,7 +79,8 @@ class OfflineNemoEncDecCtcModelTest : public ::testing::Test {
   }
 
   // Symbol 1 is spoken in the last input frame of each utterance. All other
-  // frames are blank.
+  // frames of the utterance are blank. The first output frame after the
+  // utterance is symbol 2, so decoding the padding would change the result.
   std::vector<OfflineCtcDecoderResult> Decode(std::vector<int64_t> lengths) {
     int64_t batch_size = lengths.size();
     int64_t num_frames = *std::max_element(lengths.begin(), lengths.end());
@@ -89,6 +90,12 @@ class OfflineNemoEncDecCtcModelTest : public ::testing::Test {
     for (int64_t b = 0; b != batch_size; ++b) {
       for (int64_t t = 0; t != num_frames; ++t) {
         features[(b * num_frames + t) * 3] = 0.5f;
+      }
+
+      // The center of the first output frame that is padding.
+      int64_t padding = 4 * ((lengths[b] + 3) / 4);
+      if (padding < num_frames) {
+        features[(b * num_frames + padding) * 3 + 2] = 2.0f;
       }
 
       features[(b * num_frames + lengths[b] - 1) * 3 + 1] = 1.0f;
