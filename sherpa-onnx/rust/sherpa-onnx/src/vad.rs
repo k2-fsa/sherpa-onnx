@@ -4,6 +4,7 @@
 //! example that removes non-speech segments from a WAV file.
 
 use crate::utils::to_c_ptr;
+use crate::OnlineStream;
 use serde::{Deserialize, Serialize};
 use std::ffi::CString;
 use std::slice;
@@ -244,6 +245,95 @@ impl VoiceActivityDetector {
         } else {
             Some(Self { ptr })
         }
+    }
+
+    /// Return the sample rate used by the loaded VAD model.
+    pub fn sample_rate(&self) -> i32 {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorSampleRate(self.ptr) }
+    }
+
+    /// Create an independent stream that shares this detector's model.
+    ///
+    /// The stream must be dropped before the detector. Feed it with
+    /// [`OnlineStream::accept_waveform`], then call [`Self::is_ready`] and
+    /// [`Self::process`] for each ready model window.
+    pub fn create_stream(&self) -> Option<OnlineStream> {
+        let ptr = unsafe { sys::SherpaOnnxVoiceActivityDetectorCreateStream(self.ptr) };
+        if ptr.is_null() {
+            None
+        } else {
+            Some(OnlineStream { ptr })
+        }
+    }
+
+    /// Check whether the stream has a VAD model window ready to process.
+    pub fn is_ready(&self, stream: &OnlineStream) -> bool {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorIsReady(self.ptr, stream.ptr) != 0 }
+    }
+
+    /// Process one ready VAD model window.
+    pub fn process(&self, stream: &OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorProcess(self.ptr, stream.ptr) }
+    }
+
+    /// Return `true` when the stream has no completed speech segments.
+    pub fn is_empty_with_stream(&self, stream: &OnlineStream) -> bool {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorEmptyWithStream(self.ptr, stream.ptr) != 0 }
+    }
+
+    /// Return `true` while the stream is currently inside a speech segment.
+    pub fn detected_with_stream(&self, stream: &OnlineStream) -> bool {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorDetectedWithStream(self.ptr, stream.ptr) != 0 }
+    }
+
+    /// Remove the first completed segment from a stream.
+    pub fn pop_with_stream(&self, stream: &OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorPopWithStream(self.ptr, stream.ptr) }
+    }
+
+    /// Remove all completed segments from a stream without resetting detection.
+    pub fn clear_with_stream(&self, stream: &OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorClearWithStream(self.ptr, stream.ptr) }
+    }
+
+    /// Return and own the first completed speech segment, if any.
+    pub fn front_with_stream(&self, stream: &OnlineStream) -> Option<SpeechSegment> {
+        if self.is_empty_with_stream(stream) {
+            return None;
+        }
+
+        unsafe {
+            let ptr = sys::SherpaOnnxVoiceActivityDetectorFrontWithStream(self.ptr, stream.ptr);
+            if ptr.is_null() {
+                None
+            } else {
+                Some(SpeechSegment { ptr })
+            }
+        }
+    }
+
+    /// Return and own the current in-progress speech segment, if any.
+    pub fn current_segment(&self, stream: &OnlineStream) -> Option<SpeechSegment> {
+        unsafe {
+            let ptr = sys::SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(
+                self.ptr, stream.ptr,
+            );
+            if ptr.is_null() {
+                None
+            } else {
+                Some(SpeechSegment { ptr })
+            }
+        }
+    }
+
+    /// Reset a stream for a new recording.
+    pub fn reset_with_stream(&self, stream: &OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorResetWithStream(self.ptr, stream.ptr) }
+    }
+
+    /// Finish input, process trailing windows, and finalize ongoing speech.
+    pub fn flush_with_stream(&self, stream: &OnlineStream) {
+        unsafe { sys::SherpaOnnxVoiceActivityDetectorFlushWithStream(self.ptr, stream.ptr) }
     }
 
     /// Feed waveform samples to the detector.
