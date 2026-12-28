@@ -132,6 +132,7 @@ in your own Cargo project, see
 | 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
 | 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
 | 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
+| 71 | [zipformer_ctc](#example-71-asr-with-non-streaming-zipformer-ctc-chinese) | Decode a WAV file with greedy CTC decoding (Chinese) |
 | 72 | [vad_asr](#example-72-vad-with-offline-asr) | Run Silero, TEN, or FireRed VAD with Whisper or SenseVoice |
 
 ## Run it
@@ -626,6 +627,23 @@ audio duration, and RTF. The scripts download the small English int8 model
 
 ```bash
 ./run-fire-red-asr.sh
+```
+
+### Example 71: ASR with non-streaming Zipformer CTC (Chinese)
+
+Decode `test_wavs/0.wav` on CPU with the
+[Chinese int8 model](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-ctc/icefall/zipformer.html#decode-wave-files):
+
+```bash
+./run-zipformer-ctc.sh
+```
+
+To decode your own WAV file with the downloaded model:
+
+```bash
+model=sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03
+cargo run --example zipformer_ctc -- \
+  --model "$model/model.int8.onnx" --tokens "$model/tokens.txt" --wav path/to/audio.wav
 ```
 
 ### Example 72: VAD with offline ASR

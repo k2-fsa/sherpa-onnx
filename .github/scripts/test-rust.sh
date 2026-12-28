@@ -9,6 +9,9 @@ trap 'bash ../.github/scripts/show-rust-binary-info.sh --all || true' EXIT
 
 bash ./run-version.sh
 
+bash ./run-zipformer-ctc.sh
+rm -rf sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03
+
 bash ./run-offline-vosk.sh
 bash ./run-streaming-vosk.sh
 cleanup_model_files
