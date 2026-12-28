@@ -354,6 +354,7 @@ see
 
 - Documentation: https://k2-fsa.github.io/sherpa/onnx/
 - Bilibili 演示视频: https://search.bilibili.com/all?keyword=%E6%96%B0%E4%B8%80%E4%BB%A3Kaldi
+- Streaming ASR latency lab: https://arcmira.com/speech-glossary/asr/real-time-factor
 
 ### How to reach us
 
@@ -483,7 +484,7 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 Talk to any LLM with hands-free voice interaction, voice interruption, and Live2D taking
 face running locally across platforms
 
-See also <https://github.com/t41372/Open-LLM-VTuber/pull/50>
+See also <https://github.com/Open-LLM-VTuber/Open-LLM-VTuber/pull/50>
 
 ### [voiceapi](https://github.com/ruzhila/voiceapi)
 
