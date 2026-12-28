@@ -121,19 +121,5 @@ extern "C" {
         p: *const VoiceActivityDetector,
         stream: *const super::online_asr::OnlineStream,
     );
-    pub fn SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-        p: *const VoiceActivityDetector,
-        samples: *const f32,
-        n: i32,
-    );
-    pub fn SherpaOnnxVoiceActivityDetectorEmpty(p: *const VoiceActivityDetector) -> i32;
-    pub fn SherpaOnnxVoiceActivityDetectorDetected(p: *const VoiceActivityDetector) -> i32;
-    pub fn SherpaOnnxVoiceActivityDetectorPop(p: *const VoiceActivityDetector);
-    pub fn SherpaOnnxVoiceActivityDetectorClear(p: *const VoiceActivityDetector);
-    pub fn SherpaOnnxVoiceActivityDetectorFront(
-        p: *const VoiceActivityDetector,
-    ) -> *const SpeechSegment;
     pub fn SherpaOnnxDestroySpeechSegment(p: *const SpeechSegment);
-    pub fn SherpaOnnxVoiceActivityDetectorReset(p: *const VoiceActivityDetector);
-    pub fn SherpaOnnxVoiceActivityDetectorFlush(p: *const VoiceActivityDetector);
 }

@@ -90,7 +90,7 @@ impl SpeakerEmbeddingExtractor {
         if ptr.is_null() {
             None
         } else {
-            Some(OnlineStream { ptr })
+            Some(OnlineStream { ptr, state: () })
         }
     }
 
@@ -199,7 +199,12 @@ impl SpeakerEmbeddingManager {
 
     /// Add multiple embeddings laid out as a flattened slice.
     pub fn add_list_flattened(&self, name: &str, embeddings: &[f32]) -> bool {
-        if embeddings.is_empty() || self.dim <= 0 || !embeddings.len().is_multiple_of(self.dim as usize) {
+        if embeddings.is_empty()
+            || self.dim <= 0
+            || !embeddings
+                .len()
+                .is_multiple_of(self.dim as usize)
+        {
             return false;
         }
 

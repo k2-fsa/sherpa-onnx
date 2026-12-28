@@ -391,14 +391,14 @@ impl OnlineRecognizer {
     /// Create an empty online stream.
     pub fn create_stream(&self) -> OnlineStream {
         let ptr = unsafe { sys::SherpaOnnxCreateOnlineStream(self.ptr) };
-        OnlineStream { ptr }
+        OnlineStream { ptr, state: () }
     }
 
     /// Create a stream with per-stream hotwords.
     pub fn create_stream_with_hotwords(&self, hotwords: &str) -> OnlineStream {
         let c = CString::new(hotwords).unwrap();
         let ptr = unsafe { sys::SherpaOnnxCreateOnlineStreamWithHotwords(self.ptr, c.as_ptr()) };
-        OnlineStream { ptr }
+        OnlineStream { ptr, state: () }
     }
 
     /// Decode one step for `stream`.
@@ -467,18 +467,21 @@ impl Drop for OnlineRecognizer {
     }
 }
 
-/// Input stream used by [`OnlineRecognizer`].
-pub struct OnlineStream {
+/// Input stream shared by online recognizers, keyword spotting, speaker
+/// embedding and VAD. The state parameter keeps VAD input out of APIs that
+/// expect a feature stream.
+pub struct OnlineStream<State = ()> {
+    pub(crate) state: State,
     pub(crate) ptr: *const sys::OnlineStream,
 }
 
 // SAFETY: The sherpa-onnx C library is thread-safe for single-object usage.
-unsafe impl Send for OnlineStream {}
-unsafe impl Sync for OnlineStream {}
+unsafe impl<State: Send> Send for OnlineStream<State> {}
+unsafe impl<State: Sync> Sync for OnlineStream<State> {}
 
-impl OnlineStream {
+impl<State> OnlineStream<State> {
     /// Append one chunk of waveform samples.
-    pub fn accept_waveform(&self, sample_rate: i32, samples: &[f32]) {
+    pub(crate) fn append_samples(&self, sample_rate: i32, samples: &[f32]) {
         unsafe {
             sys::SherpaOnnxOnlineStreamAcceptWaveform(
                 self.ptr,
@@ -490,8 +493,20 @@ impl OnlineStream {
     }
 
     /// Mark the end of input so the recognizer can flush trailing context.
-    pub fn input_finished(&self) {
+    pub(crate) fn finish_input(&self) {
         unsafe { sys::SherpaOnnxOnlineStreamInputFinished(self.ptr) }
+    }
+}
+
+impl OnlineStream {
+    /// Append one chunk of waveform samples.
+    pub fn accept_waveform(&self, sample_rate: i32, samples: &[f32]) {
+        self.append_samples(sample_rate, samples);
+    }
+
+    /// Mark the end of input so the recognizer can flush trailing context.
+    pub fn input_finished(&self) {
+        self.finish_input();
     }
 
     pub fn set_option(&self, key: &str, value: &str) {
@@ -520,7 +535,7 @@ impl OnlineStream {
     }
 }
 
-impl Drop for OnlineStream {
+impl<State> Drop for OnlineStream<State> {
     fn drop(&mut self) {
         unsafe { sys::SherpaOnnxDestroyOnlineStream(self.ptr) }
     }
