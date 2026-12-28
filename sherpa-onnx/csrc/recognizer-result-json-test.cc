@@ -3,6 +3,7 @@
 // Copyright (c)  2026  hulkbig
 
 #include <cstdint>
+#include <locale>
 #include <string>
 #include <vector>
 
@@ -142,6 +143,55 @@ TEST(RecognizerResultJson, OnlineTokensWithInvalidUtf8) {
   auto expected = GetEscapedSplitUtf8Tokens();
   expected.emplace_back("<0xB8>");
   EXPECT_EQ(json["tokens"].get<std::vector<std::string>>(), expected);
+}
+
+// Exercise localized numbers without requiring a particular installed locale.
+class CommaDecimal : public std::numpunct<char> {
+ protected:
+  char do_decimal_point() const override { return ','; }
+  char do_thousands_sep() const override { return '.'; }
+  std::string do_grouping() const override { return "\3"; }
+};
+
+class ResultJsonLocaleTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    std::locale::global(std::locale(std::locale::classic(), new CommaDecimal));
+  }
+
+  void TearDown() override { std::locale::global(original_); }
+
+  const std::locale original_;
+};
+
+TEST_F(ResultJsonLocaleTest, Online) {
+  OnlineRecognizerResult result;
+  result.segment = 1234;
+  result.start_time = 1.25f;
+  result.timestamps = {0.5f};
+  result.words = {1234};
+  auto json = nlohmann::json::parse(result.AsJsonString(), nullptr, false);
+  ASSERT_FALSE(json.is_discarded());
+  EXPECT_EQ(json["segment"], 1234);
+  EXPECT_EQ(json["start_time"], 1.25);
+  EXPECT_EQ(json["timestamps"], nlohmann::json::array({0.5}));
+  EXPECT_EQ(json["words"], nlohmann::json::array({1234}));
+}
+
+TEST_F(ResultJsonLocaleTest, Offline) {
+  OfflineRecognitionResult result;
+  result.timestamps = {1.25f};
+  auto json = nlohmann::json::parse(result.AsJsonString(), nullptr, false);
+  ASSERT_FALSE(json.is_discarded());
+  EXPECT_EQ(json["timestamps"], nlohmann::json::array({1.25}));
+}
+
+TEST_F(ResultJsonLocaleTest, Keyword) {
+  KeywordResult result;
+  result.start_time = 1.25f;
+  auto json = nlohmann::json::parse(result.AsJsonString(), nullptr, false);
+  ASSERT_FALSE(json.is_discarded());
+  EXPECT_EQ(json["start_time"], 1.25);
 }
 
 TEST(RecognizerResultJson, EmptyResults) {

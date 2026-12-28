@@ -882,6 +882,9 @@ SHERPA_ONNX_API void SherpaOnnxPrint(const SherpaOnnxDisplay *display,
 
 /**
  * @brief Configuration for a non-streaming transducer model.
+ *
+ * For TinyASR Zapformer with token durations, use `greedy_search`.
+ * @see offline_asr_tiny_asr
  */
 typedef struct SherpaOnnxOfflineTransducerModelConfig {
   /** Path to the encoder ONNX model. */

@@ -1821,10 +1821,17 @@ class SHERPA_ONNX_API CircularBuffer
  *
  * `Flush()` on the stream finalizes any remaining speech and queued segments
  * can then be drained the same way.
+ *
+ * The deprecated no-stream overloads use a private default stream that is
+ * created on their first use. That stream is independent of streams returned
+ * by `CreateStream()`.
  */
 class SHERPA_ONNX_API VoiceActivityDetector
     : public MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector> {
  public:
+  VoiceActivityDetector(VoiceActivityDetector &&other) noexcept;
+  VoiceActivityDetector &operator=(VoiceActivityDetector &&other) noexcept;
+
   /** @brief Create a VAD instance. */
   static VoiceActivityDetector Create(const VadModelConfig &config,
                                       float buffer_size_in_seconds);
@@ -1926,6 +1933,9 @@ class SHERPA_ONNX_API VoiceActivityDetector
 
  private:
   explicit VoiceActivityDetector(const SherpaOnnxVoiceActivityDetector *p);
+  const OnlineStream *GetDefaultStream() const;
+
+  mutable OnlineStream default_stream_;
 };
 
 /** @brief RAII wrapper for linear resampling. */

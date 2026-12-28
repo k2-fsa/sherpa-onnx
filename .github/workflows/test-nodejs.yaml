@@ -34,7 +34,6 @@ permissions:
 
 jobs:
   build-nodejs:
-    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -98,7 +97,6 @@ jobs:
 
   test-nodejs:
     needs: build-nodejs
-    if: github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

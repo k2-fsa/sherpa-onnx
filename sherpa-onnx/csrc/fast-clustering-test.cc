@@ -68,6 +68,34 @@ TEST(FastClustering, TestClusteringWithThreshold) {
   }
 }
 
+TEST(FastClustering, TestMoreClustersThanPoints) {
+  const int32_t num_rows = 3;
+  const int32_t num_cols = 2;
+
+  for (int32_t num_clusters : {3, 4, 10}) {
+    std::vector<float> features = {
+        1.0, 0.0,
+        0.0, 1.0,
+        -1.0, 0.0,
+    };
+
+    FastClusteringConfig config;
+    config.num_clusters = num_clusters;
+
+    FastClustering clustering(config);
+    std::vector<float> silhouettes;
+    auto labels = clustering.Cluster(features.data(), num_rows, num_cols,
+                                     &silhouettes);
+
+    EXPECT_EQ(labels, (std::vector<int32_t>{0, 1, 2}))
+        << "num_clusters: " << num_clusters;
+
+    // Every cluster is a singleton
+    EXPECT_EQ(silhouettes, (std::vector<float>{0, 0, 0}))
+        << "num_clusters: " << num_clusters;
+  }
+}
+
 TEST(FastClustering, TestSilhouetteTwoClusters) {
   std::vector<float> features = {
       // cluster A

@@ -301,9 +301,14 @@ class Vad {
 
     this.handle = handle;
     this.Module = Module;
+    this.defaultStream = null;
   }
 
   free() {
+    if (this.defaultStream) {
+      this.defaultStream.free();
+      this.defaultStream = null;
+    }
     if (this.handle) {
       this.Module._SherpaOnnxDestroyVoiceActivityDetector(this.handle);
       this.handle = 0;
@@ -321,19 +326,24 @@ class Vad {
     return new VadOnlineStreamClass(handle, this.Module);
   }
 
-  // Deprecated detector-wide API. Prefer createStream() and pass the stream
-  // to the detector methods below.
+  _getDefaultStream() {
+    if (!this.defaultStream) {
+      this.defaultStream = this.createStream();
+    }
+    return this.defaultStream;
+  }
+
+  // Compatibility convenience methods use this lazily created stream.
   acceptWaveform(sampleRate, samples) {
-    // sampleRate was accepted by the old JavaScript API but was not used by
-    // the detector-wide native API. Keep accepting it for compatibility.
     if (samples === undefined) {
       samples = sampleRate;
+      sampleRate = this.getSampleRate();
     }
-    const pointer = this.Module._malloc(samples.length * 4);
-    this.Module.HEAPF32.set(samples, pointer / 4);
-    this.Module._SherpaOnnxVoiceActivityDetectorAcceptWaveform(
-        this.handle, pointer, samples.length);
-    this.Module._free(pointer);
+    const stream = this._getDefaultStream();
+    stream.acceptWaveform(sampleRate, samples);
+    while (this.isReady(stream)) {
+      this.process(stream);
+    }
   }
 
   // Call process() for every ready window. isDetected(), front(), and the
@@ -351,37 +361,25 @@ class Vad {
   }
 
   isEmpty(stream) {
-    if (!stream) {
-      return this.Module._SherpaOnnxVoiceActivityDetectorEmpty(this.handle) ==
-          1;
-    }
+    stream = stream || this._getDefaultStream();
     return this.Module._SherpaOnnxVoiceActivityDetectorEmptyWithStream(
                this.handle, stream.handle) == 1;
   }
 
   isDetected(stream) {
-    if (!stream) {
-      return this.Module._SherpaOnnxVoiceActivityDetectorDetected(
-                 this.handle) == 1;
-    }
+    stream = stream || this._getDefaultStream();
     return this.Module._SherpaOnnxVoiceActivityDetectorDetectedWithStream(
                this.handle, stream.handle) == 1;
   }
 
   pop(stream) {
-    if (!stream) {
-      this.Module._SherpaOnnxVoiceActivityDetectorPop(this.handle);
-      return;
-    }
+    stream = stream || this._getDefaultStream();
     this.Module._SherpaOnnxVoiceActivityDetectorPopWithStream(
         this.handle, stream.handle);
   }
 
   clear(stream) {
-    if (!stream) {
-      this.Module._SherpaOnnxVoiceActivityDetectorClear(this.handle);
-      return;
-    }
+    stream = stream || this._getDefaultStream();
     this.Module._SherpaOnnxVoiceActivityDetectorClearWithStream(
         this.handle, stream.handle);
   }
@@ -392,11 +390,15 @@ class Vad {
   start: a number (int64 sample index; exact up to 2^53)
 }
    */
-  front(stream) {
-    const h = stream ?
-        this.Module._SherpaOnnxVoiceActivityDetectorFrontWithStream(
-            this.handle, stream.handle) :
-        this.Module._SherpaOnnxVoiceActivityDetectorFront(this.handle);
+  front(streamOrEnableExternalBuffer = true) {
+    let stream = this._getDefaultStream();
+    if (streamOrEnableExternalBuffer instanceof VadOnlineStreamClass) {
+      stream = streamOrEnableExternalBuffer;
+    } else if (typeof streamOrEnableExternalBuffer !== 'boolean') {
+      throw new TypeError('front() expects a VAD stream or a boolean');
+    }
+    const h = this.Module._SherpaOnnxVoiceActivityDetectorFrontWithStream(
+        this.handle, stream.handle);
     if (!h) {
       return {samples: new Float32Array(0), start: -1};
     }
@@ -450,19 +452,13 @@ class Vad {
   }
 
   reset(stream) {
-    if (!stream) {
-      this.Module._SherpaOnnxVoiceActivityDetectorReset(this.handle);
-      return;
-    }
+    stream = stream || this._getDefaultStream();
     this.Module._SherpaOnnxVoiceActivityDetectorResetWithStream(
         this.handle, stream.handle);
   }
 
   flush(stream) {
-    if (!stream) {
-      this.Module._SherpaOnnxVoiceActivityDetectorFlush(this.handle);
-      return;
-    }
+    stream = stream || this._getDefaultStream();
     this.Module._SherpaOnnxVoiceActivityDetectorFlushWithStream(
         this.handle, stream.handle);
   }

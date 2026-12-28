@@ -808,7 +808,7 @@ bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1
 [Raspberry Pi]: https://www.raspberrypi.com/
 [RV1126]: https://www.rock-chips.com/uploads/pdf/2022.8.26/191/RV1126%20Brief%20Datasheet.pdf
 [LicheePi4A]: https://sipeed.com/licheepi4a
-[VisionFive 2]: https://www.starfivetech.com/en/site/boards
+[VisionFive 2]: https://www.starfivetech.com/en/index.php?s=hardware&c=show&id=14
 [旭日X3派]: https://developer.horizon.ai/api/v1/fileData/documents_pi/index.html
 [爱芯派]: https://wiki.sipeed.com/hardware/zh/maixIII/ax-pi/axpi.html
 [hf-space-speaker-diarization]: https://huggingface.co/spaces/k2-fsa/speaker-diarization
