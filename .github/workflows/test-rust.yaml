@@ -424,7 +424,14 @@ jobs:
       - name: Build sherpa-onnx (shared)
         shell: bash
         run: |
+          # ARMv7 Termux probes personality under QEMU; the default seccomp
+          # profile blocks that syscall.
+          docker_security_opt=()
+          if [[ "${{ matrix.arch }}" == "arm" ]]; then
+            docker_security_opt+=(--security-opt seccomp=unconfined)
+          fi
           docker run --rm \
+            "${docker_security_opt[@]}" \
             --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
             termux/termux-docker:${{ matrix.arch }} \
           bash -c '
@@ -522,7 +529,13 @@ jobs:
           # the examples crash with a wild-pointer SIGSEGV. See the
           # "[build.rs]" cargo:warning lines in the log to confirm which
           # library directory was picked up.
+          # Use the same seccomp setting as the ARMv7 build container.
+          docker_security_opt=()
+          if [[ "${{ matrix.arch }}" == "arm" ]]; then
+            docker_security_opt+=(--security-opt seccomp=unconfined)
+          fi
           docker run --rm \
+            "${docker_security_opt[@]}" \
             --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
             --volume /tmp/sherpa-onnx-archive:/tmp/sherpa-onnx-archive \
             termux/termux-docker:${{ matrix.arch }} \
