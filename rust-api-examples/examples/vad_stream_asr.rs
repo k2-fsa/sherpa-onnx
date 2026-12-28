@@ -143,7 +143,7 @@ fn main() -> Result<()> {
 
     let vad = create_vad(&args)?;
     let recognizer = create_recognizer(&args)?;
-    let stream = vad
+    let mut stream = vad
         .create_stream()
         .ok_or_else(|| anyhow::anyhow!("Failed to create VAD stream"))?;
     let vad_sample_rate = vad.sample_rate();
@@ -163,19 +163,25 @@ fn main() -> Result<()> {
     };
 
     for chunk in wave.samples().chunks(CHUNK_SIZE) {
-        stream.accept_waveform(wave.sample_rate(), chunk);
+        if !stream.accept_waveform(wave.sample_rate(), chunk) {
+            bail!(
+                "Input sample rate changed during the VAD stream at {} Hz (model rate is {} Hz)",
+                wave.sample_rate(),
+                vad_sample_rate
+            );
+        }
         while vad.is_ready(&stream) {
-            vad.process(&stream);
-            while let Some(segment) = vad.front_with_stream(&stream) {
+            vad.process(&mut stream);
+            while let Some(segment) = vad.front_with_stream(&mut stream) {
                 process_segment(segment.samples())?;
-                vad.pop_with_stream(&stream);
+                vad.pop_with_stream(&mut stream);
             }
         }
     }
-    vad.flush_with_stream(&stream);
-    while let Some(segment) = vad.front_with_stream(&stream) {
+    vad.flush_with_stream(&mut stream);
+    while let Some(segment) = vad.front_with_stream(&mut stream) {
         process_segment(segment.samples())?;
-        vad.pop_with_stream(&stream);
+        vad.pop_with_stream(&mut stream);
     }
 
     if speech_segments == 0 || recognized_segments == 0 {

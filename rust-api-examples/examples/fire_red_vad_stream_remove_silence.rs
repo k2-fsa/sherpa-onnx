@@ -1,5 +1,7 @@
 use clap::Parser;
-use sherpa_onnx::{FireRedVadModelConfig, VadModelConfig, VoiceActivityDetector, Wave};
+use sherpa_onnx::{
+    FireRedVadModelConfig, VadModelConfig, VadStream, VoiceActivityDetector, Wave,
+};
 
 /// Remove non-speech segments from a WAV file using the FireRed VAD stream API.
 #[derive(Parser, Debug)]
@@ -40,29 +42,35 @@ fn main() -> anyhow::Result<()> {
     };
     let vad = VoiceActivityDetector::create(&config, 100.0)
         .ok_or_else(|| anyhow::anyhow!("Failed to create VoiceActivityDetector"))?;
-    let stream = vad
+    let mut stream = vad
         .create_stream()
         .ok_or_else(|| anyhow::anyhow!("Failed to create VAD stream"))?;
     let vad_sample_rate = vad.sample_rate();
     let mut speech_samples = Vec::with_capacity(wave.num_samples() as usize);
     const CHUNK_SIZE: usize = 1600;
 
-    let mut drain_segments = |vad: &VoiceActivityDetector| {
-        while let Some(segment) = vad.front_with_stream(&stream) {
+    let drain_segments = |vad: &VoiceActivityDetector, stream: &mut VadStream| {
+        while let Some(segment) = vad.front_with_stream(stream) {
             speech_samples.extend_from_slice(segment.samples());
-            vad.pop_with_stream(&stream);
+            vad.pop_with_stream(stream);
         }
     };
 
     for chunk in wave.samples().chunks(CHUNK_SIZE) {
-        stream.accept_waveform(wave.sample_rate(), chunk);
+        if !stream.accept_waveform(wave.sample_rate(), chunk) {
+            anyhow::bail!(
+                "Input sample rate changed during the VAD stream at {} Hz (model rate is {} Hz)",
+                wave.sample_rate(),
+                vad_sample_rate
+            );
+        }
         while vad.is_ready(&stream) {
-            vad.process(&stream);
-            drain_segments(&vad);
+            vad.process(&mut stream);
+            drain_segments(&vad, &mut stream);
         }
     }
-    vad.flush_with_stream(&stream);
-    drain_segments(&vad);
+    vad.flush_with_stream(&mut stream);
+    drain_segments(&vad, &mut stream);
 
     if !sherpa_onnx::write(&args.output, &speech_samples, vad_sample_rate) {
         anyhow::bail!("Failed to write WAV file: {}", args.output);
