@@ -37,6 +37,16 @@ def check_greedy_search():
     )
     assert actual == ([1] * 6, [2] * 5 + [3], [0] * 5 + [2])
 
+    # RNN-T has no duration head. Force three non-blanks on each frame.
+    actual = greedy_search(
+        np.zeros((2, 1)),
+        2,
+        2,
+        lambda y, state: (y, state),
+        lambda x, y: np.array([[0, 1]]),
+    )
+    assert actual == ([1] * 6, [0] * 3 + [1] * 3, [])
+
 
 def check_encoder_lengths(model):
     # Include an all-short batch (the convolution needs padding) and a
@@ -81,7 +91,7 @@ def main():
         "joiner.int8.onnx",
     )
     context = decoder.decoder.context_size
-    num_durations = joiner.joiner.duration_linear.out_features
+    num_durations = joiner.num_durations
     for m in (model, int8_model):
         assert m.context_size == context
         assert m.vocab_size == len(tokens)
