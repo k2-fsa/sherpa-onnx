@@ -35,6 +35,9 @@ struct TransducerKeywordResult {
   /// timestamps[i] contains the output frame index where tokens[i] is decoded.
   std::vector<int32_t> timestamps;
 
+  /// True until the next decode after a caller reads a hit.
+  bool reported = false;
+
   // used only in modified beam_search
   Hypotheses hyps;
 };

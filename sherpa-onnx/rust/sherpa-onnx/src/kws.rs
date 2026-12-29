@@ -178,7 +178,8 @@ impl KeywordSpotter {
         unsafe { sys::SherpaOnnxResetKeywordStream(self.ptr, stream.ptr) }
     }
 
-    /// Get the structured keyword spotting result for `stream`.
+    /// Copy the current keyword result. Repeated reads return the same
+    /// result until reset or the next decode on this stream.
     pub fn get_result(&self, stream: &OnlineStream) -> Option<KeywordResult> {
         unsafe {
             let p = sys::SherpaOnnxGetKeywordResult(self.ptr, stream.ptr);

@@ -46,6 +46,12 @@ def read_wave(wave_filename: str) -> Tuple[np.ndarray, int]:
 
 
 class TestKeywordSpotter(unittest.TestCase):
+    def _check_repeated_reads(self, spotter, stream, keyword):
+        tokens = spotter.tokens(stream)
+        self.assertTrue(tokens)
+        self.assertEqual(len(spotter.timestamps(stream)), len(tokens))
+        self.assertEqual(spotter.get_result(stream), keyword)
+
     def test_zipformer_transducer_en(self):
         for use_int8 in [True, False]:
             if use_int8:
@@ -96,6 +102,7 @@ class TestKeywordSpotter(unittest.TestCase):
                         ready_list.append(s)
                     r = keyword_spotter.get_result(s)
                     if r:
+                        self._check_repeated_reads(keyword_spotter, s, r)
                         print(f"{r} is detected.")
                         results[i] += f"{r}/"
 
@@ -159,6 +166,7 @@ class TestKeywordSpotter(unittest.TestCase):
                         ready_list.append(s)
                     r = keyword_spotter.get_result(s)
                     if r:
+                        self._check_repeated_reads(keyword_spotter, s, r)
                         print(f"{r} is detected.")
                         results[i] += f"{r}/"
 

@@ -206,7 +206,13 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   void DecodeStreams(OnlineStream **ss, int32_t n) const override {
     for (int32_t i = 0; i < n; ++i) {
       auto s = ss[i];
-      auto r = s->GetKeywordResult(true);
+      auto &r = s->GetKeywordResult();
+      if (r.reported) {
+        r.tokens.clear();
+        r.timestamps.clear();
+        r.keyword.clear();
+        r.reported = false;
+      }
       int32_t num_trailing_blanks = r.num_trailing_blanks;
       // Allow the decoder to see enough blanks to confirm a pending hit.
       if (num_trailing_blanks * FrameShiftSeconds() > 1.5f &&
@@ -276,7 +282,8 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   }
 
   KeywordResult GetResult(OnlineStream *s) const override {
-    TransducerKeywordResult decoder_result = s->GetKeywordResult(true);
+    auto &decoder_result = s->GetKeywordResult();
+    decoder_result.reported = !decoder_result.tokens.empty();
 
     return Convert(decoder_result, sym_, FrameShiftSeconds());
   }
