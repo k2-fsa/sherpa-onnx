@@ -28,8 +28,8 @@ pip install \
   ipython \
   "kaldi-native-fbank>=1.24.0" \
   librosa \
-  onnx==1.23.2 \
-  onnxruntime==1.31.1 \
+  onnx \
+  onnxruntime \
   soundfile
 
 python3 ./export_onnx.py

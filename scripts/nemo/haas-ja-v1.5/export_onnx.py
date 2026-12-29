@@ -283,7 +283,7 @@ def export_decoder(asr_model, filename: str):
             "next_state0": {1: "N"},
             "next_state1": {1: "N"},
         },
-        opset_version=18,
+        opset_version=17,
         dynamo=False,
     )
     return width
@@ -317,9 +317,9 @@ def main():
         output_path="./bpe.vocab",
     )
 
-    asr_model.encoder.export("encoder.onnx")
+    asr_model.encoder.export("encoder.onnx", onnx_opset_version=17)
     decoder_state_dim = export_decoder(asr_model, "decoder.onnx")
-    asr_model.joint.export("joiner.onnx")
+    asr_model.joint.export("joiner.onnx", onnx_opset_version=17)
     os.system("ls -lh *.onnx")
 
     normalize_type = asr_model.cfg.preprocessor.normalize

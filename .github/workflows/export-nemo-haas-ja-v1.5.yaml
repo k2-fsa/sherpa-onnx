@@ -53,7 +53,7 @@ jobs:
           ./run.sh
 
       - name: Collect fp32 files
-        if: github.event_name == 'workflow_dispatch'
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         shell: bash
         run: |
           cd scripts/nemo/haas-ja-v1.5
@@ -69,7 +69,7 @@ jobs:
           mv $d ../../..
 
       - name: Collect int8 files
-        if: github.event_name == 'workflow_dispatch'
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         shell: bash
         run: |
           cd scripts/nemo/haas-ja-v1.5
@@ -92,7 +92,7 @@ jobs:
       # The fp32 weights are over GitHub's 2 GB limit for a release asset,
       # so only the int8 model is released here; both go to Hugging Face.
       - name: Release
-        if: github.event_name == 'workflow_dispatch' && (github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj')
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         uses: svenstaro/upload-release-action@v2
         with:
           file_glob: true
@@ -103,11 +103,11 @@ jobs:
           tag: asr-models
 
       - name: Install Hugging Face Hub
-        if: github.event_name == 'workflow_dispatch' && (github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj')
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         run: python3 -m pip install huggingface_hub==1.3.5
 
       - name: Create Hugging Face model repositories
-        if: github.event_name == 'workflow_dispatch' && (github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj')
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
         run: |
@@ -129,7 +129,7 @@ jobs:
           PYTHON
 
       - name: Upload models to Hugging Face
-        if: github.event_name == 'workflow_dispatch' && (github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj')
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
         run: |
