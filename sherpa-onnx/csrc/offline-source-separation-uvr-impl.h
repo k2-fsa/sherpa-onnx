@@ -60,8 +60,8 @@ class OfflineSourceSeparationUvrImpl : public OfflineSourceSeparationImpl {
       samples_ch0.insert(samples_ch0.end(), s.first.begin(), s.first.end());
       samples_ch1.insert(samples_ch1.end(), s.second.begin(), s.second.end());
 
-      if (callback) {
-        callback(i + 1, num_chunks, callback_arg);
+      if (callback && callback(i + 1, num_chunks, callback_arg)) {
+        return {};
       }
     }
 

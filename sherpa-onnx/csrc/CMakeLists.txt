@@ -880,6 +880,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
+    offline-source-separation-test.cc
     offline-stream-test.cc
     offline-text-chunk-test.cc
     offline-text-stream-test.cc
@@ -960,6 +961,11 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   foreach(source IN LISTS sherpa_onnx_test_srcs)
     sherpa_onnx_add_test(${source})
   endforeach()
+
+  if(SHERPA_ONNX_ENABLE_C_API)
+    target_link_libraries(offline-source-separation-test PRIVATE sherpa-onnx-cxx-api)
+    target_compile_definitions(offline-source-separation-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
+  endif()
 
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION AND SHERPA_ONNX_ENABLE_C_API)
     target_link_libraries(nemotron-diarization-test PRIVATE sherpa-onnx-cxx-api)

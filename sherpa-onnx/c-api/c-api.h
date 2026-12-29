@@ -5446,8 +5446,12 @@ SherpaOnnxOfflineSourceSeparationProcess(
 /**
  * @brief Progress callback for offline source separation.
  *
- * The current implementation reports progress but ignores the callback's
- * return value.
+ * Return 0 to continue. Return non-zero to stop early. The output then has no
+ * stems and its sample_rate is 0, but the caller must still destroy it with
+ * SherpaOnnxDestroySourceSeparationOutput().
+ *
+ * This is the opposite of the TTS and machine translation callbacks, where 0
+ * stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -5473,10 +5477,11 @@ typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallbackNoArg)(
  * @param num_samples   Number of samples per channel (all channels must have
  *                      the same length).
  * @param sample_rate   Input sample rate in Hz.
- * @param callback      Progress callback.
+ * @param callback      Progress callback. Return non-zero to stop early.
  * @param arg           User pointer forwarded to @p callback.
- * @return A newly allocated output on success, or NULL on error. Free it
- *         with SherpaOnnxDestroySourceSeparationOutput().
+ * @return A newly allocated output on success, without stems if @p callback
+ *         stopped early, or NULL on error. Free it with
+ *         SherpaOnnxDestroySourceSeparationOutput().
  *
  * @code
  * static int32_t ProgressCallback(int32_t done, int32_t total, void *arg) {
@@ -5503,9 +5508,10 @@ SherpaOnnxOfflineSourceSeparationProcessWithCallback(
  * @param num_samples   Number of samples per channel (all channels must have
  *                      the same length).
  * @param sample_rate   Input sample rate in Hz.
- * @param callback      Progress callback.
- * @return A newly allocated output on success, or NULL on error. Free it
- *         with SherpaOnnxDestroySourceSeparationOutput().
+ * @param callback      Progress callback. Return non-zero to stop early.
+ * @return A newly allocated output on success, without stems if @p callback
+ *         stopped early, or NULL on error. Free it with
+ *         SherpaOnnxDestroySourceSeparationOutput().
  */
 SHERPA_ONNX_API const SherpaOnnxSourceSeparationOutput *
 SherpaOnnxOfflineSourceSeparationProcessWithCallbackNoArg(

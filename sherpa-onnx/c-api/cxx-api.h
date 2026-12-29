@@ -2193,10 +2193,11 @@ struct SourceSeparationOutput {
 /**
  * @brief Progress callback for offline source separation.
  *
- * Called as (num_processed_chunks, num_total_chunks).
+ * Called as (num_processed_chunks, num_total_chunks). Return 0 to continue.
+ * Return non-zero to stop early; Process() then returns an empty output.
  */
 using OfflineSourceSeparationProgressCallback =
-    std::function<void(int32_t, int32_t)>;  // NOLINT
+    std::function<int32_t(int32_t, int32_t)>;  // NOLINT
 
 /** @brief RAII wrapper for offline source separation. */
 class SHERPA_ONNX_API OfflineSourceSeparation
