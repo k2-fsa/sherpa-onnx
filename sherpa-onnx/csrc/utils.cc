@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <limits>
 #include <sstream>
@@ -91,7 +92,17 @@ static bool EncodeBase(const std::vector<std::string> &lines,
                        std::vector<float> *scores,
                        std::vector<float> *thresholds) {
   ids->clear();
+  if (scores) {
+    scores->clear();
+  }
+  if (phrases) {
+    phrases->clear();
+  }
+  if (thresholds) {
+    thresholds->clear();
+  }
 
+  std::vector<std::vector<int32_t>> tmp_lines;
   std::vector<int32_t> tmp_ids;
   std::vector<float> tmp_scores;
   std::vector<float> tmp_thresholds;
@@ -101,9 +112,9 @@ static bool EncodeBase(const std::vector<std::string> &lines,
   bool has_scores = false;
   bool has_thresholds = false;
   bool has_phrases = false;
-  bool has_oov = false;
-
+  int32_t line_number = 0;
   for (const auto &line : lines) {
+    ++line_number;
     float score = 0;
     float threshold = 0;
     std::string phrase = "";
@@ -116,7 +127,12 @@ static bool EncodeBase(const std::vector<std::string> &lines,
       } else {
         switch (word[0]) {
           case ':':  // boosting score for current keyword
-            score = std::stof(word.substr(1));
+            if (!ConvertStringToReal(word.substr(1), &score) ||
+                !std::isfinite(score)) {
+              SHERPA_ONNX_LOGE("Invalid boost '%s' on line %d", word.c_str(),
+                               line_number);
+              return false;
+            }
             has_scores = true;
             break;
           case '#':  // triggering threshold (probability) for current keyword
@@ -132,55 +148,27 @@ static bool EncodeBase(const std::vector<std::string> &lines,
                 "Cannot find ID for token %s at line: %s. (Hint: Check the "
                 "tokens.txt see if %s in it)",
                 word.c_str(), line.c_str(), word.c_str());
-            has_oov = true;
-            break;
+            return false;
         }
       }
     }
-    ids->push_back(std::move(tmp_ids));
-    tmp_ids = {};
+    tmp_lines.push_back(std::move(tmp_ids));
+    tmp_ids.clear();
     tmp_scores.push_back(score);
     tmp_phrases.push_back(phrase);
     tmp_thresholds.push_back(threshold);
   }
 
-  if (has_oov) {
-    // All or nothing: a line with a token missing from tokens.txt must not
-    // be kept with that token dropped, e.g., "A <oov> C" would become "A C"
-    // and boost or trigger on a different token sequence.
-    ids->clear();
-    if (scores != nullptr) {
-      scores->clear();
-    }
-    if (phrases != nullptr) {
-      phrases->clear();
-    }
-    if (thresholds != nullptr) {
-      thresholds->clear();
-    }
-    return false;
+  // Publish all lines together. A partial phrase could match different audio.
+  *ids = std::move(tmp_lines);
+  if (scores && has_scores) {
+    *scores = std::move(tmp_scores);
   }
-
-  if (scores != nullptr) {
-    if (has_scores) {
-      scores->swap(tmp_scores);
-    } else {
-      scores->clear();
-    }
+  if (phrases && has_phrases) {
+    *phrases = std::move(tmp_phrases);
   }
-  if (phrases != nullptr) {
-    if (has_phrases) {
-      *phrases = std::move(tmp_phrases);
-    } else {
-      phrases->clear();
-    }
-  }
-  if (thresholds != nullptr) {
-    if (has_thresholds) {
-      thresholds->swap(tmp_thresholds);
-    } else {
-      thresholds->clear();
-    }
+  if (thresholds && has_thresholds) {
+    *thresholds = std::move(tmp_thresholds);
   }
   return true;
 }
