@@ -208,7 +208,9 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       auto s = ss[i];
       auto r = s->GetKeywordResult(true);
       int32_t num_trailing_blanks = r.num_trailing_blanks;
-      if (num_trailing_blanks * FrameShiftSeconds() > 1.5f) {
+      // Allow the decoder to see enough blanks to confirm a pending hit.
+      if (num_trailing_blanks * FrameShiftSeconds() > 1.5f &&
+          num_trailing_blanks > config_.num_trailing_blanks) {
         Reset(s);
       }
     }
