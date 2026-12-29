@@ -118,6 +118,48 @@ TEST(TEXT2TOKEN, TEST_bpe_unknown_hotword_is_all_or_nothing) {
   EXPECT_TRUE(scores.empty());
 }
 
+TEST(TEXT2TOKEN, TEST_bpe_merges) {
+  // IDs are in merge order, as in tokens.txt of NeMo models
+  std::string tokens =
+      "<unk> 0\nbc 1\nab 2\n▁ab 3\nc 4\n▁ 5\na 6\nb 7\n<blk> 8\n";
+  auto sym_table = SymbolTable(tokens, false);
+  EXPECT_TRUE(sym_table.IsBpe());
+
+  std::istringstream vocab_is(
+      "<unk> 0\nbc 0\nab -1\n▁ab -2\nc -3\n▁ -4\na -5\nb -6\n");
+  auto bpe_processor =
+      std::make_unique<ssentencepiece::Ssentencepiece>(vocab_is);
+
+  // bc is merged before ab, so abc is "▁ a bc". The split with the highest
+  // score is "▁ab c".
+  std::istringstream iss("abc ab :2.0");
+  std::vector<std::vector<int32_t>> ids;
+  std::vector<float> scores;
+  EXPECT_TRUE(EncodeHotwords(iss, "bpe", sym_table, bpe_processor.get(), &ids,
+                             &scores));
+  EXPECT_EQ(ids, std::vector<std::vector<int32_t>>({{5, 6, 1, 3}}));
+  EXPECT_EQ(scores, std::vector<float>({2.0}));
+}
+
+TEST(TEXT2TOKEN, TEST_bpe_unigram_vocab) {
+  // ▁ab is not a merge of tokens with smaller IDs
+  std::string tokens = "<unk> 0\n▁ab 1\nbc 2\nc 3\n▁ 4\na 5\nb 6\n";
+  auto sym_table = SymbolTable(tokens, false);
+  EXPECT_FALSE(sym_table.IsBpe());
+
+  std::istringstream vocab_is(
+      "<unk> 0\n▁ab -1\nbc -2\nc -3\n▁ -4\na -5\nb -6\n");
+  auto bpe_processor =
+      std::make_unique<ssentencepiece::Ssentencepiece>(vocab_is);
+
+  std::istringstream iss("abc");
+  std::vector<std::vector<int32_t>> ids;
+  std::vector<float> scores;
+  EXPECT_TRUE(EncodeHotwords(iss, "bpe", sym_table, bpe_processor.get(), &ids,
+                             &scores));
+  EXPECT_EQ(ids, std::vector<std::vector<int32_t>>({{1, 3}}));
+}
+
 TEST(TEXT2TOKEN, TEST_cjkchar_oov_hotword_is_all_or_nothing) {
   // 旗 is not in tokens.txt
   std::string tokens = "<blk> 0\n山 1\n校 2\n区 3\n";

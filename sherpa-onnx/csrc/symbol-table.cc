@@ -174,9 +174,45 @@ SymbolTable::SymbolTable(Manager *mgr, const std::string &filename) {
   Init(is);
 }
 
+static bool IsBpeVocab(const std::unordered_map<std::string, int32_t> &sym2id) {
+  // Single characters may have any ID. Sentencepiece adds them after the merges
+  auto is_available = [&sym2id](const std::u32string &s, int32_t id) {
+    if (s.size() == 1) {
+      return true;
+    }
+
+    auto it = sym2id.find(Utf32ToUtf8(s));
+    return it != sym2id.end() && it->second < id;
+  };
+
+  bool has_merges = false;
+  for (const auto &p : sym2id) {
+    std::u32string s = Utf8ToUtf32(p.first);
+    // Skip also special tokens, e.g., <unk>, <blk>, <|de|>
+    if (s.size() < 2 || (s.front() == '<' && s.back() == '>')) {
+      continue;
+    }
+
+    bool found = false;
+    for (size_t i = 1; i < s.size() && !found; ++i) {
+      found = is_available(s.substr(0, i), p.second) &&
+              is_available(s.substr(i), p.second);
+    }
+
+    if (!found) {
+      return false;
+    }
+
+    has_merges = true;
+  }
+
+  return has_merges;
+}
+
 void SymbolTable::Init(std::istream &is) {
   sym2id_ = ReadTokens(is, &id2sym_);
   is_bbpe_ = IsByteBPE(sym2id_);
+  is_bpe_ = !is_bbpe_ && IsBpeVocab(sym2id_);
 
   if (sym2id_.count("<0x00>") && sym2id_.count("<0xFF>") &&
       ((sym2id_.at("<0xFF>") - sym2id_.at("<0x00>")) == 255)) {
