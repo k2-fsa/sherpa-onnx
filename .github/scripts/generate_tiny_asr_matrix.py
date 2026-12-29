@@ -7,7 +7,7 @@
 import json
 
 if __name__ == "__main__":
-    languages = ["ko", "ja", "lt", "lv", "kk", "ky"]
+    languages = ["ko", "ja", "lt", "lv", "kk", "ky", "th", "lo"]
     matrix = {
         "export": {"language": languages},
         "publish": {"language": languages, "suffix": ["", "-int8"]},
