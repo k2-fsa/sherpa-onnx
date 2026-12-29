@@ -207,6 +207,7 @@ list(APPEND sources
 )
 
 list(APPEND sources
+  litert-config.cc
   qnn-config.cc
 )
 
@@ -278,6 +279,13 @@ if(SHERPA_ONNX_ENABLE_ASCEND_NPU)
     ./ascend/offline-whisper-model-ascend.cc
     ./ascend/offline-zipformer-ctc-model-ascend.cc
     ./ascend/utils.cc
+  )
+endif()
+
+if(SHERPA_ONNX_ENABLE_LITERT)
+  list(APPEND sources
+    ./lite_rt/offline-w2v-bert-ctc-model-litert.cc
+    ./lite_rt/utils.cc
   )
 endif()
 
@@ -482,6 +490,10 @@ endif()
 
 if(SHERPA_ONNX_ENABLE_QNN)
   target_include_directories(sherpa-onnx-core PRIVATE ${QNN_SDK_ROOT}/include/QNN)
+endif()
+
+if(SHERPA_ONNX_ENABLE_LITERT)
+  target_link_libraries(sherpa-onnx-core litert)
 endif()
 
 if(SHERPA_ONNX_ENABLE_SPACEMIT)
