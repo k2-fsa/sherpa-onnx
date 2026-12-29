@@ -198,6 +198,7 @@ def load_model(checkpoint, language):
     if (architecture, config["format"]) not in (
         ("zapformer", "TZF7"),
         ("zipformer", "TZF6"),
+        ("zipformer", "TZF5"),
     ):
         raise ValueError("Unsupported TinyASR checkpoint")
     cfg, text = config["runtime_config"], config["text_config"]

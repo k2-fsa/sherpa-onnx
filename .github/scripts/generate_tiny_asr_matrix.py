@@ -9,7 +9,7 @@ import json
 if __name__ == "__main__":
     languages = {
         "zapformer": ["ko", "ja", "lt", "lv", "kk", "ky", "th", "lo"],
-        "zipformer": ["zh-hans", "zh-hant"],
+        "zipformer": ["zh-hans", "zh-hant", "fr", "de"],
     }
     models = [
         {"arch": arch, "language": lang}
