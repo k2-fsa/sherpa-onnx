@@ -110,9 +110,8 @@ class KeywordSpotter {
 
   ~KeywordSpotter();
 
-  /** Create a stream for decoding.
-   *
-   */
+  /// Create a stream using the configured keywords. Keep this spotter alive
+  /// and serialize decoding, result access and resets on each stream.
   std::unique_ptr<OnlineStream> CreateStream() const;
 
   /** Create a stream for decoding.
@@ -143,7 +142,7 @@ class KeywordSpotter {
 
   /** Decode multiple streams in parallel
    *
-   * All streams must be distinct and ready.
+   * All streams must be distinct, ready and owned by this spotter.
    * Invalid or empty batches leave all streams unchanged.
    * @param ss Pointer array containing streams to be decoded.
    * @param n Number of streams in `ss`.

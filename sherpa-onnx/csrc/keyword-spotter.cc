@@ -30,6 +30,7 @@
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/keyword-spotter-impl.h"
 #include "sherpa-onnx/csrc/text-utils.h"
+#include "sherpa-onnx/csrc/transducer-keyword-decoder.h"
 
 namespace sherpa_onnx {
 
@@ -256,10 +257,14 @@ std::unique_ptr<OnlineStream> KeywordSpotter::CreateStream(
 }
 
 bool KeywordSpotter::IsReady(OnlineStream *s) const {
-  return s && impl_->IsReady(s);
+  return s && s->GetKeywordResult().owner == impl_.get() && impl_->IsReady(s);
 }
 
-void KeywordSpotter::Reset(OnlineStream *s) const { impl_->Reset(s); }
+void KeywordSpotter::Reset(OnlineStream *s) const {
+  if (s && s->GetKeywordResult().owner == impl_.get()) {
+    impl_->Reset(s);
+  }
+}
 
 void KeywordSpotter::DecodeStreams(OnlineStream **ss, int32_t n) const {
   if (n <= 0) {
@@ -277,6 +282,9 @@ void KeywordSpotter::DecodeStreams(OnlineStream **ss, int32_t n) const {
     if (!IsReady(ss[i])) {
       if (!ss[i]) {
         SHERPA_ONNX_LOGE("Keyword stream at index %d is null", i);
+      } else if (ss[i]->GetKeywordResult().owner != impl_.get()) {
+        SHERPA_ONNX_LOGE(
+            "Keyword stream at index %d belongs to another spotter", i);
       } else {
         SHERPA_ONNX_LOGE("Keyword stream at index %d is not ready", i);
       }
@@ -292,6 +300,9 @@ void KeywordSpotter::DecodeStreams(OnlineStream **ss, int32_t n) const {
 }
 
 KeywordResult KeywordSpotter::GetResult(OnlineStream *s) const {
+  if (!s || s->GetKeywordResult().owner != impl_.get()) {
+    return {};
+  }
   return impl_->GetResult(s);
 }
 

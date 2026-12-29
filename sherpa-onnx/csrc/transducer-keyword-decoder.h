@@ -14,7 +14,12 @@
 
 namespace sherpa_onnx {
 
+class KeywordSpotterImpl;
+
 struct TransducerKeywordResult {
+  /// Identifies the spotter that initialized the stream. Never dereferenced.
+  const KeywordSpotterImpl *owner = nullptr;
+
   /// Number of frames after subsampling we have decoded so far
   int32_t frame_offset = 0;
 

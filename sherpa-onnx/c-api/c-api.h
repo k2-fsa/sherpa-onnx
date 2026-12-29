@@ -1872,7 +1872,7 @@ SHERPA_ONNX_API void SherpaOnnxResetKeywordStream(
 /**
  * @brief Decode multiple ready keyword streams in parallel.
  *
- * All streams must be distinct and ready.
+ * All streams must be distinct, ready and created by @p spotter.
  * An empty or invalid batch leaves all streams unchanged.
  *
  * @param spotter A pointer returned by SherpaOnnxCreateKeywordSpotter().
