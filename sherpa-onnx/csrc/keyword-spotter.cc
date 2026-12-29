@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <locale>
 #include <memory>
 #include <sstream>
@@ -118,6 +120,55 @@ template <typename ValidateModel, typename Exists>
 static bool ValidateKeywordSpotterConfig(const KeywordSpotterConfig &config,
                                          const ValidateModel &validate_model,
                                          const Exists &exists) {
+  const auto &model = config.model_config;
+  if (model.provider_config.provider == "qnn") {
+    SHERPA_ONNX_LOGE("QNN is not yet supported for keyword spotting");
+    return false;
+  }
+
+  if (model.transducer.encoder.empty() || !model.paraformer.encoder.empty() ||
+      !model.paraformer.decoder.empty() || !model.wenet_ctc.model.empty() ||
+      !model.zipformer2_ctc.model.empty() || !model.nemo_ctc.model.empty() ||
+      !model.t_one_ctc.model.empty() || !model.kaldi.model_dir.empty()) {
+    SHERPA_ONNX_LOGE("Keyword spotting requires a supported transducer");
+    return false;
+  }
+#if !SHERPA_ONNX_ENABLE_RKNN
+  if (model.provider_config.provider == "rknn") {
+    SHERPA_ONNX_LOGE("Rebuild with -DSHERPA_ONNX_ENABLE_RKNN=ON to use RKNN");
+    return false;
+  }
+#endif
+
+  const auto &feat = config.feat_config;
+  if (feat.sampling_rate <= 0 || feat.feature_dim <= 0) {
+    SHERPA_ONNX_LOGE("Expected positive sample rate and feature dimension");
+    return false;
+  }
+
+  // Match kaldi-native-fbank's WindowShift() before it truncates to int32_t.
+  const float shift = feat.sampling_rate * 0.001f * feat.frame_shift_ms;
+  if (!std::isfinite(shift) || shift < 1 ||
+      static_cast<double>(shift) > std::numeric_limits<int32_t>::max()) {
+    SHERPA_ONNX_LOGE(
+        "Frame shift must be at least one sample and fit in int32_t. "
+        "Got %g ms at %d Hz.",
+        feat.frame_shift_ms, feat.sampling_rate);
+    return false;
+  }
+
+  if (config.max_active_paths <= 0 || config.num_trailing_blanks < 0) {
+    SHERPA_ONNX_LOGE(
+        "Expected max_active_paths > 0 and num_trailing_blanks >= 0");
+    return false;
+  }
+  if (!std::isfinite(config.keywords_score) ||
+      !std::isfinite(config.keywords_threshold) ||
+      config.keywords_threshold < 0 || config.keywords_threshold > 1) {
+    SHERPA_ONNX_LOGE("Expected a finite keyword score and threshold in [0, 1]");
+    return false;
+  }
+
   // If both keywords_buf and keywords_file are given, keywords_buf is used.
   if (config.keywords_file.empty() && config.keywords_buf.empty()) {
     SHERPA_ONNX_LOGE(

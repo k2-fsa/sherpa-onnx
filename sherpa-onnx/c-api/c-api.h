@@ -1758,13 +1758,13 @@ typedef struct SherpaOnnxKeywordSpotterConfig {
   SherpaOnnxFeatureConfig feat_config;
   /** Streaming acoustic model configuration. */
   SherpaOnnxOnlineModelConfig model_config;
-  /** Maximum number of active decoding paths. */
+  /** Positive beam width. Zero selects 4. */
   int32_t max_active_paths;
   /** Number of trailing blank symbols required before trigger finalization. */
   int32_t num_trailing_blanks;
-  /** Bonus score applied to keywords during search. */
+  /** Finite per-token boost. Zero selects 1.0. */
   float keywords_score;
-  /** Detection threshold. Larger values are more conservative. */
+  /** Minimum mean token probability in [0, 1]. Zero selects 0.25. */
   float keywords_threshold;
   /** Optional keyword file. */
   const char *keywords_file;

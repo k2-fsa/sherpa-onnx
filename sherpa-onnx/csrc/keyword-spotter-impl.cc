@@ -27,17 +27,12 @@ namespace sherpa_onnx {
 
 std::unique_ptr<KeywordSpotterImpl> KeywordSpotterImpl::Create(
     const KeywordSpotterConfig &config) {
-  if (config.model_config.transducer.encoder.empty() ||
-      !config.Validate()) {
+  if (!config.Validate()) {
     throw std::invalid_argument("Invalid keyword spotter configuration");
   }
 #if SHERPA_ONNX_ENABLE_RKNN
   if (config.model_config.provider_config.provider == "rknn") {
     return std::make_unique<KeywordSpotterTransducerRknnImpl>(config);
-  }
-#else
-  if (config.model_config.provider_config.provider == "rknn") {
-    throw std::invalid_argument("RKNN support is disabled");
   }
 #endif
   return std::make_unique<KeywordSpotterTransducerImpl>(config);
@@ -46,17 +41,12 @@ std::unique_ptr<KeywordSpotterImpl> KeywordSpotterImpl::Create(
 template <typename Manager>
 std::unique_ptr<KeywordSpotterImpl> KeywordSpotterImpl::Create(
     Manager *mgr, const KeywordSpotterConfig &config) {
-  if (config.model_config.transducer.encoder.empty() ||
-      !config.Validate(mgr)) {
+  if (!config.Validate(mgr)) {
     throw std::invalid_argument("Invalid keyword spotter configuration");
   }
 #if SHERPA_ONNX_ENABLE_RKNN
   if (config.model_config.provider_config.provider == "rknn") {
     return std::make_unique<KeywordSpotterTransducerRknnImpl>(mgr, config);
-  }
-#else
-  if (config.model_config.provider_config.provider == "rknn") {
-    throw std::invalid_argument("RKNN support is disabled");
   }
 #endif
   return std::make_unique<KeywordSpotterTransducerImpl>(mgr, config);

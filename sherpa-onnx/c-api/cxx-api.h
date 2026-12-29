@@ -1487,9 +1487,9 @@ struct KeywordSpotterConfig {
   int32_t max_active_paths = 4;
   /** Number of trailing blanks required before finalizing a trigger. */
   int32_t num_trailing_blanks = 1;
-  /** Keyword score bonus. */
+  /** Finite per-token boost. Zero selects 1.0. */
   float keywords_score = 1.0f;
-  /** Detection threshold. */
+  /** Minimum mean token probability in [0, 1]. Zero selects 0.25. */
   float keywords_threshold = 0.25f;
   /** Keyword file. */
   std::string keywords_file;

@@ -1071,6 +1071,18 @@ static sherpa_onnx::KeywordSpotterConfig GetKeywordSpotterConfig(
       SHERPA_ONNX_OR(config->model_config.model_type, "");
   spotter_config.model_config.debug = config->model_config.debug;
 
+  spotter_config.model_config.modeling_unit =
+      SHERPA_ONNX_OR(config->model_config.modeling_unit, "cjkchar");
+  if (spotter_config.model_config.modeling_unit.empty()) {
+    spotter_config.model_config.modeling_unit = "cjkchar";
+  }
+  spotter_config.model_config.bpe_vocab =
+      SHERPA_ONNX_OR(config->model_config.bpe_vocab, "");
+  spotter_config.model_config.t_one_ctc.model =
+      SHERPA_ONNX_OR(config->model_config.t_one_ctc.model, "");
+  spotter_config.model_config.kaldi.model_dir =
+      SHERPA_ONNX_OR(config->model_config.kaldi.model_dir, "");
+
   spotter_config.max_active_paths = SHERPA_ONNX_OR(config->max_active_paths, 4);
 
   spotter_config.num_trailing_blanks =

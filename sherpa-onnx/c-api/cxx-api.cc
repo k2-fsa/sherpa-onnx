@@ -825,6 +825,9 @@ KeywordSpotter KeywordSpotter::Create(const KeywordSpotterConfig &config) {
   c.model_config.tokens_buf = config.model_config.tokens_buf.c_str();
   c.model_config.tokens_buf_size = config.model_config.tokens_buf.size();
 
+  c.model_config.t_one_ctc.model = config.model_config.t_one_ctc.model.c_str();
+  c.model_config.kaldi.model_dir = config.model_config.kaldi.model_dir.c_str();
+
   c.max_active_paths = config.max_active_paths;
   c.num_trailing_blanks = config.num_trailing_blanks;
   c.keywords_score = config.keywords_score;

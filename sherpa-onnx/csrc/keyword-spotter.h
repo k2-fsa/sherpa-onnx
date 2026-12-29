@@ -54,12 +54,15 @@ struct KeywordSpotterConfig {
   FeatureExtractorConfig feat_config;
   OnlineModelConfig model_config;
 
+  /// Positive beam width.
   int32_t max_active_paths = 4;
 
   int32_t num_trailing_blanks = 1;
 
+  /// Finite per-token boost.
   float keywords_score = 1.0;
 
+  /// Minimum mean token probability, in [0, 1].
   float keywords_threshold = 0.25;
 
   std::string keywords_file;
