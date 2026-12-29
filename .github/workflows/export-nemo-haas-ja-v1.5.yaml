@@ -3,7 +3,7 @@ name: export-nemo-haas-ja-v1.5
 on:
   push:
     branches:
-      - haas-ja-v1.5
+      - 4-bit-haas-ja-v1.5
 
   workflow_dispatch:
 
@@ -89,8 +89,29 @@ jobs:
           mv $d ../../..
           mv $d.tar.bz2 ../../..
 
-      # The fp32 weights are over GitHub's 2 GB limit for a release asset,
-      # so only the int8 model is released here; both go to Hugging Face.
+      - name: Collect int4 files
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+        shell: bash
+        run: |
+          cd scripts/nemo/haas-ja-v1.5
+
+          d=sherpa-onnx-nemo-haas-ja-v1.5-int4
+          mkdir -p $d/test_wavs
+
+          cp -v encoder.int4.onnx encoder.int4.weights decoder.int8.onnx joiner.int8.onnx $d
+          cp -v tokens.txt bpe.vocab README.md $d
+          cp -v *.wav $d/test_wavs/
+
+          tar cjvf $d.tar.bz2 $d
+
+          ls -lh $d
+          ls -lh *.tar.bz2
+
+          mv $d ../../..
+          mv $d.tar.bz2 ../../..
+
+      # The fp32 weights are over GitHub's 2 GB limit for a release asset.
+      # INT8 and INT4 archives are released here; all precisions go to HF.
       - name: Release
         if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         uses: svenstaro/upload-release-action@v2
@@ -119,6 +140,7 @@ jobs:
           for model in (
               "sherpa-onnx-nemo-haas-ja-v1.5",
               "sherpa-onnx-nemo-haas-ja-v1.5-int8",
+              "sherpa-onnx-nemo-haas-ja-v1.5-int4",
           ):
               api.create_repo(
                   repo_id=f"csukuangfj/{model}",
@@ -141,6 +163,7 @@ jobs:
           for model in (
               "sherpa-onnx-nemo-haas-ja-v1.5",
               "sherpa-onnx-nemo-haas-ja-v1.5-int8",
+              "sherpa-onnx-nemo-haas-ja-v1.5-int4",
           ):
               api.upload_folder(
                   repo_id=f"csukuangfj/{model}",

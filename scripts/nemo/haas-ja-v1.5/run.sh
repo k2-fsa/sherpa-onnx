@@ -33,26 +33,33 @@ pip install \
   soundfile
 
 python3 ./export_onnx.py
+python3 ./quantize_int4.py
 ls -lh *.onnx *.weights
 
 for w in test_ja_1.wav test_ja_2.wav ja2.wav; do
   for mode in verbatim intended; do
-    echo "---fp32 $mode----"
-    python3 ./test_onnx.py \
-      --encoder ./encoder.onnx \
-      --decoder ./decoder.onnx \
-      --joiner ./joiner.onnx \
-      --tokens ./tokens.txt \
-      --wav "$w" \
-      --mode "$mode"
-
-    echo "---int8 $mode----"
-    python3 ./test_onnx.py \
-      --encoder ./encoder.int8.onnx \
-      --decoder ./decoder.int8.onnx \
-      --joiner ./joiner.int8.onnx \
-      --tokens ./tokens.txt \
-      --wav "$w" \
-      --mode "$mode"
+    for precision in fp32 int8 int4; do
+      if [ "$precision" = fp32 ]; then
+        encoder=./encoder.onnx
+        decoder=./decoder.onnx
+        joiner=./joiner.onnx
+      elif [ "$precision" = int8 ]; then
+        encoder=./encoder.int8.onnx
+        decoder=./decoder.int8.onnx
+        joiner=./joiner.int8.onnx
+      else
+        encoder=./encoder.int4.onnx
+        decoder=./decoder.int8.onnx
+        joiner=./joiner.int8.onnx
+      fi
+      echo "---$precision $mode----"
+      python3 ./test_onnx.py \
+        --encoder "$encoder" \
+        --decoder "$decoder" \
+        --joiner "$joiner" \
+        --tokens ./tokens.txt \
+        --wav "$w" \
+        --mode "$mode"
+    done
   done
 done
