@@ -5,6 +5,10 @@
 #include "sherpa-onnx/csrc/utils.h"
 
 #include <cassert>
+#include <cctype>
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -30,6 +34,31 @@ static bool ContainsUnknownToken(const std::string &line) {
   return false;
 }
 
+// Parse the whole of s as a finite float without throwing. Return false if s
+// is empty, has leading whitespace or trailing characters, e.g., "1.5x", or is
+// otherwise malformed, e.g., "x", "1e999", "nan", or "inf".
+//
+// Avoid std::stof: it throws on malformed input, and an escaping exception
+// aborts C API callers (and can fail to match catch (const std::exception &)
+// across static/visibility boundaries on macOS).
+static bool ParseFloat(const std::string &s, float *value) {
+  if (s.empty() || std::isspace(static_cast<unsigned char>(s[0]))) {
+    return false;
+  }
+
+  char *end = nullptr;
+  errno = 0;
+  float f = std::strtof(s.c_str(), &end);
+
+  if (end != s.c_str() + s.size() || errno == ERANGE || !std::isfinite(f)) {
+    return false;
+  }
+
+  *value = f;
+
+  return true;
+}
+
 static bool EncodeBase(const std::vector<std::string> &lines,
                        const SymbolTable &symbol_table,
                        std::vector<std::vector<int32_t>> *ids,
@@ -48,6 +77,7 @@ static bool EncodeBase(const std::vector<std::string> &lines,
   bool has_thresholds = false;
   bool has_phrases = false;
   bool has_oov = false;
+  bool has_error = false;
 
   for (const auto &line : lines) {
     float score = 0;
@@ -62,11 +92,19 @@ static bool EncodeBase(const std::vector<std::string> &lines,
       } else {
         switch (word[0]) {
           case ':':  // boosting score for current keyword
-            score = std::stof(word.substr(1));
+            if (!ParseFloat(word.substr(1), &score)) {
+              SHERPA_ONNX_LOGE("Invalid boosting score '%s' at line: %s",
+                               word.c_str(), line.c_str());
+              has_error = true;
+            }
             has_scores = true;
             break;
           case '#':  // triggering threshold (probability) for current keyword
-            threshold = std::stof(word.substr(1));
+            if (!ParseFloat(word.substr(1), &threshold)) {
+              SHERPA_ONNX_LOGE("Invalid threshold '%s' at line: %s",
+                               word.c_str(), line.c_str());
+              has_error = true;
+            }
             has_thresholds = true;
             break;
           case '@':  // the original keyword string
@@ -90,10 +128,11 @@ static bool EncodeBase(const std::vector<std::string> &lines,
     tmp_thresholds.push_back(threshold);
   }
 
-  if (has_oov) {
-    // All or nothing: a line with a token missing from tokens.txt must not
-    // be kept with that token dropped, e.g., "A <oov> C" would become "A C"
-    // and boost or trigger on a different token sequence.
+  if (has_oov || has_error) {
+    // All or nothing: a line with a token missing from tokens.txt or a
+    // malformed score/threshold must not be kept with a partial result, e.g.,
+    // "A <oov> C" would become "A C" and boost or trigger on a different token
+    // sequence.
     ids->clear();
     if (scores != nullptr) {
       scores->clear();

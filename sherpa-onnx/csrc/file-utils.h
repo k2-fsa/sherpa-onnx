@@ -47,11 +47,15 @@ std::vector<char> ReadFile(const std::string &filename);
 
 #if __ANDROID_API__ >= 9
 std::vector<char> ReadFile(AAssetManager *mgr, const std::string &filename);
+bool TryReadFile(AAssetManager *mgr, const std::string &filename,
+                 std::vector<char> *buf);
 #endif
 
 #if __OHOS__
 std::vector<char> ReadFile(NativeResourceManager *mgr,
                            const std::string &filename);
+bool TryReadFile(NativeResourceManager *mgr, const std::string &filename,
+                 std::vector<char> *buf);
 #endif
 
 std::string ResolveAbsolutePath(const std::string &path);

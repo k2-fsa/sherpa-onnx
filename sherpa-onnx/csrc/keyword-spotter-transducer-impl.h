@@ -9,6 +9,7 @@
 #include <memory>
 #include <regex>  // NOLINT
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -289,7 +290,9 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {
       SHERPA_ONNX_LOGE("Encode keywords failed.");
-      SHERPA_ONNX_EXIT(-1);
+      // Throw instead of exiting so that creation fails in a way callers
+      // can recover from, e.g., the C API returns nullptr.
+      throw std::runtime_error("Encode keywords failed.");
     }
     keywords_graph_ = std::make_shared<ContextGraph>(
         keywords_id_, config_.keywords_score, config_.keywords_threshold,
@@ -314,7 +317,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
                        config_.keywords_file.c_str());
 #endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
     InitKeywords(is);
 #endif
@@ -324,11 +327,8 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   void InitKeywords(Manager *mgr) {
     // each line in keywords_file contains space-separated words
 
-    auto buf = ReadFile(mgr, config_.keywords_file);
-
-    std::istringstream is(std::string(buf.data(), buf.size()));
-
-    if (!is) {
+    std::vector<char> buf;
+    if (!TryReadFile(mgr, config_.keywords_file, &buf)) {
 #if __OHOS__
       SHERPA_ONNX_LOGE("Open keywords file failed: '%{public}s'",
                        config_.keywords_file.c_str());
@@ -336,8 +336,10 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
                        config_.keywords_file.c_str());
 #endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("Open keywords file failed.");
     }
+
+    std::istringstream is(std::string(buf.begin(), buf.end()));
     InitKeywords(is);
   }
 
