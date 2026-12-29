@@ -89,7 +89,9 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   KeywordSpotterTransducerImpl(Manager *mgr, const KeywordSpotterConfig &config)
       : config_(config),
         model_(OnlineTransducerModel::Create(mgr, config.model_config)),
-        sym_(mgr, config.model_config.tokens) {
+        sym_(config.model_config.tokens_buf.empty()
+                 ? SymbolTable(mgr, config.model_config.tokens)
+                 : SymbolTable(config.model_config.tokens_buf, false)) {
     if (sym_.Contains("<unk>")) {
       unk_id_ = sym_["<unk>"];
     }

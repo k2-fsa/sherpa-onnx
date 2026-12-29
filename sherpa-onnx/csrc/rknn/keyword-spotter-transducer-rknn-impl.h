@@ -63,12 +63,18 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       : config_(config),
         model_(std::make_unique<OnlineZipformerTransducerModelRknn>(
             mgr, config.model_config)),
-        sym_(mgr, config.model_config.tokens) {
+        sym_(config.model_config.tokens_buf.empty()
+                 ? SymbolTable(mgr, config.model_config.tokens)
+                 : SymbolTable(config.model_config.tokens_buf, false)) {
     if (sym_.Contains("<unk>")) {
       unk_id_ = sym_["<unk>"];
     }
 
-    InitKeywords(mgr);
+    if (config.keywords_buf.empty()) {
+      InitKeywords(mgr);
+    } else {
+      InitKeywordsFromBufStr();
+    }
 
     decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
         model_.get(), config_.max_active_paths, config_.num_trailing_blanks,

@@ -1768,8 +1768,7 @@ typedef struct SherpaOnnxKeywordSpotterConfig {
   float keywords_threshold;
   /** Optional keyword file. */
   const char *keywords_file;
-  /** Optional in-memory keyword data. If non-null, it overrides @c
-   * keywords_file. */
+  /** Nonempty in-memory definitions override @c keywords_file. */
   const char *keywords_buf;
   /** Size in bytes of @c keywords_buf, excluding any trailing `'\0'`. */
   int32_t keywords_buf_size;
