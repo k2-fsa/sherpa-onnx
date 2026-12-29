@@ -1,245 +1,390 @@
 #!/usr/bin/env python3
-"""Export a Haas-style blockwise Q4 encoder for Haas-ja-v1.5.
+# Copyright 2026 Studio Yebisu (reference quantization arithmetic)
+# SPDX-License-Identifier: Apache-2.0
+"""Create a mixed Q4/INT8 Haas-ja-v1.5 ONNX package.
 
 Reference and attribution
 -------------------------
-The Q4 arithmetic is adapted from ``quantize()`` and ``compress()`` in
-Studio Yebisu's ``packing.py`` (Copyright 2026 Studio Yebisu, Apache-2.0):
+The quantization formulas and nibble-packing expressions below are adapted
+from quantize() and compress() in Studio Yebisu's packing.py (Apache-2.0):
 https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit
+The tensor selection follows that project's MAJOR and AUX8 lists. The ONNX
+matching and graph rewriting are sherpa-onnx adaptations. This does not load
+its trained ternary checkpoint or perform distillation or retraining.
 
-The scale-refinement equations and nibble-packing expressions follow that
-implementation. The ONNX graph handling, transposition, padding, and conversion
-to MatMulNBits initializers are adaptations for sherpa-onnx. This script does
-not load the reference project's safetensors checkpoint or implement its
-ternary quantization, distillation, or training code.
+Run after export_onnx.py, in this directory. The inputs are the FP32 encoder,
+decoder and joiner ONNX graphs and quantization.json written by the exporter.
+Outputs are encoder.int4.onnx + encoder.int4.weights, decoder.mixed.onnx,
+and joiner.mixed.onnx. Keep the encoder graph and external data together.
+The original FP32 and INT8 files are not modified.
 
-Input and output
+Tensor selection
 ----------------
-Run ``python3 ./quantize_int4.py`` from this directory after ``export_onnx.py``.
-The input is ``encoder.onnx`` with its adjacent ``encoder.weights`` file.
-The outputs are ``encoder.int4.onnx`` and ``encoder.int4.weights``; keep them
-together when loading the model. Existing output weights are replaced.
-Encoder metadata, including the decoder state layout and mode names, is kept.
-The workflow packages this encoder with the existing INT8 decoder and joiner.
-This script itself does not quantize or rewrite those two graphs.
+Use Q4 for exactly 11 matrices in each of the 24 Conformer encoder layers:
+four feed-forward, five attention, and two pointwise-convolution matrices.
+Use per-row INT8 for encoder.pre_encode.out.weight,
+decoder.prediction.embed.weight, and joint.joint_net.2.weight. Keep the rest
+FP32, including activations and recurrent decoder states. Unlike the reference
+safetensors package, remaining tensors are not stored as BF16. Consequently,
+its published 322.85 MiB size and recognition accuracy do not directly apply.
+
+The exporter records each selected original tensor's shape and SHA-256 digest
+of its FP32 row-major matrix. Match ONNX constants by their values, rather than
+exporter-generated names, normalizing transposed MatMul and Gemm weights back
+to [output, input]. Identity/Transpose aliases are resolved too. All 264 Q4
+matrices and all three auxiliary matrices must be found; fail rather than
+silently publish a partially quantized model if the export changes.
 
 Quantization principle
 ----------------------
-For a constant MatMul weight B of shape [K, N], transpose it to [N, K] so
-groups follow the input dimension of each output channel, as in PyTorch
-Linear weights. Split each row into groups of 64; zero-pad the final group
-if necessary. Approximate each floating-point weight w by q * s, where q
-is an integer in [-8, 7] and s is a positive scale shared by the group.
+For each [output, input] Q4 matrix, divide rows into groups of 64 weights.
+For INT8, use a whole row per group. Approximate w by q * s. Initialize
+s = max(max(abs(w)), 1e-7) / limit, where limit is 7 (Q4) or 127 (INT8).
+Repeat three times:
 
-Initialize s = max(max(abs(w)), 1e-7) / 7. Repeat three times:
-
-    q = clamp(round(w / s), -8, 7)
+    q = clamp(round(w / s), -limit - 1, limit)
     s = max(sum(q * w) / max(sum(q * q), 1), 1e-8)
 
-For fixed codes q, the scale update minimizes the sum of squared weight
-reconstruction errors. The guards handle all-zero groups. Keep the codes
-from the third round and its updated scale, just as the reference does;
-there is no fourth rounding pass. Round the scale to FP16, then store that
-rounded value as FP32 to match the floating-point MatMulNBits input type.
-This is post-training weight quantization without calibration audio or
-retraining. Activations remain floating point.
+The scale update minimizes squared reconstruction error with the codes fixed.
+Keep the third round's codes and updated scale, with no fourth rounding pass.
+Round scales to FP16 as in the reference, then store these values as FP32 for
+ONNX Runtime operators with FP32 inputs. This uses weights only, with no audio
+calibration. Require complete Q4 groups as in the reference implementation.
 
-ONNX Runtime representation
----------------------------
-Use MatMulNBitsQuantizer to construct the operator graph and buffer layouts,
-then replace its generated weight codes and scales with the Haas Q4 values.
-Request the asymmetric layout to obtain explicit zero-point buffers. Store
-u = q + 8 in [0, 15] and set every group zero point to 8, so reconstruction
-is (u - 8) * s = q * s. Two adjacent codes occupy one byte: the first in
-the low nibble and the second in the high nibble. Zero points are also
-packed two per byte. The resulting model uses ONNX Runtime's MatMulNBits
-operator; it does not need the reference project's Python unpacking code.
+ONNX representation
+-------------------
+Q4 uses com.microsoft::MatMulNBits with block_size=64 and bits=4. Store
+u=q+8 in [0,15], two codes per byte (first in the low nibble), and use the
+operator's implicit zero point 8. Thus (u-8)*s equals q*s. A pointwise Conv1d
+[N,C,T] becomes Transpose -> MatMulNBits -> Add(bias) -> Transpose; only
+ungrouped, unpadded, unit-stride/dilation, kernel-size-one Conv1d is eligible.
+If the exporter already lowered a pointwise layer to MatMul, quantize it
+without adding transposes. Other convolutions are unchanged.
 
-Scope and differences from the reference package
------------------------------------------------
-Only constant two-dimensional MatMul weights are selected here. Existing
-Conv, Gather, normalization, and other weights are left unchanged; this
-script does not rewrite pointwise Conv layers into MatMul. The reference
-selects 264 named encoder matrices, including pointwise convolutions, uses
-INT8 for selected auxiliary tensors, and stores most remaining tensors as
-BF16. Consequently, this ONNX package follows its Q4 arithmetic, but does
-not reproduce its complete tensor selection, mixed-precision storage, or
-published file size and accuracy. Those need evaluation in GitHub Actions.
+INT8 linear weights use DequantizeLinear with per-output-channel scales;
+computation stays floating point. The embedding gathers INT8 rows and their
+scales before casting and multiplying, avoiding a full FP32 embedding tensor
+in the serialized graph. Runtime optimizations may cache dequantized weights;
+file-size reductions do not imply the same runtime-memory or speed reduction.
+Remove unused original constants after rewriting so they do not inflate the
+package. Check each saved ONNX graph and print component and total file sizes.
+CI then runs test_onnx.py on all test WAVs in both transcription modes.
 """
 
-from collections import Counter
+import hashlib
+import json
 from pathlib import Path
-from typing import Dict
 
+import numpy as np
 import onnx
 import torch
-from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
+from onnx import helper, numpy_helper
 
 BLOCK_SIZE = 64
+MATRICES = (
+    "feed_forward1.linear1",
+    "feed_forward1.linear2",
+    "self_attn.linear_q",
+    "self_attn.linear_k",
+    "self_attn.linear_v",
+    "self_attn.linear_out",
+    "self_attn.linear_pos",
+    "conv.pointwise_conv1",
+    "conv.pointwise_conv2",
+    "feed_forward2.linear1",
+    "feed_forward2.linear2",
+)
+MAJOR = {f"encoder.layers.{i}.{m}.weight" for i in range(24) for m in MATRICES}
+AUX8 = {
+    "encoder.pre_encode.out.weight",
+    "decoder.prediction.embed.weight",
+    "joint.joint_net.2.weight",
+}
 
 
-def quantize_hass_q4(weight: torch.Tensor):
-    """Return signed codes and FP16-rounded scales for a [K, N] weight.
+def fingerprint(matrix):
+    """Identify a canonical [output, input] FP32 matrix without its name."""
+    matrix = np.ascontiguousarray(matrix, dtype="<f4")
+    return f"{matrix.shape}:{hashlib.sha256(matrix.tobytes()).hexdigest()}"
 
-    Returns NumPy arrays with shapes [N, ceil(K / 64), 64] (INT8 codes)
-    and [N, ceil(K / 64)] (FP32 scales). Padding belongs only to the final
-    block; the MatMulNBits node retains the original K dimension.
-    """
-    if weight.ndim != 2:
-        raise ValueError(f"Expected a matrix, got shape {tuple(weight.shape)}")
 
-    # ONNX MatMul stores [K, N]; Haas packs each PyTorch Linear row [N, K].
-    rows = weight.t().contiguous().float()
-    n_size, k_size = rows.shape
-    blocks = (k_size + BLOCK_SIZE - 1) // BLOCK_SIZE
-    padded = torch.nn.functional.pad(rows, (0, blocks * BLOCK_SIZE - k_size))
-    values = padded.reshape(n_size * blocks, BLOCK_SIZE)
+def write_manifest(model):
+    """Record the reference's selected source tensors before ONNX rewriting."""
+    state = model.state_dict()
+    manifest = {}
+    for name in sorted(MAJOR | AUX8):
+        value = state[name].detach().float().cpu().numpy()
+        if value.ndim == 3 and value.shape[-1] == 1:
+            value = value[:, :, 0]
+        if value.ndim != 2:
+            raise ValueError(f"Expected a matrix for {name}: {value.shape}")
+        manifest[name] = fingerprint(value)
+    Path("quantization.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
-    scale = values.abs().amax(1, keepdim=True).clamp_min(1e-7) / 7
+
+def quantize_rows(matrix, group, limit):
+    """Adapt the reference's three code/scale fitting rounds; return NumPy arrays."""
+    rows = torch.from_numpy(np.array(matrix, dtype=np.float32, copy=True))
+    if rows.shape[1] % group:
+        raise ValueError(f"Shape {tuple(rows.shape)} is not divisible by group {group}")
+    values = rows.reshape(-1, group)
+    scale = values.abs().amax(1, keepdim=True).clamp_min(1e-7) / limit
     for _ in range(3):
-        codes = (values / scale).round().clamp(-8, 7)
+        codes = (values / scale).round().clamp(-limit - 1, limit)
         scale = (
             (codes * values).sum(1, keepdim=True)
             / codes.square().sum(1, keepdim=True).clamp_min(1)
         ).clamp_min(1e-8)
-
-    codes = codes.to(torch.int8).reshape(n_size, blocks, BLOCK_SIZE)
-    # Haas stores its scales as FP16. MatMulNBits takes FP32 scales, so restore
-    # the same FP16-rounded values to FP32 for the ONNX initializer.
-    scales = scale.reshape(n_size, blocks).half().float()
-    return codes.cpu().numpy(), scales.cpu().numpy()
+    return (
+        codes.to(torch.int8).reshape(rows.shape).numpy(),
+        scale.half().float().reshape(rows.shape[0], -1).numpy(),
+    )
 
 
-def replace_hass_q4_blocks(
-    graph: onnx.ModelProto, source_weights: Dict[str, torch.Tensor]
-) -> int:
-    """Replace MatMulNBits weight buffers in-place and return the node count.
-
-    ``source_weights`` maps original initializer names to [K, N] tensors.
-    Match the quantizer's ``<source_name>_Q4`` initializer names to recover
-    each source matrix. Nodes without a matching source are skipped.
-    """
-    initializers = {tensor.name: tensor for tensor in graph.graph.initializer}
-    changed = 0
+def rewrite(graph, selected):
+    """Quantize selected constants and fail if any reference tensor is missing."""
+    constants = {t.name: numpy_helper.to_array(t) for t in graph.graph.initializer}
     for node in graph.graph.node:
-        if node.op_type != "MatMulNBits" or len(node.input) < 4:
-            continue
-
-        packed_name, scale_name, zero_name = node.input[1:4]
-        source_name = packed_name.removesuffix("_Q4")
-        weight = source_weights.get(source_name)
-        if weight is None:
-            continue
-
-        codes, scales = quantize_hass_q4(weight)
-        packed = onnx.numpy_helper.to_array(initializers[packed_name]).copy()
-        packed.fill(0)
-        blocks = codes.shape[1]
-        values_per_byte = 2
-        for n in range(codes.shape[0]):
-            for block in range(blocks):
-                unsigned = codes[n, block].astype("int16") + 8
-                packed[n, block, :] = (
-                    unsigned[0::2] | (unsigned[1::2] << 4)
-                ).astype(packed.dtype)
-
-        scale_data = onnx.numpy_helper.to_array(initializers[scale_name]).copy()
-        if scale_data.shape != scales.shape:
-            raise ValueError(
-                f"Unexpected scale shape for {source_name}: "
-                f"{scale_data.shape} vs {scales.shape}"
+        if node.op_type == "Constant":
+            for attr in node.attribute:
+                if attr.name == "value":
+                    constants[node.output[0]] = numpy_helper.to_array(attr.t)
+        elif node.op_type == "Identity" and node.input[0] in constants:
+            constants[node.output[0]] = constants[node.input[0]]
+        elif node.op_type == "Transpose" and node.input[0] in constants:
+            attrs = {a.name: helper.get_attribute_value(a) for a in node.attribute}
+            constants[node.output[0]] = constants[node.input[0]].transpose(
+                attrs.get("perm")
             )
-        scale_data[...] = scales
 
-        zero_data = onnx.numpy_helper.to_array(initializers[zero_name]).copy()
-        zero_point = 8
-        for n in range(zero_data.shape[0]):
-            for block in range(blocks):
-                byte_index = block // values_per_byte
-                shift = 4 * (block % values_per_byte)
-                old = int(zero_data[n, byte_index])
-                zero_data[n, byte_index] = (old & ~(15 << shift)) | (
-                    zero_point << shift
+    by_fingerprint = {}
+    for name, digest in selected.items():
+        if digest in by_fingerprint:
+            raise ValueError(f"Ambiguous source tensor: {name}")
+        by_fingerprint[digest] = name
+    used = {value for node in graph.graph.node for value in (*node.input, *node.output)}
+    used.update(constants)
+
+    def unique(base):
+        while base in used:
+            base += "_"
+        used.add(base)
+        return base
+
+    def initializer(base, array):
+        name = unique(base)
+        graph.graph.initializer.append(
+            numpy_helper.from_array(np.ascontiguousarray(array), name)
+        )
+        return name
+
+    nodes = []
+    found = set()
+    for node in graph.graph.node:
+        if node.op_type not in ("MatMul", "Gemm", "Conv", "Gather"):
+            nodes.append(node)
+            continue
+        index = 0 if node.op_type == "Gather" else 1
+        weight = constants.get(node.input[index])
+        if weight is None:
+            nodes.append(node)
+            continue
+        attrs = {a.name: helper.get_attribute_value(a) for a in node.attribute}
+        if node.op_type == "MatMul":
+            matrix = weight.T if weight.ndim == 2 else None
+        elif node.op_type == "Gemm":
+            matrix = weight if attrs.get("transB", 0) else weight.T
+        elif node.op_type == "Conv":
+            matrix = (
+                weight[:, :, 0] if weight.ndim == 3 and weight.shape[-1] == 1 else None
+            )
+        else:
+            matrix = weight
+        if matrix is None or matrix.ndim != 2:
+            nodes.append(node)
+            continue
+        source = by_fingerprint.get(fingerprint(matrix))
+        if source is None:
+            nodes.append(node)
+            continue
+        found.add(source)
+        prefix = unique(source + "_quantized")
+
+        if source in AUX8:
+            codes, scales = quantize_rows(matrix, matrix.shape[1], 127)
+            if node.op_type == "Gather":
+                if attrs.get("axis", 0) != 0:
+                    raise ValueError(f"Unsupported embedding axis: {source}")
+                code_name = initializer(prefix + "_codes", codes)
+                scale_name = initializer(prefix + "_scales", scales)
+                rows, row_scales, floats = (
+                    unique(prefix + x) for x in ("_rows", "_row_scales", "_float")
+                )
+                nodes.extend(
+                    [
+                        helper.make_node(
+                            "Gather", [code_name, node.input[1]], [rows], axis=0
+                        ),
+                        helper.make_node(
+                            "Gather", [scale_name, node.input[1]], [row_scales], axis=0
+                        ),
+                        helper.make_node(
+                            "Cast", [rows], [floats], to=onnx.TensorProto.FLOAT
+                        ),
+                        helper.make_node(
+                            "Mul", [floats, row_scales], list(node.output)
+                        ),
+                    ]
+                )
+            elif node.op_type in ("MatMul", "Gemm"):
+                transposed = node.op_type == "MatMul" or not attrs.get("transB", 0)
+                code_name = initializer(
+                    prefix + "_codes", codes.T if transposed else codes
+                )
+                scale_name = initializer(prefix + "_scales", scales[:, 0])
+                dequantized = unique(prefix + "_dequantized")
+                zero = initializer(
+                    prefix + "_zero", np.zeros(scales.shape[0], dtype=np.int8)
+                )
+                nodes.append(
+                    helper.make_node(
+                        "DequantizeLinear",
+                        [code_name, scale_name, zero],
+                        [dequantized],
+                        axis=1 if transposed else 0,
+                    )
+                )
+                node.input[1] = dequantized
+                nodes.append(node)
+            else:
+                raise ValueError(
+                    f"Unexpected auxiliary operator {node.op_type}: {source}"
+                )
+            continue
+
+        if node.op_type not in ("MatMul", "Gemm", "Conv"):
+            raise ValueError(f"Unexpected Q4 operator {node.op_type}: {source}")
+        x = node.input[0]
+        if node.op_type == "Conv":
+            if (
+                attrs.get("group", 1) != 1
+                or attrs.get("strides", [1]) != [1]
+                or attrs.get("pads", [0, 0]) != [0, 0]
+                or attrs.get("dilations", [1]) != [1]
+                or attrs.get("auto_pad", b"NOTSET") != b"NOTSET"
+            ):
+                raise ValueError(f"Unsupported pointwise convolution: {source}")
+            x = unique(prefix + "_input")
+            nodes.append(
+                helper.make_node("Transpose", [node.input[0]], [x], perm=[0, 2, 1])
+            )
+        elif node.op_type == "Gemm":
+            if attrs.get("alpha", 1.0) != 1 or attrs.get("beta", 1.0) != 1:
+                raise ValueError(f"Unsupported Gemm scale: {source}")
+            if attrs.get("transA", 0):
+                x = unique(prefix + "_input")
+                nodes.append(
+                    helper.make_node("Transpose", [node.input[0]], [x], perm=[1, 0])
                 )
 
-        initializers[packed_name].CopyFrom(
-            onnx.numpy_helper.from_array(packed, packed_name)
+        codes, scales = quantize_rows(matrix, BLOCK_SIZE, 7)
+        n_size, k_size = matrix.shape
+        unsigned = codes.astype(np.int16).reshape(n_size, -1, BLOCK_SIZE) + 8
+        packed = (unsigned[:, :, ::2] | (unsigned[:, :, 1::2] << 4)).astype(np.uint8)
+        code_name = initializer(prefix + "_codes", packed)
+        scale_name = initializer(prefix + "_scales", scales)
+        y = unique(prefix + "_output")
+        nodes.append(
+            helper.make_node(
+                "MatMulNBits",
+                [x, code_name, scale_name],
+                [y],
+                domain="com.microsoft",
+                K=k_size,
+                N=n_size,
+                bits=4,
+                block_size=BLOCK_SIZE,
+            )
         )
-        initializers[scale_name].CopyFrom(
-            onnx.numpy_helper.from_array(scale_data, scale_name)
-        )
-        initializers[zero_name].CopyFrom(
-            onnx.numpy_helper.from_array(zero_data, zero_name)
-        )
-        changed += 1
+        if node.op_type in ("Conv", "Gemm") and len(node.input) > 2 and node.input[2]:
+            biased = unique(prefix + "_bias")
+            nodes.append(helper.make_node("Add", [y, node.input[2]], [biased]))
+            y = biased
+        if node.op_type == "Conv":
+            nodes.append(
+                helper.make_node("Transpose", [y], list(node.output), perm=[0, 2, 1])
+            )
+        else:
+            nodes[-1].output[0] = node.output[0]
 
-    return changed
+    missing = set(selected) - found
+    if missing:
+        raise ValueError(f"Selected weights not found in ONNX graph: {sorted(missing)}")
+    # Backward liveness drops dead original weights and their aliases.
+    live = {output.name for output in graph.graph.output}
+    retained = []
+    for node in reversed(nodes):
+        if live.intersection(node.output):
+            retained.append(node)
+            live.update(node.input)
+    del graph.graph.node[:]
+    graph.graph.node.extend(reversed(retained))
+    tensors = [tensor for tensor in graph.graph.initializer if tensor.name in live]
+    del graph.graph.initializer[:]
+    graph.graph.initializer.extend(tensors)
+    if any(name in MAJOR for name in found):
+        if not any(op.domain == "com.microsoft" for op in graph.opset_import):
+            graph.opset_import.append(helper.make_opsetid("com.microsoft", 1))
+    print(f"Converted {len(found & MAJOR)} Q4 and {len(found & AUX8)} INT8 tensors")
 
 
 def main():
-    source = Path("encoder.onnx")
-    destination = Path("encoder.int4.onnx")
-    graph = onnx.load(str(source))
-
-    matmul_weight_names = {
-        node.input[1]
-        for node in graph.graph.node
-        if node.op_type == "MatMul" and len(node.input) > 1
-    }
-    source_weights = {
-        tensor.name: torch.from_numpy(onnx.numpy_helper.to_array(tensor))
-        for tensor in graph.graph.initializer
-        if tensor.name in matmul_weight_names and len(tensor.dims) == 2
-    }
-
-    quantizer = MatMulNBitsQuantizer(
-        graph,
-        bits=4,
-        block_size=BLOCK_SIZE,
-        is_symmetric=False,
-        op_types_to_quantize=("MatMul",),
-    )
-    quantizer.process()
-    graph = quantizer.model.model
-    count = replace_hass_q4_blocks(graph, source_weights)
-    if count == 0:
-        raise RuntimeError("No encoder MatMul weights were converted to Haas Q4")
-
-    props = {item.key: item.value for item in graph.metadata_props}
-    props.update(
-        {
-            "quantization": (
-                "Haas Q4 encoder MatMul weights; INT8 decoder and joiner"
-            ),
-            "quantization_encoder_bits": "4",
-            "quantization_block_size": str(BLOCK_SIZE),
+    manifest = json.loads(Path("quantization.json").read_text())
+    if set(manifest) != MAJOR | AUX8:
+        raise ValueError("Expected all 264 Q4 and three INT8 source tensors")
+    total = 0
+    for part, prefix in (
+        ("encoder", "encoder."),
+        ("decoder", "decoder."),
+        ("joiner", "joint."),
+    ):
+        graph = onnx.load(f"{part}.onnx")
+        selected = {
+            name: digest for name, digest in manifest.items() if name.startswith(prefix)
         }
-    )
-    onnx.helper.set_model_props(graph, props)
-    graph.doc_string = (
-        props.get("modification", "") + "; Haas groupwise Q4 encoder weights"
-    )
-
-    weights_name = "encoder.int4.weights"
-    Path(weights_name).unlink(missing_ok=True)
-    onnx.save_model(
-        graph,
-        str(destination),
-        save_as_external_data=True,
-        all_tensors_to_one_file=True,
-        location=weights_name,
-        size_threshold=1024,
-    )
-    onnx.checker.check_model(str(destination))
-
-    counts = Counter(node.op_type for node in graph.graph.node)
-    print(
-        f"{destination}: {destination.stat().st_size / 2**20:.1f} MiB; "
-        f"{Path(weights_name).stat().st_size / 2**20:.1f} MiB external weights; "
-        f"{count} Haas Q4 MatMul weights, {counts['MatMulNBits']} MatMulNBits nodes",
-        flush=True,
-    )
-    del graph, quantizer
+        rewrite(graph, selected)
+        props = {item.key: item.value for item in graph.metadata_props}
+        props[
+            "quantization"
+        ] = "Haas Q4 encoder matrices; three per-row INT8 auxiliary matrices; other weights FP32"
+        props[
+            "quantization_reference"
+        ] = "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit"
+        helper.set_model_props(graph, props)
+        destination = Path(
+            "encoder.int4.onnx" if part == "encoder" else f"{part}.mixed.onnx"
+        )
+        files = [destination]
+        if part == "encoder":
+            weights = Path("encoder.int4.weights")
+            weights.unlink(missing_ok=True)
+            onnx.save_model(
+                graph,
+                str(destination),
+                save_as_external_data=True,
+                all_tensors_to_one_file=True,
+                location=weights.name,
+            )
+            files.append(weights)
+        else:
+            onnx.save_model(graph, str(destination))
+        onnx.checker.check_model(str(destination))
+        for path in files:
+            size = path.stat().st_size
+            total += size
+            print(f"{path}: {size} bytes ({size / 2**20:.2f} MiB)", flush=True)
+        del graph
+    print(f"Total mixed ONNX model size: {total} bytes ({total / 2**20:.2f} MiB)")
 
 
 if __name__ == "__main__":

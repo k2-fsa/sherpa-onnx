@@ -98,7 +98,7 @@ jobs:
           d=sherpa-onnx-nemo-haas-ja-v1.5-int4
           mkdir -p $d/test_wavs
 
-          cp -v encoder.int4.onnx encoder.int4.weights decoder.int8.onnx joiner.int8.onnx $d
+          cp -v encoder.int4.onnx encoder.int4.weights decoder.mixed.onnx joiner.mixed.onnx $d
           cp -v tokens.txt bpe.vocab README.md $d
           cp -v *.wav $d/test_wavs/
 

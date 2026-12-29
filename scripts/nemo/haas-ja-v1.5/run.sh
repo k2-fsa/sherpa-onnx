@@ -29,9 +29,11 @@ pip install \
   "kaldi-native-fbank>=1.24.0" \
   librosa \
   onnx \
+  onnx_ir \
   onnxruntime \
   soundfile
 
+python3 ./test_quantize_int4.py
 python3 ./export_onnx.py
 python3 ./quantize_int4.py
 ls -lh *.onnx *.weights
@@ -49,8 +51,8 @@ for w in test_ja_1.wav test_ja_2.wav ja2.wav; do
         joiner=./joiner.int8.onnx
       else
         encoder=./encoder.int4.onnx
-        decoder=./decoder.int8.onnx
-        joiner=./joiner.int8.onnx
+        decoder=./decoder.mixed.onnx
+        joiner=./joiner.mixed.onnx
       fi
       echo "---$precision $mode----"
       python3 ./test_onnx.py \
