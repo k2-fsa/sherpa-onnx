@@ -9,6 +9,7 @@
 #include <memory>
 #include <regex>  // NOLINT
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -72,6 +73,9 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       unk_id_ = sym_["<unk>"];
     }
 
+    if (!model_) {
+      throw std::invalid_argument("Unsupported keyword transducer model");
+    }
     model_->SetFeatureDim(config.feat_config.feature_dim);
 
     if (config.keywords_buf.empty()) {
@@ -96,6 +100,9 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       unk_id_ = sym_["<unk>"];
     }
 
+    if (!model_) {
+      throw std::invalid_argument("Unsupported keyword transducer model");
+    }
     model_->SetFeatureDim(config.feat_config.feature_dim);
 
     if (config.keywords_buf.empty()) {
@@ -290,8 +297,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   void InitKeywords(std::istream &is) {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {
-      SHERPA_ONNX_LOGE("Encode keywords failed.");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("Invalid keyword definitions");
     }
     keywords_graph_ = std::make_shared<ContextGraph>(
         keywords_id_, config_.keywords_score, config_.keywords_threshold,
@@ -309,14 +315,8 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     // each line in keywords_file contains space-separated words
     auto is = OpenInputFile(config_.keywords_file);
     if (!is) {
-#if __OHOS__
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%{public}s'",
-                       config_.keywords_file.c_str());
-#else
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
-                       config_.keywords_file.c_str());
-#endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("Cannot read keyword file '" +
+                                  config_.keywords_file + "'");
     }
     InitKeywords(is);
 #endif
@@ -331,14 +331,8 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     std::istringstream is(std::string(buf.data(), buf.size()));
 
     if (!is) {
-#if __OHOS__
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%{public}s'",
-                       config_.keywords_file.c_str());
-#else
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
-                       config_.keywords_file.c_str());
-#endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("Cannot read keyword file '" +
+                                  config_.keywords_file + "'");
     }
     InitKeywords(is);
   }

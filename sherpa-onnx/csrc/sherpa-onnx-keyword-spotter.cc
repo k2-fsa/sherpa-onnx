@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include <chrono>
+#include <exception>
 #include <iomanip>
 #include <iostream>
 #include <memory>
@@ -23,7 +24,7 @@ typedef struct {
   std::string filename;
 } Stream;
 
-int main(int32_t argc, char *argv[]) {
+int32_t main(int32_t argc, char *argv[]) try {
   const char *kUsageMessage = R"usage(
 Usage:
 
@@ -63,11 +64,6 @@ for a list of pre-trained models to download.
   }
 
   fprintf(stderr, "%s\n", config.ToString().c_str());
-
-  if (!config.Validate()) {
-    fprintf(stderr, "Errors in config!\n");
-    return -1;
-  }
 
   sherpa_onnx::KeywordSpotter keyword_spotter(config);
 
@@ -178,4 +174,7 @@ for a list of pre-trained models to download.
     }
   }
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "%s\n", e.what());
+  return 1;
 }

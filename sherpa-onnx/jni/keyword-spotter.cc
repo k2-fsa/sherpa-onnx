@@ -4,7 +4,9 @@
 
 #include "sherpa-onnx/csrc/keyword-spotter.h"
 
+#include <exception>
 #include <memory>
+#include <string>
 
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/jni/common.h"
@@ -92,25 +94,17 @@ JNIEXPORT jlong JNICALL Java_com_k2fsa_sherpa_onnx_KeywordSpotter_newFromAsset(
 
   SHERPA_ONNX_LOGE("config:\n%s", config.ToString().c_str());
 
+  try {
+    auto kws = new sherpa_onnx::KeywordSpotter(
 #if __ANDROID_API__ >= 9
-  if (!config.Validate(mgr)) {
-    SHERPA_ONNX_LOGE("Errors found in config!");
+        mgr,
+#endif
+        config);
+    return reinterpret_cast<jlong>(kws);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e, "Failed to create KeywordSpotter");
     return 0;
   }
-#else
-  if (!config.Validate()) {
-    SHERPA_ONNX_LOGE("Errors found in config!");
-    return 0;
-  }
-#endif
-
-  auto kws = new sherpa_onnx::KeywordSpotter(
-#if __ANDROID_API__ >= 9
-      mgr,
-#endif
-      config);
-
-  return (jlong)kws;
 }
 
 SHERPA_ONNX_EXTERN_C
@@ -126,14 +120,13 @@ JNIEXPORT jlong JNICALL Java_com_k2fsa_sherpa_onnx_KeywordSpotter_newFromFile(
 
   SHERPA_ONNX_LOGE("config:\n%s", config.ToString().c_str());
 
-  if (!config.Validate()) {
-    SHERPA_ONNX_LOGE("Errors found in config!");
+  try {
+    auto kws = new sherpa_onnx::KeywordSpotter(config);
+    return reinterpret_cast<jlong>(kws);
+  } catch (const std::exception &e) {
+    RethrowCxxExceptionAsJava(env, e, "Failed to create KeywordSpotter");
     return 0;
   }
-
-  auto kws = new sherpa_onnx::KeywordSpotter(config);
-
-  return (jlong)kws;
 }
 
 SHERPA_ONNX_EXTERN_C
@@ -165,23 +158,23 @@ JNIEXPORT jlong JNICALL Java_com_k2fsa_sherpa_onnx_KeywordSpotter_createStream(
     JNIEnv *env, jobject /*obj*/, jlong ptr, jstring keywords) {
   auto kws = reinterpret_cast<sherpa_onnx::KeywordSpotter *>(ptr);
 
+  if (!kws || !keywords) {
+    return 0;
+  }
   const char *p = env->GetStringUTFChars(keywords, nullptr);
-  std::unique_ptr<sherpa_onnx::OnlineStream> stream;
-
-  if (strlen(p) == 0) {
-    stream = kws->CreateStream();
-  } else {
-    stream = kws->CreateStream(p);
+  if (!p) {
+    return 0;
   }
 
-  env->ReleaseStringUTFChars(keywords, p);
-
-  // The user is responsible to free the returned pointer.
-  //
-  // See Java_com_k2fsa_sherpa_onnx_OfflineStream_delete() from
-  // ./offline-stream.cc
-  sherpa_onnx::OnlineStream *ans = stream.release();
-  return (jlong)ans;
+  try {
+    auto stream = kws->CreateStream(p);
+    env->ReleaseStringUTFChars(keywords, p);
+    return reinterpret_cast<jlong>(stream.release());
+  } catch (const std::exception &e) {
+    env->ReleaseStringUTFChars(keywords, p);
+    RethrowCxxExceptionAsJava(env, e, "Failed to create keyword stream");
+    return 0;
+  }
 }
 
 SHERPA_ONNX_EXTERN_C

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <exception>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -23,7 +24,7 @@ static void Handler(int sig) {
   fprintf(stderr, "\nCaught Ctrl + C. Exiting...\n");
 }
 
-int main(int32_t argc, char *argv[]) {
+int32_t main(int32_t argc, char *argv[]) try {
   signal(SIGINT, Handler);
 
   const char *kUsageMessage = R"usage(
@@ -74,10 +75,6 @@ as the device_name.
 
   fprintf(stderr, "%s\n", config.ToString().c_str());
 
-  if (!config.Validate()) {
-    fprintf(stderr, "Errors in config!\n");
-    return -1;
-  }
   sherpa_onnx::KeywordSpotter spotter(config);
 
   int32_t expected_sample_rate = config.feat_config.sampling_rate;
@@ -122,4 +119,7 @@ as the device_name.
   }
 
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "%s\n", e.what());
+  return 1;
 }

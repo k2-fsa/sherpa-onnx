@@ -1100,24 +1100,20 @@ static sherpa_onnx::KeywordSpotterConfig GetKeywordSpotterConfig(
 
 const SherpaOnnxKeywordSpotter *SherpaOnnxCreateKeywordSpotter(
     const SherpaOnnxKeywordSpotterConfig *config) {
-  auto spotter_config = GetKeywordSpotterConfig(config);
-  if (!spotter_config.Validate()) {
-    SHERPA_ONNX_LOGE("Errors in config!");
+  if (!config) {
     return nullptr;
   }
-
-  SherpaOnnxKeywordSpotter *spotter = new SherpaOnnxKeywordSpotter;
 
   try {
+    auto spotter_config = GetKeywordSpotterConfig(config);
+    auto spotter = std::make_unique<SherpaOnnxKeywordSpotter>();
     spotter->impl =
         std::make_unique<sherpa_onnx::KeywordSpotter>(spotter_config);
+    return spotter.release();
   } catch (const std::exception &e) {
     SHERPA_ONNX_LOGE("Failed to create KeywordSpotter: %s", e.what());
-    delete spotter;
     return nullptr;
   }
-
-  return spotter;
 }
 
 void SherpaOnnxDestroyKeywordSpotter(const SherpaOnnxKeywordSpotter *spotter) {
@@ -1127,19 +1123,24 @@ void SherpaOnnxDestroyKeywordSpotter(const SherpaOnnxKeywordSpotter *spotter) {
 
 const SherpaOnnxOnlineStream *SherpaOnnxCreateKeywordStream(
     const SherpaOnnxKeywordSpotter *spotter) {
-  if (!spotter) return nullptr;
-  SherpaOnnxOnlineStream *stream =
-      new SherpaOnnxOnlineStream(spotter->impl->CreateStream());
-  return stream;
+  return SherpaOnnxCreateKeywordStreamWithKeywords(spotter, "");
 }
 
 const SherpaOnnxOnlineStream *SherpaOnnxCreateKeywordStreamWithKeywords(
     const SherpaOnnxKeywordSpotter *spotter, const char *keywords) {
-  if (!spotter) return nullptr;
-  if (!keywords) return nullptr;
-  auto stream = spotter->impl->CreateStream(keywords);
-  if (!stream) return nullptr;
-  return new SherpaOnnxOnlineStream(std::move(stream));
+  if (!spotter || !keywords) {
+    return nullptr;
+  }
+  try {
+    auto stream = spotter->impl->CreateStream(keywords);
+    if (!stream) {
+      return nullptr;
+    }
+    return new SherpaOnnxOnlineStream(std::move(stream));
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("Failed to create keyword stream: %s", e.what());
+    return nullptr;
+  }
 }
 
 int32_t SherpaOnnxIsKeywordStreamReady(const SherpaOnnxKeywordSpotter *spotter,
@@ -4372,25 +4373,20 @@ const SherpaOnnxKeywordSpotter *SherpaOnnxCreateKeywordSpotterOHOS(
     return SherpaOnnxCreateKeywordSpotter(config);
   }
 
-  auto spotter_config = GetKeywordSpotterConfig(config);
-
-  if (!spotter_config.Validate(mgr)) {
-    SHERPA_ONNX_LOGE("Errors in config!");
+  if (!config) {
     return nullptr;
   }
-
-  SherpaOnnxKeywordSpotter *spotter = new SherpaOnnxKeywordSpotter;
 
   try {
+    auto spotter_config = GetKeywordSpotterConfig(config);
+    auto spotter = std::make_unique<SherpaOnnxKeywordSpotter>();
     spotter->impl =
         std::make_unique<sherpa_onnx::KeywordSpotter>(mgr, spotter_config);
+    return spotter.release();
   } catch (const std::exception &e) {
     SHERPA_ONNX_LOGE("Failed to create KeywordSpotter: %{public}s", e.what());
-    delete spotter;
     return nullptr;
   }
-
-  return spotter;
 }
 
 #if SHERPA_ONNX_ENABLE_TTS == 1

@@ -197,6 +197,9 @@ std::unique_ptr<OnlineStream> KeywordSpotter::CreateStream() const {
 
 std::unique_ptr<OnlineStream> KeywordSpotter::CreateStream(
     const std::string &keywords) const {
+  if (keywords.empty()) {
+    return CreateStream();
+  }
   return impl_->CreateStream(keywords);
 }
 

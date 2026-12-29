@@ -5,6 +5,7 @@
 #include "sherpa-onnx/csrc/keyword-spotter-impl.h"
 
 #include <memory>
+#include <stdexcept>
 
 #if __ANDROID_API__ >= 9
 #include "android/asset_manager.h"
@@ -26,51 +27,39 @@ namespace sherpa_onnx {
 
 std::unique_ptr<KeywordSpotterImpl> KeywordSpotterImpl::Create(
     const KeywordSpotterConfig &config) {
-  if (config.model_config.provider_config.provider == "rknn") {
+  if (config.model_config.transducer.encoder.empty() ||
+      !config.Validate()) {
+    throw std::invalid_argument("Invalid keyword spotter configuration");
+  }
 #if SHERPA_ONNX_ENABLE_RKNN
-    if (!config.model_config.transducer.encoder.empty()) {
-      return std::make_unique<KeywordSpotterTransducerRknnImpl>(config);
-    }
+  if (config.model_config.provider_config.provider == "rknn") {
+    return std::make_unique<KeywordSpotterTransducerRknnImpl>(config);
+  }
 #else
-    SHERPA_ONNX_LOGE(
-        "Please rebuild sherpa-onnx with -DSHERPA_ONNX_ENABLE_RKNN=ON if you "
-        "want to use rknn.");
-    SHERPA_ONNX_EXIT(-1);
-    return nullptr;
+  if (config.model_config.provider_config.provider == "rknn") {
+    throw std::invalid_argument("RKNN support is disabled");
+  }
 #endif
-  }
-
-  if (!config.model_config.transducer.encoder.empty()) {
-    return std::make_unique<KeywordSpotterTransducerImpl>(config);
-  }
-
-  SHERPA_ONNX_LOGE("Please specify a model");
-  SHERPA_ONNX_EXIT(-1);
+  return std::make_unique<KeywordSpotterTransducerImpl>(config);
 }
 
 template <typename Manager>
 std::unique_ptr<KeywordSpotterImpl> KeywordSpotterImpl::Create(
     Manager *mgr, const KeywordSpotterConfig &config) {
-  if (config.model_config.provider_config.provider == "rknn") {
+  if (config.model_config.transducer.encoder.empty() ||
+      !config.Validate(mgr)) {
+    throw std::invalid_argument("Invalid keyword spotter configuration");
+  }
 #if SHERPA_ONNX_ENABLE_RKNN
-    if (!config.model_config.transducer.encoder.empty()) {
-      return std::make_unique<KeywordSpotterTransducerRknnImpl>(mgr, config);
-    }
+  if (config.model_config.provider_config.provider == "rknn") {
+    return std::make_unique<KeywordSpotterTransducerRknnImpl>(mgr, config);
+  }
 #else
-    SHERPA_ONNX_LOGE(
-        "Please rebuild sherpa-onnx with -DSHERPA_ONNX_ENABLE_RKNN=ON if you "
-        "want to use rknn.");
-    SHERPA_ONNX_EXIT(-1);
-    return nullptr;
+  if (config.model_config.provider_config.provider == "rknn") {
+    throw std::invalid_argument("RKNN support is disabled");
+  }
 #endif
-  }
-
-  if (!config.model_config.transducer.encoder.empty()) {
-    return std::make_unique<KeywordSpotterTransducerImpl>(mgr, config);
-  }
-
-  SHERPA_ONNX_LOGE("Please specify a model");
-  SHERPA_ONNX_EXIT(-1);
+  return std::make_unique<KeywordSpotterTransducerImpl>(mgr, config);
 }
 
 #if __ANDROID_API__ >= 9
