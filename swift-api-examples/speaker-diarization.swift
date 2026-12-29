@@ -1,16 +1,4 @@
-import AVFoundation
-
-extension AudioBuffer {
-  func array() -> [Float] {
-    return Array(UnsafeBufferPointer(self))
-  }
-}
-
-extension AVAudioPCMBuffer {
-  func array() -> [Float] {
-    return self.audioBufferList.pointee.mBuffers.array()
-  }
-}
+import Foundation
 
 func run() {
   let segmentationModel = "./sherpa-onnx-pyannote-segmentation-3-0/model.onnx"
@@ -30,21 +18,13 @@ func run() {
 
   let sd = SherpaOnnxOfflineSpeakerDiarizationWrapper(config: &config)
 
-  let fileURL: NSURL = NSURL(fileURLWithPath: waveFilename)
-  let audioFile = try! AVAudioFile(forReading: fileURL as URL)
+  let wave = SherpaOnnxWaveWrapper.readWave(filename: waveFilename)
 
-  let audioFormat = audioFile.processingFormat
-  assert(Int(audioFormat.sampleRate) == sd.sampleRate)
-  assert(audioFormat.channelCount == 1)
-  assert(audioFormat.commonFormat == AVAudioCommonFormat.pcmFormatFloat32)
+  assert(wave.sampleRate == sd.sampleRate)
 
-  let audioFrameCount = UInt32(audioFile.length)
-  let audioFileBuffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: audioFrameCount)
-
-  try! audioFile.read(into: audioFileBuffer!)
-  let array: [Float]! = audioFileBuffer?.array()
+  let samples = wave.samples
   print("Started!")
-  let segments = sd.process(samples: array)
+  let segments = sd.process(samples: samples)
   for i in 0..<segments.count {
     print("\(segments[i].start) -- \(segments[i].end) speaker_\(segments[i].speaker)")
   }

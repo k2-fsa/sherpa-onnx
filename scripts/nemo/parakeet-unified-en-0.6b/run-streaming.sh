@@ -21,11 +21,12 @@ curl -SL -O https://huggingface.co/nvidia/parakeet-unified-en-0.6b/resolve/main/
 curl -SL -O https://dldata-public.s3.us-east-2.amazonaws.com/2086-149220-0033.wav
 
 pip install \
-  "nemo_toolkit[asr] @ git+https://github.com/NVIDIA/NeMo.git" \
+  nemo_toolkit['asr'] \
   ipython \
   kaldi-native-fbank \
   librosa \
   onnx \
+  onnxscript \
   onnxruntime \
   soundfile
 
@@ -65,6 +66,7 @@ for latency in ${latency_list[@]}; do
   mkdir -p $d
   mkdir -p $d/test_wavs
   mv -v encoder.onnx $d
+  cp -v ort.config $d
   mv -v encoder.weights $d
   mv -v decoder.onnx $d
   mv -v joiner.onnx $d
@@ -82,6 +84,8 @@ for latency in ${latency_list[@]}; do
   mkdir -p $d
   mkdir -p $d/test_wavs
   mv -v encoder.int8.onnx $d
+  cp -v ort.config $d
+  mv -v encoder.int8.weights $d
   mv -v decoder.int8.onnx $d
   mv -v joiner.int8.onnx $d
   mv -v tokens.txt $d

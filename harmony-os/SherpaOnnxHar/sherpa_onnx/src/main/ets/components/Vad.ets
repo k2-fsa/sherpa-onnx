@@ -7,14 +7,6 @@ import {
   circularBufferSize,
   createCircularBuffer,
   createVoiceActivityDetector,
-  voiceActivityDetectorAcceptWaveform,
-  voiceActivityDetectorClear,
-  voiceActivityDetectorFlush,
-  voiceActivityDetectorFront,
-  voiceActivityDetectorIsDetected,
-  voiceActivityDetectorIsEmpty,
-  voiceActivityDetectorPop,
-  voiceActivityDetectorReset,
   voiceActivityDetectorSampleRate,
   voiceActivityDetectorCreateStream,
   voiceActivityDetectorStreamOp,
@@ -142,6 +134,7 @@ export interface SpeechSegment {
 export class Vad {
   public config: VadConfig;
   private handle: object;
+  private defaultStream?: OnlineStream;
 
   constructor(config: VadConfig, bufferSizeInSeconds: number = 60, mgr?: object) {
     this.handle = createVoiceActivityDetector(config, bufferSizeInSeconds, mgr);
@@ -156,24 +149,34 @@ export class Vad {
     return new OnlineStream(voiceActivityDetectorCreateStream(this.handle));
   }
 
+  private getDefaultStream(): OnlineStream {
+    if (this.defaultStream === undefined) {
+      this.defaultStream = this.createStream();
+    }
+    return this.defaultStream;
+  }
+
   acceptWaveform(samples: Float32Array): void {
-    voiceActivityDetectorAcceptWaveform(this.handle, samples);
+    const stream = this.getDefaultStream();
+    stream.acceptWaveform({
+      samples: samples,
+      sampleRate: this.sampleRate(),
+    });
+    while (this.isReady(stream)) {
+      this.process(stream);
+    }
   }
 
   isEmpty(stream?: OnlineStream): boolean {
-    if (stream) {
-      return voiceActivityDetectorStreamOp(
-        this.handle, stream.handle, 'empty') as boolean;
-    }
-    return voiceActivityDetectorIsEmpty(this.handle);
+    const target = stream === undefined ? this.getDefaultStream() : stream;
+    return voiceActivityDetectorStreamOp(
+      this.handle, target.handle, 'empty') as boolean;
   }
 
   isDetected(stream?: OnlineStream): boolean {
-    if (stream) {
-      return voiceActivityDetectorStreamOp(
-        this.handle, stream.handle, 'detected') as boolean;
-    }
-    return voiceActivityDetectorIsDetected(this.handle);
+    const target = stream === undefined ? this.getDefaultStream() : stream;
+    return voiceActivityDetectorStreamOp(
+      this.handle, target.handle, 'detected') as boolean;
   }
 
   isReady(stream: OnlineStream): boolean {
@@ -186,19 +189,13 @@ export class Vad {
   }
 
   pop(stream?: OnlineStream): void {
-    if (stream) {
-      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'pop');
-      return;
-    }
-    voiceActivityDetectorPop(this.handle);
+    const target = stream === undefined ? this.getDefaultStream() : stream;
+    voiceActivityDetectorStreamOp(this.handle, target.handle, 'pop');
   }
 
   clear(stream?: OnlineStream): void {
-    if (stream) {
-      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'clear');
-      return;
-    }
-    voiceActivityDetectorClear(this.handle);
+    const target = stream === undefined ? this.getDefaultStream() : stream;
+    voiceActivityDetectorStreamOp(this.handle, target.handle, 'clear');
   }
 
   // Stream segments use external buffers by default, matching front() without
@@ -214,7 +211,9 @@ export class Vad {
     if (typeof streamOrEnableExternalBuffer !== 'boolean') {
       throw new TypeError('front() expects a VAD stream or a boolean');
     }
-    return voiceActivityDetectorFront(this.handle, streamOrEnableExternalBuffer);
+    return voiceActivityDetectorStreamOp(
+      this.handle, this.getDefaultStream().handle, 'front',
+      streamOrEnableExternalBuffer) as SpeechSegment;
   }
 
   // enableExternalBuffer defaults to true, matching front().
@@ -226,18 +225,12 @@ export class Vad {
   }
 
   reset(stream?: OnlineStream): void {
-    if (stream) {
-      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'reset');
-      return;
-    }
-    voiceActivityDetectorReset(this.handle);
+    const target = stream === undefined ? this.getDefaultStream() : stream;
+    voiceActivityDetectorStreamOp(this.handle, target.handle, 'reset');
   }
 
   flush(stream?: OnlineStream): void {
-    if (stream) {
-      voiceActivityDetectorStreamOp(this.handle, stream.handle, 'flush');
-      return;
-    }
-    voiceActivityDetectorFlush(this.handle);
+    const target = stream === undefined ? this.getDefaultStream() : stream;
+    voiceActivityDetectorStreamOp(this.handle, target.handle, 'flush');
   }
 }

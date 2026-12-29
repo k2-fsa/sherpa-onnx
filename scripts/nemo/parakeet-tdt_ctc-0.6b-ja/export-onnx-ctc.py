@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
 # Copyright      2025  Xiaomi Corp.        (authors: Fangjun Kuang)
 import os
+import sys
+from pathlib import Path
 from typing import Dict
 
-import nemo.collections.asr as nemo_asr
 import onnx
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from torch_jit_compat import restore_torch_jit_script
+
+restore_torch_jit_script(torch)
+
+import nemo.collections.asr as nemo_asr
 
 
 def add_meta_data(filename: str, meta_data: Dict[str, str]):
@@ -27,7 +35,15 @@ def add_meta_data(filename: str, meta_data: Dict[str, str]):
         meta.key = key
         meta.value = str(value)
 
-    onnx.save(model, filename)
+    weights_name = Path(filename).stem + ".weights"
+    Path(filename).with_name(weights_name).unlink(missing_ok=True)
+    onnx.save(
+        model,
+        filename,
+        save_as_external_data=True,
+        all_tensors_to_one_file=True,
+        location=weights_name,
+    )
 
 
 @torch.no_grad()
@@ -85,6 +101,7 @@ def main():
 
     print("preprocessor", asr_model.cfg.preprocessor)
     print(meta_data)
+    Path("ort.config").write_text("SessionConfig.session.disable_prepacking=1\n")
 
 
 if __name__ == "__main__":

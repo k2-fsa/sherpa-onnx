@@ -49,6 +49,15 @@ tar xvf ${model_name}.tar.bz2
 
 {{ model.cmd }}
 
+# Nemo Parakeet exports with external ONNX data require the accompanying
+# ONNX Runtime session configuration.  Keep it in the model asset directory;
+# MainActivity copies it together with the model and passes it to sherpa-onnx.
+if [[ "$model_name" == sherpa-onnx-nemo-parakeet-* ]]; then
+  test -f "$model_name/ort.config"
+  log "Using $model_name/ort.config"
+  cat "$model_name/ort.config"
+fi
+
 rm -rf  *.tar.bz2
 ls -lh $model_name
 

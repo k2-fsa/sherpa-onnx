@@ -10,6 +10,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -173,9 +174,46 @@ SymbolTable::SymbolTable(Manager *mgr, const std::string &filename) {
   Init(is);
 }
 
+static bool IsBpeVocab(const std::unordered_map<std::string, int32_t> &sym2id) {
+  // Single characters may have any ID. Sentencepiece adds them after the merges
+  auto is_available = [&sym2id](const std::u32string &s, int32_t id) {
+    if (s.size() == 1) {
+      return true;
+    }
+
+    auto it = sym2id.find(Utf32ToUtf8(s));
+    return it != sym2id.end() && it->second < id;
+  };
+
+  bool has_merges = false;
+  for (const auto &p : sym2id) {
+    std::u32string s = Utf8ToUtf32(p.first);
+    // Two characters are always a merge, also in unigram models.
+    // Skip also special tokens, e.g., <unk>, <blk>, <|de|>
+    if (s.size() < 3 || (s.front() == '<' && s.back() == '>')) {
+      continue;
+    }
+
+    bool found = false;
+    for (size_t i = 1; i < s.size() && !found; ++i) {
+      found = is_available(s.substr(0, i), p.second) &&
+              is_available(s.substr(i), p.second);
+    }
+
+    if (!found) {
+      return false;
+    }
+
+    has_merges = true;
+  }
+
+  return has_merges;
+}
+
 void SymbolTable::Init(std::istream &is) {
   sym2id_ = ReadTokens(is, &id2sym_);
   is_bbpe_ = IsByteBPE(sym2id_);
+  is_bpe_ = !is_bbpe_ && IsBpeVocab(sym2id_);
 
   if (sym2id_.count("<0x00>") && sym2id_.count("<0xFF>") &&
       ((sym2id_.at("<0xFF>") - sym2id_.at("<0x00>")) == 255)) {
@@ -250,22 +288,57 @@ void SymbolTable::ApplyBase64Decode() {
   }
 }
 
+// Whether a word boundary after the text decoded so far becomes a space.
+// Not after a space or a control byte, and not after a CJK character: bbpe
+// models are trained on text in which each CJK character is a word of its own
+// (icefall's tokenize_by_CJK_char), so those boundaries are not real spaces.
+// After any other character, including non-ASCII letters such as ŋ or é, it
+// does.
+static bool NeedsSpaceBeforeNextWord(const std::string &decoded) {
+  if (decoded.empty()) {
+    return false;
+  }
+
+  // Start of the last UTF-8 character
+  size_t i = decoded.size() - 1;
+  while (i > 0 && (static_cast<uint8_t>(decoded[i]) & 0xc0) == 0x80) {
+    --i;
+  }
+
+  auto lead = static_cast<uint8_t>(decoded[i]);
+  if (lead < 0x80) {
+    return lead != ' ' && std::isprint(lead);
+  }
+
+  std::u32string last = Utf8ToUtf32(std::string_view(decoded).substr(i));
+  // An incomplete or invalid character gets no space, as before.
+  return last.size() == 1 && last[0] != 0xFFFD && !IsCJK(last[0]);
+}
+
 std::string SymbolTable::DecodeByteBpe(const std::string &text) const {
   if (!is_bbpe_) {
     return text;
   }
-  auto v = SplitUtf8(text);
 
   const auto &bbpe_table = GetByteBpeTable();
   std::string ans;
-  for (const auto &s : v) {
+
+  // Look up one code point at a time. SplitUtf8() merges letters into words,
+  // and some of the letters byte-level BPE uses as byte symbols (e.g., ŋ, Ɛ)
+  // are letters it keeps inside words.
+  for (char32_t cp : Utf8ToUtf32(text)) {
+    if (cp < 0x80 && std::isspace(static_cast<int>(cp))) {
+      continue;
+    }
+
+    std::string s = Utf32ToUtf8(cp);
     if (s == "▁") {
-      if (!ans.empty() && ans.back() != ' ' && std::isprint(ans.back())) {
+      if (NeedsSpaceBeforeNextWord(ans)) {
         ans.push_back(' ');
       }
     } else if (bbpe_table.count(s)) {
       ans.push_back(bbpe_table.at(s));
-    } else if (std::isprint(s[0])) {
+    } else if (std::isprint(static_cast<uint8_t>(s[0]))) {
       ans.append(s);
     } else {
       // Should not happen

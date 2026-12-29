@@ -70,7 +70,7 @@ void VadStreamState::AcceptWaveform(int32_t sampling_rate,
       SHERPA_ONNX_LOGE(
           "You changed the input sampling rate!! Expected: %d, given: %d",
           resampler_->GetInputSamplingRate(), sampling_rate);
-      SHERPA_ONNX_EXIT(-1);
+      return;
     }
 
     std::vector<float> samples;

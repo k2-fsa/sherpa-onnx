@@ -41,6 +41,22 @@ Model package: `sherpa-onnx-zipformer-small-en-2023-06-26`
 
 Example source: [zipformer-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/zipformer-c-api.c)
 
+@section offline_asr_tiny_asr TinyASR Zapformer
+
+For the TinyASR models exported by
+[run.sh](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/tiny_asr/run.sh),
+use the transducer configuration above with `encoder.onnx`, `decoder.onnx`,
+`joiner.onnx` and `tokens.txt` from the same package. Keep the 16 kHz sample
+rate and 80 feature bins. The joiner predicts token durations, which require
+`greedy_search`. Selecting `modified_beam_search` makes
+SherpaOnnxCreateOfflineRecognizer() return NULL.
+
+Inputs with fewer than 16 feature frames produce a valid empty transcript.
+Full-context attention uses quadratic memory, so split long
+recordings at speech boundaries on memory-constrained devices.
+
+Include the model's GPL-3.0 license file when redistributing the package.
+
 @section offline_asr_zipformer_ctc Zipformer CTC
 
 Zipformer CTC uses CTC decoding instead of transducer decoding.
@@ -313,23 +329,46 @@ Example source: [nemo-canary-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob
 
 @section offline_asr_cohere Cohere Transcribe
 
-Cohere Transcribe is a multilingual encoder-decoder model with built-in
-punctuation and inverse text normalization.
+Cohere Transcribe is a multilingual encoder-decoder model. The following
+configuration uses v2 Nano. See the
+[model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for model downloads, supported languages, and differences between v1 and v2.
 
 @code
 config.model_config.cohere_transcribe.encoder =
-    "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx";
+    "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-encoder.int8.onnx";
 config.model_config.cohere_transcribe.decoder =
-    "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/decoder.int8.onnx";
-config.model_config.cohere_transcribe.use_punct = 1;
-config.model_config.cohere_transcribe.use_itn = 1;
+    "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/cohere-decoder.int8.onnx";
 config.model_config.tokens =
-    "./sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/tokens.txt";
+    "./sherpa-onnx-cohere-transcribe-2.0-nano-int8/tokens.txt";
 @endcode
 
-Model package: `sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01`
+Model package: `sherpa-onnx-cohere-transcribe-2.0-nano-int8`
 
 Example source: [cohere-transcribe-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/cohere-transcribe-c-api.c)
+
+Cohere Transcribe v2 accepts an explicit language code such as "en" or "zh",
+or "auto" for automatic language detection. v1 requires an explicit language
+code and does not support "auto". Set the language per stream before decoding:
+
+@code
+SherpaOnnxOfflineStreamSetOption(stream, "language", "auto");
+@endcode
+
+The use_punct and use_itn switches are supported only by v1. v2 uses a fixed
+punctuation token and does not use these switches in its prompt; omit them from
+v2 configurations. v2 also supports a per-stream transcript mode. Set it before
+decoding:
+
+@code
+SherpaOnnxOfflineStreamSetOption(stream, "transcript_mode", "clean");
+@endcode
+
+The default is "verbatim", which preserves fillers and repetitions. "clean"
+removes them. Other values (including an empty string) are rejected during
+decoding with an empty result. This option has no effect on v1. Use
+SherpaOnnxOfflineStreamGetOption() and SherpaOnnxOfflineStreamHasOption() to
+inspect explicitly set options; an unset option still uses the verbatim default.
 
 @section offline_asr_wenet WeNet CTC
 

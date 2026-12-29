@@ -34,6 +34,7 @@ pub fn run_silero_vad(
         num_threads: 1,
         provider: Some("cpu".to_string()),
         debug: false,
+        ..Default::default()
     };
 
     let window_size = config.silero_vad.window_size as usize;

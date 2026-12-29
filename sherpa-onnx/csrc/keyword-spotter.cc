@@ -8,6 +8,7 @@
 #include <cassert>
 #include <fstream>
 #include <iomanip>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -25,19 +26,20 @@
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/keyword-spotter-impl.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
 
 std::string KeywordResult::AsJsonString() const {
   std::ostringstream os;
+  os.imbue(std::locale::classic());
   os << "{";
   os << "\"start_time\":" << std::fixed << std::setprecision(2) << start_time
      << ", ";
 
   os << "\"keyword\""
      << ": ";
-  os << "\"" << keyword << "\""
-     << ", ";
+  os << QuoteJsonString(keyword) << ", ";
 
   os << "\""
      << "timestamps"
@@ -69,7 +71,7 @@ std::string KeywordResult::AsJsonString() const {
          << "\"";
       os.flags(oldFlags);
     } else {
-      os << sep << "\"" << t << "\"";
+      os << sep << QuoteJsonString(t);
     }
     sep = ", ";
   }
@@ -116,14 +118,7 @@ template <typename ValidateModel, typename Exists>
 static bool ValidateKeywordSpotterConfig(const KeywordSpotterConfig &config,
                                          const ValidateModel &validate_model,
                                          const Exists &exists) {
-  if (!config.keywords_file.empty() && !config.keywords_buf.empty()) {
-    SHERPA_ONNX_LOGE(
-        "you can not provide a keywords_buf and a keywords file: '%s', "
-        "at the same time, which is confusing",
-        config.keywords_file.c_str());
-    return false;
-  }
-
+  // If both keywords_buf and keywords_file are given, keywords_buf is used.
   if (config.keywords_file.empty() && config.keywords_buf.empty()) {
     SHERPA_ONNX_LOGE(
         "Please provide either a keywords-file or the keywords-buf");

@@ -95,16 +95,17 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "non-streaming-cohere-transc
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "offline-tts-phonemize", "offline-tts-phonemize\offline-tts-phonemize.csproj", "{075B72D7-D8BB-468F-AEE2-E449E34B7D0C}"
 EndProject
-
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "kitten-tts-phonemize", "kitten-tts-phonemize\kitten-tts-phonemize.csproj", "{1DC1A4A8-9AC6-4057-9A5D-954D2F81672C}"
 EndProject
-
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "kokoro-tts-phonemize", "kokoro-tts-phonemize\kokoro-tts-phonemize.csproj", "{E5B2E5FB-4043-4BF3-9B05-CB67DB149BE8}"
 EndProject
-
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "non-streaming-vosk-decode-files", "non-streaming-vosk-decode-files\non-streaming-vosk-decode-files.csproj", "{FB0CDA4D-DCB0-446A-8046-C96500BB3B55}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "streaming-vosk-decode-files", "streaming-vosk-decode-files\streaming-vosk-decode-files.csproj", "{071F6A07-6947-4814-9DDA-BD01FA3A291B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "vad", "vad\vad.csproj", "{289EB53F-0B3E-4233-87A8-07E54E23CDBA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "vad-with-sense-voice", "vad-with-sense-voice\vad-with-sense-voice.csproj", "{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -312,6 +313,14 @@ Global
 		{071F6A07-6947-4814-9DDA-BD01FA3A291B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{071F6A07-6947-4814-9DDA-BD01FA3A291B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{071F6A07-6947-4814-9DDA-BD01FA3A291B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{289EB53F-0B3E-4233-87A8-07E54E23CDBA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{289EB53F-0B3E-4233-87A8-07E54E23CDBA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{289EB53F-0B3E-4233-87A8-07E54E23CDBA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{289EB53F-0B3E-4233-87A8-07E54E23CDBA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

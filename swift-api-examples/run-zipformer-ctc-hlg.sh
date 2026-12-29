@@ -2,10 +2,7 @@
 
 set -ex
 
-if [ ! -d ../build-macos ]; then
-  echo "Please run ../build-macos.sh first!"
-  exit 1
-fi
+source ./setup.sh
 
 if [ ! -f ./sherpa-onnx-zipformer-ctc-en-2023-10-02/model.int8.onnx ]; then
   echo "Please download the pre-trained model for testing."
@@ -23,21 +20,17 @@ if [ ! -f ./sherpa-onnx-zipformer-ctc-en-2023-10-02/model.int8.onnx ]; then
 fi
 
 if [ ! -e ./zipformer-ctc-hlg ]; then
-  # Note: We use -lc++ to link against libc++ instead of libstdc++
   swiftc \
-    -lc++ \
-    -I ../build-macos/install/include \
+    "${sherpa_onnx_link_flags[@]}" \
+    -I "$sherpa_onnx_install_dir/include" \
     -import-objc-header ./SherpaOnnx-Bridging-Header.h \
-    ./zipformer-ctc-hlg.swift  ./SherpaOnnx.swift \
-    -L ../build-macos/install/lib/ \
+    ./zipformer-ctc-hlg.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
     -l sherpa-onnx-c-api \
     -l onnxruntime \
     -o zipformer-ctc-hlg
-
-  strip zipformer-ctc-hlg
 else
   echo "./zipformer-ctc-hlg exists - skip building"
 fi
 
-export DYLD_LIBRARY_PATH=$PWD/../build-macos/install/lib:$DYLD_LIBRARY_PATH
 ./zipformer-ctc-hlg

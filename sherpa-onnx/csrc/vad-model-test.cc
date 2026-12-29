@@ -287,6 +287,25 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.name;
     });
 
+TEST(SileroVadModelTest, RejectWindowSizeNotSupportedByModel) {
+  VadModelConfig config;
+  config.silero_vad.model = "/tmp/silero_vad.onnx";
+  if (!FileExists(config.silero_vad.model)) {
+    GTEST_SKIP() << "Optional VAD model not found: " << config.silero_vad.model;
+  }
+
+  ::testing::GTEST_FLAG(death_test_style) = "threadsafe";
+
+  for (int32_t window_size : {256, 1024}) {
+    config.silero_vad.window_size = window_size;
+    EXPECT_EXIT(VadModel::Create(config), ::testing::ExitedWithCode(255),
+                "window_size must be 512");
+  }
+
+  config.silero_vad.window_size = 512;
+  EXPECT_NE(VadModel::Create(config), nullptr);
+}
+
 }  // namespace
 
 }  // namespace sherpa_onnx

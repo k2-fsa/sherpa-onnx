@@ -55,6 +55,7 @@ jobs:
           node --version
 
       - name: ccache
+        if: matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-release-shared
@@ -62,8 +63,10 @@ jobs:
       - name: Build sherpa-onnx
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
 
           mkdir build
           cd build

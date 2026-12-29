@@ -58,15 +58,19 @@ class OfflineTransducerModel {
    *                    (N, joiner_dim).
    * @param decoder_out Output of the decoder network. A tensor of shape
    *                    (N, joiner_dim).
-   * @return Return a tensor of shape (N, vocab_size). In icefall, the last
-   *         last layer of the joint network is `nn.Linear`,
-   *         not `nn.LogSoftmax`.
+   * @return Raw logits of shape (N, VocabSize() + NumDurations()).
+   *         Token logits precede any duration logits.
    */
   Ort::Value RunJoiner(Ort::Value encoder_out, Ort::Value decoder_out);
 
   /** Return the vocabulary size of the model
    */
   int32_t VocabSize() const;
+
+  /** Number of duration logits after the token logits, or 0 for RNN-T.
+   *  The duration at index i advances the encoder by i output frames.
+   */
+  int32_t NumDurations() const;
 
   /** Return the context_size of the decoder model.
    */

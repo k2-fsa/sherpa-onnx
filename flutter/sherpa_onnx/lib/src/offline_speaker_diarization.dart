@@ -116,6 +116,8 @@ class OfflineSpeakerDiarization {
     }
   }
 
+  /// Run [process] with a progress callback. Return non-zero from [callback] to
+  /// stop early; the returned list is then empty.
   List<OfflineSpeakerDiarizationSegment> processWithCallback({
     required Float32List samples,
     required int Function(int numProcessedChunks, int numTotalChunks) callback,
@@ -221,7 +223,8 @@ class OfflineSpeakerDiarization {
     }
   }
 
-  /// Run [processStream] with a progress callback.
+  /// Run [processStream] with a progress callback. Return non-zero from
+  /// [callback] to stop early; the returned list is then empty.
   List<OfflineSpeakerDiarizationSegment> processStreamWithCallback({
     required OfflineStream stream,
     required int Function(int numProcessedChunks, int numTotalChunks) callback,

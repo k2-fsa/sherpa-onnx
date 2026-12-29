@@ -30,6 +30,13 @@ tar = "0.4"
 ureq = { version = "2.12", features = ["proxy-from-env"] }
 zip = "9"
 
+# Needed by tests that include build.rs
+[dev-dependencies]
+bzip2 = "0.4"
+tar = "0.4"
+ureq = { version = "2.12", features = ["proxy-from-env"] }
+zip = "9"
+
 [package.metadata.docs.rs]
 default-features = false
 features = []

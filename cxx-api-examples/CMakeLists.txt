@@ -128,6 +128,10 @@ add_executable(offline-speaker-diarization-cxx-api
                ./offline-speaker-diarization-cxx-api.cc)
 target_link_libraries(offline-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
 
+add_executable(online-speaker-diarization-cxx-api
+               ./online-speaker-diarization-cxx-api.cc)
+target_link_libraries(online-speaker-diarization-cxx-api sherpa-onnx-cxx-api)
+
 add_executable(cohere-transcribe-cxx-api ./cohere-transcribe-cxx-api.cc)
 target_link_libraries(cohere-transcribe-cxx-api sherpa-onnx-cxx-api)
 
@@ -136,6 +140,10 @@ target_link_libraries(offline-diacritization-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(offline-punctuation-cxx-api ./offline-punctuation-cxx-api.cc)
 target_link_libraries(offline-punctuation-cxx-api sherpa-onnx-cxx-api)
+
+add_executable(offline-machine-translation-cxx-api
+               ./offline-machine-translation-cxx-api.cc)
+target_link_libraries(offline-machine-translation-cxx-api sherpa-onnx-cxx-api)
 
 add_executable(online-punctuation-cxx-api ./online-punctuation-cxx-api.cc)
 target_link_libraries(online-punctuation-cxx-api sherpa-onnx-cxx-api)

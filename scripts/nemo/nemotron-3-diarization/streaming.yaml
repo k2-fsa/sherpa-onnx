@@ -1,0 +1,7 @@
+diar:
+  chunk: 9
+  right_context: 4
+  left_context: 0
+  fifo: 264
+  spkcache: 264
+  update_period: 222

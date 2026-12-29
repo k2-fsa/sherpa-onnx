@@ -28,6 +28,27 @@ The first build may download the matching sherpa-onnx native libraries for your
 platform automatically. This process is usually automatic and mostly invisible
 to the user.
 
+The VAD examples use Rust APIs and native symbols
+from the current repository checkout. Build and install the native library from
+this checkout first as described in
+[for-advanced-users.md](./for-advanced-users.md#build-from-source), then point
+Cargo at it before running the examples:
+
+```bash
+export SHERPA_ONNX_LIB_DIR="$PWD/../build/install/lib"
+```
+
+On PowerShell, use
+
+```powershell
+$env:SHERPA_ONNX_LIB_DIR = "$PWD\..\build\install\lib"
+```
+
+Run the commands below from this checkout so the included `.cargo/config.toml`
+selects the matching local crates. The crates.io `2.0.4` package does not
+contain these newer Rust VAD APIs or native symbols when the examples are copied
+to a separate project.
+
 If you want **shared** libraries instead of the default static behavior, use:
 
 ```bash
@@ -70,7 +91,7 @@ in your own Cargo project, see
 | 25 | [sense_voice](#example-25-asr-with-non-streaming-sensevoice) | Non-streaming ASR with SenseVoice (Chinese, English, Japanese, Korean, Cantonese) |
 | 26 | [qwen3_asr](#example-26-asr-with-non-streaming-qwen3-asr) | Non-streaming ASR with Qwen3 ASR (multilingual) |
 | 27 | [cohere_transcribe](#example-27-asr-with-non-streaming-cohere-transcribe) | Non-streaming ASR with Cohere Transcribe (multilingual) |
-| 28 | [silero_vad_remove_silence](#example-28-remove-silences-from-a-file-using-silerovad) | Remove silences from an audio file using Silero VAD |
+| 28 | [vad_remove_silence](#example-28-remove-silences-from-a-file-using-vad) | Remove silences from an audio file using Silero, TEN, or FireRed VAD |
 | 29 | [offline_speech_enhancement_gtcrn](#example-29-offline-speech-enhancement-with-gtcrn) | Offline speech enhancement with GTCRN |
 | 30 | [offline_speech_enhancement_dpdfnet](#example-30-offline-speech-enhancement-with-dpdfnet) | Offline speech enhancement with DPDFNet |
 | 31 | [streaming_speech_enhancement_gtcrn](#example-31-streaming-speech-enhancement-with-gtcrn) | Streaming speech enhancement with GTCRN |
@@ -105,10 +126,14 @@ in your own Cargo project, see
 | 62 | [medasr_ctc](#example-62-asr-with-non-streaming-medasr-ctc-english) | Non-streaming ASR with MedASR CTC (English) |
 | 63 | [telespeech_ctc](#example-63-asr-with-non-streaming-telespeech-ctc-chinese) | Non-streaming ASR with TeleSpeech CTC (Chinese) |
 | 64 | [omnilingual_asr_ctc](#example-64-asr-with-non-streaming-omnilingual-asr-ctc-1600-languages) | Non-streaming ASR with Omnilingual ASR CTC (1600 languages) |
-| 65 | [nemo_canary](#example-65-asr-with-non-streaming-nemo-canary) | Non-streaming ASR with Nemo Canary (multilingual) |
-| 66 | [vits_tts_lexicon (Vietnamese)](#example-66-tts-with-vits-vietnamese-piper-lexicon-and-text-normalization) | Text-to-speech with a standalone VITS Piper model (Vietnamese, lexicon + text normalization) |
-| 67 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
-| 68 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
+| 65 | [wenet_ctc](#example-65-asr-with-non-streaming-wenet-ctc) | Non-streaming ASR with WeNet CTC (Chinese, English, and Cantonese) |
+| 66 | [nemo_canary](#example-65-asr-with-non-streaming-nemo-canary) | Non-streaming ASR with Nemo Canary (multilingual) |
+| 67 | [vits_tts_lexicon (Vietnamese)](#example-66-tts-with-vits-vietnamese-piper-lexicon-and-text-normalization) | Text-to-speech with a standalone VITS Piper model (Vietnamese, lexicon + text normalization) |
+| 68 | [offline_vosk](#example-67-asr-with-non-streaming-vosk) | Non-streaming ASR with Vosk |
+| 69 | [streaming_vosk](#example-68-asr-with-streaming-vosk) | Streaming ASR with Vosk |
+| 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
+| 71 | [zipformer_ctc](#example-71-asr-with-non-streaming-zipformer-ctc-chinese) | Decode a WAV file with greedy CTC decoding (Chinese) |
+| 72 | [vad_asr](#example-72-vad-with-offline-asr) | Run Silero, TEN, or FireRed VAD with Whisper or SenseVoice |
 
 ## Run it
 
@@ -284,14 +309,40 @@ piper-phonemize frontend.
 
 ### Example 27: ASR with non-streaming Cohere Transcribe
 
+This example uses Cohere Transcribe v2 Nano. In `run-cohere-transcribe.sh`,
+use `--language auto` for automatic language detection and
+`--transcript-mode clean` to remove fillers and repetitions. The default
+transcript mode is `verbatim`. v1 requires an explicit language code and has
+no transcript mode; its `use_punct` and `use_itn` options are not supported by v2.
+See the [model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for details.
+
 ```bash
 ./run-cohere-transcribe.sh
 ```
 
-### Example 28: Remove silences from a file using SileroVAD
+### Example 28: Remove silences from a file using VAD
+
+The Silero, TEN and FireRed options all use `vad.create_stream()`. Each
+`OnlineStream` is the native stream returned by the detector and owns its VAD
+buffer and lifecycle. Use it only with the detector that created it and
+drop the stream before dropping the detector. Methods without a stream
+argument use a separate private stream and expect audio at
+`vad.sample_rate()`.
+
+Pass the actual input rate to `stream.accept_waveform(rate, samples)`.
+The stream handles resampling and windowing. Process ready windows with
+`while vad.is_ready(&stream) { vad.process(&mut stream); }`. At the end,
+`vad.flush_with_stream(&mut stream)` finishes input and processes trailing
+audio. Drain completed segments with `front_with_stream` and `pop_with_stream`.
+Call `reset_with_stream` before a new recording. It discards queued segments
+and lets you change the input rate. Keep the input rate fixed and positive
+throughout each recording.
 
 ```bash
-./run-silero-vad-remove-silence.sh
+./run-vad-remove-silence.sh silero
+./run-vad-remove-silence.sh ten
+./run-vad-remove-silence.sh fire-red
 ```
 
 ### Example 29: Offline speech enhancement with GTCRN
@@ -476,12 +527,6 @@ Qwen3 ASR recognizer on each detected segment.
 ./run-funasr-nano.sh
 ```
 
-### Example 54: Remove silences from a file using ten-vad
-
-```bash
-./run-ten-vad-remove-silence.sh
-```
-
 ### Example 55: ASR with non-streaming Paraformer
 
 ```bash
@@ -545,25 +590,30 @@ voices. The model is from https://github.com/arbazsiddiqui/voxlock
 ./run-omnilingual-asr-ctc.sh
 ```
 
-### Example 65: ASR with non-streaming Nemo Canary
+### Example 65: ASR with non-streaming WeNet CTC
+
+```bash
+./run-wenet-ctc.sh
+```
+### Example 66: ASR with non-streaming Nemo Canary
 
 ```bash
 ./run-nemo-canary.sh
 ```
 
-### Example 66: TTS with VITS (Vietnamese Piper, lexicon and text normalization)
+### Example 67: TTS with VITS (Vietnamese Piper, lexicon and text normalization)
 
 ```bash
 ./run-vits-vi-lexicon.sh
 ```
 
-### Example 67: ASR with non-streaming Vosk
+### Example 68: ASR with non-streaming Vosk
 
 ```bash
 ./run-offline-vosk.sh
 ```
 
-### Example 68: ASR with streaming Vosk
+### Example 69: ASR with streaming Vosk
 
 ```bash
 ./run-streaming-vosk.sh
@@ -572,3 +622,37 @@ voices. The model is from https://github.com/arbazsiddiqui/voxlock
 Both Vosk examples use fixed model and audio paths and report elapsed seconds,
 audio duration, and RTF. The scripts download the small English int8 model
 (less than 100 MB) if needed.
+
+### Example 70: ASR with non-streaming FireRedASR (Chinese + English)
+
+```bash
+./run-fire-red-asr.sh
+```
+
+### Example 71: ASR with non-streaming Zipformer CTC (Chinese)
+
+Decode `test_wavs/0.wav` on CPU with the
+[Chinese int8 model](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-ctc/icefall/zipformer.html#decode-wave-files):
+
+```bash
+./run-zipformer-ctc.sh
+```
+
+To decode your own WAV file with the downloaded model:
+
+```bash
+model=sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03
+cargo run --example zipformer_ctc -- \
+  --model "$model/model.int8.onnx" --tokens "$model/tokens.txt" --wav path/to/audio.wav
+```
+
+### Example 72: VAD with offline ASR
+
+This example runs all six combinations of Silero, TEN, or FireRed VAD with
+Whisper tiny.en or SenseVoice and verifies that each combination produces a
+speech segment and a non-empty ASR result. Each transcript line includes the
+segment start and end in seconds at the VAD model rate.
+
+```bash
+./run-vad-asr.sh
+```

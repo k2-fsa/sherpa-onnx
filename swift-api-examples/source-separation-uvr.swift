@@ -31,12 +31,12 @@ func run() {
     "Input: channels=\(input.channelCount), samples=\(input.samplesPerChannel), sampleRate=\(input.sampleRate)"
   )
 
-  let start = CFAbsoluteTimeGetCurrent()
+  let start = Date()
   guard let stems = separator.process(buffer: input) else {
     print("Source separation failed")
     return
   }
-  let elapsed = CFAbsoluteTimeGetCurrent() - start
+  let elapsed = Date().timeIntervalSince(start)
   let audioDuration = Double(input.samplesPerChannel) / Double(input.sampleRate)
   let rtf = elapsed / audioDuration
 

@@ -1,0 +1,219 @@
+name: nightly
+
+on:
+  schedule:
+    # 03:00 Beijing time (UTC+8) is 19:00 UTC on the previous day.
+    - cron: "0 19 * * *"
+  push:
+    branches:
+      - master
+      - nightly
+    paths:
+      - ".github/workflows/nightly.yaml"
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "sherpa-onnx/csrc/**"
+      - "sherpa-onnx/c-api/**"
+      - "toolchains/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, os: ubuntu-24.04, image: quay.io/pypa/manylinux2014_x86_64 }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, image: quay.io/pypa/manylinux2014_aarch64 }
+          - { target: linux-arm32, os: ubuntu-24.04, image: quay.io/pypa/manylinux2014_x86_64 }
+          - { target: macos-x64, os: macos-latest }
+          - { target: macos-arm64, os: macos-latest }
+          - { target: macos-universal2, os: macos-latest }
+          - { target: windows-x64, os: windows-2022 }
+          - { target: windows-x86, os: windows-2022 }
+          - { target: windows-arm64, os: windows-11-arm }
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up MSVC for Windows ARM64
+        if: matrix.target == 'windows-arm64'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64_arm64
+          toolset: '14.44'
+
+      - name: Configure
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          cmake_args=(
+            -DCMAKE_BUILD_TYPE=Release
+            -DBUILD_SHARED_LIBS=ON
+            -DSHERPA_ONNX_ENABLE_TTS=ON
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=ON
+            -DSHERPA_ONNX_ENABLE_TESTS=OFF
+            -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
+            -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
+          )
+
+          case "${{ matrix.target }}" in
+            linux-arm32)
+              cmake_args+=("-DCMAKE_TOOLCHAIN_FILE=$PWD/toolchains/arm-linux-gnueabihf.toolchain.cmake")
+              ;;
+            macos-x64)
+              cmake_args+=("-DCMAKE_OSX_ARCHITECTURES=x86_64")
+              ;;
+            macos-arm64)
+              cmake_args+=("-DCMAKE_OSX_ARCHITECTURES=arm64")
+              ;;
+            macos-universal2)
+              cmake_args+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64")
+              ;;
+            windows-x64)
+              cmake_args+=("-G" "Visual Studio 17 2022" "-A" "x64")
+              ;;
+            windows-x86)
+              cmake_args+=("-G" "Visual Studio 17 2022" "-A" "Win32")
+              ;;
+            windows-arm64)
+              cmake_args+=("-G" "Visual Studio 18 2026" "-T" "v143,host=x64,version=14.44" "-A" "ARM64")
+              ;;
+          esac
+
+          cmake -S . -B build "${cmake_args[@]}"
+
+      - name: Configure Linux in manylinux2014
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            "${{ matrix.image }}" \
+            bash -e -c '
+              cd /workspace
+              cmake_args=(
+                -DCMAKE_BUILD_TYPE=Release
+                -DBUILD_SHARED_LIBS=ON
+                -DSHERPA_ONNX_ENABLE_TTS=ON
+                -DSHERPA_ONNX_ENABLE_PORTAUDIO=ON
+                -DSHERPA_ONNX_ENABLE_TESTS=OFF
+                -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
+                -DCMAKE_INSTALL_PREFIX=/workspace/build/install
+              )
+              if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
+                if [[ ! -x /workspace/toolchain/bin/arm-none-linux-gnueabihf-gcc ]]; then
+                  curl -fSL --retry 3 \
+                    -o /tmp/arm-toolchain.tar.xz \
+                    https://huggingface.co/csukuangfj/arm-linux-gcc/resolve/main/gcc-arm-11.2-2022.02-x86_64-arm-none-linux-gnueabihf.tar.xz
+                  mkdir -p /workspace/toolchain
+                  tar xvf /tmp/arm-toolchain.tar.xz --strip-components 1 -C /workspace/toolchain
+                  ln -sf arm-none-linux-gnueabihf-gcc /workspace/toolchain/bin/arm-linux-gnueabihf-gcc
+                  ln -sf arm-none-linux-gnueabihf-g++ /workspace/toolchain/bin/arm-linux-gnueabihf-g++
+                fi
+              fi
+              export PATH=/workspace/toolchain/bin:$PATH
+              cmake -S . -B build "${cmake_args[@]}"
+            '
+
+      - name: Build and install
+        shell: bash
+        run: |
+          if [[ "${{ matrix.target }}" == linux-* ]]; then
+            docker run --rm \
+              --volume "$GITHUB_WORKSPACE:/workspace" \
+              "${{ matrix.image }}" \
+              bash -e -c '
+                cd /workspace
+                export PATH=/workspace/toolchain/bin:$PATH
+                cmake --build build --target install --parallel 2
+              '
+          elif [[ "${{ runner.os }}" == "Windows" ]]; then
+            cmake --build build --config Release --target install --parallel 2
+          else
+            cmake --build build --target install --parallel 2
+          fi
+
+      - name: Check sherpa-onnx version
+        shell: bash
+        run: |
+          version_bin=build/install/bin/sherpa-onnx-version
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            version_bin+=".exe"
+          fi
+          "$version_bin"
+
+      - name: Package
+        shell: bash
+        run: |
+          package="sherpa-onnx-nightly-${{ matrix.target }}-shared"
+          mkdir -p "$package"
+          cp -a build/install/bin "$package/"
+          cp -a build/install/include "$package/"
+          if [[ -d build/install/lib ]]; then
+            cp -a build/install/lib "$package/"
+          fi
+          rm -rf "$package/lib/pkgconfig"
+          echo "--- binaries ---"
+          ls -lh "$package/bin"
+          echo "--- libraries ---"
+          if [[ -d "$package/lib" ]]; then
+            ls -lh "$package/lib"
+          fi
+          echo "--- headers ---"
+          ls -lh "$package/include"
+          tar cjf "${package}.tar.bz2" "$package"
+          echo "--- archive ---"
+          archive_dir=$(mktemp -d)
+          tar xjf "${package}.tar.bz2" -C "$archive_dir"
+          find "$archive_dir/$package" -type f -exec ls -lh {} +
+          rm -rf "$archive_dir"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-${{ matrix.target }}
+          path: sherpa-onnx-nightly-${{ matrix.target }}-shared.tar.bz2
+          if-no-files-found: error
+
+  publish:
+    name: Publish nightly release
+    needs: build
+    if: always() && needs.build.result == 'success' && (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nightly-*
+          path: dist
+          merge-multiple: true
+
+      - name: Release nightly assets from csukuangfj
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: dist/*.tar.bz2
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: nightly
+
+      - name: Release nightly assets from k2-fsa
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          overwrite: true
+          file: dist/*.tar.bz2
+          tag: nightly

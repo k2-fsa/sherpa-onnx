@@ -47,7 +47,7 @@ std::vector<T> Deduplicate(const std::vector<T> &in) {
  * @@param hotwords  The encoded ids to be written to.
  *
  * @return  If all the symbols from ``is`` are in the symbol_table, returns true
- *          otherwise returns false.
+ *          otherwise returns false and all the outputs are cleared.
  */
 bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
                     const SymbolTable &symbol_table,
@@ -72,7 +72,7 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
  * @param threshold  The triggering threshold for each keyword to be written to.
  *
  * @return  If all the symbols from ``is`` are in the symbol_table, returns true
- *          otherwise returns false.
+ *          otherwise returns false and all the outputs are cleared.
  */
 bool EncodeKeywords(std::istream &is, const SymbolTable &symbol_table,
                     std::vector<std::vector<int32_t>> *keywords_id,

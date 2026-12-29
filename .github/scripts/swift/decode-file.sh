@@ -8,5 +8,5 @@ trap cleanup_model_files EXIT
 
 ./run-decode-file.sh
 rm -f decode-file
-sed -i.bak '20d' ./decode-file.swift
+sed -i.bak '/^  modelType = "transducer"$/d' ./decode-file.swift
 ./run-decode-file.sh

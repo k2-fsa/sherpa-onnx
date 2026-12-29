@@ -11,8 +11,10 @@ set -ex
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 cd "$SCRIPT_DIR"
 
-# Build the WASM module
-./build-wasm-simd-web.sh
+# Build the WASM module unless CI restored the exact cached build output.
+if [[ "${SHERPA_ONNX_SKIP_WASM_BUILD:-false}" != "true" ]]; then
+  ./build-wasm-simd-web.sh
+fi
 
 # Copy WASM module to the Flutter web plugin's assets/
 cp build-wasm-simd-web/install/bin/wasm/web/sherpa-onnx-wasm-web.js \

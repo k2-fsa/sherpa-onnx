@@ -46,6 +46,7 @@ jobs:
           git diff .
 
       - name: ccache
+        if: matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}
@@ -91,8 +92,10 @@ jobs:
       - name: Configure CMake
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
           cmake --version
 
           mkdir build
@@ -115,7 +118,9 @@ jobs:
       - name: Build sherpa-onnx
         shell: bash
         run: |
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
 
           cd build
           cmake --build . --target install --config Release -j 2

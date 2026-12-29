@@ -14,13 +14,14 @@ use clap::Parser;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::SampleFormat;
 use sherpa_onnx::{
-    DisplayManager, LinearResampler, OfflineRecognizer, OfflineRecognizerConfig, VadModelConfig,
-    VoiceActivityDetector,
+    OfflineRecognizer, OfflineRecognizerConfig, VadModelConfig, VoiceActivityDetector,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::Arc;
-use std::time::Instant;
+
+#[path = "common/vad_microphone.rs"]
+mod vad_microphone;
 
 /// Command-line arguments
 #[derive(Parser, Debug)]
@@ -160,8 +161,6 @@ fn create_vad(args: &Args) -> VoiceActivityDetector {
     config.silero_vad.min_silence_duration = 0.1;
     config.silero_vad.min_speech_duration = 0.25;
     config.silero_vad.max_speech_duration = 8.0;
-    config.silero_vad.window_size = 512;
-    config.sample_rate = 16000;
     config.debug = args.debug;
 
     VoiceActivityDetector::create(&config, 20.0).expect("Failed to create VAD")
@@ -201,99 +200,11 @@ fn main() -> Result<()> {
 
     let supported = device.default_input_config()?;
     let mic_sample_rate = supported.sample_rate().0 as i32;
-    let resampler = if mic_sample_rate != 16000 {
-        Some(LinearResampler::create(mic_sample_rate, 16000).expect("Failed to create resampler"))
-    } else {
-        None
-    };
-
-    let sample_rate = 16000i32;
-    let window_size = 512usize; // samples, please don't change
 
     let (tx, rx) = mpsc::channel::<Vec<f32>>();
     let audio_stream = build_input_stream(&device, tx)?;
     audio_stream.play()?;
 
-    let mut buffer = Vec::<f32>::new();
-    let mut offset: usize = 0;
-    let mut speech_started = false;
-    let mut started_time = Instant::now();
-    let mut display = DisplayManager::new();
-
     println!("Started! Please speak");
-
-    loop {
-        if stop.load(Ordering::SeqCst) {
-            break;
-        }
-
-        match rx.recv() {
-            Ok(samples) => {
-                if let Some(ref resampler) = resampler {
-                    let resampled = resampler.resample(&samples, false);
-                    buffer.extend_from_slice(&resampled);
-                } else {
-                    buffer.extend_from_slice(&samples);
-                }
-            }
-            Err(_) => {
-                println!("\nAudio stream closed. Exiting.");
-                break;
-            }
-        }
-
-        // Feed VAD in window_size chunks
-        while offset + window_size <= buffer.len() {
-            vad.accept_waveform(&buffer[offset..offset + window_size]);
-            if !speech_started && vad.detected() {
-                speech_started = true;
-                started_time = Instant::now();
-            }
-            offset += window_size;
-        }
-
-        // Trim buffer if speech hasn't started and buffer is too large
-        if !speech_started && buffer.len() > 10 * window_size {
-            let trim_amount = buffer.len() - 10 * window_size;
-            offset = offset.saturating_sub(trim_amount);
-            buffer = buffer[buffer.len() - 10 * window_size..].to_vec();
-        }
-
-        // Interim decode every 0.2 seconds while speech is ongoing
-        let elapsed = started_time.elapsed().as_secs_f32();
-        if speech_started && elapsed > 0.2 {
-            let stream = recognizer.create_stream();
-            stream.accept_waveform(sample_rate, &buffer);
-            recognizer.decode(&stream);
-            if let Some(result) = stream.get_result() {
-                display.update_text(&result.text);
-                display.render();
-            }
-            started_time = Instant::now();
-        }
-
-        // Process completed VAD segments (final decode)
-        while !vad.is_empty() {
-            if let Some(segment) = vad.front() {
-                vad.pop();
-
-                let stream = recognizer.create_stream();
-                stream.accept_waveform(sample_rate, segment.samples());
-                recognizer.decode(&stream);
-                if let Some(result) = stream.get_result() {
-                    display.update_text(&result.text);
-                    display.finalize_sentence();
-                    display.render();
-                }
-            }
-
-            buffer.clear();
-            offset = 0;
-            speech_started = false;
-        }
-
-        display.render();
-    }
-
-    Ok(())
+    vad_microphone::recognize(&vad, &recognizer, mic_sample_rate, rx, &stop)
 }

@@ -98,6 +98,13 @@ static bool ValidateTenVadModelConfig(const TenVadModelConfig &config,
     return false;
   }
 
+  // 768 is the size of the analysis window stored in the model.
+  if (config.window_size <= 0 || config.window_size > 768) {
+    SHERPA_ONNX_LOGE("--ten-vad-window-size must be in [1, 768]. Given: %d",
+                     config.window_size);
+    return false;
+  }
+
   return true;
 }
 

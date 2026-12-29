@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,8 +54,8 @@ Ort::Value CastIntTensor(Ort::Value tensor,
   size_t n = info.GetElementCount();
   switch (target_type) {
     case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32: {
-      Ort::Value ans =
-          Ort::Value::CreateTensor<int32_t>(allocator, shape.data(), shape.size());
+      Ort::Value ans = Ort::Value::CreateTensor<int32_t>(
+          allocator, shape.data(), shape.size());
       int32_t *dst = ans.GetTensorMutableData<int32_t>();
       const int64_t *src = tensor.GetTensorData<int64_t>();
       for (size_t i = 0; i != n; ++i) {
@@ -63,8 +64,8 @@ Ort::Value CastIntTensor(Ort::Value tensor,
       return ans;
     }
     case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64: {
-      Ort::Value ans =
-          Ort::Value::CreateTensor<int64_t>(allocator, shape.data(), shape.size());
+      Ort::Value ans = Ort::Value::CreateTensor<int64_t>(
+          allocator, shape.data(), shape.size());
       int64_t *dst = ans.GetTensorMutableData<int64_t>();
       const int32_t *src = tensor.GetTensorData<int32_t>();
       for (size_t i = 0; i != n; ++i) {
@@ -154,8 +155,8 @@ class OfflineTransducerModel::Impl {
   }
 
   Ort::Value RunDecoder(Ort::Value decoder_input) {
-    decoder_input =
-        CastIntTensor(std::move(decoder_input), decoder_input_type_, Allocator());
+    decoder_input = CastIntTensor(std::move(decoder_input), decoder_input_type_,
+                                  Allocator());
     auto decoder_out = decoder_sess_->Run(
         {}, decoder_input_names_ptr_.data(), &decoder_input, 1,
         decoder_output_names_ptr_.data(), decoder_output_names_ptr_.size());
@@ -173,6 +174,7 @@ class OfflineTransducerModel::Impl {
     return std::move(logit[0]);
   }
 
+  int32_t NumDurations() const { return num_durations_; }
   int32_t VocabSize() const { return vocab_size_; }
   int32_t ContextSize() const { return context_size_; }
   int32_t SubsamplingFactor() const { return 4; }
@@ -250,7 +252,9 @@ class OfflineTransducerModel::Impl {
         "offline transducer encoder input 1");
 
     ValidateIntTensorType(
-        encoder_sess_->GetOutputTypeInfo(1).GetTensorTypeAndShapeInfo().GetElementType(),
+        encoder_sess_->GetOutputTypeInfo(1)
+            .GetTensorTypeAndShapeInfo()
+            .GetElementType(),
         "offline transducer encoder output 1");
 
     // get meta data
@@ -329,6 +333,21 @@ class OfflineTransducerModel::Impl {
       PrintModelMetadata(os, meta_data);
       SHERPA_ONNX_LOGE("%s\n", os.str().c_str());
     }
+
+    Ort::AllocatorWithDefaultOptions allocator;
+    SHERPA_ONNX_READ_META_DATA_WITH_DEFAULT(num_durations_, "num_durations", 0);
+
+    // TinyASR appends duration logits to the token logits. Check the width
+    // when it is known at load time, as in #3983.
+    auto shape = joiner_sess_->GetOutputTypeInfo(0)
+                     .GetTensorTypeAndShapeInfo()
+                     .GetShape();
+    if (shape.back() != -1 && vocab_size_ + num_durations_ != shape.back()) {
+      throw std::invalid_argument(
+          "Joiner output width (" + std::to_string(shape.back()) +
+          ") does not match vocab_size (" + std::to_string(vocab_size_) +
+          ") plus num_durations (" + std::to_string(num_durations_) + ")");
+    }
   }
 
  private:
@@ -364,6 +383,7 @@ class OfflineTransducerModel::Impl {
   ONNXTensorElementDataType decoder_input_type_ =
       ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED;
 
+  int32_t num_durations_ = 0;
   int32_t vocab_size_ = 0;    // initialized in InitDecoder
   int32_t context_size_ = 0;  // initialized in InitDecoder
 };
@@ -393,6 +413,10 @@ Ort::Value OfflineTransducerModel::RunJoiner(Ort::Value encoder_out,
 }
 
 int32_t OfflineTransducerModel::VocabSize() const { return impl_->VocabSize(); }
+
+int32_t OfflineTransducerModel::NumDurations() const {
+  return impl_->NumDurations();
+}
 
 int32_t OfflineTransducerModel::ContextSize() const {
   return impl_->ContextSize();

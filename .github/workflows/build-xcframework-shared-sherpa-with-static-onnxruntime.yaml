@@ -71,7 +71,8 @@ jobs:
 
           test -f "$arch_dir/libsherpa-onnx-c-api.dylib" || { echo "Binary not found"; exit 1; }
           test -f "$arch_dir/Headers/sherpa-onnx/c-api/c-api.h" || { echo "Header not found"; exit 1; }
-          test -f "$arch_dir/Headers/module.modulemap" || { echo "Modulemap not found"; exit 1; }
+          test -f "$arch_dir/Headers/SherpaOnnxC/module.modulemap" || { echo "Modulemap not found"; exit 1; }
+          test ! -f "$arch_dir/Headers/module.modulemap" || { echo "Modulemap must be nested under SherpaOnnxC"; exit 1; }
 
           # Verify onnxruntime is NOT a dynamic dependency
           echo "Checking dynamic dependencies:"

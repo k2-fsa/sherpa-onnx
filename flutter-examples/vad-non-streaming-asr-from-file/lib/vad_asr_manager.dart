@@ -276,54 +276,63 @@ void _workerEntry(_InitRequest initReq) {
           ),
           bufferSizeInSeconds: 300,
         );
-
-        watch.reset();
-        watch.start();
-
-        final windowSize = (message.sampleRate * 0.1).round();
+        final vadStream = vad!.createStream();
         final numSamples = message.samples.length;
-        final numIter = (numSamples / windowSize).ceil();
+        try {
+          watch.reset();
+          watch.start();
 
-        // Pipeline: VAD detects → ASR decodes immediately → send result.
-        void processSegments() {
-          while (!vad!.isEmpty()) {
-            final segSamples = vad!.front().samples;
-            final startSec = vad!.front().start / message.sampleRate;
-            final endSec = startSec + segSamples.length / message.sampleRate;
+          final chunkSize = (message.sampleRate * 0.1).round();
+          final numIter = (numSamples / chunkSize).ceil();
 
-            // Decode this segment immediately.
-            final stream = recognizer.createStream();
-            stream.acceptWaveform(
-              samples: segSamples,
+          // Pipeline: VAD detects → ASR decodes immediately → send result.
+          void processSegments() {
+            while (!vad!.isEmpty(vadStream)) {
+              final segment = vad!.front(vadStream);
+              final segSamples = segment.samples;
+              final startSec = segment.start / message.sampleRate;
+              final endSec = startSec + segSamples.length / message.sampleRate;
+
+              // Decode this segment immediately.
+              final stream = recognizer.createStream();
+              stream.acceptWaveform(
+                samples: segSamples,
+                sampleRate: message.sampleRate,
+              );
+              recognizer.decode(stream);
+              final result = recognizer.getResult(stream);
+              stream.free();
+
+              initReq.mainSendPort.send(
+                _SegmentFound(startSec, endSec, segSamples, result.text),
+              );
+
+              vad!.pop(vadStream);
+            }
+          }
+
+          for (int i = 0; i != numIter; ++i) {
+            final start = i * chunkSize;
+            vadStream.acceptWaveform(
+              samples: Float32List.sublistView(
+                message.samples,
+                start,
+                (start + chunkSize).clamp(0, numSamples),
+              ),
               sampleRate: message.sampleRate,
             );
-            recognizer.decode(stream);
-            final result = recognizer.getResult(stream);
-            stream.free();
-
-            initReq.mainSendPort.send(
-              _SegmentFound(startSec, endSec, segSamples, result.text),
-            );
-
-            vad!.pop();
+            while (vad!.isReady(vadStream)) {
+              vad!.process(vadStream);
+              processSegments();
+            }
+            initReq.mainSendPort.send(_ProgressUpdate((i + 1) / numIter));
           }
-        }
 
-        for (int i = 0; i != numIter; ++i) {
-          final start = i * windowSize;
-          vad!.acceptWaveform(
-            Float32List.sublistView(
-              message.samples,
-              start,
-              (start + windowSize).clamp(0, numSamples),
-            ),
-          );
+          vad!.flush(vadStream);
           processSegments();
-          initReq.mainSendPort.send(_ProgressUpdate((i + 1) / numIter));
+        } finally {
+          vadStream.free();
         }
-
-        vad!.flush();
-        processSegments();
 
         watch.stop();
         initReq.mainSendPort.send(_ProgressUpdate(1.0));

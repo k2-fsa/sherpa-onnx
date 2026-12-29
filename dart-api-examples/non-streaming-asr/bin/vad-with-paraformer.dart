@@ -1,31 +1,34 @@
 // Copyright (c)  2024  Xiaomi Corporation
+// Decode audio with vad with paraformer and Silero, TEN, or FireRed VAD.
+// Run the corresponding run-*.sh script in this directory's parent, passing
+// silero, ten, or fire-red. See ../README.md for model downloads and usage.
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:args/args.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
-
-import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
+import 'package:non_streaming_asr/vad_config.dart';
 
 void main(List<String> arguments) async {
   await sherpa_onnx.initBindingsAsync();
 
   final parser = ArgParser()
     ..addOption('silero-vad', help: 'Path to silero_vad.onnx')
+    ..addOption('ten-vad', help: 'Path to ten-vad.onnx')
+    ..addOption('fire-red-vad', help: 'Path to fire_red_vad.onnx')
     ..addOption('model', help: 'Path to the paraformer model')
     ..addOption('tokens', help: 'Path to tokens.txt')
     ..addOption('input-wav', help: 'Path to input.wav to transcribe');
 
   final res = parser.parse(arguments);
-  if (res['silero-vad'] == null ||
-      res['model'] == null ||
+  if (res['model'] == null ||
       res['tokens'] == null ||
       res['input-wav'] == null) {
     print(parser.usage);
     exit(1);
   }
 
-  final sileroVad = res['silero-vad'] as String;
   final model = res['model'] as String;
   final tokens = res['tokens'] as String;
   final inputWav = res['input-wav'] as String;
@@ -44,75 +47,53 @@ void main(List<String> arguments) async {
   final config = sherpa_onnx.OfflineRecognizerConfig(model: modelConfig);
   final recognizer = sherpa_onnx.OfflineRecognizer(config);
 
-  final sileroVadConfig = sherpa_onnx.SileroVadModelConfig(
-    model: sileroVad,
-    minSilenceDuration: 0.25,
-    minSpeechDuration: 0.5,
-  );
-
-  final vadConfig = sherpa_onnx.VadModelConfig(
-    sileroVad: sileroVadConfig,
-    numThreads: 1,
-    debug: true,
-  );
-
-  final vad = sherpa_onnx.VoiceActivityDetector(
-      config: vadConfig, bufferSizeInSeconds: 10);
+  final vad = createVad(res);
 
   final waveData = sherpa_onnx.readWave(inputWav);
+  final vadStream = vad.createStream();
+  final sampleRate = vad.sampleRate;
 
-  int numSamples = waveData.samples.length;
-  int numIter = numSamples ~/ vadConfig.sileroVad.windowSize;
-
-  for (int i = 0; i != numIter; ++i) {
-    int start = i * vadConfig.sileroVad.windowSize;
-    vad.acceptWaveform(Float32List.sublistView(
-        waveData.samples, start, start + vadConfig.sileroVad.windowSize));
-
-    while (!vad.isEmpty()) {
+  bool speechActive = false;
+  void drainSegments() {
+    final detected = vad.isDetected(vadStream);
+    if (detected != speechActive) {
+      print(detected ? 'Speech started' : 'Speech ended');
+      speechActive = detected;
+    }
+    while (!vad.isEmpty(vadStream)) {
+      final segment = vad.front(vadStream);
       final stream = recognizer.createStream();
-      final segment = vad.front();
-      stream.acceptWaveform(
-          samples: segment.samples, sampleRate: waveData.sampleRate);
+      stream.acceptWaveform(samples: segment.samples, sampleRate: sampleRate);
       recognizer.decode(stream);
-
       final result = recognizer.getResult(stream);
-
-      final startTime = segment.start * 1.0 / waveData.sampleRate;
-      final duration = segment.samples.length * 1.0 / waveData.sampleRate;
-      final stopTime = startTime + duration;
-      if (result.text != '') {
-        print(
-            '${startTime.toStringAsPrecision(4)} -- ${stopTime.toStringAsPrecision(4)}: ${result.text}');
-      }
-
       stream.free();
-      vad.pop();
-    }
-  }
-
-  vad.flush();
-  while (!vad.isEmpty()) {
-    final stream = recognizer.createStream();
-    final segment = vad.front();
-    stream.acceptWaveform(
-        samples: segment.samples, sampleRate: waveData.sampleRate);
-    recognizer.decode(stream);
-
-    final result = recognizer.getResult(stream);
-
-    final startTime = segment.start * 1.0 / waveData.sampleRate;
-    final duration = segment.samples.length * 1.0 / waveData.sampleRate;
-    final stopTime = startTime + duration;
-    if (result.text != '') {
+      final start = segment.start / sampleRate;
+      final end = start + segment.samples.length / sampleRate;
       print(
-          '${startTime.toStringAsPrecision(4)} -- ${stopTime.toStringAsPrecision(4)}: ${result.text}');
+          '${start.toStringAsFixed(3)} -- ${end.toStringAsFixed(3)}: ${result.text}');
+      vad.pop(vadStream);
     }
-
-    stream.free();
-    vad.pop();
   }
 
+  final chunkSize = (0.2 * waveData.sampleRate).round();
+  for (int start = 0; start < waveData.samples.length; start += chunkSize) {
+    final end = min(start + chunkSize, waveData.samples.length);
+    vadStream.acceptWaveform(
+      samples: Float32List.sublistView(waveData.samples, start, end),
+      sampleRate: waveData.sampleRate,
+    );
+    while (vad.isReady(vadStream)) {
+      vad.process(vadStream);
+      drainSegments();
+    }
+  }
+  vad.flush(vadStream);
+  while (vad.isReady(vadStream)) {
+    vad.process(vadStream);
+    drainSegments();
+  }
+  drainSegments();
+  vadStream.free();
   vad.free();
   recognizer.free();
 }

@@ -1,3 +1,5 @@
+import Foundation
+
 func run() {
   let encoder =
     "./sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27/encoder_model.ort"

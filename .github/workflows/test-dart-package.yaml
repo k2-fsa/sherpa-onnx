@@ -23,6 +23,16 @@ jobs:
         os: [ubuntu-latest, macos-latest, ubuntu-24.04-arm, windows-2022]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: Enable symlinks on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.symlinks true
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -129,6 +139,11 @@ jobs:
         os: [macos-latest]
 
     steps:
+      - name: Enable symlinks on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.symlinks true
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

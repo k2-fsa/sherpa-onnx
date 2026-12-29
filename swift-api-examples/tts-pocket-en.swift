@@ -6,7 +6,7 @@ class PocketTtsProgressHandler {
   }
 }
 
-func runPocketTtsDemo() {
+func run() {
   let pocket = sherpaOnnxOfflineTtsPocketModelConfig(
     lmFlow: "./sherpa-onnx-pocket-tts-int8-2026-01-26/lm_flow.int8.onnx",
     lmMain: "./sherpa-onnx-pocket-tts-int8-2026-01-26/lm_main.int8.onnx",
@@ -90,6 +90,6 @@ func runPocketTtsDemo() {
 @main
 struct App {
   static func main() {
-    runPocketTtsDemo()
+    run()
   }
 }

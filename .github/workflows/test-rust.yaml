@@ -34,9 +34,15 @@ jobs:
             link_mode: static
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
 
       - name: ccache
+        if: matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-rust-${{ matrix.link_mode }}
@@ -61,8 +67,10 @@ jobs:
       - name: Configure sherpa-onnx
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
           cmake --version
 
           mkdir build
@@ -103,8 +111,10 @@ jobs:
       - name: Build sherpa-onnx
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
           cmake --version
 
           cd build
@@ -257,6 +267,21 @@ jobs:
             cargo run --example version
           fi
 
+      # Swatinem/rust-cache deletes the files in target/sherpa-onnx-prebuilt but
+      # keeps the directories. build.rs must extract the archive again then.
+      - name: Rebuild with an empty prebuilt lib directory
+        if: matrix.lib_setup == 'archive_dir'
+        shell: bash
+        run: |
+          cd rust-api-examples
+          find target/sherpa-onnx-prebuilt ! -type d -delete
+          cargo clean -p sherpa-onnx-sys
+          if [[ "${{ matrix.link_mode }}" == "shared" ]]; then
+            cargo run --no-default-features --features shared --example version
+          else
+            cargo run --example version
+          fi
+
       # Run the sherpa-onnx crate's own unit + integration tests (serde
       # round-trips of the config structs, callback trampolines). They are pure
       # Rust and need no downloaded models, so they run fast and cover the
@@ -364,6 +389,13 @@ jobs:
             lib_setup: archive_dir
 
     steps:
+      # The 32-bit Termux image cannot run natively on the ARM64 runner.
+      - name: Set up ARMv7 emulation
+        if: matrix.arch == 'arm'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -392,14 +424,21 @@ jobs:
       - name: Build sherpa-onnx (shared)
         shell: bash
         run: |
+          # ARMv7 Termux probes personality under QEMU; the default seccomp
+          # profile blocks that syscall.
+          docker_security_opt=()
+          if [[ "${{ matrix.arch }}" == "arm" ]]; then
+            docker_security_opt+=(--security-opt seccomp=unconfined)
+          fi
           docker run --rm \
+            "${docker_security_opt[@]}" \
             --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
             termux/termux-docker:${{ matrix.arch }} \
           bash -c '
             set -e
 
             apt update -y
-            apt install -y cmake make git libc++ clang python
+            apt install -y cmake make git libc++ clang python openssl
             apt install -y android-liblog || true
             apt install -y libandroid-dev || true
             apt install -y android-libandroid || true
@@ -490,7 +529,13 @@ jobs:
           # the examples crash with a wild-pointer SIGSEGV. See the
           # "[build.rs]" cargo:warning lines in the log to confirm which
           # library directory was picked up.
+          # Use the same seccomp setting as the ARMv7 build container.
+          docker_security_opt=()
+          if [[ "${{ matrix.arch }}" == "arm" ]]; then
+            docker_security_opt+=(--security-opt seccomp=unconfined)
+          fi
           docker run --rm \
+            "${docker_security_opt[@]}" \
             --volume ${{ github.workspace }}/:/k2-fsa/sherpa-onnx \
             --volume /tmp/sherpa-onnx-archive:/tmp/sherpa-onnx-archive \
             termux/termux-docker:${{ matrix.arch }} \
@@ -498,7 +543,7 @@ jobs:
             set -ex
 
             apt update -y
-            apt install -y libc++ clang git
+            apt install -y libc++ clang git openssl
 
             # Install Rust via Termux package manager (bypasses rustup file locking issues)
             apt install -y rust

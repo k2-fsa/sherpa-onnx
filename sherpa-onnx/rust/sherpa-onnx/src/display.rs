@@ -86,6 +86,11 @@ impl DisplayManager {
             return;
         }
 
+        self.render_now();
+    }
+
+    /// Render a final result immediately, even if a preview was just shown.
+    pub fn render_now(&mut self) {
         if self.sentences.is_empty() && self.current_text.is_empty() {
             return;
         }

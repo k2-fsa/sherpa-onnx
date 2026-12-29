@@ -20,16 +20,16 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "^(Release|Debug|RelWithDebInfo|MinSizeRel)$")
 endif()
 
 # Hashes for static CRT (/MT)
-set(ONNXRUNTIME_HASH_MT_Debug "SHA256=cb6ca3b84e39552170a806ca83c7f90d88846105e26b503d1fe587cd16111551")
-set(ONNXRUNTIME_HASH_MT_RelWithDebInfo "SHA256=496843f700a77a85019dd0bd932b2faf3c086a862f78502a5109e41455a482a4")
-set(ONNXRUNTIME_HASH_MT_MinSizeRel "SHA256=9edb8547a903d2f0a943f72621ff48ce64ec7f1945714b70b06959203832e86e")
-set(ONNXRUNTIME_HASH_MT_Release "SHA256=cd7f757f7a38ce14238bc9198bee197a9430b42ec3ecadea3408dd2e832eb02e")
+set(ONNXRUNTIME_HASH_MT_Debug "SHA256=e38b849166670d5ddde11e9f0c30236cff87283d6f4e93933cdd8ae5707f1762")
+set(ONNXRUNTIME_HASH_MT_RelWithDebInfo "SHA256=2d1bbb8a3986b775340af428634e130c775a8c26ca97b0ea6f1f993c7b6a5dcf")
+set(ONNXRUNTIME_HASH_MT_MinSizeRel "SHA256=033cf15d645df55b78806eb18e77363ffbbd545f9b1fdb5986c047c081963b40")
+set(ONNXRUNTIME_HASH_MT_Release "SHA256=757809581adf2ba2c86fa01e6144773a945c36abdbee5559d14ebdd6995fcdf3")
 
 # Hashes for dynamic CRT (/MD)
-set(ONNXRUNTIME_HASH_MD_Debug "SHA256=8afb2928ee97cac913be27d452c2a0898ffc13992c3c387e295e67ba0e297575")
-set(ONNXRUNTIME_HASH_MD_RelWithDebInfo "SHA256=5176239d9bc0f61d13764d751601cd7b5b8d35d9f4e4ab914fafae8a8effc1f4")
-set(ONNXRUNTIME_HASH_MD_MinSizeRel "SHA256=3a3bf54108956923750641874ebb7f60ad3fb74bf49b2166c6db9784524083a3")
-set(ONNXRUNTIME_HASH_MD_Release "SHA256=cdb3c68e317db991f85504e0f0ce5959528fba2c240b6c22e93366e80b3d2d58")
+set(ONNXRUNTIME_HASH_MD_Debug "SHA256=4b21e8aa4a0c1c58052ee5369050491b60079f1f661cb48bb4c3ebadd7fdeeaf")
+set(ONNXRUNTIME_HASH_MD_RelWithDebInfo "SHA256=3864bef7c7f55d5865fa5e7fd192047ddbc3fb9cfc4e87bd649fe7fa792ba749")
+set(ONNXRUNTIME_HASH_MD_MinSizeRel "SHA256=813c9f9a4ad8583414e245766f1e27aa2bf25edab1ef3de6ef49a8d9f9f3b50f")
+set(ONNXRUNTIME_HASH_MD_Release "SHA256=84a4df5daaf6698b4bd9580825867ed2a35c6310cf134d7e5be378783eef19f1")
 
 if(SHERPA_ONNX_USE_STATIC_CRT)
   set(onnxruntime_crt "MT")
@@ -39,8 +39,8 @@ endif()
 
 message(STATUS "Use MSVC CRT: ${onnxruntime_crt}")
 
-set(onnxruntime_filename "onnxruntime-win-x64-${onnxruntime_crt}-${CMAKE_BUILD_TYPE}-1.28.2.tar.bz2")
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/${onnxruntime_filename}")
+set(onnxruntime_filename "onnxruntime-win-x64-${onnxruntime_crt}-${CMAKE_BUILD_TYPE}-1.32.0.tar.bz2")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/${onnxruntime_filename}")
 set(onnxruntime_HASH "${ONNXRUNTIME_HASH_${onnxruntime_crt}_${CMAKE_BUILD_TYPE}}")
 
 # If you don't have access to the Internet,

@@ -660,23 +660,48 @@ node ./test_asr_non_streaming_funasr_nano.js
 
 ### Asynchronous non-streaming speech recognition with Cohere Transcribe models
 
+This example uses Cohere Transcribe v2 Nano to decode multiple files
+concurrently. It uses explicit language codes for most clips and `auto` for
+the Chinese clip to demonstrate automatic language detection.
+
 ```bash
-curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 
 node ./test_asr_non_streaming_cohere_transcribe_async.js
 ```
 
+In `createStreamFromFile`, uncomment
+`stream.setOption('transcript_mode', 'clean')` to remove fillers and repetitions.
+The default mode is `verbatim`, which preserves them. v1 requires an explicit
+language code and has no transcript mode. Its `usePunct` and `useItn` options
+are not supported by v2. See the
+[model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for supported languages and model details.
+
 ### Non-streaming speech recognition with Cohere Transcribe models
 
+This example uses Cohere Transcribe v2 Nano to decode a single file.
+
 ```bash
-curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-tar xvf sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
-rm sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2
+curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+tar xvf sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
+rm sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2
 
 node ./test_asr_non_streaming_cohere_transcribe.js
 ```
+
+In the example, replace `stream.setOption('language', 'en')` with
+`stream.setOption('language', 'auto')` to detect the spoken language. To remove
+fillers and repetitions, uncomment
+`stream.setOption('transcript_mode', 'clean')` before decoding. The default mode
+is `verbatim`, which preserves them.
+
+v1 requires an explicit language code and has no transcript mode. Its
+`usePunct` and `useItn` options are not supported by v2. See the
+[model documentation](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html)
+for supported languages and model details.
 
 ### Asynchronous non-streaming speech recognition with Qwen3 ASR models
 

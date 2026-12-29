@@ -106,6 +106,12 @@ static bool ValidateSileroVadModelConfig(const SileroVadModelConfig &config,
     return false;
   }
 
+  if (config.window_size <= 0) {
+    SHERPA_ONNX_LOGE("--silero-vad-window-size must be positive. Given: %d",
+                     config.window_size);
+    return false;
+  }
+
   return true;
 }
 

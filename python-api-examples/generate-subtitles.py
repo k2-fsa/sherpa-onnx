@@ -25,6 +25,10 @@ wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.
 
 Please replace --silero-vad-model with --ten-vad-model below to use ten-vad.
 
+To use FireRedVAD, download fire_red_vad.onnx from
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models and pass
+--fire-red-vad-model=/path/to/fire_red_vad.onnx.
+
 (1) For paraformer
 
     ./python-api-examples/generate-subtitles.py  \
@@ -148,6 +152,9 @@ See https://k2-fsa.github.io/sherpa/onnx/qwen3-asr/pretrained.html#sherpa-onnx-q
   --num-threads=2 \
   /path/to/test.mp4
 
+Use --start-time-seconds=60 to start decoding at one minute into the input.
+Subtitle timestamps remain relative to the beginning of the original file.
+
 Please refer to
 https://k2-fsa.github.io/sherpa/onnx/index.html
 to install sherpa-onnx and to download non-streaming pre-trained models
@@ -181,6 +188,12 @@ def get_args():
         "--ten-vad-model",
         type=str,
         help="Path to ten-vad.onnx",
+    )
+
+    parser.add_argument(
+        "--fire-red-vad-model",
+        type=str,
+        help="Path to fire_red_vad.onnx.",
     )
 
     parser.add_argument(
@@ -432,8 +445,15 @@ def get_args():
         "--max-duration-seconds",
         type=float,
         default=0,
-        help="""Only process the first N seconds of the input file. Use 0 to
-        process the whole file.""",
+        help="""Process at most N seconds after --start-time-seconds. Use 0 to
+        process the rest of the file.""",
+    )
+
+    parser.add_argument(
+        "--start-time-seconds",
+        type=float,
+        default=0,
+        help="Start decoding at this time in the input file.",
     )
 
     parser.add_argument(
@@ -717,14 +737,22 @@ class Segment:
 
 def main():
     args = get_args()
+    if args.start_time_seconds < 0:
+        raise ValueError("--start-time-seconds must be non-negative")
     if not args.funasr_nano_encoder_adaptor and not args.qwen3_asr_conv_frontend:
         assert_file_exists(args.tokens)
-    if args.silero_vad_model:
-        assert_file_exists(args.silero_vad_model)
-    elif args.ten_vad_model:
-        assert_file_exists(args.ten_vad_model)
-    else:
-        raise ValueError("You need to supply one vad model")
+    vad_models = [
+        args.silero_vad_model,
+        args.ten_vad_model,
+        args.fire_red_vad_model,
+    ]
+    selected_vad_models = [model for model in vad_models if model]
+    if len(selected_vad_models) != 1:
+        raise ValueError(
+            "Please supply exactly one of --silero-vad-model, "
+            "--ten-vad-model, or --fire-red-vad-model"
+        )
+    assert_file_exists(selected_vad_models[0])
 
     assert args.num_threads > 0, args.num_threads
 
@@ -749,14 +777,18 @@ def main():
     max_duration = args.max_duration_seconds
     if max_duration and max_duration > 0:
         print(
-            f"Only the first {max_duration} seconds are processed! "
-            "Use --max-duration-seconds=0 for the whole file."
+            f"At most {max_duration} seconds after the start time are processed! "
+            "Use --max-duration-seconds=0 for the rest of the file."
         )
     else:
         max_duration = 0
 
     ffmpeg_cmd = [
         "ffmpeg",
+    ]
+    if args.start_time_seconds > 0:
+        ffmpeg_cmd += ["-ss", f"{args.start_time_seconds}"]
+    ffmpeg_cmd += [
         "-i",
         args.sound_file,
     ]
@@ -793,7 +825,7 @@ def main():
         config.silero_vad.max_speech_duration = 5  # seconds
 
         print("use silero-vad")
-    else:
+    elif args.ten_vad_model:
         config.ten_vad.model = args.ten_vad_model
         config.ten_vad.threshold = 0.2
         config.ten_vad.min_silence_duration = 0.25  # seconds
@@ -805,6 +837,14 @@ def main():
         config.ten_vad.max_speech_duration = 5  # seconds
 
         print("use ten-vad")
+    else:
+        config.fire_red_vad.model = args.fire_red_vad_model
+        config.fire_red_vad.threshold = 0.1
+        config.fire_red_vad.min_silence_duration = 0.25  # seconds
+        config.fire_red_vad.min_speech_duration = 0.25  # seconds
+        config.fire_red_vad.max_speech_duration = 20  # seconds
+
+        print("use fire-red-vad")
 
     vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=100)
     vad_stream = vad.create_stream()
@@ -845,7 +885,8 @@ def main():
                 if text in (".", "The."):
                     continue
                 segment = Segment(
-                    start=speech.start / vad.sample_rate,
+                    start=args.start_time_seconds
+                    + speech.start / vad.sample_rate,
                     duration=len(speech.samples) / vad.sample_rate,
                 )
                 segment.text = text

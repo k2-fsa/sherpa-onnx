@@ -4,12 +4,15 @@ on:
   push:
     branches:
       - master
+      - jni-mt
     paths:
       - '.github/workflows/android.yaml'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/jni/*'
+      - 'sherpa-onnx/kotlin-api/**'
+      - 'android/SherpaOnnxAar/**'
       - 'build-android*.sh'
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
@@ -22,13 +25,24 @@ concurrency:
 
 jobs:
   build-android-libs:
-    name: Android libs
-    runs-on: ${{ matrix.os }}
+    name: Android libs (${{ matrix.abi }})
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
-
+        include:
+          - abi: arm64-v8a
+            script: build-android-arm64-v8a.sh
+            build_dir: build-android-arm64-v8a
+          - abi: armeabi-v7a
+            script: build-android-armv7-eabi.sh
+            build_dir: build-android-armv7-eabi
+          - abi: x86_64
+            script: build-android-x86-64.sh
+            build_dir: build-android-x86-64
+          - abi: x86
+            script: build-android-x86.sh
+            build_dir: build-android-x86
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +57,7 @@ jobs:
       - name: ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: ${{ matrix.os }}-android-jni
+          key: ubuntu-latest-android-jni-${{ matrix.abi }}
 
       - name: Display NDK HOME
         shell: bash
@@ -51,85 +65,54 @@ jobs:
           echo "ANDROID_NDK_LATEST_HOME: ${ANDROID_NDK_LATEST_HOME}"
           ls -lh ${ANDROID_NDK_LATEST_HOME}
 
-      - name: build android arm64-v8a
+      - name: Build Android library
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-
           export ANDROID_NDK=$ANDROID_NDK_LATEST_HOME
           export SHERPA_ONNX_ENABLE_C_API=ON
-          ./build-android-arm64-v8a.sh
+          ./${{ matrix.script }}
 
-          readelf -l ./build-android-arm64-v8a/install/lib/*.so
+          readelf -l ./${{ matrix.build_dir }}/install/lib/*.so
+          mkdir -p "jniLibs/${{ matrix.abi }}"
+          cp -v ./${{ matrix.build_dir }}/install/lib/*.so "jniLibs/${{ matrix.abi }}"
+          cp -v ./${{ matrix.build_dir }}/install/lib/README.md "jniLibs/${{ matrix.abi }}"
+          ls -lh "jniLibs/${{ matrix.abi }}"
 
-          mkdir -p jniLibs/arm64-v8a/
-          cp -v ./build-android-arm64-v8a/install/lib/*.so ./jniLibs/arm64-v8a/
-          cp -v ./build-android-arm64-v8a/install/lib/README.md ./jniLibs/arm64-v8a/
-          rm -rf  ./build-android-arm64-v8a/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-android-libs-${{ matrix.abi }}
+          path: ./jniLibs
 
-      - name: build android armv7-eabi
+  collect-android-libs:
+    needs: [build-android-libs]
+    name: Collect Android libraries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Retrieve ABI artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sherpa-onnx-android-libs-*
+          path: ./jniLibs
+          merge-multiple: true
+
+      - name: Package Android libraries
         shell: bash
         run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-
-          export ANDROID_NDK=$ANDROID_NDK_LATEST_HOME
-          export SHERPA_ONNX_ENABLE_C_API=ON
-          ./build-android-armv7-eabi.sh
-          mkdir -p ./jniLibs/armeabi-v7a/
-
-          readelf -l ./build-android-armv7-eabi/install/lib/*.so
-
-          cp -v ./build-android-armv7-eabi/install/lib/*.so ./jniLibs/armeabi-v7a/
-          cp -v ./build-android-armv7-eabi/install/lib/README.md ./jniLibs/armeabi-v7a/
-          rm -rf ./build-android-armv7-eabi
-
-      - name: build android x86_64
-        shell: bash
-        run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-
-          export ANDROID_NDK=$ANDROID_NDK_LATEST_HOME
-          export SHERPA_ONNX_ENABLE_C_API=ON
-          ./build-android-x86-64.sh
-
-          readelf -l ./build-android-x86-64/install/lib/*.so
-
-          mkdir -p ./jniLibs/x86_64
-          cp -v ./build-android-x86-64/install/lib/*.so ./jniLibs/x86_64
-          cp -v ./build-android-x86-64/install/lib/README.md ./jniLibs/x86_64
-          rm -rf ./build-android-x86-64
-
-      - name: build android x86
-        shell: bash
-        run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-
-          export ANDROID_NDK=$ANDROID_NDK_LATEST_HOME
-          export SHERPA_ONNX_ENABLE_C_API=ON
-          ./build-android-x86.sh
-
-          readelf -l ./build-android-x86/install/lib/*.so
-
-          mkdir -p ./jniLibs/x86
-          cp -v ./build-android-x86/install/lib/*.so ./jniLibs/x86
-          cp -v ./build-android-x86/install/lib/README.md ./jniLibs/x86
-          rm -rf ./build-android-x86
-
-      - name: Copy files
-        shell: bash
-        run: |
-          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt  | cut -d " " -f 2  | cut -d '"' -f 2)
+          SHERPA_ONNX_VERSION=v$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d '"' -f 2)
           echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
-
           filename=sherpa-onnx-${SHERPA_ONNX_VERSION}-android.tar.bz2
-
-          tar cjvf $filename ./jniLibs
-
-          ls -lh
+          tar cjvf "$filename" ./jniLibs
+          ls -lh "$filename" ./jniLibs/*
 
       - uses: actions/upload-artifact@v4
         with:
@@ -189,7 +172,7 @@ jobs:
           file: sherpa-onnx-*-android.tar.bz2
 
   build-android-aar:
-    needs: [build-android-libs]
+    needs: [collect-android-libs]
     name: Android AAR
     runs-on: ${{ matrix.os }}
     strategy:

@@ -16,9 +16,9 @@
 |------------------|-----------------|--------------------|
 |     ✔️            |       ✔️         |      ✔️             |
 
-| Forced alignment |  |  |
-|------------------|-----------------|--------------------|
-|     ✔️            |                 |                    |
+| Forced alignment | [Machine translation][mt-url] |
+|------------------|-----------------|
+|     ✔️            |       ✔️         |
 
 
 ### Supported platforms
@@ -109,6 +109,7 @@ This repository supports running the following functions **locally**
   - Source separation (e.g., [spleeter][spleeter], [UVR][UVR])
   - Forced alignment (i.e., computing word-level timestamps given an audio
     and its transcript)
+  - [Offline machine translation][mt-url]
 
 on the following platforms and operating systems:
 
@@ -353,6 +354,7 @@ see
 
 - Documentation: https://k2-fsa.github.io/sherpa/onnx/
 - Bilibili 演示视频: https://search.bilibili.com/all?keyword=%E6%96%B0%E4%B8%80%E4%BB%A3Kaldi
+- Streaming ASR latency lab: https://arcmira.com/speech-glossary/asr/real-time-factor
 
 ### How to reach us
 
@@ -361,6 +363,35 @@ https://k2-fsa.github.io/sherpa/social-groups.html
 for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
+
+### [Superscribe Lite](https://superscribe.io/lite)
+
+> Free dictation app for macOS (Apple silicon), Windows and Linux. It uses sherpa-onnx for on-device
+> streaming speech recognition with Zipformer transducer models in 16 languages, through the Swift package
+> on macOS and the NuGet package on Windows and Linux. The text goes in at the cursor of the app in use
+> (on Windows, not in apps that run as administrator). Works offline once a model is downloaded.
+> Closed source, no account needed.
+### [Kurn](https://github.com/carlosmazzei/Kurn)
+
+> An open-source (MIT), local-first meeting recorder for iOS and iPadOS with an
+> Apple Watch companion. Kurn uses sherpa-onnx as an optional on-device speaker
+> diarization engine (CPU inference with pyannote segmentation and CAM++ embeddings).
+> See the [third-party notices](https://github.com/carlosmazzei/Kurn/blob/main/THIRD_PARTY_NOTICES.md#sherpa-onnx)
+> and the [project README](https://github.com/carlosmazzei/Kurn#readme).
+
+### [x2-interaction-robot](https://github.com/AgibotTech/x2-interaction-robot)
+
+> An open-source interaction stack for the X2 robot. It uses sherpa-onnx's Python
+> streaming keyword spotter for the “灵犀灵犀” wake word. See the
+> [wake-word detector](https://github.com/AgibotTech/x2-interaction-robot/blob/main/robot/wakeword/detector.py)
+> and the [project README](https://github.com/AgibotTech/x2-interaction-robot#readme).
+
+### [localdive](https://github.com/EschatiaLabs/localdive)
+
+> The #1 fully local, free and open source alternative to OpenAI Skydive. A voice assistant for macOS, Windows
+> and Linux that uses sherpa-onnx for voice activity detection (Silero VAD), speech recognition (Moonshine,
+> Whisper, Parakeet) and text-to-speech (Kokoro, Piper), then answers and points at or clicks on-screen targets
+> with local models through Ollama.
 
 ### [Modelship](https://github.com/modelship-ai/modelship)
 
@@ -453,7 +484,7 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 Talk to any LLM with hands-free voice interaction, voice interruption, and Live2D taking
 face running locally across platforms
 
-See also <https://github.com/t41372/Open-LLM-VTuber/pull/50>
+See also <https://github.com/Open-LLM-VTuber/Open-LLM-VTuber/pull/50>
 
 ### [voiceapi](https://github.com/ruzhila/voiceapi)
 
@@ -778,7 +809,7 @@ bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1
 [Raspberry Pi]: https://www.raspberrypi.com/
 [RV1126]: https://www.rock-chips.com/uploads/pdf/2022.8.26/191/RV1126%20Brief%20Datasheet.pdf
 [LicheePi4A]: https://sipeed.com/licheepi4a
-[VisionFive 2]: https://www.starfivetech.com/en/site/boards
+[VisionFive 2]: https://www.starfivetech.com/en/index.php?s=hardware&c=show&id=14
 [旭日X3派]: https://developer.horizon.ai/api/v1/fileData/documents_pi/index.html
 [爱芯派]: https://wiki.sipeed.com/hardware/zh/maixIII/ax-pi/axpi.html
 [hf-space-speaker-diarization]: https://huggingface.co/spaces/k2-fsa/speaker-diarization
@@ -939,6 +970,7 @@ bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1
 [kws-url]: https://k2-fsa.github.io/sherpa/onnx/kws/index.html
 [punct-url]: https://k2-fsa.github.io/sherpa/onnx/punctuation/index.html
 [se-url]: https://k2-fsa.github.io/sherpa/onnx/speech-enhancement/index.html
+[mt-url]: https://k2-fsa.github.io/sherpa/onnx/machine-translation/index.html
 [rknpu-doc]: https://k2-fsa.github.io/sherpa/onnx/rknn/index.html
 [qnn-doc]: https://k2-fsa.github.io/sherpa/onnx/qnn/index.html
 [ascend-doc]: https://k2-fsa.github.io/sherpa/onnx/ascend/index.html

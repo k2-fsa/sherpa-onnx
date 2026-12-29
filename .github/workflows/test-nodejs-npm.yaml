@@ -22,6 +22,11 @@ jobs:
         shard: [version-vosk, forced-alignment, speech-enhancement, tts, asr, speech-enhancement-asr, speaker-diarization, sense-voice-offline, vad-moonshine-silero, vad-moonshine-ten, vad-moonshine-fire-red, vad-whisper-silero, vad-whisper-ten, vad-whisper-fire-red, vad-sense-voice-silero, vad-sense-voice-ten, vad-sense-voice-fire-red]
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

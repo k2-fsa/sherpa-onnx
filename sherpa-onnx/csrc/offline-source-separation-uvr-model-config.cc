@@ -15,19 +15,46 @@ void OfflineSourceSeparationUvrModelConfig::Register(ParseOptions *po) {
   po->Register("uvr-model", &model, "Path to the UVR model");
 }
 
-bool OfflineSourceSeparationUvrModelConfig::Validate() const {
-  if (model.empty()) {
+// 'exists' resolves a path either against the file system or against a
+// resource manager.
+template <typename Exists>
+static bool ValidateUvrModelConfig(
+    const OfflineSourceSeparationUvrModelConfig &config,
+    const Exists &exists) {
+  if (config.model.empty()) {
     SHERPA_ONNX_LOGE("Please provide --uvr-model");
     return false;
   }
 
-  if (!FileExists(model)) {
-    SHERPA_ONNX_LOGE("UVR model '%s' does not exist. ", model.c_str());
+  if (!exists(config.model)) {
+    SHERPA_ONNX_LOGE("UVR model '%s' does not exist. ", config.model.c_str());
     return false;
   }
 
   return true;
 }
+
+bool OfflineSourceSeparationUvrModelConfig::Validate() const {
+  return ValidateUvrModelConfig(
+      *this, [](const std::string &p) -> bool { return FileExists(p); });
+}
+
+template <typename Manager>
+bool OfflineSourceSeparationUvrModelConfig::Validate(Manager *mgr) const {
+  return ValidateUvrModelConfig(*this, [mgr](const std::string &p) -> bool {
+    return FileExists(mgr, p);
+  });
+}
+
+#if __ANDROID_API__ >= 9
+template bool OfflineSourceSeparationUvrModelConfig::Validate(
+    AAssetManager *mgr) const;
+#endif
+
+#if __OHOS__
+template bool OfflineSourceSeparationUvrModelConfig::Validate(
+    NativeResourceManager *mgr) const;
+#endif
 
 std::string OfflineSourceSeparationUvrModelConfig::ToString() const {
   std::ostringstream os;

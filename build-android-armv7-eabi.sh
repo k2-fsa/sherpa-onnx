@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -ex
 
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/build-android-onnxruntime.sh"
+
 # If BUILD_SHARED_LIBS is ON, we use libonnxruntime.so
 # If BUILD_SHARED_LIBS is OFF, we use libonnxruntime.a
 #
@@ -22,27 +25,7 @@ else
   dir=$PWD/build-android-armv7-eabi-static
 fi
 
-if [ -n "${SHERPA_ONNXRUNTIME_LIB_DIR:-}" ] && [ -n "${SHERPA_ONNXRUNTIME_INCLUDE_DIR:-}" ]; then
-  if [ ! -d "$SHERPA_ONNXRUNTIME_LIB_DIR" ]; then
-    echo "Error: SHERPA_ONNXRUNTIME_LIB_DIR does not exist: $SHERPA_ONNXRUNTIME_LIB_DIR"
-    exit 1
-  fi
-  if [ ! -d "$SHERPA_ONNXRUNTIME_INCLUDE_DIR" ]; then
-    echo "Error: SHERPA_ONNXRUNTIME_INCLUDE_DIR does not exist: $SHERPA_ONNXRUNTIME_INCLUDE_DIR"
-    exit 1
-  fi
-  SHERPA_ONNXRUNTIME_LIB_DIR=$(cd "$SHERPA_ONNXRUNTIME_LIB_DIR" && pwd)
-  SHERPA_ONNXRUNTIME_INCLUDE_DIR=$(cd "$SHERPA_ONNXRUNTIME_INCLUDE_DIR" && pwd)
-  export SHERPA_ONNXRUNTIME_LIB_DIR
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR
-elif [ -n "${SHERPA_ONNX_ONNXRUNTIME_ROOT:-}" ] && [ "$BUILD_SHARED_LIBS" == ON ]; then
-  if [ ! -d "$SHERPA_ONNX_ONNXRUNTIME_ROOT" ]; then
-    echo "Error: SHERPA_ONNX_ONNXRUNTIME_ROOT does not exist: $SHERPA_ONNX_ONNXRUNTIME_ROOT"
-    exit 1
-  fi
-  SHERPA_ONNX_ONNXRUNTIME_ROOT=$(cd "$SHERPA_ONNX_ONNXRUNTIME_ROOT" && pwd)
-  export SHERPA_ONNX_ONNXRUNTIME_ROOT
-fi
+prepare_android_onnxruntime_overrides
 
 mkdir -p $dir
 cd $dir
@@ -91,39 +74,7 @@ fi
 echo "ANDROID_NDK: $ANDROID_NDK"
 sleep 1
 
-onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.28.2}
-
-if [ -n "${SHERPA_ONNXRUNTIME_LIB_DIR:-}" ] && [ -n "${SHERPA_ONNXRUNTIME_INCLUDE_DIR:-}" ]; then
-  echo "Using externally provided ONNX Runtime"
-elif [ -n "${SHERPA_ONNX_ONNXRUNTIME_ROOT:-}" ] && [ "$BUILD_SHARED_LIBS" == ON ]; then
-  export SHERPA_ONNXRUNTIME_LIB_DIR="$SHERPA_ONNX_ONNXRUNTIME_ROOT/jni/armeabi-v7a/"
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR="$SHERPA_ONNX_ONNXRUNTIME_ROOT/headers/"
-elif [ "$BUILD_SHARED_LIBS" == ON ]; then
-  if [ ! -f $onnxruntime_version/jni/armeabi-v7a/libonnxruntime.so ]; then
-    mkdir -p $onnxruntime_version
-    pushd $onnxruntime_version
-    wget -c -q https://github.com/csukuangfj/onnxruntime-libs/releases/download/v${onnxruntime_version}/onnxruntime-android-${onnxruntime_version}.zip
-    unzip onnxruntime-android-${onnxruntime_version}.zip
-    rm onnxruntime-android-${onnxruntime_version}.zip
-    popd
-  fi
-
-  export SHERPA_ONNXRUNTIME_LIB_DIR=$dir/$onnxruntime_version/jni/armeabi-v7a/
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR=$dir/$onnxruntime_version/headers/
-else
-  if [ ! -f ${onnxruntime_version}-static/lib/libonnxruntime.a ]; then
-    wget -c -q https://github.com/csukuangfj/onnxruntime-libs/releases/download/v${onnxruntime_version}/onnxruntime-android-armeabi-v7a-static_lib-${onnxruntime_version}.zip
-    unzip onnxruntime-android-armeabi-v7a-static_lib-${onnxruntime_version}.zip
-    rm onnxruntime-android-armeabi-v7a-static_lib-${onnxruntime_version}.zip
-    mv onnxruntime-android-armeabi-v7a-static_lib-${onnxruntime_version} ${onnxruntime_version}-static
-  fi
-
-  export SHERPA_ONNXRUNTIME_LIB_DIR=$dir/$onnxruntime_version-static/lib/
-  export SHERPA_ONNXRUNTIME_INCLUDE_DIR=$dir/$onnxruntime_version-static/include/
-fi
-
-echo "SHERPA_ONNXRUNTIME_LIB_DIR: $SHERPA_ONNXRUNTIME_LIB_DIR"
-echo "SHERPA_ONNXRUNTIME_INCLUDE_DIR $SHERPA_ONNXRUNTIME_INCLUDE_DIR"
+resolve_android_onnxruntime "$dir" armeabi-v7a
 
 if [ -z $SHERPA_ONNX_ENABLE_RKNN ]; then
   SHERPA_ONNX_ENABLE_RKNN=OFF

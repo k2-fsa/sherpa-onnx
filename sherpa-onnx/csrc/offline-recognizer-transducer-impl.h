@@ -10,6 +10,7 @@
 #include <memory>
 #include <regex>  // NOLINT
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -104,6 +105,8 @@ class OfflineRecognizerTransducerImpl : public OfflineRecognizerImpl {
       decoder_ = std::make_unique<OfflineTransducerGreedySearchDecoder>(
           model_.get(), unk_id_, config_.blank_penalty);
     } else if (config_.decoding_method == "modified_beam_search") {
+      CheckModifiedBeamSearch();
+
       if (!config_.lm_config.model.empty()) {
         lm_ = OfflineLM::Create(config.lm_config);
       }
@@ -143,6 +146,8 @@ class OfflineRecognizerTransducerImpl : public OfflineRecognizerImpl {
       decoder_ = std::make_unique<OfflineTransducerGreedySearchDecoder>(
           model_.get(), unk_id_, config_.blank_penalty);
     } else if (config_.decoding_method == "modified_beam_search") {
+      CheckModifiedBeamSearch();
+
       if (!config_.lm_config.model.empty()) {
         lm_ = OfflineLM::Create(mgr, config.lm_config);
       }
@@ -315,6 +320,12 @@ class OfflineRecognizerTransducerImpl : public OfflineRecognizerImpl {
   }
 
  private:
+  void CheckModifiedBeamSearch() const {
+    if (model_->NumDurations() != 0) {
+      throw std::invalid_argument("Stateless TDT requires greedy_search");
+    }
+  }
+
   OfflineRecognizerConfig config_;
   SymbolTable symbol_table_;
   std::vector<std::vector<int32_t>> hotwords_;
