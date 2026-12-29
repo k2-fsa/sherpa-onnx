@@ -183,6 +183,14 @@ def main():
             "Kur 40,00'dan açıldı.",
             "Kur kırk virgül sıfır sıfır'dan açıldı.",
         ),
+        (
+            "100 TL’ye kadar.",
+            "yüz lira'ya kadar.",
+        ),
+        (
+            "KDV’yi ödeyin.",
+            "ka de ve'yi ödeyin.",
+        ),
     ]
     for text, expected in cases:
         result = text

@@ -10,11 +10,10 @@ They spell acronyms with Turkish letter names (KDV -> ka de ve) and lowercase
 I to dotless ı, so that the lexicon lookup, which is not Turkish-aware, finds
 IŞIK as ışık.
 
-A suffix written after a number with an apostrophe is kept (3'te -> üç'te):
-sherpa-onnx looks up "üç" and "te" separately and reads them as one word, and
-the writer already chose the suffix to match the number. When a symbol is read
-as a word (TL -> lira), the suffix is changed to match the new word
-(100 TL'ye -> yüz lira'ya).
+A suffix written after a number with an apostrophe is kept (3'te -> üç'te): the
+writer already chose it to match the number, and sherpa-onnx looks up "üç" and
+"te" one after the other. When a symbol is read as a word (TL -> lira), the
+suffix is changed to match the new word (100 TL'ye -> yüz lira'ya).
 
 Digits that no rule matches are still read (as a number, or digit by digit
 after a leading zero), because sherpa-onnx skips words that are not in the
@@ -73,7 +72,7 @@ ORDINAL_LAST = {
     "dokuz": "dokuzuncu", "on": "onuncu", "yirmi": "yirminci", "otuz": "otuzuncu",
     "kırk": "kırkıncı", "elli": "ellinci", "altmış": "altmışıncı",
     "yetmiş": "yetmişinci", "seksen": "sekseninci", "doksan": "doksanıncı",
-    "yüz": "yüzüncü", "bin": "bininci", "milyon": "milyonuncu",
+    "yüz": "yüzüncü",
 }  # fmt: skip
 
 # Turkish letter names for spelled acronyms. K is "ka" as agents say it.
@@ -106,6 +105,25 @@ ABBREVIATIONS = {
     "M.S.": "milattan sonra", "Op.": "operatör", "Uzm.": "uzman", "Bkz.": "bakınız",
     "bkz.": "bakınız",
 }  # fmt: skip
+
+SYMBOLS = [
+    ("%", " yüzde "), ("&", " ve "), ("+", " artı "), ("=", " eşittir "), ("@", " et "),
+]  # fmt: skip
+
+# Consonant pairs that can end a word read as a word (RT as in KART).
+FINAL_CLUSTERS = [
+    "RT", "RK", "NT", "ST", "LT", "NK", "ŞT", "RS", "LK", "RP", "LP", "NÇ", "RÇ",
+    "RZ", "RD", "RB", "NS", "KS", "PS", "NG", "RM", "LM", "RN", "LL", "SS", "KT",
+]  # fmt: skip
+
+# Read as words, with i for I.
+FOREIGN_I_WORDS = ["PIN", "BIST", "WIFI", "FIFA", "IKEA", "VISA"]
+
+# Pronounceable letter strings that Turkish speakers still spell.
+SPELLED_WORDS = [
+    "IBAN", "TEB", "CEO", "CFO", "CTO", "COO", "CPU", "GPU", "ERP", "DNA",
+    "MBA", "DSİ", "HDI", "SOS", "API", "FAQ", "ING", "VIP", "HIV",
+]  # fmt: skip
 
 
 def words(n: int) -> str:
@@ -148,146 +166,160 @@ def add_suffix(word: str, case: str) -> str:
     return f"{word}'{'y' if word[-1] in VOWELS else ''}{a}"
 
 
-def sm(pairs):
+def str_map(pairs):
     return pynini.string_map(pairs).optimize()
 
 
-def u(chars):
+def one_of(chars):
     return pynini.union(*[pynini.accep(c) for c in chars]).optimize()
 
 
+SIGMA = byte.BYTE.star
+DIGIT = byte.DIGIT
+NONZERO = pynini.difference(DIGIT, "0")
+NOT_DIGIT = pynini.difference(byte.BYTE, DIGIT)
+SPACE = pynini.accep(" ")
+HYPHEN = pynini.union("-", "–")
+DASH = pynini.union("-", "–", " - ", " – ")
+LETTERS = one_of(LOWER).plus
+KEEP_SUFFIX = (pynini.accep("'") + LETTERS).ques
+LOWERCASE = [(c, "ı" if c == "I" else "i" if c == "İ" else c.lower()) for c in UPPER]
+
+
 def build_cardinal():
-    """0 .. 999.999.999.999, digits grouped by '.' or not grouped at all."""
+    """0 .. 999.999.999.999, digits grouped by '.' or not grouped at all.
+
+    Also returns the numbers without dots, up to 7 digits (1250, 1000000);
+    longer runs are codes.
+    """
     lead = {
-        k: sm([(str(n), words(n * 1000**k)) for n in range(1, 1000)]) for k in range(4)
+        k: str_map([(str(n), words(n * 1000**k)) for n in range(1, 1000)])
+        for k in range(4)
     }
     tail = {
-        k: sm(
+        k: str_map(
             [(f"{n:03d}", " " + words(n * 1000**k) if n else "") for n in range(1000)]
         )
         for k in range(3)
     }
-
-    def grouped(sep):
-        out = lead[0]
-        for k in range(1, 4):
-            g = lead[k]
-            for j in range(k - 1, -1, -1):
-                g = g + pynutil.delete(sep) + tail[j] if sep else g + tail[j]
-            out |= g
-        return out
-
+    dotted = lead[0]
+    for k in range(1, 4):
+        group = lead[k]
+        for j in range(k - 1, -1, -1):
+            group = group + pynutil.delete(".") + tail[j]
+        dotted |= group
     zero = pynini.cross("0", "sıfır")
-    dotted = grouped(".")
     plain = (lead[0] | lead[1] + tail[0] | lead[2] + tail[1] + tail[0]).optimize()
-    # Plain digit runs up to 7 digits (1250, 2450, 1000000); longer runs are codes.
     return (zero | dotted | plain).optimize(), plain
 
 
 def build_digits():
     """Read each digit: codes with leading zeros, long digit runs."""
-    one = sm([(str(d), DIGIT_NAMES[d]) for d in range(10)])
-    return (one + (pynutil.insert(" ") + one).star).optimize(), one
+    one = str_map([(str(d), DIGIT_NAMES[d]) for d in range(10)])
+    return (one + (pynutil.insert(" ") + one).star).optimize()
 
 
-def build_normalizer():
-    sigma = byte.BYTE.star
-    digit = byte.DIGIT
-    cardinal, plain_cardinal = build_cardinal()
-    digits, one_digit = build_digits()
-    letters = u(LOWER).plus
-    keep_suffix = (pynini.accep("'") + letters).ques
-    space = pynini.accep(" ")
+def build_number(cardinal, plain_cardinal):
+    """Cardinals and decimals with a comma (Turkish) or a dot and 1-2 digits.
 
-    # Codes: a leading zero, or 8+ digits without separators.
-    lead_zero = pynini.accep("0") + digit.plus
-    long_run = pynini.closure(digit, 8)
-    code = ((lead_zero | long_run) @ digits) + keep_suffix
-
-    # Decimals with a comma (Turkish) or a dot followed by 1-2 digits.
-    # Fraction digits are read as a number after any leading zeros: 0,05 -> sıfır virgül sıfır beş.
-    frac = (
+    Also returns the reading of the digits after the comma.
+    """
+    # A number after any leading zeros: 0,05 -> sıfır virgül sıfır beş.
+    fraction = (
         pynini.cross("0", "sıfır ").star
-        + (pynini.difference(byte.DIGIT, "0") + pynini.closure(digit, 0, 3))
-        @ plain_cardinal
+        + (NONZERO + pynini.closure(DIGIT, 0, 3)) @ plain_cardinal
     ).optimize()
     zeros = (
         pynini.cross("0", "sıfır")
         + (pynutil.insert(" ") + pynini.cross("0", "sıfır")).ques
     )
     decimal = (
-        cardinal + pynini.cross(",", " virgül ") + (frac | zeros)
+        cardinal + pynini.cross(",", " virgül ") + (fraction | zeros)
         | plain_cardinal
         + pynini.cross(".", " virgül ")
-        + pynini.closure(digit, 1, 2) @ frac
+        + pynini.closure(DIGIT, 1, 2) @ fraction
     ).optimize()
-    number = (decimal | cardinal).optimize()
-    # 35,00 is read as 35, but not before a suffix written for "sıfır" (35,00'dan):
-    # without a suffix this reading is preferred over "otuz beş virgül sıfır sıfır".
-    # A suffix keeps this reading (35,00'e, 30,00'luk, 40,00'tan) unless its first vowel
-    # or its d shows that it was written for "sıfır" (30,00'lık, 40,00'dan).
+    return (decimal | cardinal).optimize(), fraction
+
+
+def build_whole(cardinal):
+    """35,00 read as 35, and the (number, suffix) pairs that keep this reading.
+
+    Without a suffix it is preferred over "otuz beş virgül sıfır sıfır". A suffix
+    keeps it (35,00'e, 30,00'luk, 40,00'tan) unless its first vowel or its d shows
+    that it was written for "sıfır" (35,00'dan, 30,00'lık, 40,00'dan).
+    """
     whole = pynutil.add_weight(cardinal + pynutil.delete(",00"), -0.5)
-    front, back = u("eiöüî"), u("aıouâû")
-    cons = pynini.difference(u(LOWER), front | back)
+    front, back = one_of("eiöüî"), one_of("aıouâû")
+    cons = pynini.difference(one_of(LOWER), front | back)
     # -dan is -tan after kırk and altmış. Numbers with a front vowel (beş, üç) need no
     # such check: a suffix with a front vowel never fits "sıfır".
     not_d = (pynini.difference(cons, "d") + cons.star).ques
-    out = pynini.closure(u(LOWER) | " ")
+    out = pynini.closure(one_of(LOWER) | " ")
 
     # (end of the whole number, start of a suffix that can follow it); after a
     # final vowel the suffix starts with a consonant (6,00'ya, not 6,00'a).
-    harmonic = [
+    pairs = [
         (
             (whole @ (out + end)).optimize(),
-            pynini.accep("'") + start + pynini.closure(u(LOWER)),
+            pynini.accep("'") + start + pynini.closure(one_of(LOWER)),
         )
         for end, start in (
             (front + cons.plus, cons.star + front),
             (front, cons.plus + front),
             ("altı", cons.plus + back),
             # "on" is also the end of "milyon".
-            (pynini.union("on", "otuz", "dokuz"), cons.star + u("aouâû")),
+            (pynini.union("on", "otuz", "dokuz"), cons.star + one_of("aouâû")),
             (pynini.union("kırk", "altmış"), not_d + back),
             (pynini.union("doksan", "milyar", "sıfır"), cons.star + back),
         )
     ]
+    return whole, pairs
 
-    # Percent: %3,5  % 3,5  3,5%
-    def pct(num):
-        return pynini.cross("%", "yüzde ") + pynutil.delete(space.ques) + num | (
+
+def build_percent(number, whole, whole_with_suffix):
+    """%3,5  % 3,5  3,5%"""
+
+    def percent(num):
+        return pynini.cross("%", "yüzde ") + pynutil.delete(SPACE.ques) + num | (
             pynini.cross("-", "eksi ").ques
             + pynutil.insert("yüzde ")
             + num
-            + pynutil.delete(space.ques + "%")
+            + pynutil.delete(SPACE.ques + "%")
         )
 
-    percent = (
-        pct(number) + keep_suffix
-        | pct(whole)
-        | pynini.union(*[pct(w) + x for w, x in harmonic])
+    return (
+        percent(number) + KEEP_SUFFIX
+        | percent(whole)
+        | pynini.union(*[percent(w) + suffix for w, suffix in whole_with_suffix])
     )
 
-    # Money. Suffixes after TL are re-harmonized from "te le" to lira/kuruş.
-    to_back = sm([("e", "a"), ("i", "ı"), ("ö", "o"), ("ü", "u")]) | u(
+
+def build_lira_suffix():
+    """A suffix written for "te le", moved to back vowels to match "lira"."""
+    to_back = str_map([("e", "a"), ("i", "ı"), ("ö", "o"), ("ü", "u")]) | one_of(
         [c for c in LOWER if c not in "eiöü"]
     )
-    to_lira = (pynini.accep("'") + to_back.plus).optimize()
-    to_kurus = sm([("'ye", "'a"), ("'yi", "'u"), ("'nin", "'un"), ("'de", "'ta"),
-                   ("'den", "'tan"), ("'lik", "'luk"), ("'dir", "'tur"), ("'yle", "'la"),
-                   ("'si", "'u")])  # fmt: skip
+    return (pynini.accep("'") + to_back.plus).optimize()
+
+
+def build_money(cardinal, number, whole, lira_suffix):
+    kurus_suffix = str_map([("'ye", "'a"), ("'yi", "'u"), ("'nin", "'un"), ("'de", "'ta"),
+                            ("'den", "'tan"), ("'lik", "'luk"), ("'dir", "'tur"),
+                            ("'yle", "'la"), ("'si", "'u")])  # fmt: skip
     tl = pynini.union(" TL", "TL", " tl", " ₺", "₺")
-    kurus = sm(
+    kurus = str_map(
         [(f"{n:02d}", words(n)) for n in range(1, 100)]
         + [(str(n), words(10 * n)) for n in range(1, 10)]
     )
     lira = pynutil.insert(" lira")
-    lira_only = cardinal + pynutil.delete(tl) + lira + to_lira.ques
+    lira_only = cardinal + pynutil.delete(tl) + lira + lira_suffix.ques
     lira_zero = (
         cardinal
         + pynutil.delete(pynini.union(",00", ".00"))
         + pynutil.delete(tl)
         + lira
-        + to_lira.ques
+        + lira_suffix.ques
     )
     lira_kurus = (
         cardinal
@@ -295,32 +327,32 @@ def build_normalizer():
         + kurus
         + pynutil.delete(tl)
         + pynutil.insert(" kuruş")
-        + to_kurus.ques
-    )
-    lira_prefix = (
-        pynutil.delete("₺") + pynutil.delete(space.ques) + (number | whole) + lira
-    )
-    currency = {"$": "dolar", "€": "avro", "£": "sterlin"}
-    foreign = pynini.union(
-        *[
-            pynutil.delete(sym) + (number | whole) + pynutil.insert(f" {name}")
-            | (number | whole)
-            + pynutil.delete(space.ques + sym)
-            + pynutil.insert(f" {name}")
-            for sym, name in currency.items()
-        ]
-    )
-    codes = sm(
-        [(" USD", " dolar"), (" EUR", " avro"), (" GBP", " sterlin"), (" TRY", " lira")]
+        + kurus_suffix.ques
     )
     kurus_only = (
         pynutil.delete(pynini.union("0,", "0."))
         + kurus
         + pynutil.delete(tl)
         + pynutil.insert(" kuruş")
-        + to_kurus.ques
+        + kurus_suffix.ques
     )
-    money = (
+    lira_prefix = (
+        pynutil.delete("₺") + pynutil.delete(SPACE.ques) + (number | whole) + lira
+    )
+    symbols = {"$": "dolar", "€": "avro", "£": "sterlin"}
+    foreign = pynini.union(
+        *[
+            pynutil.delete(symbol) + (number | whole) + pynutil.insert(f" {name}")
+            | (number | whole)
+            + pynutil.delete(SPACE.ques + symbol)
+            + pynutil.insert(f" {name}")
+            for symbol, name in symbols.items()
+        ]
+    )
+    codes = str_map(
+        [(" USD", " dolar"), (" EUR", " avro"), (" GBP", " sterlin"), (" TRY", " lira")]
+    )
+    return (
         pynini.cross("-", "eksi ").ques
         + pynini.union(
             lira_only,
@@ -333,20 +365,36 @@ def build_normalizer():
         )
     ).optimize()
 
-    # Dates: DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD.
-    day = sm(
+
+def build_measure(number, whole, fraction):
+    # 0.5 km; a bare 0.9 stays a version number ("sıfır nokta dokuz").
+    zero_dot = (
+        pynini.cross("0.", "sıfır virgül ") + pynini.closure(DIGIT, 1, 2) @ fraction
+    )
+    return (
+        pynini.cross("-", "eksi ").ques
+        + (number | whole | zero_dot)
+        + pynini.cross(SPACE.ques, " ")
+        + str_map(list(UNITS.items()))
+        + KEEP_SUFFIX
+    )
+
+
+def build_date():
+    """DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD, and ranges of them."""
+    day = str_map(
         [(f"{d:02d}", words(d)) for d in range(1, 32)]
         + [(str(d), words(d)) for d in range(1, 10)]
     )
-    month = sm(
+    month = str_map(
         [(f"{m:02d}", MONTHS[m - 1]) for m in range(1, 13)]
         + [(str(m), MONTHS[m - 1]) for m in range(1, 10)]
     )
-    year = sm([(str(y), words(y)) for y in range(1000, 2200)])
+    year = str_map([(str(y), words(y)) for y in range(1000, 2200)])
     sep = pynini.union(".", "/")
     dmy = day + pynini.cross(sep, " ") + month + pynini.cross(sep, " ") + year
     # YYYY-MM-DD is read day first.
-    iso_day = sm([(f"{d:02d}", words(d)) for d in range(1, 32)])
+    iso_day = str_map([(f"{d:02d}", words(d)) for d in range(1, 32)])
     iso = pynini.union(
         *[
             pynutil.delete(f"{y}-{m:02d}-")
@@ -356,287 +404,255 @@ def build_normalizer():
             for m in range(1, 13)
         ]
     )
-    dash_any = pynini.union("-", "–", " - ", " – ")
-    date = (
-        (dmy | iso) + (pynini.cross(dash_any, " ile ") + (dmy | iso)).ques + keep_suffix
+    return (
+        (dmy | iso) + (pynini.cross(DASH, " ile ") + (dmy | iso)).ques + KEEP_SUFFIX
     ).optimize()
 
-    # Times: HH:MM; HH.MM only after "saat" or before an apostrophe suffix.
-    def time_reading(h, m):
-        if m == 0:
-            return words(h)
-        return f"{words(h)} {words(m) if m >= 10 else 'sıfır ' + words(m)}"
 
-    clock_pairs, abl_pairs, dat_pairs = [], [], []
-    for h in range(24):
-        for m in range(60):
-            r = time_reading(h, m)
-            head, last = r.rsplit(" ", 1) if " " in r else ("", r)
-            for hs in {f"{h:02d}", str(h)}:
-                key = f"{hs}:{m:02d}"
-                clock_pairs.append((key, r))
-                abl_pairs.append(
-                    (key, (head + " " if head else "") + add_suffix(last, "abl"))
-                )
-                dat_pairs.append(
-                    (key, (head + " " if head else "") + add_suffix(last, "dat"))
-                )
-    clock_pairs += [("24:00", words(24))]
-    abl_pairs += [("24:00", "yirmi " + add_suffix("dört", "abl"))]
-    dat_pairs += [("24:00", "yirmi " + add_suffix("dört", "dat"))]
-    clock = sm(clock_pairs)
-    clock_dot = sm([(k.replace(":", "."), v) for k, v in clock_pairs])
-    dash = pynini.union("-", "–", " - ", " – ")
-    abl_dot = sm([(k.replace(":", "."), v) for k, v in abl_pairs])
-    dat_dot = sm([(k.replace(":", "."), v) for k, v in dat_pairs])
-    time_range = (
-        sm(abl_pairs) + pynini.cross(dash, " ") + sm(dat_pairs)
-        | abl_dot + pynini.cross(dash, " ") + dat_dot
-    )
-    any_clock = clock | clock_dot
+def time_words(h: int, m: int) -> str:
+    if m == 0:
+        return words(h)
+    return f"{words(h)} {words(m) if m >= 10 else 'sıfır ' + words(m)}"
+
+
+def build_time():
+    """Returns ranges, HH:MM (HH.MM only before a suffix), and HH.MM on its own."""
+
+    def clock(sep, case=None):
+        pairs = []
+        for h, m in [(h, m) for h in range(24) for m in range(60)] + [(24, 0)]:
+            *head, last = time_words(h, m).split(" ")
+            if case:
+                last = add_suffix(last, case)
+            for hour in sorted({f"{h:02d}", str(h)}):
+                pairs.append((f"{hour}{sep}{m:02d}", " ".join([*head, last])))
+        return str_map(pairs)
+
+    colon, dot = clock(":"), clock(".")
+    time_range = clock(":", "abl") + pynini.cross(DASH, " ") + clock(
+        ":", "dat"
+    ) | clock(".", "abl") + pynini.cross(DASH, " ") + clock(".", "dat")
     time_range |= (
-        any_clock
-        + pynini.cross(dash, " ile ")
-        + any_clock
+        (colon | dot)
+        + pynini.cross(DASH, " ile ")
+        + (colon | dot)
         + pynini.accep(" ara")
-        + u(LOWER).star
+        + one_of(LOWER).star
     )
     # A two-digit HH.MM on its own is a time only in "09.00 ile 17.00"; elsewhere it is
     # as often a price or a day.month (01.01 itibarıyla).
-    two_digit_hour = pynini.closure(digit, 2, 2) + "." + pynini.closure(digit, 2, 2)
-    clock_dot2 = (
-        pynini.intersect(two_digit_hour, pynini.project(clock_dot, "input")) @ clock_dot
-    )
-    time_range |= clock_dot2 + pynini.accep(" ile ") + clock_dot2
-    time_ = (clock + keep_suffix) | (clock_dot + pynini.accep("'") + letters)
+    two_digit_hour = pynini.closure(DIGIT, 2, 2) + "." + pynini.closure(DIGIT, 2, 2)
+    long_dot = pynini.intersect(two_digit_hour, pynini.project(dot, "input")) @ dot
+    time_range |= long_dot + pynini.accep(" ile ") + long_dot
+    time = (colon + KEEP_SUFFIX) | (dot + pynini.accep("'") + LETTERS)
+    return time_range, time, dot
 
-    # Phone numbers: 0XXX XXX XX XX, 0XXX-XXX-XX-XX, read in groups.
+
+def build_phone(plain_cardinal, digits):
+    """0XXX XXX XX XX, 0XXX-XXX-XX-XX, +90 ..., read in groups."""
+
     def group(n):
         # A group with a leading zero is read digit by digit.
         return (
-            pynini.closure(digit, n, n)
+            pynini.closure(DIGIT, n, n)
             @ (
-                (pynini.accep("0") + pynini.closure(digit, n - 1, n - 1)) @ digits
-                | pynini.difference(pynini.closure(digit, n, n), "0" + digit.star)
+                (pynini.accep("0") + pynini.closure(DIGIT, n - 1, n - 1)) @ digits
+                | pynini.difference(pynini.closure(DIGIT, n, n), "0" + DIGIT.star)
                 @ plain_cardinal
             )
         ).optimize()
 
-    area = pynini.closure(digit, 3, 3) @ plain_cardinal
+    area = pynini.closure(DIGIT, 3, 3) @ plain_cardinal
     first = (
         pynini.cross("0", "sıfır ") + area
         | pynini.cross(pynini.union("0(", "(0"), "sıfır ") + area + pynutil.delete(")")
         | pynini.cross(pynini.union("+90 ", "+90"), "artı doksan, ") + area
         | pynini.cross("+90 (", "artı doksan, ") + area + pynutil.delete(")")
     )
-    psep = pynini.cross(pynini.union(" ", "-"), ", ")
-    phone = (
-        first + psep + group(3) + psep + group(2) + psep + group(2)
-        | first + psep + group(3) + psep + group(2) + pynutil.insert(", ") + group(2)
-    ) + keep_suffix
+    sep = pynini.cross(pynini.union(" ", "-"), ", ")
+    return (
+        first + sep + group(3) + sep + group(2) + sep + group(2)
+        | first + sep + group(3) + sep + group(2) + pynutil.insert(", ") + group(2)
+    ) + KEEP_SUFFIX
+
+
+def build_codes(plain_cardinal, digits):
+    """Returns IBANs, digit groups, YYYY-NNNNN file numbers, and plain codes."""
+    group = pynini.closure(DIGIT, 1, 4) @ digits
+    sep = pynini.cross(" ", ", ")
+    iban = (
+        pynini.cross("TR", "te re ")
+        + pynini.closure(DIGIT, 2, 2) @ digits
+        + (sep + group).plus
+    )
 
     # Digit groups (tracking and card numbers), read digit by digit: 4+ groups of 1-4
     # digits, or 3 groups (7340 1129 58). Three numbers of 1-2 digits without a leading
     # zero (5 10 20) or three years (2019 2020 2021) are a list, read as numbers with commas.
-    dgroup = pynini.closure(digit, 1, 4) @ digits
-    gsep = pynini.cross(" ", ", ")
-    g4 = pynini.closure(digit, 1, 4)
-    nz = pynini.difference(byte.DIGIT, "0") + digit.ques
-    yr = pynini.union("19", "20") + digit + digit
-    as_list = pynini.union(nz + " " + nz + " " + nz, yr + " " + yr + " " + yr)
+    g4 = pynini.closure(DIGIT, 1, 4)
+    small = NONZERO + DIGIT.ques
+    year = pynini.union("19", "20") + DIGIT + DIGIT
+    as_list = pynini.union(
+        small + " " + small + " " + small, year + " " + year + " " + year
+    )
     three = pynini.difference(g4 + " " + g4 + " " + g4, as_list).optimize()
-    item = pynini.intersect(nz | yr, g4) @ plain_cardinal
-    num_list = as_list @ (item + gsep + item + gsep + item)
+    item = pynini.intersect(small | year, g4) @ plain_cardinal
     groups = (
-        dgroup + gsep + dgroup + gsep + dgroup + (gsep + dgroup).plus
-        | three @ (dgroup + gsep + dgroup + gsep + dgroup)
-        | num_list
+        group + sep + group + sep + group + (sep + group).plus
+        | three @ (group + sep + group + sep + group)
+        | as_list @ (item + sep + item + sep + item)
     )
-    iban = (
-        pynini.cross("TR", "te re ")
-        + pynini.closure(digit, 2, 2) @ digits
-        + (pynini.cross(" ", ", ") + dgroup).plus
-    )
-    # YYYY-NNNNN… policy and file numbers.
-    year_id = (
-        pynini.closure(digit, 4, 4) @ plain_cardinal
+
+    file_number = (
+        pynini.closure(DIGIT, 4, 4) @ plain_cardinal
         + pynini.cross("-", ", ")
-        + pynini.closure(digit, 5) @ digits
+        + pynini.closure(DIGIT, 5) @ digits
     )
+    # A leading zero, or 8+ digits without separators.
+    code = (
+        ((pynini.accep("0") + DIGIT.plus) | pynini.closure(DIGIT, 8)) @ digits
+    ) + KEEP_SUFFIX
+    return iban, groups, file_number, code
 
-    # Ranges "5-6 kişi".
-    small = sm([(str(n), words(n)) for n in [*range(0, 1000), *range(1900, 2100)]])
-    num_range = small + pynini.cross(pynini.union("-", "–"), " ") + small + keep_suffix
 
-    negative = pynini.cross("-", "eksi ") + number
-    unit = sm([(k, v) for k, v in UNITS.items()])
-    # 0.5 km; a bare 0.9 stays a version number ("sıfır nokta dokuz").
-    zero_dot = pynini.cross("0.", "sıfır virgül ") + pynini.closure(digit, 1, 2) @ frac
-    measure = (
-        pynini.cross("-", "eksi ").ques
-        + (number | whole | zero_dot)
-        + pynini.cross(space.ques, " ")
-        + unit
-        + keep_suffix
-    )
-
-    plain_number = (
-        number + keep_suffix | whole | pynini.union(*[w + x for w, x in harmonic])
-    )
-
+def build_context():
+    """What may stand left and right of a number, and all word separators."""
     boundary = build_boundaries()
+    inside_number = pynini.union(".", ",", "/", ":", "-", "'")
     left = pynini.union(
-        pynini.difference(boundary, pynini.union(".", ",", "/", ":", "-", "'")),
+        pynini.difference(boundary, inside_number),
         "[BOS]",
     ).optimize()
-    not_digit = pynini.difference(byte.BYTE, digit)
     right = pynini.union(
-        pynini.difference(boundary, pynini.union(".", ",", "/", ":", "-", "'")),
+        pynini.difference(boundary, inside_number),
         "[EOS]",
-        "." + not_digit,
+        "." + NOT_DIGIT,
         "." + pynini.accep("[EOS]"),
-        "," + not_digit,
+        "," + NOT_DIGIT,
         "," + pynini.accep("[EOS]"),
-        ":" + not_digit,
-        "-" + not_digit,
+        ":" + NOT_DIGIT,
+        "-" + NOT_DIGIT,
     ).optimize()
-    # Each input byte a rule consumes costs -1, so the reading that covers the most text wins
-    # (one IBAN, not an IBAN prefix plus a digit group); the small rule weight breaks ties.
-    per_byte = pynini.closure(pynutil.add_weight(byte.BYTE, -1)).optimize()
+    return left, right, boundary
 
-    def rewrite(*weighted):
-        graph = pynini.union(
-            *[pynutil.add_weight(per_byte @ f, w / 10) for f, w in weighted]
-        ).optimize()
-        return pynini.cdrewrite(graph, left, right, sigma).optimize()
 
-    # Separate passes, longest patterns first. One rewrite over all of them does not build:
-    # the digit loops in codes, groups and plain numbers overlap.
-    codes_pass = rewrite(
-        (iban, -5), (phone, -4), (groups, -2), (year_id, -2), (code, -1)
-    )
-    datetime_pass = rewrite((date, -3), (time_range, -2), (time_, -1))
-    amounts_pass = rewrite((money, -3), (percent, -2), (measure, -1))
-    numbers_pass = rewrite((num_range, -2), (negative, -1.5), (plain_number, -1))
+def build_ranges(left, right):
+    """Number ranges: "5-10 dk" -> "5 10 dk" (beş on dakika).
 
-    # "saat 14.30" without a suffix; "saat 09.00 ile 17.00" as one range.
-    dot_time = pynini.cdrewrite(
-        pynini.union(
-            pynutil.add_weight(per_byte @ (time_range | time_), -0.1),
-            per_byte @ clock_dot,
-        ).optimize(),
-        pynini.union("saat ", "Saat "),
-        right,
-        sigma,
-    ).optimize()
-    # Number ranges: "5-10 dk" -> "5 10 dk" (beş on dakika); amounts with dot groups or
-    # decimals get "ile": "25.000-35.000 TL" -> yirmi beş bin ile otuz beş bin lira.
-    # Plain 4+ digit runs (1234-5678) are ids and are left alone.
-    small_digits = pynini.union(
-        pynini.difference(byte.DIGIT, "0") + pynini.closure(digit, 0, 2), "0"
-    )
+    Amounts with dot groups or decimals get "ile": "25.000-35.000 TL" -> yirmi beş bin
+    ile otuz beş bin lira. Plain 4+ digit runs (1234-5678) are ids and are left alone.
+    """
+    small = pynini.union(NONZERO + pynini.closure(DIGIT, 0, 2), "0")
     grouped = (
-        pynini.closure(digit, 1, 3)
-        + (pynini.accep(".") + pynini.closure(digit, 3, 3)).plus
+        pynini.closure(DIGIT, 1, 3)
+        + (pynini.accep(".") + pynini.closure(DIGIT, 3, 3)).plus
     )
-    num_token = pynini.union(
-        small_digits,
+    amount = pynini.union(
+        small,
         grouped,
-        (small_digits | grouped) + "," + pynini.closure(digit, 1, 4),
+        (small | grouped) + "," + pynini.closure(DIGIT, 1, 4),
     )
-    hyphen = pynini.union("-", "–")
-    small_pair = small_digits + hyphen + small_digits
-    ranges = pynini.cdrewrite(
-        pynutil.add_weight(small_digits + pynini.cross(hyphen, " ") + small_digits, -1)
+    return pynini.cdrewrite(
+        pynutil.add_weight(small + pynini.cross(HYPHEN, " ") + small, -1)
         | (
-            pynini.difference(num_token + hyphen + num_token, small_pair)
-            | num_token + "%" + hyphen + num_token + "%"
+            pynini.difference(amount + HYPHEN + amount, small + HYPHEN + small)
+            | amount + "%" + HYPHEN + amount + "%"
         ).optimize()
-        @ pynini.cdrewrite(pynini.cross(hyphen, " ile "), "", "", sigma),
+        @ pynini.cdrewrite(pynini.cross(HYPHEN, " ile "), "", "", SIGMA),
         left,
         right,
-        sigma,
+        SIGMA,
     ).optimize()
 
-    # Ordinals: "3. taksit" when a lower-case word follows; Roman "II. Dünya" before any letter.
-    ordinal = sm([(f"{n}.", ordinal_words(n)) for n in range(1, 1000)])
-    ord_rule = pynini.cdrewrite(ordinal, left, " " + u(LOWER), sigma).optimize()
-    roman_pairs = []
-    for n in range(1, 40):
-        rem, s = n, ""
-        for v, sym in ((10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
-            while rem >= v:
-                s += sym
-                rem -= v
-        roman_pairs.append((f"{s}.", ordinal_words(n)))
-    roman_rule = pynini.cdrewrite(
-        sm(roman_pairs), left, " " + u(LOWER + UPPER), sigma
-    ).optimize()
-    upper_suffix = pynini.cdrewrite(
-        "'"
-        + sm(
-            [(c, "ı" if c == "I" else "i" if c == "İ" else c.lower()) for c in UPPER]
-        ).plus,
-        digit,
-        pynini.union(boundary, "[EOS]"),
-        sigma,
-    ).optimize()
 
-    not_letter = pynini.union(u(' ("«“'), digit, "[BOS]")
-    after_tl = pynini.union(u(' .,;:!?)"»”'), "[EOS]")
-    tl_rule = pynini.cdrewrite(
-        pynini.cross(pynini.union("TL", "tl"), "lira") + to_lira.ques,
-        not_letter,
-        after_tl,
-        sigma,
-    ).optimize()
+def roman_numeral(n: int) -> str:
+    out = ""
+    for value, symbol in ((10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
+        while n >= value:
+            out += symbol
+            n -= value
+    return out
 
-    nbsp = pynini.cdrewrite(
-        pynini.cross(pynini.union("\u00a0", "\u202f"), " "), "", "", sigma
+
+def build_ordinals(left, boundary):
+    """ "3. taksit" when a lower-case word follows; Roman "II. Dünya" before any letter."""
+    spaces = pynini.cdrewrite(
+        pynini.cross(pynini.union("\u00a0", "\u202f"), " "), "", "", SIGMA
     )
+    # Word processors and phones type ’ for the apostrophe: 100 TL’ye.
+    apostrophe = pynini.cdrewrite(
+        pynini.cross("’", "'"),
+        pynini.difference(byte.BYTE, byte.SPACE),
+        one_of(LOWER + UPPER),
+        SIGMA,
+    )
+    # 15.03.2025'TİR
+    upper_suffix = pynini.cdrewrite(
+        "'" + str_map(LOWERCASE).plus,
+        DIGIT,
+        pynini.union(boundary, "[EOS]"),
+        SIGMA,
+    ).optimize()
+    roman = pynini.cdrewrite(
+        str_map([(f"{roman_numeral(n)}.", ordinal_words(n)) for n in range(1, 40)]),
+        left,
+        " " + one_of(LOWER + UPPER),
+        SIGMA,
+    ).optimize()
+    arabic = pynini.cdrewrite(
+        str_map([(f"{n}.", ordinal_words(n)) for n in range(1, 1000)]),
+        left,
+        " " + one_of(LOWER),
+        SIGMA,
+    ).optimize()
+    return (spaces @ apostrophe @ upper_suffix @ roman @ arabic).optimize()
 
-    abbr = sm([(k, v) for k, v in ABBREVIATIONS.items()])
-    abbr_rule = (
-        pynini.cdrewrite(abbr, left, pynini.union(" ", "[EOS]"), sigma)
-        @ pynini.cdrewrite(
-            sm([("No:", "numara "), ("No.", "numara "), ("NO:", "numara ")]),
+
+def build_abbreviations(left):
+    return (
+        pynini.cdrewrite(
+            str_map(list(ABBREVIATIONS.items())),
             left,
-            digit,
-            sigma,
+            pynini.union(" ", "[EOS]"),
+            SIGMA,
+        )
+        @ pynini.cdrewrite(
+            str_map([("No:", "numara "), ("No.", "numara "), ("NO:", "numara ")]),
+            left,
+            DIGIT,
+            SIGMA,
         )
     ).optimize()
 
-    # Remaining digits: a run without a leading zero is a number (24:7, I-22), any other run is
-    # read digit by digit; a dot between digits is "nokta" (2.0.3).
-    not_digit_ctx = pynini.union(not_digit, "[BOS]", "[EOS]")
+
+def build_leftover_digits(plain_cardinal, digits):
+    """Digits that no rule matched.
+
+    A run without a leading zero is a number (24:7, I-22), any other run is read digit
+    by digit; a dot between digits is "nokta" (2.0.3).
+    """
+    around = pynini.union(NOT_DIGIT, "[BOS]", "[EOS]")
     run = pynini.difference(
-        pynini.closure(digit, 1, 7), "0" + digit.plus
-    ) @ plain_cardinal | pynutil.add_weight(digit.plus @ digits, 1)
-    leftover = pynini.cdrewrite(
-        pynini.cross(".", " nokta "), digit, digit, sigma
+        pynini.closure(DIGIT, 1, 7), "0" + DIGIT.plus
+    ) @ plain_cardinal | pynutil.add_weight(DIGIT.plus @ digits, 1)
+    return pynini.cdrewrite(
+        pynini.cross(".", " nokta "), DIGIT, DIGIT, SIGMA
     ) @ pynini.cdrewrite(
-        pynutil.insert(" ") + run + pynutil.insert(" "),
-        not_digit_ctx,
-        not_digit_ctx,
-        sigma,
-    )
-    symbols = pynini.cdrewrite(
-        sm(
-            [
-                ("%", " yüzde "),
-                ("&", " ve "),
-                ("+", " artı "),
-                ("=", " eşittir "),
-                ("@", " et "),
-            ]
-        ),
-        "",
-        "",
-        sigma,
+        pynutil.insert(" ") + run + pynutil.insert(" "), around, around, SIGMA
     )
 
-    acronyms, casing = build_acronyms_and_casing(sigma)
 
+def build_text(left, plain_cardinal, digits, lira_suffix):
+    """The last pass: what is left are words, symbols and digits no rule matched."""
+    # "TL" without a number before it: 1 milyon TL.
+    tl = pynini.cdrewrite(
+        pynini.cross(pynini.union("TL", "tl"), "lira") + lira_suffix.ques,
+        pynini.union(one_of(' ("«“'), DIGIT, "[BOS]"),
+        pynini.union(one_of(' .,;:!?)"»”'), "[EOS]"),
+        SIGMA,
+    ).optimize()
+    symbols = pynini.cdrewrite(str_map(SYMBOLS), "", "", SIGMA)
+    acronyms, casing = build_acronyms_and_casing()
     whitespace = pynini.union(" ", "\t", "\r", "\n")
     plain = pynini.difference(byte.BYTE, whitespace)
     collapse = (
@@ -646,76 +662,102 @@ def build_normalizer():
         + pynutil.delete(whitespace.star)
     ).optimize()
     # Text like "beş ," after a leftover digit: drop the space before punctuation.
-    tidy = pynini.cdrewrite(pynutil.delete(" "), "", u(".,;:!?"), sigma).optimize()
+    tidy = pynini.cdrewrite(pynutil.delete(" "), "", one_of(".,;:!?"), SIGMA).optimize()
+    return (
+        tl
+        @ build_abbreviations(left)
+        @ acronyms
+        @ build_leftover_digits(plain_cardinal, digits)
+        @ symbols
+        @ casing
+        @ collapse
+        @ tidy
+    ).optimize()
+
+
+def build_normalizer():
+    """Returns the (name, fst) passes in the order they are applied."""
+    cardinal, plain_cardinal = build_cardinal()
+    digits = build_digits()
+    number, fraction = build_number(cardinal, plain_cardinal)
+    whole, whole_with_suffix = build_whole(cardinal)
+    lira_suffix = build_lira_suffix()
+    left, right, boundary = build_context()
+
+    # Each input byte a rule consumes costs -1, so the reading that covers the most text wins
+    # (one IBAN, not an IBAN prefix plus a digit group); the small rule weight breaks ties.
+    per_byte = pynini.closure(pynutil.add_weight(byte.BYTE, -1)).optimize()
+
+    def rewrite(*weighted):
+        graph = pynini.union(
+            *[pynutil.add_weight(per_byte @ f, w / 10) for f, w in weighted]
+        ).optimize()
+        return pynini.cdrewrite(graph, left, right, SIGMA).optimize()
+
+    # Separate passes, longest patterns first. One rewrite over all of them does not build:
+    # the digit loops in codes, groups and plain numbers overlap.
+    iban, groups, file_number, code = build_codes(plain_cardinal, digits)
+    codes = rewrite(
+        (iban, -5),
+        (build_phone(plain_cardinal, digits), -4),
+        (groups, -2),
+        (file_number, -2),
+        (code, -1),
+    )
+
+    time_range, time, clock_dot = build_time()
+    # "saat 14.30" without a suffix; "saat 09.00 ile 17.00" as one range.
+    after_saat = pynini.cdrewrite(
+        pynini.union(
+            pynutil.add_weight(per_byte @ (time_range | time), -0.1),
+            per_byte @ clock_dot,
+        ).optimize(),
+        pynini.union("saat ", "Saat "),
+        right,
+        SIGMA,
+    ).optimize()
+    datetime = rewrite((build_date(), -3), (time_range, -2), (time, -1))
+
+    amounts = rewrite(
+        (build_money(cardinal, number, whole, lira_suffix), -3),
+        (build_percent(number, whole, whole_with_suffix), -2),
+        (build_measure(number, whole, fraction), -1),
+    )
+
+    # Ranges "5-6 kişi".
+    small = str_map([(str(n), words(n)) for n in [*range(0, 1000), *range(1900, 2100)]])
+    numbers = rewrite(
+        (small + pynini.cross(HYPHEN, " ") + small + KEEP_SUFFIX, -2),
+        (pynini.cross("-", "eksi ") + number, -1.5),
+        (
+            number + KEEP_SUFFIX
+            | whole
+            | pynini.union(*[w + suffix for w, suffix in whole_with_suffix]),
+            -1,
+        ),
+    )
 
     return [
-        (
-            "ordinals",
-            (nbsp @ upper_suffix @ roman_rule @ ord_rule).optimize(),
-        ),
-        ("codes", codes_pass),
-        ("datetime", (dot_time @ datetime_pass).optimize()),
-        ("amounts", (ranges @ amounts_pass).optimize()),
-        ("numbers", numbers_pass),
-        (
-            "text",
-            (
-                tl_rule
-                @ abbr_rule
-                @ acronyms
-                @ leftover
-                @ symbols
-                @ casing
-                @ collapse
-                @ tidy
-            ).optimize(),
-        ),
+        ("ordinals", build_ordinals(left, boundary)),
+        ("codes", codes),
+        ("datetime", (after_saat @ datetime).optimize()),
+        ("amounts", (build_ranges(left, right) @ amounts).optimize()),
+        ("numbers", numbers),
+        ("text", build_text(left, plain_cardinal, digits, lira_suffix)),
     ]
 
 
-def build_acronyms_and_casing(sigma):
-    upper = u(UPPER)
-    vowel = u("AEIİOÖUÜ")
-    cons = u([c for c in UPPER if c not in "AEIİOÖUÜ"])
+def build_acronyms_and_casing():
+    upper = one_of(UPPER)
+    vowel = one_of("AEIİOÖUÜ")
+    cons = one_of([c for c in UPPER if c not in "AEIİOÖUÜ"])
     token = pynini.closure(upper, 2, 12)
-    roman = pynini.closure(u("IVX"), 1)
+    roman = pynini.closure(one_of("IVX"), 1)
     domain = pynini.difference(
         token, roman | pynini.union("TL", "USD", "EUR", "GBP")
     ).optimize()
 
-    final = (
-        pynini.union(
-            *[
-                "RT",
-                "RK",
-                "NT",
-                "ST",
-                "LT",
-                "NK",
-                "ŞT",
-                "RS",
-                "LK",
-                "RP",
-                "LP",
-                "NÇ",
-                "RÇ",
-                "RZ",
-                "RD",
-                "RB",
-                "NS",
-                "KS",
-                "PS",
-                "NG",
-                "RM",
-                "LM",
-                "RN",
-                "LL",
-                "SS",
-                "KT",
-            ]
-        )
-        | cons
-    )
+    final = pynini.union(*FINAL_CLUSTERS) | cons
     pron = (
         pynini.closure(cons, 0, 2)
         + pynini.closure(vowel, 1, 2)
@@ -723,78 +765,56 @@ def build_acronyms_and_casing(sigma):
         + final.ques
     ).optimize()
     pron_long = pynini.intersect(pron, pynini.closure(upper, 3, 12)).optimize()
-    foreign_i = pynini.union("PIN", "BIST", "WIFI", "FIFA", "IKEA", "VISA")
-    as_word_list = pynini.union("TÜSİAD") | foreign_i
-    # Pronounceable letter strings that Turkish speakers still spell.
-    spelled = pynini.union(
-        "IBAN",
-        "TEB",
-        "CEO",
-        "CFO",
-        "CTO",
-        "COO",
-        "CPU",
-        "GPU",
-        "ERP",
-        "DNA",
-        "MBA",
-        "DSİ",
-        "HDI",
-        "SOS",
-        "API",
-        "FAQ",
-        "ING",
-        "VIP",
-        "HIV",
-    )
+    foreign_i = pynini.union(*FOREIGN_I_WORDS)
     # I is dotless ı when every vowel is a back vowel, or when the word has a letter only a
     # Turkish keyboard types (GÜNAYDIN): then the writer would have typed İ for i.
-    back_only = pynini.closure(pynini.union(cons, u("AIOU"))).optimize()
+    back_only = pynini.closure(pynini.union(cons, one_of("AIOU"))).optimize()
     turkish_keyboard = (
-        pynini.closure(upper) + u("ÇĞÖŞÜİ") + pynini.closure(upper)
+        pynini.closure(upper) + one_of("ÇĞÖŞÜİ") + pynini.closure(upper)
     ).optimize()
     dotless = (back_only | turkish_keyboard).optimize()
     # Otherwise an all-caps I in a word is a foreign i (PIN, WIFI).
-    lower_map = (
-        sm([(c, "i" if c in "Iİ" else c.lower()) for c in UPPER]).closure().optimize()
-    )
-    spell_one = sm([(c, LETTER_NAMES[c]) for c in UPPER])
-    spell = (spell_one + (pynutil.insert(" ") + spell_one).star).optimize()
-    lower_tr = (
-        sm([(c, "ı" if c == "I" else "i" if c == "İ" else c.lower()) for c in UPPER])
+    lower_foreign = (
+        str_map([(c, "i" if c in "Iİ" else c.lower()) for c in UPPER])
         .closure()
         .optimize()
     )
+    lower_turkish = str_map(LOWERCASE).closure().optimize()
+    spell_one = str_map(list(LETTER_NAMES.items()))
+    spell = (spell_one + (pynutil.insert(" ") + spell_one).star).optimize()
     word_like = pynini.difference(
-        pynini.intersect(domain, pron_long | as_word_list), spelled
+        pynini.intersect(domain, pron_long | "TÜSİAD" | foreign_i),
+        pynini.union(*SPELLED_WORDS),
     ).optimize()
     as_word = pynutil.add_weight(
-        pynini.difference(pynini.intersect(word_like, dotless), foreign_i) @ lower_tr
-        | pynini.union(pynini.difference(word_like, dotless), foreign_i) @ lower_map,
+        pynini.difference(pynini.intersect(word_like, dotless), foreign_i)
+        @ lower_turkish
+        | pynini.union(pynini.difference(word_like, dotless), foreign_i)
+        @ lower_foreign,
         -2,
     )
     reading = (as_word | domain @ spell).optimize()
-    graph = reading + (pynini.accep("'") + u(LOWER).plus).ques
+    graph = reading + KEEP_SUFFIX
 
-    lower_any = u(LOWER + "0123456789")
-    punct = u('.,;:!?()"«»-–—/+&')
+    lower_any = one_of(LOWER + "0123456789")
+    punct = one_of('.,;:!?()"«»-–—/+&')
     left = pynini.union("[BOS]", lower_any + " ", punct + " ", punct, "( ").optimize()
     right = pynini.union(
         "[EOS]",
         " " + lower_any,
-        " " + u("0123456789"),
-        " " + upper + u(LOWER),
+        " " + one_of("0123456789"),
+        " " + upper + one_of(LOWER),
         punct,
         " " + punct,
     ).optimize()
-    acronyms = pynini.cdrewrite(graph, left, right, sigma).optimize()
+    acronyms = pynini.cdrewrite(graph, left, right, SIGMA).optimize()
 
     # Dotless I, except in Roman numerals left over (I/V/X next to I/V/X only).
-    other = u([c for c in UPPER + LOWER if c not in "IVX"])
+    other = one_of([c for c in UPPER + LOWER if c not in "IVX"])
     casing = (
-        pynini.cdrewrite(pynini.cross("İ", "i"), "", "", sigma)
-        @ pynini.cdrewrite(pynini.cross("I", "ı"), "", other, sigma)
-        @ pynini.cdrewrite(pynini.cross("I", "ı"), other | "ı", "", sigma)
+        pynini.cdrewrite(pynini.cross("İ", "i"), "", "", SIGMA)
+        @ pynini.cdrewrite(pynini.cross("I", "ı"), "", other, SIGMA)
+        @ pynini.cdrewrite(pynini.cross("I", "ı"), other | "ı", "", SIGMA)
     ).optimize()
     return acronyms, casing
 
