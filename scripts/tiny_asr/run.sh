@@ -60,8 +60,16 @@ case "$lang" in
     locale=cmn_hans_cn
     lang=${lang/zh-h/zh-H}
     ;;
+  fr | de)
+    pack=fr-de
+    arch=zipformer
+    source_model="dequantized French and German"
+    weights=model.dequantized.safetensors
+    sha256=19893e6e4377780f2636779680c6eedee512498f2fb7038c7a78d9e093e5c70b
+    locale=${lang}_$lang
+    ;;
   *)
-    echo "Usage: $0 [ko|ja|lt|lv|kk|ky|th|lo|zh-hans|zh-hant]" >&2
+    echo "Usage: $0 [ko|ja|lt|lv|kk|ky|th|lo|zh-hans|zh-hant|fr|de]" >&2
     exit 1
     ;;
 esac
