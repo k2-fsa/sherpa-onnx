@@ -30,8 +30,18 @@ case "$lang" in
     sha256=49e5195f9ba771148849c0aba70f714f156507e1c71c6b9d652e7da55f80f117
     locale=${lang}_$lang
     ;;
+  kk | ky)
+    pack=kk-ky
+    source_model="original Kazakh and Kyrgyz"
+    weights=model.safetensors
+    sha256=6748de2ff5ff57b2bd66dd311b00f47c011f0611f72989808fcb1d1514f58bb3
+    case "$lang" in
+      kk) locale=kk_kz ;;
+      ky) locale=ky_kg ;;
+    esac
+    ;;
   *)
-    echo "Usage: $0 [ko|ja|lt|lv]" >&2
+    echo "Usage: $0 [ko|ja|lt|lv|kk|ky]" >&2
     exit 1
     ;;
 esac

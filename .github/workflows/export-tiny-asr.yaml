@@ -7,11 +7,24 @@ permissions:
   contents: read
 
 jobs:
+  generate_build_matrix:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate build matrix
+        id: set-matrix
+        run: |
+          MATRIX=$(python3 .github/scripts/generate_tiny_asr_matrix.py)
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
   export:
+    needs: generate_build_matrix
     runs-on: ubuntu-22.04
     strategy:
-      matrix:
-        language: &languages [ko, ja, lt, lv]
+      matrix: ${{ fromJson(needs.generate_build_matrix.outputs.matrix).export }}
     env:
       MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
     steps:
@@ -50,13 +63,11 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: export
+    needs: [generate_build_matrix, export]
     if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
     runs-on: ubuntu-22.04
     strategy:
-      matrix:
-        language: *languages
-        suffix: ["", "-int8"]
+      matrix: ${{ fromJson(needs.generate_build_matrix.outputs.matrix).publish }}
     env:
       MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}${{ matrix.suffix }}
     steps:
