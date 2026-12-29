@@ -246,10 +246,12 @@ def main():
         )
         sample_rate = 16000
 
+    audio_duration = audio.shape[0] / sample_rate
     tail_padding = np.zeros(sample_rate * 2)
 
     audio = np.concatenate([audio, tail_padding])
 
+    start = time.time()
     features = compute_features(audio, fbank)
     if model.normalize_type != "":
         assert model.normalize_type == "per_feature", model.normalize_type
@@ -266,7 +268,6 @@ def main():
     print(f"Mode: {mode}")
     model.mode_id = {"verbatim": 0, "intended": 1}[mode]
 
-    start = time.time()
     blank = len(id2token) - 1
     ans = [blank]
     state0, state1 = model.get_decoder_state()
@@ -305,7 +306,6 @@ def main():
         t += skip
 
     elapsed_seconds = time.time() - start
-    audio_duration = audio.shape[0] / 16000
     real_time_factor = elapsed_seconds / audio_duration
 
     ans = ans[1:]  # remove the first blank

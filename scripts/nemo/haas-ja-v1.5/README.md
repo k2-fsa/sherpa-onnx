@@ -18,7 +18,19 @@ This package exports [Third Intelligence's Haas-ja-v1.5](https://huggingface.co/
 
 The encoder ONNX graph uses external data. Keep its matching `encoder.weights` or `encoder.int8.weights` file next to the encoder graph.
 
-The Python ONNX test below runs both transcription modes. The current sherpa-onnx C++ NeMo transducer runtime does not yet pass a mode input to the decoder, so these mode-aware decoder graphs need a matching runtime update before they can be loaded by the C++ API. Speaker enrollment and buffered streaming are not exported here.
+The decoder mode is selected per stream. By default, the runtime uses `verbatim`. Set the stream option to `intended` before decoding to select intended transcription. For a decoder graph with a `mode` input, any other value logs a warning and falls back to `verbatim`. Older NeMo decoder graphs without a `mode` input ignore this option and keep their existing behavior. Speaker enrollment and buffered streaming are not exported here.
+
+With the C++ API, set the option on the offline stream before calling `Decode()`:
+
+```cpp
+auto stream = recognizer.CreateStream();
+stream.SetOption("mode", "intended");  // Omit this for verbatim mode.
+stream.AcceptWaveform(sample_rate, samples.data(),
+                      static_cast<int32_t>(samples.size()));
+recognizer.Decode(&stream);
+```
+
+The generic per-stream option is also available through the C API and language bindings that expose offline stream options.
 
 ## Files
 
@@ -40,7 +52,14 @@ The INT8 package `sherpa-onnx-nemo-haas-ja-v1.5-int8/` contains:
 
 ## Test with Python ONNX Runtime
 
-From the sherpa-onnx repository root, `scripts/nemo/haas-ja-v1.5/run.sh` downloads the model and WAV files, exports both precisions, and invokes the test separately with `--mode verbatim` and `--mode intended`. To run one WAV manually, the command below tests FP32 in verbatim mode. Set `--mode intended` to test intended mode, and change all three model filenames to their `.int8.onnx` variants to test INT8.
+From the sherpa-onnx repository root, run the script from its directory so its relative paths resolve correctly. It downloads the model and WAV files, exports both precisions, and invokes the test separately with `--mode verbatim` and `--mode intended`:
+
+```bash
+cd scripts/nemo/haas-ja-v1.5
+./run.sh
+```
+
+To run one WAV manually from that directory, the command below tests FP32 in verbatim mode. Set `--mode intended` to test intended mode, and change all three model filenames to their `.int8.onnx` variants to test INT8.
 
 ```bash
 cd scripts/nemo/haas-ja-v1.5
@@ -50,6 +69,20 @@ python3 ./test_onnx.py \
   --joiner ./joiner.onnx \
   --tokens ./tokens.txt \
   --wav ./ja2.wav
+```
+
+With the C++ command-line tool, use `--mode=intended` to select intended
+transcription. Omit `--mode` or pass `--mode=verbatim` for verbatim mode:
+
+```bash
+./build/bin/sherpa-onnx-offline \
+  --encoder=./sherpa-onnx-nemo-haas-ja-v1.5/encoder.onnx \
+  --decoder=./sherpa-onnx-nemo-haas-ja-v1.5/decoder.onnx \
+  --joiner=./sherpa-onnx-nemo-haas-ja-v1.5/joiner.onnx \
+  --tokens=./sherpa-onnx-nemo-haas-ja-v1.5/tokens.txt \
+  --model-type=nemo_transducer \
+  --mode=intended \
+  ./sherpa-onnx-nemo-haas-ja-v1.5/test_wavs/ja2.wav
 ```
 
 `run.sh` downloads `ja2.wav` from the [asr-models release](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ja2.wav) and tests it with both the FP32 and INT8 graphs.

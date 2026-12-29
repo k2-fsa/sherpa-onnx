@@ -3,7 +3,7 @@ name: export-nemo-haas-ja-v1.5
 on:
   push:
     branches:
-      - haas-ja-v1.5-2
+      - haas-ja-v1.5
 
   workflow_dispatch:
 
