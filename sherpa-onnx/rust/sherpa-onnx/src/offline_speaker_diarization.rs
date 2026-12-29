@@ -209,8 +209,8 @@ impl OfflineSpeakerDiarization {
     /// each speaker embedding is computed. Segmentation before that step and
     /// clustering after it report nothing. Audio that fits in one segmentation
     /// chunk computes no embedding; the callback then receives `(1, 1)` once,
-    /// before the result is built. The C API ignores the callback's
-    /// return value, so the callback cannot stop processing early.
+    /// before the result is built. Return `true` to continue and `false` to
+    /// stop early; the result then has no segments.
     /// A panic in the callback aborts the process.
     pub fn process_with_callback<F>(
         &self,
@@ -218,7 +218,7 @@ impl OfflineSpeakerDiarization {
         mut callback: F,
     ) -> Option<OfflineSpeakerDiarizationResult>
     where
-        F: FnMut(i32, i32),
+        F: FnMut(i32, i32) -> bool,
     {
         let ptr = unsafe {
             sys::SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback(
@@ -243,12 +243,12 @@ unsafe extern "C" fn progress_callback_trampoline<F>(
     arg: *mut c_void,
 ) -> i32
 where
-    F: FnMut(i32, i32),
+    F: FnMut(i32, i32) -> bool,
 {
     // The C function invokes the callback synchronously and does not retain this pointer.
     let cb = &mut *(arg as *mut F);
-    cb(num_processed_chunks, num_total_chunks);
-    0
+    // The C function stops on a non-zero value.
+    i32::from(!cb(num_processed_chunks, num_total_chunks))
 }
 
 #[cfg(test)]
@@ -257,17 +257,23 @@ mod callback_tests {
 
     #[test]
     fn trampoline_updates_borrowed_state() {
-        fn invoke<F: FnMut(i32, i32)>(callback: &mut F) {
+        fn invoke<F: FnMut(i32, i32) -> bool>(callback: &mut F) -> [i32; 2] {
             let arg = callback as *mut F as *mut c_void;
             unsafe {
-                progress_callback_trampoline::<F>(1, 2, arg);
-                progress_callback_trampoline::<F>(2, 2, arg);
+                [
+                    progress_callback_trampoline::<F>(1, 2, arg),
+                    progress_callback_trampoline::<F>(2, 2, arg),
+                ]
             }
         }
 
         let mut progress = Vec::new();
-        invoke(&mut |done, total| progress.push((done, total)));
+        let ret = invoke(&mut |done, total| {
+            progress.push((done, total));
+            done < total
+        });
         assert_eq!(progress, [(1, 2), (2, 2)]);
+        assert_eq!(ret, [0, 1]);
     }
 }
 
