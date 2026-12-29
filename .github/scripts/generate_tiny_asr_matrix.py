@@ -7,9 +7,23 @@
 import json
 
 if __name__ == "__main__":
-    languages = ["ko", "ja", "lt", "lv", "kk", "ky", "th", "lo"]
+    languages = {
+        "zapformer": ["ko", "ja", "lt", "lv", "kk", "ky", "th", "lo"],
+        "zipformer": ["zh-hans", "zh-hant"],
+    }
+    models = [
+        {"arch": arch, "language": lang}
+        for arch, langs in languages.items()
+        for lang in langs
+    ]
     matrix = {
-        "export": {"language": languages},
-        "publish": {"language": languages, "suffix": ["", "-int8"]},
+        "export": {"include": models},
+        "publish": {
+            "include": [
+                {**model, "suffix": suffix}
+                for model in models
+                for suffix in ("", "-int8")
+            ]
+        },
     }
     print(json.dumps(matrix))

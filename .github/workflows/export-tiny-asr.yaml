@@ -26,7 +26,7 @@ jobs:
     strategy:
       matrix: ${{ fromJson(needs.generate_build_matrix.outputs.matrix).export }}
     env:
-      MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
+      MODEL: sherpa-onnx-tiny-asr-${{ matrix.arch }}-${{ matrix.language }}
     steps:
       - uses: actions/checkout@v4
 
@@ -49,6 +49,9 @@ jobs:
           mkdir "$MODEL-int8"
           cp -r "$MODEL"/{LICENSE,README.md,tokens.txt,test_wavs} "$MODEL-int8/"
           mv "$MODEL"/*.int8.onnx "$MODEL-int8/"
+          if [[ ! -f "$MODEL-int8/decoder.int8.onnx" ]]; then
+            cp "$MODEL/decoder.onnx" "$MODEL-int8/"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,7 +72,7 @@ jobs:
     strategy:
       matrix: ${{ fromJson(needs.generate_build_matrix.outputs.matrix).publish }}
     env:
-      MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}${{ matrix.suffix }}
+      MODEL: sherpa-onnx-tiny-asr-${{ matrix.arch }}-${{ matrix.language }}${{ matrix.suffix }}
     steps:
       - uses: actions/download-artifact@v4
         with:

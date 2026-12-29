@@ -16,7 +16,6 @@ from test_onnx import (
     greedy_search,
     read_audio,
 )
-from zapformer import AngularFreqBasis
 
 
 def check_greedy_search():
@@ -33,7 +32,9 @@ def check_greedy_search():
             return np.array([[0, 1, 3, 1, 2]])
         return np.array([[0, 1, 1, 2, 3]])
 
-    actual = greedy_search(np.arange(5)[:, None], 2, 2, lambda y: y, join)
+    actual = greedy_search(
+        np.arange(5)[:, None], 2, 2, lambda y, state: (y, state), join
+    )
     assert actual == ([1] * 6, [2] * 5 + [3], [0] * 5 + [2])
 
 
@@ -53,6 +54,8 @@ def check_encoder_lengths(model):
 
 def check_relative_positions():
     # Exercise the old table boundary without allocating a full attention map.
+    from zapformer import AngularFreqBasis
+
     reference = AngularFreqBasis(64)
     basis = RelativePositionBasis(reference.freqs)
     for n in (4, 4096, 4100):
@@ -71,7 +74,12 @@ def main():
     torch.set_num_threads(2)
     encoder, decoder, joiner, tokens = load_model(args.checkpoint, args.language)
     model = OnnxModel("encoder.onnx", "decoder.onnx", "joiner.onnx")
-    int8_model = OnnxModel("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx")
+    hidden = decoder.decoder.lstm_hidden
+    int8_model = OnnxModel(
+        "encoder.int8.onnx",
+        "decoder.onnx" if hidden else "decoder.int8.onnx",
+        "joiner.int8.onnx",
+    )
     context = decoder.decoder.context_size
     num_durations = joiner.joiner.duration_linear.out_features
     for m in (model, int8_model):
@@ -87,7 +95,20 @@ def main():
     ]
 
     check_greedy_search()
-    check_relative_positions()
+    if encoder.architecture == "zapformer":
+        check_relative_positions()
+
+    def predict(y, state):
+        y = torch.from_numpy(y)
+        if state is None:
+            return decoder(y), None
+
+        # Use the original recipe's history API as an independent reference.
+        state.append(y[0, -1].item())
+        out = decoder.decoder(y, need_pad=False, hist=[state]).squeeze(1)
+        if decoder.lang is not None:
+            out = out + decoder.lang
+        return out, state
 
     for path in args.wavs:
         x = compute_features(read_audio(path), create_fbank())[None]
@@ -100,8 +121,9 @@ def main():
             ref[0, : ref_lens[0]],
             context,
             len(tokens),
-            lambda y: decoder(torch.from_numpy(y)),
+            predict,
             lambda a, b: joiner(a, b).numpy(),
+            [] if hidden else None,
         )
         actual = model.decode(out, lens)
         assert actual == expected, (path, actual, expected)

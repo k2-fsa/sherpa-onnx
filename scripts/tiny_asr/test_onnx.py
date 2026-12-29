@@ -79,8 +79,12 @@ class OnnxModel:
         # x: (N, T, 80)
         return self.encoder.run(None, {"x": x, "x_lens": x_lens})
 
-    def run_decoder(self, y: np.ndarray):
-        return self.decoder.run(None, {"y": y})[0]
+    def run_decoder(self, y: np.ndarray, state):
+        inputs = {"y": y}
+        if state is not None:
+            inputs["state"] = state
+        outputs = self.decoder.run(None, inputs)
+        return outputs[0], outputs[1] if state is not None else None
 
     def run_joiner(self, encoder_out: np.ndarray, decoder_out: np.ndarray):
         return self.joiner.run(
@@ -89,25 +93,33 @@ class OnnxModel:
 
     def decode(self, encoder_out, out_lens):
         """Decode one utterance, excluding padding even for a very short clip."""
+        inputs = self.decoder.get_inputs()
+        state = None
+        if len(inputs) == 2:
+            state = np.zeros((1, *inputs[1].shape[1:]), dtype=np.float32)
         return greedy_search(
             encoder_out[0, : out_lens[0]],
             self.context_size,
             self.vocab_size,
             self.run_decoder,
             self.run_joiner,
+            state,
         )
 
 
-def greedy_search(encoder_out, context_size, vocab_size, run_decoder, run_joiner):
+def greedy_search(
+    encoder_out, context_size, vocab_size, run_decoder, run_joiner, state=None
+):
     # TinyASR starts with an all-blank context. A blank must advance time.
     ids = [0] * context_size
     frames = []
     steps = []
     t = repeats = 0
-    decoder_out = run_decoder(np.array([ids], dtype=np.int64))
+    decoder_out, state = run_decoder(np.array([ids], dtype=np.int64), state)
 
     while t < len(encoder_out):
-        logits = run_joiner(encoder_out[t : t + 1], decoder_out)[0]
+        frame = encoder_out[t][None]
+        logits = run_joiner(frame, decoder_out)[0]
         token = int(logits[:vocab_size].argmax())
         durations = logits[vocab_size:]
 
@@ -118,7 +130,9 @@ def greedy_search(encoder_out, context_size, vocab_size, run_decoder, run_joiner
             ids.append(token)
             frames.append(t)
             steps.append(step)
-            decoder_out = run_decoder(np.array([ids[-context_size:]], dtype=np.int64))
+            decoder_out, state = run_decoder(
+                np.array([ids[-context_size:]], dtype=np.int64), state
+            )
 
         repeats = repeats + 1 if step == 0 else 0
         # TinyASR allows at most five zero-duration emissions per frame.
