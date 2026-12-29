@@ -130,8 +130,9 @@ class KeywordSpotter {
    */
   bool IsReady(OnlineStream *s) const;
 
-  /// Remove the oldest hit, even if unread, and restart the search.
-  /// Later detections remain queued.
+  /// Drop the oldest hit, even if unread. Keep later hits and partial matches.
+  /// With no pending hit, restart the search and encoder at the current
+  /// position. Neither operation resets the stream clock.
   void Reset(OnlineStream *s) const;
 
   /** Decode a single stream. */

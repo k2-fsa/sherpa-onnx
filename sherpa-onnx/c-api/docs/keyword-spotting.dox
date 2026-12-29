@@ -63,8 +63,9 @@ Unread hits survive further decoding and silence. Drain the queue after each
 decode, including the last one, to keep memory use bounded.
 
 @ref SherpaOnnxResetKeywordStream() removes the oldest pending hit even if
-you have not read it. Later detections stay queued. Each reset restarts the
-encoder and search at the current position.
+you have not read it. It preserves later detections and any partial keyword
+that started in the same chunk. With an empty queue it restarts the encoder
+and search at the current position.
 
 Token timestamps are in seconds from the beginning of the stream. Resets keep
 this time origin, so start_time stays zero. Create a new stream for a new

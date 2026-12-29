@@ -1523,8 +1523,9 @@ class SHERPA_ONNX_API KeywordSpotter
   /** @brief Decode multiple ready streams in parallel. */
   void Decode(const OnlineStream *ss, int32_t n) const;
 
-  /** @brief Remove the oldest hit, even if unread, and restart the search.
-   * Later detections remain queued. */
+  /** @brief Remove the oldest hit, even if unread, keeping later hits and
+   * partial matches. With no pending hit, restart the encoder and search
+   * at the current position. The stream clock continues in both cases. */
   void Reset(const OnlineStream *s) const;
 
   /** @brief Copy the oldest hit or return an empty keyword if none is pending.

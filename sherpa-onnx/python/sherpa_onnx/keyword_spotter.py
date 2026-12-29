@@ -186,10 +186,12 @@ class KeywordSpotter(object):
         self.keyword_spotter = _KeywordSpotter(keywords_spotter_config)
 
     def reset_stream(self, s: OnlineStream):
-        """Reset the stream after a keyword is detected.
+        """Remove the oldest pending detection, even if it is unread.
 
-        Remove the oldest detection, even if unread, and restart the encoder
-        and search at the current position. Later detections remain queued.
+        Later detections and partial matches are preserved. If the queue is
+        empty, restart the encoder and search at the current position.
+        Timestamps keep their original time base. Use create_stream() for
+        a new recording.
 
         Args:
           s:

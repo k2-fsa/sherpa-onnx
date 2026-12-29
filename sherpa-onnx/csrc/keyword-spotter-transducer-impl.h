@@ -203,11 +203,14 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   }
 
   void Reset(OnlineStream *s) const override {
-    auto &state = s->GetKeywordResult();
-    if (!state.matches.empty()) {
-      state.matches.pop_front();
+    auto &r = s->GetKeywordResult();
+    if (!r.matches.empty()) {
+      // Later frames in this chunk may have started another keyword.
+      r.matches.pop_front();
+      r.reported = false;
+    } else {
+      InitOnlineStream(s);
     }
-    InitOnlineStream(s);
   }
 
   void DecodeStreams(OnlineStream **ss, int32_t n) const override {
@@ -215,8 +218,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       auto s = ss[i];
       auto &r = s->GetKeywordResult();
       if (r.reported) {
-        r.matches.pop_front();
-        r.reported = false;
+        Reset(s);
       }
       int32_t num_trailing_blanks = r.num_trailing_blanks;
       // Allow the decoder to see enough blanks to confirm a pending hit.

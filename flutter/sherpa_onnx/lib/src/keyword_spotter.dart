@@ -204,7 +204,8 @@ class KeywordSpotter {
     SherpaOnnxBindings.decodeKeywordStream?.call(ptr, stream.ptr);
   }
 
-  /// Remove the oldest hit, even if unread, and restart the search.
+  /// Remove the oldest hit, even if unread. Keep later hits and partial
+  /// matches. With no pending hit, restart the search here.
   void reset(OnlineStream stream) {
     if (SherpaOnnxBindings.resetKeywordStream == null) {
       throw Exception("Please initialize sherpa-onnx first");

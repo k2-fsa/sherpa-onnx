@@ -173,7 +173,8 @@ impl KeywordSpotter {
         }
     }
 
-    /// Remove the oldest hit, even if unread, and restart the search.
+    /// Remove the oldest hit, even if unread. Keep later hits and partial
+    /// matches. With no pending hit, restart the search here.
     pub fn reset(&self, stream: &OnlineStream) {
         unsafe { sys::SherpaOnnxResetKeywordStream(self.ptr, stream.ptr) }
     }

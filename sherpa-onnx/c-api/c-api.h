@@ -1857,10 +1857,12 @@ SHERPA_ONNX_API void SherpaOnnxDecodeKeywordStream(
     const SherpaOnnxOnlineStream *stream);
 
 /**
- * @brief Reset a keyword stream after a keyword is detected.
+ * @brief Remove one pending detection or restart the search.
  *
- * Remove the oldest pending detection, even if unread. Keep later detections
- * and restart the encoder and search at the current stream position.
+ * If a detection is pending, remove the oldest one even if it has not been
+ * read. Later detections and partial matches survive. With an empty queue,
+ * restart the encoder and search at the current position. Timestamps remain
+ * relative to the beginning of the stream. Create a new stream to start over.
  *
  * @param spotter A pointer returned by SherpaOnnxCreateKeywordSpotter().
  * @param stream A pointer returned by SherpaOnnxCreateKeywordStream() or
