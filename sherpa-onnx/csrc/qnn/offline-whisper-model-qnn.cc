@@ -115,18 +115,10 @@ class OfflineWhisperModelQnn::Impl {
     // For QNN, encoder input shape is (1, T, C), no transpose needed
     RunEncoder(features);
 
-    // Get encoder outputs and transpose for decoder
-    // cross_kv layout: [cross_k_0, cross_v_0, cross_k_1, cross_v_1, ...]
-    std::vector<std::vector<float>> cross_kv(n_text_layer_ * 2);
-    for (int32_t i = 0; i < n_text_layer_; ++i) {
-      auto cross_k = encoder_model_->GetOutputTensorData(encoder_cross_k_[i]);
-      auto cross_v = encoder_model_->GetOutputTensorData(encoder_cross_v_[i]);
-
-      cross_kv[i * 2] =
-          Transpose(cross_k.data(), num_out_frames_, n_text_state_);
-      cross_kv[i * 2 + 1] =
-          Transpose(cross_v.data(), num_out_frames_, n_text_state_);
-    }
+    // The cross-attention K/V depend only on the encoder output. QnnModel
+    // input buffers persist across decoder runs within one utterance. So,
+    // we can set the decoder's cross K/V inputs once.
+    SetDecoderCrossKv();
 
     // Initialize self kv cache to zeros (flat vector for better cache locality)
     // Layout: [layer0_k, layer0_v, layer1_k, layer1_v, ...]
@@ -162,7 +154,7 @@ class OfflineWhisperModelQnn::Impl {
           SHERPA_ONNX_LOGE("Detecting language.");
         }
 
-        int32_t lang_id = DetectLanguage(cross_kv, self_kv, mask);
+        int32_t lang_id = DetectLanguage(self_kv, mask);
         r.lang = GetWhisperLanguageCode(lang_id);
 
         if (config_.debug) {
@@ -179,7 +171,7 @@ class OfflineWhisperModelQnn::Impl {
 
     // Run sot_sequence
     for (int32_t i = 0; i < static_cast<int32_t>(sot_sequence.size()); ++i) {
-      logits = RunDecoder(sot_sequence[i], offset, cross_kv, self_kv_data, mask);
+      logits = RunDecoder(sot_sequence[i], offset, self_kv_data, mask);
 
       // The logits after sot are the language distribution.
       if (i == 0 && IsMultilingual(model_type_)) {
@@ -202,7 +194,7 @@ class OfflineWhisperModelQnn::Impl {
     while (offset < num_possible_tokens && idx != eot_) {
       r.tokens.push_back(idx);
 
-      logits = RunDecoder(idx, offset, cross_kv, self_kv_data, mask);
+      logits = RunDecoder(idx, offset, self_kv_data, mask);
       UpdateSelfKvCache(self_kv_data, offset);
       mask[offset] = 0;
       offset += 1;
@@ -591,9 +583,51 @@ class OfflineWhisperModelQnn::Impl {
     encoder_model_->Run();
   }
 
+  // Set the decoder's cross K/V inputs from the encoder outputs.
+  // Call once per utterance, after RunEncoder(). RunDecoder() relies on
+  // these inputs staying unchanged until the next utterance.
+  void SetDecoderCrossKv() const {
+    int32_t num_direct = 0;
+    for (int32_t i = 0; i < n_text_layer_; ++i) {
+      num_direct += SetDecoderCrossKv(encoder_cross_k_[i], decoder_cross_k_[i]);
+      num_direct += SetDecoderCrossKv(encoder_cross_v_[i], decoder_cross_v_[i]);
+    }
+
+    if (config_.debug) {
+      SHERPA_ONNX_LOGE("Cross K/V: %d of %d transposed directly", num_direct,
+                       2 * n_text_layer_);
+    }
+  }
+
+  // Transpose one encoder cross K/V output, of shape
+  // (num_out_frames_, n_text_state_), into its decoder input.
+  // Return true if transposed directly, false if converted through float.
+  bool SetDecoderCrossKv(const std::string &encoder_name,
+                         const std::string &decoder_name) const {
+    const int32_t num_bytes =
+        num_out_frames_ * n_text_state_ * static_cast<int32_t>(sizeof(float));
+
+    const float *src = encoder_model_->GetOutputTensorDataPtr(encoder_name);
+    float *dst = decoder_model_->GetInputTensorMutableData(decoder_name);
+
+    if (src && dst &&
+        encoder_model_->TensorSizeInBytes(encoder_name) == num_bytes &&
+        decoder_model_->TensorSizeInBytes(decoder_name) == num_bytes) {
+      // Both are float32, so we transpose directly into the decoder input.
+      Transpose(src, num_out_frames_, n_text_state_, dst);
+      return true;
+    }
+
+    // For other data types, we convert to float, transpose, then convert back.
+    auto data = encoder_model_->GetOutputTensorData(encoder_name);
+    auto transposed = Transpose(data.data(), num_out_frames_, n_text_state_);
+    decoder_model_->SetInputTensorData(decoder_name, transposed.data(),
+                                       transposed.size());
+    return false;
+  }
+
   std::vector<float> RunDecoder(
       int32_t token, int32_t offset,
-      const std::vector<std::vector<float>> &cross_kv,
       const float *self_kv_data,
       const std::vector<int32_t> &mask) const {
     // Set tokens
@@ -608,17 +642,6 @@ class OfflineWhisperModelQnn::Impl {
       decoder_model_->SetInputTensorData(decoder_self_v_[i],
                                          self_kv_data + (i * 2 + 1) * self_kv_size_,
                                          self_kv_size_);
-    }
-
-    // Set cross kv cache (from encoder, transposed)
-    for (int32_t i = 0; i < n_text_layer_; ++i) {
-      decoder_model_->SetInputTensorData(decoder_cross_k_[i],
-                                         cross_kv[i * 2].data(),
-                                         cross_kv[i * 2].size());
-
-      decoder_model_->SetInputTensorData(decoder_cross_v_[i],
-                                         cross_kv[i * 2 + 1].data(),
-                                         cross_kv[i * 2 + 1].size());
     }
 
     // Set offset
@@ -655,12 +678,11 @@ class OfflineWhisperModelQnn::Impl {
   }
 
   int32_t DetectLanguage(
-      const std::vector<std::vector<float>> &cross_kv,
       std::vector<float> &self_kv,
       const std::vector<int32_t> &mask) const {
     int32_t offset = 0;
     auto logits =
-        RunDecoder(sot_sequence_[0], offset, cross_kv, self_kv.data(), mask);
+        RunDecoder(sot_sequence_[0], offset, self_kv.data(), mask);
 
     const auto &all_lang_ids = GetAllWhisperLanguageTokenIds();
     int32_t lang_id = all_lang_ids[0];

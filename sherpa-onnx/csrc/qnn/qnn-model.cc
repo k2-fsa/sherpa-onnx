@@ -470,6 +470,24 @@ class QnnModel::Impl {
     return ans;
   }
 
+  const float *GetOutputTensorDataPtr(const std::string &name) const {
+    const Qnn_Tensor_t *t = FindFloat32Tensor(name);
+    if (!t) {
+      return nullptr;
+    }
+
+    return static_cast<const float *>(t->v1.clientBuf.data);
+  }
+
+  float *GetInputTensorMutableData(const std::string &name) {
+    Qnn_Tensor_t *t = FindFloat32Tensor(name);
+    if (!t) {
+      return nullptr;
+    }
+
+    return static_cast<float *>(t->v1.clientBuf.data);
+  }
+
   bool Run() {
     std::vector<Qnn_Tensor_t> input_tensors_raw;
     std::vector<Qnn_Tensor_t> output_tensors_raw;
@@ -496,6 +514,22 @@ class QnnModel::Impl {
   bool IsInitialized() const { return is_initialized_; }
 
  private:
+  // Return the tensor called name if it exists and its data type is
+  // QNN_DATATYPE_FLOAT_32. Otherwise, return nullptr.
+  Qnn_Tensor_t *FindFloat32Tensor(const std::string &name) const {
+    auto iter = name2tensor_.find(name);
+    if (iter == name2tensor_.end()) {
+      return nullptr;
+    }
+
+    Qnn_Tensor_t *t = iter->second;
+    if (t->v1.dataType != QNN_DATATYPE_FLOAT_32) {
+      return nullptr;
+    }
+
+    return t;
+  }
+
   void PostInit() {
     AllocateBuffer();
     SetupPointers();
@@ -744,6 +778,14 @@ std::vector<float> QnnModel::GetOutputTensorData(
 std::vector<int32_t> QnnModel::GetOutputTensorDataInt32(
     const std::string &name) const {
   return impl_->GetOutputTensorDataInt32(name);
+}
+
+const float *QnnModel::GetOutputTensorDataPtr(const std::string &name) const {
+  return impl_->GetOutputTensorDataPtr(name);
+}
+
+float *QnnModel::GetInputTensorMutableData(const std::string &name) const {
+  return impl_->GetInputTensorMutableData(name);
 }
 
 bool QnnModel::Run() const { return impl_->Run(); }
