@@ -5433,11 +5433,12 @@ SherpaOnnxOfflineSourceSeparationProcess(
 /**
  * @brief Progress callback for offline source separation.
  *
- * Return 0 to continue. Return non-zero to stop early. The output is then
- * still allocated, but has no stems and its sample_rate is 0; the caller must
- * destroy it with SherpaOnnxDestroySourceSeparationOutput().
+ * Return 0 to continue. Return non-zero to stop early. The output then has no
+ * stems and its sample_rate is 0, but the caller must still destroy it with
+ * SherpaOnnxDestroySourceSeparationOutput().
  *
- * Note that it is the opposite of the TTS callbacks, where 0 stops.
+ * This is the opposite of the TTS and machine translation callbacks, where 0
+ * stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -5472,7 +5473,7 @@ typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallbackNoArg)(
  * @code
  * static int32_t ProgressCallback(int32_t done, int32_t total, void *arg) {
  *   fprintf(stderr, "progress %.2f%%\n", 100.0f * done / total);
- *   return 0;  // return non-zero to stop early
+ *   return 0;
  * }
  * @endcode
  */
