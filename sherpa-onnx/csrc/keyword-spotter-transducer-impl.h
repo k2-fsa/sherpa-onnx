@@ -41,7 +41,7 @@ inline KeywordResult Convert(const TransducerKeywordResult &src,
     }
     r.tokens.push_back(std::move(sym));
   }
-  if (from_tokens && !r.keyword.empty()) {
+  if (from_tokens && !r.keyword.empty() && r.keyword.front() == ' ') {
     r.keyword = r.keyword.substr(1);
   }
 
