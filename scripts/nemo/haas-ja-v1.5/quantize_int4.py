@@ -1,39 +1,41 @@
 #!/usr/bin/env python3
 # Copyright 2026 Studio Yebisu (reference quantization arithmetic)
 # SPDX-License-Identifier: Apache-2.0
-"""Create a mixed Q4/INT8 Haas-ja-v1.5 ONNX package.
+"""Create the Q4 encoder used by the Haas-ja-v1.5 INT4 package.
 
 Reference and attribution
 -------------------------
 The quantization formulas and nibble-packing expressions below are adapted
 from quantize() and compress() in Studio Yebisu's packing.py (Apache-2.0):
 https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit
-The tensor selection follows that project's MAJOR and AUX8 lists. The ONNX
-matching and graph rewriting are sherpa-onnx adaptations. This does not load
+The Q4 matrix selection follows that project's MAJOR list. The encoder
+projection is also stored as INT8. The ONNX matching and graph rewriting are
+sherpa-onnx adaptations. This does not load
 its trained ternary checkpoint or perform distillation or retraining.
 
-Run after export_onnx.py, in this directory. The inputs are the FP32 encoder,
-decoder and joiner ONNX graphs and quantization.json written by the exporter.
-Outputs are encoder.int4.onnx + encoder.int4.weights, decoder.mixed.onnx,
-and joiner.mixed.onnx. Keep the encoder graph and external data together.
-The original FP32 and INT8 files are not modified.
+Run after export_onnx.py, in this directory. The input is the FP32 encoder
+ONNX graph and quantization.json written by the exporter. The output is
+encoder.int4.onnx + encoder.int4.weights. The INT4 package uses the complete
+decoder.int8.onnx and joiner.int8.onnx files produced by export_onnx.py. Keep
+the encoder graph and external data together. Other files are not modified.
 
 Tensor selection
 ----------------
 Use Q4 for exactly 11 matrices in each of the 24 Conformer encoder layers:
 four feed-forward, five attention, and two pointwise-convolution matrices.
-Use per-row INT8 for encoder.pre_encode.out.weight,
-decoder.prediction.embed.weight, and joint.joint_net.2.weight. Keep the rest
-FP32, including activations and recurrent decoder states. Unlike the reference
-safetensors package, remaining tensors are not stored as BF16. Consequently,
-its published 322.85 MiB size and recognition accuracy do not directly apply.
+Use per-row INT8 for encoder.pre_encode.out.weight. Keep other encoder weights
+FP32, along with activations and recurrent decoder states. The INT4 package
+uses the complete INT8 decoder and joiner graphs from the exporter. Unlike the
+reference safetensors package, remaining tensors are not stored as BF16.
+Consequently, its published 322.85 MiB size and recognition accuracy do not
+directly apply.
 
 The exporter records each selected original tensor's shape and SHA-256 digest
 of its FP32 row-major matrix. Match ONNX constants by their values, rather than
 exporter-generated names, normalizing transposed MatMul and Gemm weights back
 to [output, input]. Identity/Transpose aliases are resolved too. All 264 Q4
-matrices and all three auxiliary matrices must be found; fail rather than
-silently publish a partially quantized model if the export changes.
+matrices and the encoder's INT8 projection must be found; fail rather than
+silently publish a partially quantized encoder if the export changes.
 
 Quantization principle
 ----------------------
@@ -61,11 +63,10 @@ ungrouped, unpadded, unit-stride/dilation, kernel-size-one Conv1d is eligible.
 If the exporter already lowered a pointwise layer to MatMul, quantize it
 without adding transposes. Other convolutions are unchanged.
 
-INT8 linear weights use DequantizeLinear with per-output-channel scales;
-computation stays floating point. The embedding gathers INT8 rows and their
-scales before casting and multiplying, avoiding a full FP32 embedding tensor
-in the serialized graph. Runtime optimizations may cache dequantized weights;
-file-size reductions do not imply the same runtime-memory or speed reduction.
+The INT8 encoder projection uses Cast and Mul with per-output-channel scales;
+computation stays floating point. Runtime optimizations may cache dequantized
+weights; file-size reductions do not imply the same runtime-memory or speed
+reduction.
 Remove unused original constants after rewriting so they do not inflate the
 package. Check each saved ONNX graph and print component and total file sizes.
 CI then runs test_onnx.py on all test WAVs in both transcription modes.
@@ -95,11 +96,7 @@ MATRICES = (
     "feed_forward2.linear2",
 )
 MAJOR = {f"encoder.layers.{i}.{m}.weight" for i in range(24) for m in MATRICES}
-AUX8 = {
-    "encoder.pre_encode.out.weight",
-    "decoder.prediction.embed.weight",
-    "joint.joint_net.2.weight",
-}
+AUX8 = {"encoder.pre_encode.out.weight"}
 
 
 def fingerprint(matrix):
@@ -342,50 +339,34 @@ def rewrite(graph, selected):
 def main():
     manifest = json.loads(Path("quantization.json").read_text())
     if set(manifest) != MAJOR | AUX8:
-        raise ValueError("Expected all 264 Q4 and three INT8 source tensors")
+        raise ValueError("Expected all 264 Q4 and one INT8 encoder tensor")
+    graph = onnx.load("encoder.onnx")
+    rewrite(graph, manifest)
+    props = {item.key: item.value for item in graph.metadata_props}
+    props[
+        "quantization"
+    ] = "Haas Q4 encoder matrices and one per-row INT8 encoder projection"
+    props[
+        "quantization_reference"
+    ] = "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit"
+    helper.set_model_props(graph, props)
+    destination = Path("encoder.int4.onnx")
+    weights = Path("encoder.int4.weights")
+    weights.unlink(missing_ok=True)
+    onnx.save_model(
+        graph,
+        str(destination),
+        save_as_external_data=True,
+        all_tensors_to_one_file=True,
+        location=weights.name,
+    )
+    onnx.checker.check_model(str(destination))
     total = 0
-    for part, prefix in (
-        ("encoder", "encoder."),
-        ("decoder", "decoder."),
-        ("joiner", "joint."),
-    ):
-        graph = onnx.load(f"{part}.onnx")
-        selected = {
-            name: digest for name, digest in manifest.items() if name.startswith(prefix)
-        }
-        rewrite(graph, selected)
-        props = {item.key: item.value for item in graph.metadata_props}
-        props[
-            "quantization"
-        ] = "Haas Q4 encoder matrices; three per-row INT8 auxiliary matrices; other weights FP32"
-        props[
-            "quantization_reference"
-        ] = "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit"
-        helper.set_model_props(graph, props)
-        destination = Path(
-            "encoder.int4.onnx" if part == "encoder" else f"{part}.mixed.onnx"
-        )
-        files = [destination]
-        if part == "encoder":
-            weights = Path("encoder.int4.weights")
-            weights.unlink(missing_ok=True)
-            onnx.save_model(
-                graph,
-                str(destination),
-                save_as_external_data=True,
-                all_tensors_to_one_file=True,
-                location=weights.name,
-            )
-            files.append(weights)
-        else:
-            onnx.save_model(graph, str(destination))
-        onnx.checker.check_model(str(destination))
-        for path in files:
-            size = path.stat().st_size
-            total += size
-            print(f"{path}: {size} bytes ({size / 2**20:.2f} MiB)", flush=True)
-        del graph
-    print(f"Total mixed ONNX model size: {total} bytes ({total / 2**20:.2f} MiB)")
+    for path in (destination, weights):
+        size = path.stat().st_size
+        total += size
+        print(f"{path}: {size} bytes ({size / 2**20:.2f} MiB)", flush=True)
+    print(f"Total Q4 encoder size: {total} bytes ({total / 2**20:.2f} MiB)")
 
 
 if __name__ == "__main__":

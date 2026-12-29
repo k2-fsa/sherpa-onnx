@@ -96,12 +96,6 @@ class TestQuantization(unittest.TestCase):
     def test_int8_projection(self):
         self.check_operator("MatMul", "encoder.pre_encode.out.weight")
 
-    def test_int8_joiner(self):
-        self.check_operator("Gemm", "joint.joint_net.2.weight", {"transB": 1})
-
-    def test_int8_embedding(self):
-        self.check_operator("Gather", "decoder.prediction.embed.weight")
-
     def test_missing_tensor_fails(self):
         graph = helper.make_model(helper.make_graph([], "empty", [], []))
         with self.assertRaisesRegex(ValueError, "not found"):

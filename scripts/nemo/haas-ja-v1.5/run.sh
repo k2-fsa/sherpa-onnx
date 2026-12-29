@@ -51,8 +51,8 @@ for w in test_ja_1.wav test_ja_2.wav ja2.wav; do
         joiner=./joiner.int8.onnx
       else
         encoder=./encoder.int4.onnx
-        decoder=./decoder.mixed.onnx
-        joiner=./joiner.mixed.onnx
+        decoder=./decoder.int8.onnx
+        joiner=./joiner.int8.onnx
       fi
       echo "---$precision $mode----"
       python3 ./test_onnx.py \
