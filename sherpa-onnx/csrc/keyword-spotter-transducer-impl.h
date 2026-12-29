@@ -276,7 +276,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
         model_->UnStackStates(pair.second);
 
     for (int32_t i = 0; i != n; ++i) {
-      ss[i]->SetKeywordResult(results[i]);
+      ss[i]->GetKeywordResult() = std::move(results[i]);
       ss[i]->SetStates(std::move(next_states[i]));
     }
   }
@@ -354,7 +354,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     SHERPA_ONNX_CHECK(stream->GetContextGraph() != nullptr);
     r.hyps.begin()->second.context_state = stream->GetContextGraph()->Root();
 
-    stream->SetKeywordResult(r);
+    stream->GetKeywordResult() = std::move(r);
     stream->SetStates(model_->GetEncoderInitStates());
   }
 

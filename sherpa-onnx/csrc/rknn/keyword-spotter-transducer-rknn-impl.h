@@ -290,7 +290,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
     SHERPA_ONNX_CHECK(stream->GetContextGraph() != nullptr);
     r.hyps.begin()->second.context_state = stream->GetContextGraph()->Root();
 
-    stream->SetKeywordResult(r);
+    stream->GetKeywordResult() = std::move(r);
     stream->SetZipformerEncoderStates(model_->GetEncoderInitStates());
   }
 

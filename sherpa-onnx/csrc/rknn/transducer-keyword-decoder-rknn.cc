@@ -45,7 +45,7 @@ void TransducerKeywordDecoderRknn::Decode(std::vector<float> encoder_out,
   std::vector<int64_t> blanks(context_size, -1);
   blanks.back() = 0;  // blank_id is hardcoded to 0
 
-  auto r = s->GetKeywordResult();
+  auto &r = s->GetKeywordResult();
 
   Hypotheses cur = std::move(r.hyps);
   std::vector<Hypothesis> prev;
@@ -143,8 +143,6 @@ void TransducerKeywordDecoderRknn::Decode(std::vector<float> encoder_out,
   r.hyps = std::move(cur);
   r.frame_offset += num_frames;
   r.num_trailing_blanks = best_hyp.num_trailing_blanks;
-
-  s->SetKeywordResult(r);
 }
 
 }  // namespace sherpa_onnx

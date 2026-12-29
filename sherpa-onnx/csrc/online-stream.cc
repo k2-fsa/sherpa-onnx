@@ -129,9 +129,6 @@ class OnlineStream::Impl {
 
   OnlineTransducerDecoderResult &GetResult() { return result_; }
 
-  void SetKeywordResult(const TransducerKeywordResult &r) {
-    keyword_result_ = r;
-  }
   TransducerKeywordResult &GetKeywordResult() { return keyword_result_; }
 
   OnlineCtcDecoderResult &GetCtcResult() { return ctc_result_; }
@@ -341,10 +338,6 @@ void OnlineStream::SetResult(const OnlineTransducerDecoderResult &r) {
 
 OnlineTransducerDecoderResult &OnlineStream::GetResult() {
   return impl_->GetResult();
-}
-
-void OnlineStream::SetKeywordResult(const TransducerKeywordResult &r) {
-  impl_->SetKeywordResult(r);
 }
 
 TransducerKeywordResult &OnlineStream::GetKeywordResult() {

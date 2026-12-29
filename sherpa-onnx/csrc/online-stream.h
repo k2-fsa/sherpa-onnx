@@ -102,7 +102,6 @@ class OnlineStream {
   void SetResult(const OnlineTransducerDecoderResult &r);
   OnlineTransducerDecoderResult &GetResult();
 
-  void SetKeywordResult(const TransducerKeywordResult &r);
   TransducerKeywordResult &GetKeywordResult();
 
   void SetCtcResult(const OnlineCtcDecoderResult &r);
