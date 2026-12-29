@@ -14,6 +14,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -255,12 +256,38 @@ std::unique_ptr<OnlineStream> KeywordSpotter::CreateStream(
 }
 
 bool KeywordSpotter::IsReady(OnlineStream *s) const {
-  return impl_->IsReady(s);
+  return s && impl_->IsReady(s);
 }
 
 void KeywordSpotter::Reset(OnlineStream *s) const { impl_->Reset(s); }
 
 void KeywordSpotter::DecodeStreams(OnlineStream **ss, int32_t n) const {
+  if (n <= 0) {
+    return;
+  }
+
+  if (!ss) {
+    SHERPA_ONNX_LOGE("Keyword stream array is null");
+    return;
+  }
+
+  // Validate the entire batch before advancing any stream.
+  std::unordered_set<OnlineStream *> seen;
+  for (int32_t i = 0; i < n; ++i) {
+    if (!IsReady(ss[i])) {
+      if (!ss[i]) {
+        SHERPA_ONNX_LOGE("Keyword stream at index %d is null", i);
+      } else {
+        SHERPA_ONNX_LOGE("Keyword stream at index %d is not ready", i);
+      }
+      return;
+    }
+
+    if (n > 1 && !seen.insert(ss[i]).second) {
+      SHERPA_ONNX_LOGE("Duplicate keyword stream at index %d", i);
+      return;
+    }
+  }
   impl_->DecodeStreams(ss, n);
 }
 

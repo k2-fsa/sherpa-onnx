@@ -143,6 +143,8 @@ class KeywordSpotter {
 
   /** Decode multiple streams in parallel
    *
+   * All streams must be distinct and ready.
+   * Invalid or empty batches leave all streams unchanged.
    * @param ss Pointer array containing streams to be decoded.
    * @param n Number of streams in `ss`.
    */

@@ -1176,9 +1176,21 @@ void SherpaOnnxResetKeywordStream(const SherpaOnnxKeywordSpotter *spotter,
 void SherpaOnnxDecodeMultipleKeywordStreams(
     const SherpaOnnxKeywordSpotter *spotter,
     const SherpaOnnxOnlineStream **streams, int32_t n) {
-  if (!spotter || !streams || n <= 0) return;
+  if (!spotter || n <= 0) {
+    return;
+  }
+
+  if (!streams) {
+    SHERPA_ONNX_LOGE("Keyword stream array is null");
+    return;
+  }
+
   std::vector<sherpa_onnx::OnlineStream *> ss(n);
   for (int32_t i = 0; i != n; ++i) {
+    if (!streams[i]) {
+      SHERPA_ONNX_LOGE("Keyword stream at index %d is null", i);
+      return;
+    }
     ss[i] = streams[i]->impl.get();
   }
   spotter->impl->DecodeStreams(ss.data(), n);
