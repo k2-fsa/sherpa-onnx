@@ -209,6 +209,28 @@ TEST(TEXT2TOKEN, RejectsMalformedBoosts) {
   }
 }
 
+TEST(TEXT2TOKEN, KeywordRulesWithoutLabelOutput) {
+  SymbolTable sym("<blk> 0\n<unk> 1\nA 2\n", false);
+  std::vector<std::vector<int32_t>> ids;
+  std::vector<float> scores;
+  std::vector<float> thresholds;
+  std::istringstream valid("A :1.5 #0.25 @label");
+  ASSERT_TRUE(
+      EncodeKeywords(valid, sym, &ids, nullptr, &scores, &thresholds));
+  EXPECT_EQ(ids, std::vector<std::vector<int32_t>>({{2}}));
+  EXPECT_EQ(scores, std::vector<float>({1.5f}));
+  EXPECT_EQ(thresholds, std::vector<float>({0.25f}));
+
+  for (const char *bad : {"<blk>", "<unk>", "@only", "A #1.1", "A #0.2bad"}) {
+    SCOPED_TRACE(bad);
+    std::istringstream is(std::string("A @first\n") + bad);
+    EXPECT_FALSE(EncodeKeywords(is, sym, &ids, nullptr, &scores, &thresholds));
+    EXPECT_TRUE(ids.empty());
+    EXPECT_TRUE(scores.empty());
+    EXPECT_TRUE(thresholds.empty());
+  }
+}
+
 TEST(TEXT2TOKEN, TEST_oov_keyword_is_all_or_nothing) {
   std::string tokens = "<blk> 0\n▁HE 1\nLL 2\nO 3\n";
   auto sym_table = SymbolTable(tokens, false);
