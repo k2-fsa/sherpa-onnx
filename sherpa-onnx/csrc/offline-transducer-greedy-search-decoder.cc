@@ -89,15 +89,12 @@ static std::vector<OfflineTransducerDecoderResult> DecodeUnpacked(
         p[0] -= blank_penalty;
       }
 
-      int32_t token =
-          static_cast<int32_t>(std::max_element(p, p + vocab_size) - p);
+      int32_t token = MaxElementIndex(p, vocab_size);
       int32_t step = token == 0 ? 1 : 0;
       if (num_durations != 0) {
         // A blank chooses the best strictly positive duration.
         const auto *durations = p + vocab_size;
-        const auto *best = std::max_element(durations + (token == 0),
-                                            durations + num_durations);
-        step = static_cast<int32_t>(best - durations);
+        step += MaxElementIndex(durations + step, num_durations - step);
       }
 
       if (token != 0) {

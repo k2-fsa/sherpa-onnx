@@ -169,8 +169,7 @@ class OfflineTransducerModel::Impl {
         const std::array<int64_t, 3> shape{1, 2, hidden_size_};
         *state = Ort::Value::CreateTensor<float>(Allocator(), shape.data(),
                                                  shape.size());
-        std::fill_n(state->GetTensorMutableData<float>(), 2 * hidden_size_,
-                    0.f);
+        Fill<float>(state, 0);
       }
 
       inputs[1] = std::move(*state);
