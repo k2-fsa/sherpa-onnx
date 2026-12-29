@@ -61,7 +61,7 @@ class SymbolTable {
   bool IsByteBpe() const { return is_bbpe_; }
 
   /// Return true if the tokens come from a BPE model, i.e., each token with
-  /// more than one character is a merge of single characters or tokens with
+  /// more than two characters is a merge of single characters or tokens with
   /// smaller IDs. In unigram models, ▁THE may come before ▁TH and HE.
   bool IsBpe() const { return is_bpe_; }
 

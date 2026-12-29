@@ -188,8 +188,9 @@ static bool IsBpeVocab(const std::unordered_map<std::string, int32_t> &sym2id) {
   bool has_merges = false;
   for (const auto &p : sym2id) {
     std::u32string s = Utf8ToUtf32(p.first);
+    // Two characters are always a merge, also in unigram models.
     // Skip also special tokens, e.g., <unk>, <blk>, <|de|>
-    if (s.size() < 2 || (s.front() == '<' && s.back() == '>')) {
+    if (s.size() < 3 || (s.front() == '<' && s.back() == '>')) {
       continue;
     }
 

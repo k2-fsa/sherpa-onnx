@@ -160,6 +160,24 @@ TEST(TEXT2TOKEN, TEST_bpe_unigram_vocab) {
   EXPECT_EQ(ids, std::vector<std::vector<int32_t>>({{1, 3}}));
 }
 
+TEST(TEXT2TOKEN, TEST_bpe_unigram_vocab_two_characters) {
+  // Tokens with two characters do not tell BPE from unigram
+  std::string tokens = "<unk> 0\n▁a 1\nab 2\n▁ 3\na 4\nb 5\n";
+  auto sym_table = SymbolTable(tokens, false);
+  EXPECT_FALSE(sym_table.IsBpe());
+
+  std::istringstream vocab_is("<unk> 0\n▁a -1\nab -2\n▁ -3\na -4\nb -5\n");
+  auto bpe_processor =
+      std::make_unique<ssentencepiece::Ssentencepiece>(vocab_is);
+
+  std::istringstream iss("ab");
+  std::vector<std::vector<int32_t>> ids;
+  std::vector<float> scores;
+  EXPECT_TRUE(EncodeHotwords(iss, "bpe", sym_table, bpe_processor.get(), &ids,
+                             &scores));
+  EXPECT_EQ(ids, std::vector<std::vector<int32_t>>({{3, 2}}));
+}
+
 TEST(TEXT2TOKEN, TEST_cjkchar_oov_hotword_is_all_or_nothing) {
   // 旗 is not in tokens.txt
   std::string tokens = "<blk> 0\n山 1\n校 2\n区 3\n";
