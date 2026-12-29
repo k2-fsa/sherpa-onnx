@@ -90,6 +90,16 @@ struct NeMoHypothesis {
 
 }  // namespace
 
+static Ort::Value BuildModeInput(OfflineTransducerNeMoModel *model,
+                                 int32_t mode_id) {
+  std::array<int64_t, 1> shape{1};
+  Ort::Value mode =
+      Ort::Value::CreateTensor<int32_t>(model->Allocator(), shape.data(),
+                                        shape.size());
+  mode.GetTensorMutableData<int32_t>()[0] = mode_id;
+  return mode;
+}
+
 // Merge hypotheses with the same token sequence (log-add of their scores,
 // keeping the state of the better one) and keep the best max_active_paths.
 static void MergeAndPrune(std::vector<NeMoHypothesis> *hyps,
@@ -168,6 +178,13 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
   // positions)
   for (int32_t b = 0; b < batch_size; ++b) {
     const ContextState *context_state = nullptr;
+    int32_t mode_id =
+        ss != nullptr ? model_->GetDecoderModeId(ss[b]->GetOption("mode")) : 0;
+    bool has_mode_input = model_->HasDecoderModeInput();
+    Ort::Value mode_tensor{nullptr};
+    if (has_mode_input) {
+      mode_tensor = BuildModeInput(model_, mode_id);
+    }
     // Added to the score for each non-blank token: a positive value keeps
     // beam search from dropping speech after a pause. Set per stream with
     // stream.SetOption("length_reward", "0.5").
@@ -324,7 +341,8 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
 
         auto decoder_result = model_->RunDecoder(
             std::move(decoder_input), std::move(decoder_input_length),
-            std::move(decoder_states_copy));
+            std::move(decoder_states_copy),
+            has_mode_input ? View(&mode_tensor) : Ort::Value{nullptr});
 
         Ort::Value decoder_out = std::move(decoder_result.first);
         std::vector<Ort::Value> next_states = std::move(decoder_result.second);

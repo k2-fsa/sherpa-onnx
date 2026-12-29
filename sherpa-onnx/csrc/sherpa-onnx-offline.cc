@@ -137,6 +137,11 @@ for a list of pre-trained models to download.
               "SetOption(\"length_reward\", ...) as given. "
               "Empty (the default) leaves it unset.");
 
+  std::string mode;
+  po.Register("mode", &mode,
+              "Per-stream mode for mode-aware NeMo decoders, such as "
+              "Haas-ja-v1.5. Use verbatim (default) or intended.");
+
   po.Read(argc, argv);
   if (num_run < 1) {
     fprintf(stderr, "--num-run must be positive\n");
@@ -194,6 +199,9 @@ for a list of pre-trained models to download.
       auto s = recognizer.CreateStream();
       if (!length_reward.empty()) {
         s->SetOption("length_reward", length_reward);
+      }
+      if (!mode.empty()) {
+        s->SetOption("mode", mode);
       }
       s->AcceptWaveform(sampling_rate, samples.data(), samples.size());
 
