@@ -156,7 +156,7 @@ class OnlineRecognizerParaformerImpl : public OnlineRecognizerImpl {
   }
 
   bool IsReady(OnlineStream *s) const override {
-    if (s->GetNumProcessedFrames() + chunk_size_ < s->NumFramesReady()) {
+    if (s->GetNumProcessedFrames() + chunk_size_ <= s->NumFramesReady()) {
       return true;
     }
     // is_final: accept short chunks (less than chunk_size_ frames)
