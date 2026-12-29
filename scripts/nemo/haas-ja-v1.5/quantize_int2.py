@@ -1,63 +1,66 @@
 #!/usr/bin/env python3
 # Copyright 2026 Studio Yebisu (reference quantization arithmetic)
 # SPDX-License-Identifier: Apache-2.0
-"""Create the Q4 encoder used by the Haas-ja-v1.5 INT4 package.
+"""Create the ternary 2-bit encoder used by the Haas-ja-v1.5 INT2 package.
 
 Reference and attribution
 -------------------------
-The quantization formulas and nibble-packing expressions below are adapted
+The quantization formulas and packing expressions below are adapted
 from quantize() and compress() in Studio Yebisu's packing.py (Apache-2.0):
 https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit
-The Q4 matrix selection follows that project's MAJOR list. The encoder
-projection is also stored as INT8. The ONNX matching and graph rewriting are
-sherpa-onnx adaptations. This does not load
-its trained ternary checkpoint or perform distillation or retraining.
+The matrix selection follows that project's MAJOR list. This script applies
+its ternary algorithm to those matrices and packs the codes as 2-bit values.
+The encoder projection is stored as INT8. ONNX graph rewriting is a
+sherpa-onnx adaptation. This does not load the reference's trained ternary
+checkpoint or perform distillation or retraining.
 
 Run after export_onnx.py, in this directory. The input is the FP32 encoder
 ONNX graph and quantization.json written by the exporter. The output is
-encoder.int4.onnx + encoder.int4.weights. The INT4 package uses the complete
+encoder.int2.onnx + encoder.int2.weights. The INT2 package uses the complete
 decoder.int8.onnx and joiner.int8.onnx files produced by export_onnx.py. Keep
 the encoder graph and external data together. Other files are not modified.
 
 Tensor selection
 ----------------
-Use Q4 for exactly 11 matrices in each of the 24 Conformer encoder layers:
-four feed-forward, five attention, and two pointwise-convolution matrices.
+Use ternary quantization for exactly 11 matrices in each of the 24 Conformer
+encoder layers: four feed-forward, five attention, and two pointwise-convolution
+matrices.
 Use per-row INT8 for encoder.pre_encode.out.weight. Keep other encoder weights
-FP32, along with activations and recurrent decoder states. The INT4 package
+FP32, along with activations and recurrent decoder states. The INT2 package
 uses the complete INT8 decoder and joiner graphs from the exporter. Unlike the
-reference safetensors package, remaining tensors are not stored as BF16.
-Consequently, its published 322.85 MiB size and recognition accuracy do not
-directly apply.
+reference archive, remaining tensors are not stored as BF16. Its model size
+and reported accuracy do not directly apply to this ONNX export.
 
 The exporter records each selected original tensor's shape and SHA-256 digest
 of its FP32 row-major matrix. Match ONNX constants by their values, rather than
 exporter-generated names, normalizing transposed MatMul and Gemm weights back
-to [output, input]. Identity/Transpose aliases are resolved too. All 264 Q4
-matrices and the encoder's INT8 projection must be found; fail rather than
+to [output, input]. Identity/Transpose aliases are resolved too. All 264
+ternary matrices and the encoder's INT8 projection must be found; fail rather than
 silently publish a partially quantized encoder if the export changes.
 
 Quantization principle
 ----------------------
-For each [output, input] Q4 matrix, divide rows into groups of 64 weights.
-For INT8, use a whole row per group. Approximate w by q * s. Initialize
-s = max(max(abs(w)), 1e-7) / limit, where limit is 7 (Q4) or 127 (INT8).
-Repeat three times:
+For each [output, input] matrix, divide rows into groups of 32 weights. Start
+the threshold at 0.7 times the group's mean absolute weight. Repeat three
+times: retain weights above the threshold, set the scale to the mean magnitude
+of retained weights, and set the next threshold to half that scale. The code
+is the sign of a retained weight, or zero otherwise. The encoder projection
+uses the reference's rowwise INT8 scale-fitting algorithm.
 
-    q = clamp(round(w / s), -limit - 1, limit)
-    s = max(sum(q * w) / max(sum(q * q), 1), 1e-8)
+    code = sign(w) if abs(w) > threshold else 0
+    reconstructed_weight = code * scale
 
-The scale update minimizes squared reconstruction error with the codes fixed.
-Keep the third round's codes and updated scale, with no fourth rounding pass.
-Round scales to FP16 as in the reference, then store these values as FP32 for
-ONNX Runtime operators with FP32 inputs. This uses weights only, with no audio
-calibration. Require complete Q4 groups as in the reference implementation.
+This follows `quantize(w, "ternary", 32)` in the reference `packing.py`.
+Scales are rounded to FP16 as in the reference, then stored as FP32 for ONNX
+Runtime operators with FP32 inputs. This uses weights only, with no audio
+calibration. Require complete groups of 32 as in the reference.
 
 ONNX representation
 -------------------
-Q4 uses com.microsoft::MatMulNBits with block_size=64 and bits=4. Store
-u=q+8 in [0,15], two codes per byte (first in the low nibble), and use the
-operator's implicit zero point 8. Thus (u-8)*s equals q*s. A pointwise Conv1d
+Ternary uses com.microsoft::MatMulNBits with block_size=32 and bits=2. Store
+u=q+2 in [1,3], four codes per byte in least-to-most-significant 2-bit
+fields, and use the operator's implicit zero point 2. Thus (u-2)*s equals
+q*s. A pointwise Conv1d
 [N,C,T] becomes Transpose -> MatMulNBits -> Add(bias) -> Transpose; only
 ungrouped, unpadded, unit-stride/dilation, kernel-size-one Conv1d is eligible.
 If the exporter already lowered a pointwise layer to MatMul, quantize it
@@ -81,7 +84,8 @@ import onnx
 import torch
 from onnx import helper, numpy_helper
 
-BLOCK_SIZE = 64
+BLOCK_SIZE = 32
+TERNARY_GROUP_SIZE = 32
 MATRICES = (
     "feed_forward1.linear1",
     "feed_forward1.linear2",
@@ -136,6 +140,28 @@ def quantize_rows(matrix, group, limit):
         codes.to(torch.int8).reshape(rows.shape).numpy(),
         scale.half().float().reshape(rows.shape[0], -1).numpy(),
     )
+
+
+def quantize_ternary_rows(matrix):
+    """Apply Studio Yebisu packing.py's ternary quantizer, group size 32."""
+    rows = torch.from_numpy(np.array(matrix, dtype=np.float32, copy=True))
+    if rows.shape[1] % TERNARY_GROUP_SIZE:
+        raise ValueError(
+            f"Shape {tuple(rows.shape)} is not divisible by group "
+            f"{TERNARY_GROUP_SIZE}"
+        )
+    values = rows.reshape(-1, TERNARY_GROUP_SIZE)
+    magnitude = values.abs()
+    threshold = 0.7 * magnitude.mean(1, keepdim=True)
+    for _ in range(3):
+        keep = magnitude > threshold
+        scale = (magnitude * keep).sum(1, keepdim=True) / keep.sum(
+            1, keepdim=True
+        ).clamp_min(1)
+        threshold = scale * 0.5
+    codes = (keep * values.sign()).to(torch.int8).reshape(rows.shape)
+    scales = scale.half().float().reshape(rows.shape[0], -1)
+    return codes.numpy(), scales.numpy()
 
 
 def rewrite(graph, selected):
@@ -261,7 +287,7 @@ def rewrite(graph, selected):
             continue
 
         if node.op_type not in ("MatMul", "Gemm", "Conv"):
-            raise ValueError(f"Unexpected Q4 operator {node.op_type}: {source}")
+            raise ValueError(f"Unexpected ternary operator {node.op_type}: {source}")
         x = node.input[0]
         if node.op_type == "Conv":
             if (
@@ -285,10 +311,14 @@ def rewrite(graph, selected):
                     helper.make_node("Transpose", [node.input[0]], [x], perm=[1, 0])
                 )
 
-        codes, scales = quantize_rows(matrix, BLOCK_SIZE, 7)
+        codes, scales = quantize_ternary_rows(matrix)
         n_size, k_size = matrix.shape
-        unsigned = codes.astype(np.int16).reshape(n_size, -1, BLOCK_SIZE) + 8
-        packed = (unsigned[:, :, ::2] | (unsigned[:, :, 1::2] << 4)).astype(np.uint8)
+        unsigned = codes.astype(np.uint8).reshape(n_size, -1, BLOCK_SIZE) + 2
+        packed = np.zeros(
+            (n_size, k_size // BLOCK_SIZE, BLOCK_SIZE // 4), dtype=np.uint8
+        )
+        for bit in range(4):
+            packed |= unsigned[:, :, bit::4] << (2 * bit)
         code_name = initializer(prefix + "_codes", packed)
         scale_name = initializer(prefix + "_scales", scales)
         y = unique(prefix + "_output")
@@ -300,7 +330,7 @@ def rewrite(graph, selected):
                 domain="com.microsoft",
                 K=k_size,
                 N=n_size,
-                bits=4,
+                bits=2,
                 block_size=BLOCK_SIZE,
             )
         )
@@ -333,25 +363,28 @@ def rewrite(graph, selected):
     if any(name in MAJOR for name in found):
         if not any(op.domain == "com.microsoft" for op in graph.opset_import):
             graph.opset_import.append(helper.make_opsetid("com.microsoft", 1))
-    print(f"Converted {len(found & MAJOR)} Q4 and {len(found & AUX8)} INT8 tensors")
+    print(
+        f"Converted {len(found & MAJOR)} ternary 2-bit and "
+        f"{len(found & AUX8)} INT8 tensors"
+    )
 
 
 def main():
     manifest = json.loads(Path("quantization.json").read_text())
     if set(manifest) != MAJOR | AUX8:
-        raise ValueError("Expected all 264 Q4 and one INT8 encoder tensor")
+        raise ValueError("Expected all 264 ternary and one INT8 encoder tensor")
     graph = onnx.load("encoder.onnx")
     rewrite(graph, manifest)
     props = {item.key: item.value for item in graph.metadata_props}
     props[
         "quantization"
-    ] = "Haas Q4 encoder matrices and one per-row INT8 encoder projection"
+    ] = "Haas ternary 2-bit encoder matrices and one per-row INT8 encoder projection"
     props[
         "quantization_reference"
     ] = "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit"
     helper.set_model_props(graph, props)
-    destination = Path("encoder.int4.onnx")
-    weights = Path("encoder.int4.weights")
+    destination = Path("encoder.int2.onnx")
+    weights = Path("encoder.int2.weights")
     weights.unlink(missing_ok=True)
     onnx.save_model(
         graph,
@@ -366,7 +399,9 @@ def main():
         size = path.stat().st_size
         total += size
         print(f"{path}: {size} bytes ({size / 2**20:.2f} MiB)", flush=True)
-    print(f"Total Q4 encoder size: {total} bytes ({total / 2**20:.2f} MiB)")
+    print(
+        f"Total ternary 2-bit encoder size: {total} bytes " f"({total / 2**20:.2f} MiB)"
+    )
 
 
 if __name__ == "__main__":

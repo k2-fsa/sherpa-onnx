@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI checks for Q4 packing, pointwise conversion, and auxiliary INT8 graphs."""
+"""CI checks for ternary 2-bit packing and pointwise graph conversion."""
 
 import unittest
 
@@ -8,7 +8,13 @@ import onnx
 import onnxruntime as ort
 from onnx import helper, numpy_helper
 
-from quantize_int4 import BLOCK_SIZE, fingerprint, quantize_rows, rewrite
+from quantize_int2 import (
+    BLOCK_SIZE,
+    fingerprint,
+    quantize_rows,
+    quantize_ternary_rows,
+    rewrite,
+)
 
 
 class TestQuantization(unittest.TestCase):
@@ -59,9 +65,13 @@ class TestQuantization(unittest.TestCase):
             opset_imports=[helper.make_opsetid("", 17)],
             ir_version=9,
         )
-        is_q4 = source.startswith("encoder.layers.")
-        group = BLOCK_SIZE if is_q4 else width
-        codes, scales = quantize_rows(matrix, group, 7 if is_q4 else 127)
+        is_ternary = source.startswith("encoder.layers.")
+        if is_ternary:
+            codes, scales = quantize_ternary_rows(matrix)
+            group = BLOCK_SIZE
+        else:
+            codes, scales = quantize_rows(matrix, width, 127)
+            group = width
         reconstructed = codes.astype(np.float32) * np.repeat(scales, group, axis=1)
         if op == "Gather":
             expected = reconstructed[x]
@@ -82,13 +92,13 @@ class TestQuantization(unittest.TestCase):
         actual = session.run(None, {"x": x})[0]
         np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-5)
 
-    def test_q4_matmul(self):
+    def test_ternary_matmul(self):
         self.check_operator("MatMul", "encoder.layers.0.self_attn.linear_q.weight")
 
-    def test_q4_pointwise_conv(self):
+    def test_ternary_pointwise_conv(self):
         self.check_operator("Conv", "encoder.layers.0.conv.pointwise_conv1.weight")
 
-    def test_q4_gemm(self):
+    def test_ternary_gemm(self):
         self.check_operator(
             "Gemm", "encoder.layers.0.feed_forward1.linear1.weight", {"transB": 1}
         )
