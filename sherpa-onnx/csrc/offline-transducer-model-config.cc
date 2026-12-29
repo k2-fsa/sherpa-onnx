@@ -24,6 +24,13 @@ bool IsQnnTransducerArtifact(const OfflineTransducerModelConfig &config) {
          !config.qnn_config.context_binary.empty();
 }
 
+bool IsQnnTransducerEncoderOnly(const OfflineTransducerModelConfig &config) {
+  const auto &binary = config.qnn_config.context_binary;
+  return !binary.empty() && binary.find(',') == std::string::npos &&
+         EndsWith(config.decoder_filename, ".onnx") &&
+         EndsWith(config.joiner_filename, ".onnx");
+}
+
 static bool ValidateQnnContextBinaries(const std::string &context_binary,
                                        std::vector<std::string> &filenames) {
   filenames.clear();
@@ -36,7 +43,8 @@ static bool ValidateQnnContextBinaries(const std::string &context_binary,
   if (filenames.size() != 3) {
     SHERPA_ONNX_LOGE(
         "For offline transducer with QNN, you should provide 3 context "
-        "binaries separated by commas. Given '%s'",
+        "binaries separated by commas, or 1 for the encoder plus decoder.onnx "
+        "and joiner.onnx. Given '%s'",
         context_binary.c_str());
     return false;
   }
@@ -61,7 +69,22 @@ static bool ValidateOfflineTransducerModelConfig(
     const ValidateQnn &validate_qnn) {
   bool uses_qnn = IsQnnTransducerArtifact(config);
 
-  if (uses_qnn) {
+  bool encoder_only = IsQnnTransducerEncoderOnly(config);
+
+  if (encoder_only) {
+    const auto &binary = config.qnn_config.context_binary;
+    if (!EndsWith(binary, ".bin")) {
+      SHERPA_ONNX_LOGE("QNN context binary should end with .bin. Given '%s'",
+                       binary.c_str());
+      return false;
+    }
+
+    if (!FileExists(binary)) {
+      SHERPA_ONNX_LOGE("transducer QNN encoder: '%s' does not exist",
+                       binary.c_str());
+      return false;
+    }
+  } else if (uses_qnn) {
     std::vector<std::string> context_binaries;
     if (!ValidateQnnContextBinaries(config.qnn_config.context_binary,
                                     context_binaries)) {
@@ -119,7 +142,7 @@ static bool ValidateOfflineTransducerModelConfig(
     return validate_qnn();
   }
 
-  if (!exists(config.encoder_filename)) {
+  if (!encoder_only && !exists(config.encoder_filename)) {
     SHERPA_ONNX_LOGE("transducer encoder: '%s' does not exist",
                      config.encoder_filename.c_str());
     return false;
@@ -137,7 +160,7 @@ static bool ValidateOfflineTransducerModelConfig(
     return false;
   }
 
-  return true;
+  return encoder_only ? validate_qnn() : true;
 }
 
 bool OfflineTransducerModelConfig::Validate() const {

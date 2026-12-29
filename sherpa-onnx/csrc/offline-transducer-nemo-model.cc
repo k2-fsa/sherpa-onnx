@@ -5,7 +5,9 @@
 #include "sherpa-onnx/csrc/offline-transducer-nemo-model.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,24 +29,41 @@
 #include "sherpa-onnx/csrc/text-utils.h"
 #include "sherpa-onnx/csrc/transpose.h"
 
+#if SHERPA_ONNX_ENABLE_QNN
+#include "sherpa-onnx/csrc/qnn/offline-nemo-transducer-encoder-qnn.h"
+#endif
+
 namespace sherpa_onnx {
+
+// With a QNN encoder, the decoder and the joiner run on CPU.
+static std::string OnnxProvider(const OfflineModelConfig &config) {
+  return IsQnnTransducerEncoderOnly(config.transducer) ? "cpu"
+                                                       : config.provider;
+}
 
 class OfflineTransducerNeMoModel::Impl {
  public:
   explicit Impl(const OfflineModelConfig &config)
       : config_(config),
         env_(ORT_LOGGING_LEVEL_ERROR),
-        sess_opts_(GetSessionOptions(config)),
+        sess_opts_(GetSessionOptions(config.num_threads, OnnxProvider(config))),
         allocator_{} {
-    encoder_sess_ = std::make_unique<Ort::Session>(
-        env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.encoder_filename),
-        sess_opts_);
-    InitEncoder(nullptr, 0);
+    bool qnn_encoder = IsQnnTransducerEncoderOnly(config.transducer);
+    if (!qnn_encoder) {
+      encoder_sess_ = std::make_unique<Ort::Session>(
+          env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.encoder_filename),
+          sess_opts_);
+      InitEncoder(nullptr, 0);
+    }
 
     decoder_sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.decoder_filename),
         sess_opts_);
     InitDecoder(nullptr, 0);
+
+    if (qnn_encoder) {
+      InitQnnEncoder();
+    }
 
     joiner_sess_ = std::make_unique<Ort::Session>(
         env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.joiner_filename),
@@ -76,6 +95,12 @@ class OfflineTransducerNeMoModel::Impl {
 
   std::vector<Ort::Value> RunEncoder(Ort::Value features,
                                      Ort::Value features_length) {
+#if SHERPA_ONNX_ENABLE_QNN
+    if (qnn_encoder_) {
+      return RunQnnEncoder(std::move(features), std::move(features_length));
+    }
+#endif
+
     // (B, T, C) -> (B, C, T)
     features = Transpose12(allocator_, &features);
 
@@ -218,11 +243,81 @@ class OfflineTransducerNeMoModel::Impl {
     GetOutputNames(encoder_sess_.get(), &encoder_output_names_,
                    &encoder_output_names_ptr_);
 
-    // get meta data
-    Ort::ModelMetadata meta_data = encoder_sess_->GetModelMetadata();
+    ReadMetaData(encoder_sess_.get(), "encoder");
+  }
+
+  void InitQnnEncoder() {
+    // A context binary has no metadata, so decoder.onnx carries what
+    // encoder.onnx has otherwise.
+    if (LookupCustomModelMetaData(decoder_sess_->GetModelMetadata(),
+                                  "vocab_size", allocator_)
+            .empty()) {
+      SHERPA_ONNX_LOGE(
+          "With a QNN encoder, decoder.onnx must have the metadata of "
+          "encoder.onnx. Please add it to '%s'",
+          config_.transducer.decoder_filename.c_str());
+      SHERPA_ONNX_EXIT(-1);
+    }
+
+    ReadMetaData(decoder_sess_.get(), "decoder");
+
+#if SHERPA_ONNX_ENABLE_QNN
+    qnn_encoder_ = std::make_unique<OfflineNeMoTransducerEncoderQnn>(config_);
+    feat_dim_ = qnn_encoder_->FeatureDim();
+#else
+    SHERPA_ONNX_LOGE("Please rebuild sherpa-onnx with QNN enabled");
+    SHERPA_ONNX_EXIT(-1);
+#endif
+  }
+
+#if SHERPA_ONNX_ENABLE_QNN
+  std::vector<Ort::Value> RunQnnEncoder(Ort::Value features,
+                                        Ort::Value features_length) {
+    // (N, T, C)
+    auto shape = features.GetTensorTypeAndShapeInfo().GetShape();
+    int32_t batch_size = shape[0];
+    const float *p = features.GetTensorData<float>();
+    const int64_t *p_length = features_length.GetTensorData<int64_t>();
+    int32_t dim = qnn_encoder_->EncoderDim();
+
+    std::vector<std::vector<float>> outs(batch_size);  // each (dim, T')
+    int64_t max_frames = 0;
+    for (int32_t i = 0; i != batch_size; ++i) {
+      outs[i] = qnn_encoder_->Run(p + i * shape[1] * shape[2], p_length[i]);
+      max_frames = std::max<int64_t>(max_frames, outs[i].size() / dim);
+    }
+
+    std::array<int64_t, 3> out_shape{batch_size, dim, max_frames};
+    Ort::Value out = Ort::Value::CreateTensor<float>(
+        allocator_, out_shape.data(), out_shape.size());
+    Fill<float>(&out, 0);
+
+    std::array<int64_t, 1> length_shape{batch_size};
+    Ort::Value out_length = Ort::Value::CreateTensor<int64_t>(
+        allocator_, length_shape.data(), length_shape.size());
+
+    float *q = out.GetTensorMutableData<float>();
+    for (int32_t i = 0; i != batch_size; ++i) {
+      int64_t n = outs[i].size() / dim;
+      out_length.GetTensorMutableData<int64_t>()[i] = n;
+      for (int32_t d = 0; d != dim; ++d, q += max_frames) {
+        std::copy_n(outs[i].data() + d * n, n, q);
+      }
+    }
+
+    std::vector<Ort::Value> ans;
+    ans.push_back(std::move(out));
+    ans.push_back(std::move(out_length));
+
+    return ans;
+  }
+#endif
+
+  void ReadMetaData(Ort::Session *sess, const char *name) {
+    Ort::ModelMetadata meta_data = sess->GetModelMetadata();
     if (config_.debug) {
       std::ostringstream os;
-      os << "---encoder---\n";
+      os << "---" << name << "---\n";
       PrintModelMetadata(os, meta_data);
 #if __OHOS__
       SHERPA_ONNX_LOGE("%{public}s\n", os.str().c_str());
@@ -339,6 +434,9 @@ class OfflineTransducerNeMoModel::Impl {
   Ort::SessionOptions sess_opts_;
   Ort::AllocatorWithDefaultOptions allocator_;
 
+#if SHERPA_ONNX_ENABLE_QNN
+  std::unique_ptr<OfflineNeMoTransducerEncoderQnn> qnn_encoder_;
+#endif
   std::unique_ptr<Ort::Session> encoder_sess_;
   std::unique_ptr<Ort::Session> decoder_sess_;
   std::unique_ptr<Ort::Session> joiner_sess_;
