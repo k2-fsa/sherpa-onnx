@@ -40,8 +40,18 @@ case "$lang" in
       ky) locale=ky_kg ;;
     esac
     ;;
+  th | lo)
+    pack=th-lo
+    source_model="original Thai and Lao"
+    weights=model.safetensors
+    sha256=5c441ceed14152ac8ef9b40248525ee1c82997d21f16466644da2ca6fc83b2d6
+    case "$lang" in
+      th) locale=th_th ;;
+      lo) locale=lo_la ;;
+    esac
+    ;;
   *)
-    echo "Usage: $0 [ko|ja|lt|lv|kk|ky]" >&2
+    echo "Usage: $0 [ko|ja|lt|lv|kk|ky|th|lo]" >&2
     exit 1
     ;;
 esac
