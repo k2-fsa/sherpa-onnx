@@ -959,6 +959,9 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION AND SHERPA_ONNX_ENABLE_C_API)
     target_link_libraries(nemotron-diarization-test PRIVATE sherpa-onnx-cxx-api)
     target_compile_definitions(nemotron-diarization-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
+
+    target_link_libraries(offline-speaker-diarization-test PRIVATE sherpa-onnx-cxx-api)
+    target_compile_definitions(offline-speaker-diarization-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
   endif()
 endif()
 

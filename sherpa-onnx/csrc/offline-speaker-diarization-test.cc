@@ -9,6 +9,9 @@
 #include <vector>
 
 #include "gtest/gtest.h"
+#if SHERPA_ONNX_ENABLE_C_API
+#include "sherpa-onnx/c-api/cxx-api.h"
+#endif
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/wave-reader.h"
 
@@ -44,7 +47,8 @@ class OfflineSpeakerDiarizationCallbackTest : public ::testing::Test {
     ASSERT_EQ(sample_rate, sd_->SampleRate());
   }
 
-  // Return the number of segments. The callback returns 1 at call stop_at.
+  // Return the number of segments. The callback stops at call stop_at. Use 0 to
+  // never stop.
   int32_t Run(int32_t stop_at) {
     num_calls_ = 0;
     auto callback = [this, stop_at](int32_t, int32_t total, void *) -> int32_t {
@@ -93,5 +97,25 @@ TEST_F(OfflineSpeakerDiarizationCallbackTest, StopWithOneChunk) {
   EXPECT_EQ(Run(1), 0);
   EXPECT_EQ(num_calls_, 1);
 }
+
+#if SHERPA_ONNX_ENABLE_C_API
+TEST_F(OfflineSpeakerDiarizationCallbackTest, StopFromCxxApi) {
+  cxx::OfflineSpeakerDiarizationConfig config;
+  config.segmentation.pyannote.model = kSegmentationModel;
+  config.embedding.model = kEmbeddingModel;
+  config.clustering.num_clusters = 4;
+  auto sd = cxx::OfflineSpeakerDiarization::Create(config);
+
+  int32_t num_calls = 0;
+  auto segments = sd.Process(samples_.data(), samples_.size(),
+                             [&num_calls](int32_t, int32_t) -> int32_t {
+                               num_calls += 1;
+                               return 1;
+                             });
+
+  EXPECT_TRUE(segments.empty());
+  EXPECT_EQ(num_calls, 1);
+}
+#endif
 
 }  // namespace sherpa_onnx

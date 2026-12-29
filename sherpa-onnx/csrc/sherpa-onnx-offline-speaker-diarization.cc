@@ -16,7 +16,8 @@ static int32_t ProgressCallback(int32_t processed_chunks, int32_t num_chunks,
   float progress = 100.0 * processed_chunks / num_chunks;
   fprintf(stderr, "progress %.2f%%\n", progress);
 
-  // return non-zero to stop early
+  // return 0 to continue
+  // return non-zero to stop
   return 0;
 }
 

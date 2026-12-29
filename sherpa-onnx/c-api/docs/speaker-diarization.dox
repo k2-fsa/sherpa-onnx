@@ -160,6 +160,11 @@ SherpaOnnxFreeWave(wave);
 SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
 @endcode
 
+Use @ref SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback() to report
+progress. The callback is invoked after computing each speaker embedding, or
+once if the audio fits in one segmentation window. Return non-zero from it to
+stop early. The result then has no segments, but it must still be destroyed.
+
 With a live diarizer and waveform, create a stream and use
 @ref SherpaOnnxOfflineStreamSetOption(). The example below clusters all
 embeddings by setting `min_active_ratio` to 0. See

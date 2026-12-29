@@ -4839,8 +4839,8 @@ SHERPA_ONNX_API int32_t SherpaOnnxOfflineSpeakerDiarizationResultGetNumSegments(
  *
  * @param r A pointer returned by one of the
  *          SherpaOnnxOfflineSpeakerDiarizationProcess*() functions.
- * @return A newly allocated segment array. Free it with
- *         SherpaOnnxOfflineSpeakerDiarizationDestroySegment().
+ * @return A newly allocated segment array, or NULL if there are no segments.
+ *         Free it with SherpaOnnxOfflineSpeakerDiarizationDestroySegment().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationSegment *
 SherpaOnnxOfflineSpeakerDiarizationResultSortByStartTime(
@@ -4859,11 +4859,12 @@ SHERPA_ONNX_API void SherpaOnnxOfflineSpeakerDiarizationDestroySegment(
 /**
  * @brief Progress callback for offline speaker diarization.
  *
- * Return 0 to continue. Return non-zero to stop early. The result is then
- * still allocated, but has no segments; the caller must destroy it with
+ * Return 0 to continue. Return non-zero to stop early. The result then has no
+ * segments, but the caller must still destroy it with
  * SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  *
- * Note that it is the opposite of the TTS callbacks, where 0 stops.
+ * This is the opposite of the TTS and machine translation callbacks, where 0
+ * stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSpeakerDiarizationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -4904,7 +4905,7 @@ SherpaOnnxOfflineSpeakerDiarizationProcess(
  * @code
  * static int32_t ProgressCallback(int32_t done, int32_t total, void *arg) {
  *   fprintf(stderr, "progress %.2f%%\n", 100.0f * done / total);
- *   return 0;  // return non-zero to stop early
+ *   return 0;
  * }
  * @endcode
  */

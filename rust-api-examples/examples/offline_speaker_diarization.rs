@@ -40,7 +40,8 @@ fn main() {
             let progress = num_processed_chunks as f32 / num_total_chunks as f32 * 100.0;
             println!("Progress: {progress:.3}%");
 
-            // return false to stop early
+            // return true to continue
+            // return false to stop
             true
         })
         .expect("Failed to do speaker diarization");
