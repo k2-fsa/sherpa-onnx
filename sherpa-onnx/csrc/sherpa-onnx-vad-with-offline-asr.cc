@@ -22,7 +22,8 @@
 static void DrainVadSegments(
     sherpa_onnx::VoiceActivityDetector *vad,
     const sherpa_onnx::OnlineStream *vad_stream,
-    sherpa_onnx::OfflineRecognizer *recognizer, int32_t vad_sample_rate) {
+    sherpa_onnx::OfflineRecognizer *recognizer, int32_t vad_sample_rate,
+    const std::string &mode) {
   while (!vad->Empty(vad_stream)) {
     const auto &segment = vad->Front(vad_stream);
     const double duration =
@@ -32,6 +33,10 @@ static void DrainVadSegments(
     const double end_time = start_time + duration;
     if (duration >= 0.1) {
       auto stream = recognizer->CreateStream();
+      if (!mode.empty()) {
+        stream->SetOption("mode", mode);
+      }
+
       if (vad_sample_rate == 16000) {
         stream->AcceptWaveform(16000, segment.samples.data(),
                               segment.samples.size());
@@ -91,6 +96,29 @@ See https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/in
     --num-threads=1 \
     --decoding-method=greedy_search \
     /path/to/foo.wav
+
+(1a) Haas-ja-v1.5 with intended transcription
+
+Download the model from the asr-models release:
+
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+
+  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-haas-ja-v1.5-int8.tar.bz2
+  tar xvf sherpa-onnx-nemo-haas-ja-v1.5-int8.tar.bz2
+
+Keep encoder.int8.weights next to encoder.int8.onnx; the encoder uses external data.
+
+  ./bin/sherpa-onnx-vad-with-offline-asr \
+    --silero-vad-model=/path/to/silero_vad.onnx \
+    --encoder=./sherpa-onnx-nemo-haas-ja-v1.5-int8/encoder.int8.onnx \
+    --decoder=./sherpa-onnx-nemo-haas-ja-v1.5-int8/decoder.int8.onnx \
+    --joiner=./sherpa-onnx-nemo-haas-ja-v1.5-int8/joiner.int8.onnx \
+    --tokens=./sherpa-onnx-nemo-haas-ja-v1.5-int8/tokens.txt \
+    --model-type=nemo_transducer \
+    --mode=intended \
+    ./sherpa-onnx-nemo-haas-ja-v1.5-int8/test_wavs/ja2.wav
+
+Omit --mode or use --mode=verbatim to keep the default verbatim output.
 
 
 (2) Paraformer from FunASR
@@ -185,6 +213,11 @@ for a list of pre-trained models to download.
   sherpa_onnx::OfflineRecognizerConfig asr_config;
   asr_config.Register(&po);
 
+  std::string mode;
+  po.Register("mode", &mode,
+              "Per-stream mode for mode-aware NeMo decoders, such as "
+              "Haas-ja-v1.5. Use verbatim (default) or intended.");
+
   sherpa_onnx::VadModelConfig vad_config;
   vad_config.Register(&po);
 
@@ -245,10 +278,12 @@ for a list of pre-trained models to download.
     while (vad->IsReady(vad_stream.get())) {
       vad->Process(vad_stream.get());
     }
-    DrainVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate);
+    DrainVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate,
+                     mode);
   }
   vad->Flush(vad_stream.get());
-  DrainVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate);
+  DrainVadSegments(vad.get(), vad_stream.get(), &recognizer, vad_sample_rate,
+                   mode);
 
   const auto end = std::chrono::steady_clock::now();
 
@@ -259,6 +294,9 @@ for a list of pre-trained models to download.
 
   fprintf(stderr, "num threads: %d\n", asr_config.model_config.num_threads);
   fprintf(stderr, "decoding method: %s\n", asr_config.decoding_method.c_str());
+  if (!mode.empty()) {
+    fprintf(stderr, "mode: %s\n", mode.c_str());
+  }
   if (asr_config.decoding_method == "modified_beam_search") {
     fprintf(stderr, "max active paths: %d\n", asr_config.max_active_paths);
   }

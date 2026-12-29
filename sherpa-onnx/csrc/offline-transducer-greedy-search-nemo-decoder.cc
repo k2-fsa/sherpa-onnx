@@ -37,9 +37,25 @@ static std::pair<Ort::Value, Ort::Value> BuildDecoderInput(
   return {std::move(decoder_input), std::move(decoder_input_length)};
 }
 
+static Ort::Value BuildModeInput(OfflineTransducerNeMoModel *model,
+                                 int32_t mode_id) {
+  std::array<int64_t, 1> shape{1};
+  Ort::Value mode =
+      Ort::Value::CreateTensor<int32_t>(model->Allocator(), shape.data(),
+                                        shape.size());
+  mode.GetTensorMutableData<int32_t>()[0] = mode_id;
+  return mode;
+}
+
 static OfflineTransducerDecoderResult DecodeOne(
     const float *p, int32_t num_rows, int32_t num_cols,
-    OfflineTransducerNeMoModel *model, float blank_penalty) {
+    OfflineTransducerNeMoModel *model, float blank_penalty, int32_t mode_id) {
+  bool has_mode_input = model->HasDecoderModeInput();
+  Ort::Value mode_tensor{nullptr};
+  if (has_mode_input) {
+    mode_tensor = BuildModeInput(model, mode_id);
+  }
+
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -54,7 +70,9 @@ static OfflineTransducerDecoderResult DecodeOne(
   std::pair<Ort::Value, std::vector<Ort::Value>> decoder_output_pair =
       model->RunDecoder(std::move(decoder_input_pair.first),
                         std::move(decoder_input_pair.second),
-                        model->GetDecoderInitStates(1));
+                        model->GetDecoderInitStates(1),
+                        has_mode_input ? View(&mode_tensor)
+                                       : Ort::Value{nullptr});
 
   std::array<int64_t, 3> encoder_shape{1, num_cols, 1};
 
@@ -91,7 +109,9 @@ static OfflineTransducerDecoderResult DecodeOne(
         decoder_output_pair =
             model->RunDecoder(std::move(decoder_input_pair.first),
                               std::move(decoder_input_pair.second),
-                              std::move(decoder_output_pair.second));
+                              std::move(decoder_output_pair.second),
+                              has_mode_input ? View(&mode_tensor)
+                                             : Ort::Value{nullptr});
       } else {
         break;
       }  // if (y != blank_id)
@@ -103,7 +123,13 @@ static OfflineTransducerDecoderResult DecodeOne(
 
 static OfflineTransducerDecoderResult DecodeOneTDT(
     const float *p, int32_t num_rows, int32_t num_cols,
-    OfflineTransducerNeMoModel *model, float blank_penalty) {
+    OfflineTransducerNeMoModel *model, float blank_penalty, int32_t mode_id) {
+  bool has_mode_input = model->HasDecoderModeInput();
+  Ort::Value mode_tensor{nullptr};
+  if (has_mode_input) {
+    mode_tensor = BuildModeInput(model, mode_id);
+  }
+
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -117,7 +143,9 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
   std::pair<Ort::Value, std::vector<Ort::Value>> decoder_output_pair =
       model->RunDecoder(std::move(decoder_input_pair.first),
                         std::move(decoder_input_pair.second),
-                        model->GetDecoderInitStates(1));
+                        model->GetDecoderInitStates(1),
+                        has_mode_input ? View(&mode_tensor)
+                                       : Ort::Value{nullptr});
 
   std::array<int64_t, 3> encoder_shape{1, num_cols, 1};
 
@@ -175,7 +203,9 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
       decoder_output_pair =
           model->RunDecoder(std::move(decoder_input_pair.first),
                             std::move(decoder_input_pair.second),
-                            std::move(decoder_output_pair.second));
+                            std::move(decoder_output_pair.second),
+                            has_mode_input ? View(&mode_tensor)
+                                           : Ort::Value{nullptr});
 
       tokens_this_frame += 1;
     }
@@ -201,10 +231,13 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
 std::vector<OfflineTransducerDecoderResult>
 OfflineTransducerGreedySearchNeMoDecoder::Decode(
     Ort::Value encoder_out, Ort::Value encoder_out_length,
-    OfflineStream ** /*ss = nullptr*/, int32_t /*n= 0*/) {
+    OfflineStream **ss /*= nullptr*/, int32_t n /*= 0*/) {
   auto shape = encoder_out.GetTensorTypeAndShapeInfo().GetShape();
 
   int32_t batch_size = static_cast<int32_t>(shape[0]);
+  if (ss != nullptr) {
+    SHERPA_ONNX_CHECK_EQ(batch_size, n);
+  }
   int32_t dim1 = static_cast<int32_t>(shape[1]);
   int32_t dim2 = static_cast<int32_t>(shape[2]);
 
@@ -227,10 +260,15 @@ OfflineTransducerGreedySearchNeMoDecoder::Decode(
                            ? encoder_out_length.GetTensorData<int32_t>()[i]
                            : encoder_out_length.GetTensorData<int64_t>()[i];
 
+    int32_t mode_id =
+        ss != nullptr ? model_->GetDecoderModeId(ss[i]->GetOption("mode")) : 0;
+
     if (is_tdt_) {
-      ans[i] = DecodeOneTDT(this_p, this_len, dim2, model_, blank_penalty_);
+      ans[i] = DecodeOneTDT(this_p, this_len, dim2, model_, blank_penalty_,
+                            mode_id);
     } else {
-      ans[i] = DecodeOne(this_p, this_len, dim2, model_, blank_penalty_);
+      ans[i] = DecodeOne(this_p, this_len, dim2, model_, blank_penalty_,
+                         mode_id);
     }
   }
 

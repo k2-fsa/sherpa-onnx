@@ -60,6 +60,16 @@ struct NeMoHypothesis {
 
 }  // namespace
 
+static Ort::Value BuildModeInput(OfflineTransducerNeMoModel *model,
+                                 int32_t mode_id) {
+  std::array<int64_t, 1> shape{1};
+  Ort::Value mode =
+      Ort::Value::CreateTensor<int32_t>(model->Allocator(), shape.data(),
+                                        shape.size());
+  mode.GetTensorMutableData<int32_t>()[0] = mode_id;
+  return mode;
+}
+
 static std::shared_ptr<DecoderNode> GetNextNode(
     const std::shared_ptr<DecoderNode> &node, int32_t token) {
   auto &next = node->next[token];
@@ -74,8 +84,10 @@ static std::shared_ptr<DecoderNode> GetNextNode(
   return ans;
 }
 
-// Run the decoder for the token of the given node if that has not been done
-static void RunDecoder(OfflineTransducerNeMoModel *model, DecoderNode *node) {
+// Run the decoder for the token of the given node if that has not been done.
+// mode must be the same for all nodes of an utterance.
+static void RunDecoder(OfflineTransducerNeMoModel *model, DecoderNode *node,
+                       Ort::Value mode) {
   if (node->out) {
     return;
   }
@@ -101,8 +113,9 @@ static void RunDecoder(OfflineTransducerNeMoModel *model, DecoderNode *node) {
     states = model->GetDecoderInitStates(1);
   }
 
-  std::tie(node->out, node->states) = model->RunDecoder(
-      std::move(token), std::move(token_length), std::move(states));
+  std::tie(node->out, node->states) =
+      model->RunDecoder(std::move(token), std::move(token_length),
+                        std::move(states), std::move(mode));
 
   node->parent.reset();
 }
@@ -183,6 +196,13 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
   // positions)
   for (int32_t b = 0; b < batch_size; ++b) {
     const ContextState *context_state = nullptr;
+    int32_t mode_id =
+        ss != nullptr ? model_->GetDecoderModeId(ss[b]->GetOption("mode")) : 0;
+    bool has_mode_input = model_->HasDecoderModeInput();
+    Ort::Value mode_tensor{nullptr};
+    if (has_mode_input) {
+      mode_tensor = BuildModeInput(model_, mode_id);
+    }
     // Added to the score for each non-blank token: a positive value keeps
     // beam search from dropping speech after a pause. Set per stream with
     // stream.SetOption("length_reward", "0.5").
@@ -301,7 +321,8 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
             memory_info, const_cast<float *>(frame_data), encoder_dim,
             encoder_3d_shape.data(), encoder_3d_shape.size());
 
-        RunDecoder(model_, hyp.decoder.get());
+        RunDecoder(model_, hyp.decoder.get(),
+                   has_mode_input ? View(&mode_tensor) : Ort::Value{nullptr});
 
         // Run joiner
         Ort::Value logit = model_->RunJoiner(View(&encoder_out_frame),

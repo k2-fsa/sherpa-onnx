@@ -25,7 +25,7 @@ pip install \
   torch==2.14.0 \
   "haas-asr @ git+https://github.com/third-intelligence/Haas-ASR.git@acc614f68769dcbfae9dba96b48439c4a66295af" \
   ipython \
-  kaldi-native-fbank \
+  "kaldi-native-fbank>=1.24.0" \
   librosa \
   onnx==1.23.2 \
   onnxruntime==1.31.1 \

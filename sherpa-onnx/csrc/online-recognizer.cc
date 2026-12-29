@@ -158,11 +158,11 @@ static bool ValidateOnlineRecognizerConfig(
     }
   }
 
-  if (!config.hotwords_file.empty() &&
+  if ((!config.hotwords_file.empty() || !config.hotwords_buf.empty()) &&
       config.decoding_method != "modified_beam_search") {
     SHERPA_ONNX_LOGE(
-        "Please use --decoding-method=modified_beam_search if you"
-        " provide --hotwords-file. Given --decoding-method=%s",
+        "Please use --decoding-method=modified_beam_search if you provide "
+        "--hotwords-file or hotwords_buf. Given --decoding-method=%s",
         config.decoding_method.c_str());
     return false;
   }

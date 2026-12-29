@@ -1514,8 +1514,7 @@ static int32_t SourceSeparationProgressCallback(int32_t num_processed_chunks,
                                                 int32_t num_total_chunks,
                                                 void *arg) {
   auto *cb = static_cast<OfflineSourceSeparationProgressCallback *>(arg);
-  (*cb)(num_processed_chunks, num_total_chunks);
-  return 0;
+  return (*cb)(num_processed_chunks, num_total_chunks);
 }
 
 SourceSeparationOutput OfflineSourceSeparation::Process(
@@ -1838,8 +1837,7 @@ static int32_t DiarizationProgressCallback(int32_t num_processed_chunks,
                                            int32_t num_total_chunks,
                                            void *arg) {
   auto *cb = static_cast<OfflineSpeakerDiarizationProgressCallback *>(arg);
-  (*cb)(num_processed_chunks, num_total_chunks);
-  return 0;
+  return (*cb)(num_processed_chunks, num_total_chunks);
 }
 
 OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(

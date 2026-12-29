@@ -33,6 +33,20 @@ See https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/in
     --decoding-method=greedy_search \
     /path/to/foo.wav [bar.wav foobar.wav ...]
 
+TinyASR (Korean, greedy search)
+
+See https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+
+  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-tiny-asr-zapformer-ko-int8.tar.bz2
+  tar xvf sherpa-onnx-tiny-asr-zapformer-ko-int8.tar.bz2
+
+  ./bin/sherpa-onnx-offline \
+    --tokens=./sherpa-onnx-tiny-asr-zapformer-ko-int8/tokens.txt \
+    --encoder=./sherpa-onnx-tiny-asr-zapformer-ko-int8/encoder.int8.onnx \
+    --decoder=./sherpa-onnx-tiny-asr-zapformer-ko-int8/decoder.int8.onnx \
+    --joiner=./sherpa-onnx-tiny-asr-zapformer-ko-int8/joiner.int8.onnx \
+    --decoding-method=greedy_search \
+    ./sherpa-onnx-tiny-asr-zapformer-ko-int8/test_wavs/0.wav
 
 (2) Paraformer from FunASR
 
@@ -137,6 +151,11 @@ for a list of pre-trained models to download.
               "SetOption(\"length_reward\", ...) as given. "
               "Empty (the default) leaves it unset.");
 
+  std::string mode;
+  po.Register("mode", &mode,
+              "Per-stream mode for mode-aware NeMo decoders, such as "
+              "Haas-ja-v1.5. Use verbatim (default) or intended.");
+
   po.Read(argc, argv);
   if (num_run < 1) {
     fprintf(stderr, "--num-run must be positive\n");
@@ -194,6 +213,9 @@ for a list of pre-trained models to download.
       auto s = recognizer.CreateStream();
       if (!length_reward.empty()) {
         s->SetOption("length_reward", length_reward);
+      }
+      if (!mode.empty()) {
+        s->SetOption("mode", mode);
       }
       s->AcceptWaveform(sampling_rate, samples.data(), samples.size());
 

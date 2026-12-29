@@ -114,7 +114,7 @@ class OnlineRecognizerCtcImpl : public OnlineRecognizerImpl {
   }
 
   bool IsReady(OnlineStream *s) const override {
-    return s->GetNumProcessedFrames() + model_->ChunkLength() <
+    return s->GetNumProcessedFrames() + model_->ChunkLength() <=
            s->NumFramesReady();
   }
 

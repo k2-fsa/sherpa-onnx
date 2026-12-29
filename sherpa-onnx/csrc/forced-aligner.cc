@@ -168,11 +168,11 @@ std::string ForcedAlignmentResult::ToTextGrid() const {
 }
 
 ForcedAligner::ForcedAligner(const ForcedAlignerConfig &config)
-    : impl_(std::make_unique<Impl>(config)) {}
+    : impl_(ForcedAlignerImpl::Create(config)) {}
 
 template <typename Manager>
 ForcedAligner::ForcedAligner(Manager *mgr, const ForcedAlignerConfig &config)
-    : impl_(std::make_unique<Impl>(mgr, config)) {}
+    : impl_(ForcedAlignerImpl::Create(mgr, config)) {}
 
 #if __ANDROID_API__ >= 9
 template ForcedAligner::ForcedAligner(AAssetManager *mgr,

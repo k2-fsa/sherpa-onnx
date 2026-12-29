@@ -129,8 +129,8 @@ class OfflineSourceSeparationSpleeterImpl : public OfflineSourceSeparationImpl {
                   &accompaniment_spec[offset]);
       }
 
-      if (callback) {
-        callback(k + 1, num_chunks, callback_arg);
+      if (callback && callback(k + 1, num_chunks, callback_arg)) {
+        return {};
       }
     }
 

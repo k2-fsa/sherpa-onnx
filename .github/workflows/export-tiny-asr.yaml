@@ -7,13 +7,26 @@ permissions:
   contents: read
 
 jobs:
+  generate_build_matrix:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate build matrix
+        id: set-matrix
+        run: |
+          MATRIX=$(python3 .github/scripts/generate_tiny_asr_matrix.py)
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
   export:
+    needs: generate_build_matrix
     runs-on: ubuntu-22.04
     strategy:
-      matrix:
-        language: [ko, ja]
+      matrix: ${{ fromJson(needs.generate_build_matrix.outputs.matrix).export }}
     env:
-      MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
+      MODEL: sherpa-onnx-tiny-asr-${{ matrix.arch }}-${{ matrix.language }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +49,9 @@ jobs:
           mkdir "$MODEL-int8"
           cp -r "$MODEL"/{LICENSE,README.md,tokens.txt,test_wavs} "$MODEL-int8/"
           mv "$MODEL"/*.int8.onnx "$MODEL-int8/"
+          if [[ ! -f "$MODEL-int8/decoder.int8.onnx" ]]; then
+            cp "$MODEL/decoder.onnx" "$MODEL-int8/"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,15 +66,13 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: export
+    needs: [generate_build_matrix, export]
     if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
     runs-on: ubuntu-22.04
     strategy:
-      matrix:
-        language: [ko, ja]
-        suffix: ["", "-int8"]
+      matrix: ${{ fromJson(needs.generate_build_matrix.outputs.matrix).publish }}
     env:
-      MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}${{ matrix.suffix }}
+      MODEL: sherpa-onnx-tiny-asr-${{ matrix.arch }}-${{ matrix.language }}${{ matrix.suffix }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -83,7 +97,15 @@ jobs:
           from huggingface_hub import HfApi
 
           model = os.environ["MODEL"]
-          HfApi().upload_folder(repo_id=f"csukuangfj/{model}", folder_path=model)
+          repo_id = f"csukuangfj/{model}"
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.create_repo(
+              repo_id=repo_id,
+              repo_type="model",
+              private=False,
+              exist_ok=True,
+          )
+          api.upload_folder(repo_id=repo_id, folder_path=model)
           PY
 
       - name: Release

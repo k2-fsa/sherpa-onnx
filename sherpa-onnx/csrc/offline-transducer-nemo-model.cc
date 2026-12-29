@@ -92,15 +92,21 @@ class OfflineTransducerNeMoModel::Impl {
 
   std::pair<Ort::Value, std::vector<Ort::Value>> RunDecoder(
       Ort::Value targets, Ort::Value targets_length,
-      std::vector<Ort::Value> states) {
+      std::vector<Ort::Value> states, Ort::Value mode_id) {
     std::vector<Ort::Value> decoder_inputs;
-    decoder_inputs.reserve(2 + states.size());
+    decoder_inputs.reserve(2 + states.size() + has_decoder_mode_input_);
 
     decoder_inputs.push_back(std::move(targets));
     decoder_inputs.push_back(std::move(targets_length));
 
     for (auto &s : states) {
       decoder_inputs.push_back(std::move(s));
+    }
+
+    // Haas-ja-v1.5 adds this int32 input: 0 selects verbatim and 1 selects
+    // intended. Other NeMo decoder graphs do not have the mode input.
+    if (has_decoder_mode_input_) {
+      decoder_inputs.push_back(std::move(mode_id));
     }
 
     auto decoder_out = decoder_sess_->Run(
@@ -161,6 +167,29 @@ class OfflineTransducerNeMoModel::Impl {
 
   int32_t SubsamplingFactor() const { return subsampling_factor_; }
   int32_t VocabSize() const { return vocab_size_; }
+
+  int32_t GetDecoderModeId(const std::string &mode) const {
+    if (!has_decoder_mode_input_) {
+      return 0;
+    }
+
+    if (mode.empty() || mode == "verbatim") {
+      return 0;
+    }
+
+    if (mode == "intended") {
+      return 1;
+    }
+
+    SHERPA_ONNX_LOGE(
+        "Warning: unsupported decoder mode '%s'; using "
+        "'verbatim'",
+        mode.c_str());
+
+    return 0;
+  }
+
+  bool HasDecoderModeInput() const { return has_decoder_mode_input_; }
 
   OrtAllocator *Allocator() { return allocator_; }
 
@@ -250,6 +279,18 @@ class OfflineTransducerNeMoModel::Impl {
     GetInputNames(decoder_sess_.get(), &decoder_input_names_,
                   &decoder_input_names_ptr_);
 
+    // Haas-ja-v1.5 adds a mode input after the target, target-length, and
+    // recurrent-state inputs. Other NeMo decoder graphs omit this input.
+    auto mode_it = std::find(decoder_input_names_.begin(),
+                             decoder_input_names_.end(), "mode");
+    if (mode_it != decoder_input_names_.end()) {
+      if (mode_it + 1 != decoder_input_names_.end()) {
+        SHERPA_ONNX_LOGE("Decoder input 'mode' must be the final input");
+        SHERPA_ONNX_EXIT(-1);
+      }
+      has_decoder_mode_input_ = true;
+    }
+
     GetOutputNames(decoder_sess_.get(), &decoder_output_names_,
                    &decoder_output_names_ptr_);
   }
@@ -326,6 +367,7 @@ class OfflineTransducerNeMoModel::Impl {
   int32_t pred_rnn_layers_ = -1;
   int32_t pred_hidden_ = -1;
   int32_t decoder_state_dim_ = -1;
+  bool has_decoder_mode_input_ = false;
   int32_t is_giga_am_ = 0;
   int32_t is_tdt_ = 0;
 
@@ -354,9 +396,20 @@ std::vector<Ort::Value> OfflineTransducerNeMoModel::RunEncoder(
 std::pair<Ort::Value, std::vector<Ort::Value>>
 OfflineTransducerNeMoModel::RunDecoder(Ort::Value targets,
                                        Ort::Value targets_length,
-                                       std::vector<Ort::Value> states) const {
+                                       std::vector<Ort::Value> states,
+                                       Ort::Value mode_id
+                                       /*= Ort::Value{nullptr}*/) const {
   return impl_->RunDecoder(std::move(targets), std::move(targets_length),
-                           std::move(states));
+                           std::move(states), std::move(mode_id));
+}
+
+bool OfflineTransducerNeMoModel::HasDecoderModeInput() const {
+  return impl_->HasDecoderModeInput();
+}
+
+int32_t OfflineTransducerNeMoModel::GetDecoderModeId(
+    const std::string &mode) const {
+  return impl_->GetDecoderModeId(mode);
 }
 
 std::vector<Ort::Value> OfflineTransducerNeMoModel::GetDecoderInitStates(
