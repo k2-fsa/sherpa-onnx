@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decode a 16 kHz WAV file with an exported TinyASR TDT model."""
+"""Decode a 16 kHz WAV file with an exported TinyASR TDT or RNN-T model."""
 
 import argparse
 import time
@@ -123,20 +123,25 @@ def greedy_search(
         token = int(logits[:vocab_size].argmax())
         durations = logits[vocab_size:]
 
-        if token == 0:
+        if not len(durations):
+            step = int(token == 0)
+        elif token == 0:
             step = 1 + int(durations[1:].argmax())
         else:
             step = int(durations.argmax())
+
+        if token != 0:
             ids.append(token)
             frames.append(t)
-            steps.append(step)
+            if len(durations):
+                steps.append(step)
             decoder_out, state = run_decoder(
                 np.array([ids[-context_size:]], dtype=np.int64), state
             )
 
         repeats = repeats + 1 if step == 0 else 0
-        # TinyASR allows at most five zero-duration emissions per frame.
-        if repeats == 5:
+        # Upstream caps TDT zero-duration runs at five and RNN-T emissions at three.
+        if repeats == (5 if len(durations) else 3):
             step, repeats = 1, 0
         t += step
 

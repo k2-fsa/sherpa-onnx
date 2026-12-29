@@ -68,8 +68,21 @@ case "$lang" in
     sha256=19893e6e4377780f2636779680c6eedee512498f2fb7038c7a78d9e093e5c70b
     locale=${lang}_$lang
     ;;
+  en | es | it | pt)
+    pack=en-es-it-pt
+    arch=zipformer
+    source_model="original English, Spanish, Italian and Portuguese"
+    weights=model.safetensors
+    sha256=d1e1800a1db4a6ea9c4d1f019bc933efa05076c44087b348a7c77e1a2bc85532
+    case "$lang" in
+      en) locale=en_us ;;
+      es) locale=es_419 ;;
+      it) locale=it_it ;;
+      pt) locale=pt_br ;;
+    esac
+    ;;
   *)
-    echo "Usage: $0 [ko|ja|lt|lv|kk|ky|th|lo|zh-hans|zh-hant|fr|de]" >&2
+    echo "Usage: $0 [ko|ja|lt|lv|kk|ky|th|lo|zh-hans|zh-hant|fr|de|en|es|it|pt]" >&2
     exit 1
     ;;
 esac
@@ -151,8 +164,6 @@ if [[ $arch == zipformer ]]; then
 
 For native inference, use a sherpa-onnx build with
 [TinyASR Zipformer support](https://github.com/k2-fsa/sherpa-onnx/pull/4641).
-The INT8 package keeps the recurrent decoder in FP32. Use
-`decoder.onnx` with `encoder.int8.onnx` and `joiner.int8.onnx`.
 EOF
 fi
 
@@ -164,8 +175,12 @@ python3 "$scripts/verify_export.py" "${args[@]}" test_wavs/*.wav
 
 for suffix in onnx int8.onnx; do
   decoder=decoder.$suffix
-  if [[ $arch == zipformer ]]; then
+  if [[ ! -f $decoder ]]; then
     decoder=decoder.onnx
+    cat >> README.md << 'EOF'
+The INT8 package keeps the recurrent decoder in FP32. Use
+`decoder.onnx` with `encoder.int8.onnx` and `joiner.int8.onnx`.
+EOF
   fi
   echo "Testing encoder.$suffix, $decoder and joiner.$suffix"
   python3 "$scripts/test_onnx.py" \

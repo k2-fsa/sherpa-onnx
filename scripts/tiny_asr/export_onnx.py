@@ -178,15 +178,21 @@ def language_mask(cfg, text, lang, tokens):
 
 
 class JointNet(nn.Module):
-    def __init__(self, mask):
+    def __init__(self, mask, num_durations):
         super().__init__()
-        self.joiner = Joiner(512, 512, 512, len(mask), num_durations=5)
+        self.num_durations = num_durations
+        self.joiner = Joiner(512, 512, 512, len(mask), num_durations=num_durations)
         self.register_buffer("mask", mask if mask.any() else None, persistent=False)
 
     def forward(self, encoder_out, decoder_out):
-        logits, durations = self.joiner.forward_tdt(encoder_out, decoder_out)
+        if self.num_durations:
+            logits, durations = self.joiner.forward_tdt(encoder_out, decoder_out)
+        else:
+            logits = self.joiner(encoder_out, decoder_out)
         if self.mask is not None:
             logits = logits.masked_fill(self.mask, -1e4)
+        if not self.num_durations:
+            return logits
         # Keep token logits first, then TDT durations 0, 1, 2, 3, 4.
         return torch.cat((logits, durations), dim=-1)
 
@@ -199,6 +205,7 @@ def load_model(checkpoint, language):
         ("zapformer", "TZF7"),
         ("zipformer", "TZF6"),
         ("zipformer", "TZF5"),
+        ("zipformer", "TZF3"),
     ):
         raise ValueError("Unsupported TinyASR checkpoint")
     cfg, text = config["runtime_config"], config["text_config"]
@@ -222,7 +229,9 @@ def load_model(checkpoint, language):
         bias[lang] if bias is not None else None,
         recurrent.shape[1] if recurrent is not None else 0,
     )
-    joiner = JointNet(language_mask(cfg, text, lang, tokens))
+    # TZF3 uses RNN-T without a duration head.
+    num_durations = 0 if config["format"] == "TZF3" else 5
+    joiner = JointNet(language_mask(cfg, text, lang, tokens), num_durations)
     # Omit the auxiliary training heads, but load each inference module strictly.
     for module in (encoder, decoder, joiner):
         module.load_state_dict({k: state[k] for k in module.state_dict()})
@@ -322,7 +331,7 @@ def main():
         "joiner.onnx",
         ["encoder_out", "decoder_out"],
         ["logits"],
-        {"num_durations": joiner.joiner.duration_linear.out_features},
+        {"num_durations": joiner.num_durations},
     )
     # Quantize linear layers and the decoder embedding. Keep convolutions in
     # FP32 so the models do not require ConvInteger kernels.
