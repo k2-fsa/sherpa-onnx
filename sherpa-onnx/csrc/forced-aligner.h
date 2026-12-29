@@ -115,6 +115,8 @@ struct ForcedAlignerConfig {
   std::string ToString() const;
 };
 
+class ForcedAlignerImpl;
+
 class ForcedAligner {
  public:
   explicit ForcedAligner(const ForcedAlignerConfig &config);
@@ -141,8 +143,7 @@ class ForcedAligner {
                                 const std::string &text) const;
 
  private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+  std::unique_ptr<ForcedAlignerImpl> impl_;
 };
 
 }  // namespace sherpa_onnx
