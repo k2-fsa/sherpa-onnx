@@ -171,6 +171,18 @@ def main():
             "%30,00'luk indirim var.",
             "yüzde otuz'luk indirim var.",
         ),
+        (
+            "%30,00'lık indirim var.",
+            "yüzde otuz virgül sıfır sıfır'lık indirim var.",
+        ),
+        (
+            "Kur 40,00'tan açıldı.",
+            "Kur kırk'tan açıldı.",
+        ),
+        (
+            "Kur 40,00'dan açıldı.",
+            "Kur kırk virgül sıfır sıfır'dan açıldı.",
+        ),
     ]
     for text, expected in cases:
         result = text

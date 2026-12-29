@@ -224,22 +224,32 @@ def build_normalizer():
     number = (decimal | cardinal).optimize()
     # 35,00 is read as 35, but not before a suffix written for "sıfır" (35,00'dan):
     # without a suffix this reading is preferred over "otuz beş virgül sıfır sıfır".
-    # A suffix keeps this reading when its vowel matches the number's last vowel
-    # (35,00'e, 30,00'luk); otherwise it was written for "sıfır".
+    # A suffix keeps this reading (35,00'e, 30,00'luk, 40,00'tan) unless its first vowel
+    # or its d shows that it was written for "sıfır" (30,00'lık, 40,00'dan).
     whole = pynutil.add_weight(cardinal + pynutil.delete(",00"), -0.5)
     front, back = u("eiöüî"), u("aıouâû")
     cons = pynini.difference(u(LOWER), front | back)
+    # -dan is -tan after kırk and altmış. Numbers with a front vowel (beş, üç) need no
+    # such check: a suffix with a front vowel never fits "sıfır".
+    not_d = (pynini.difference(cons, "d") + cons.star).ques
     out = pynini.closure(u(LOWER) | " ")
 
-    # (whole number ending in vowel class v, suffix with vowel class v); after a
+    # (end of the whole number, start of a suffix that can follow it); after a
     # final vowel the suffix starts with a consonant (6,00'ya, not 6,00'a).
     harmonic = [
         (
-            (whole @ (out + v + end)).optimize(),
-            pynini.accep("'") + start + v + pynini.closure(u(LOWER)),
+            (whole @ (out + end)).optimize(),
+            pynini.accep("'") + start + pynini.closure(u(LOWER)),
         )
-        for v in (front, back)
-        for end, start in ((cons.plus, pynini.closure(cons)), ("", cons.plus))
+        for end, start in (
+            (front + cons.plus, cons.star + front),
+            (front, cons.plus + front),
+            ("altı", cons.plus + back),
+            # "on" is also the end of "milyon".
+            (pynini.union("on", "otuz", "dokuz"), cons.star + u("aouâû")),
+            (pynini.union("kırk", "altmış"), not_d + back),
+            (pynini.union("doksan", "milyar", "sıfır"), cons.star + back),
+        )
     ]
 
     # Percent: %3,5  % 3,5  3,5%
