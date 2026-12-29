@@ -53,7 +53,7 @@ static void DrainVadSegments(
       recognizer->DecodeStream(stream.get());
       const auto &result = stream->GetResult();
       if (!result.text.empty()) {
-        fprintf(stderr, "%.3f -- %.3f: %s\n", start_time, end_time,
+        fprintf(stdout, "%.3f -- %.3f: %s\n", start_time, end_time,
                 result.text.c_str());
       }
     }
