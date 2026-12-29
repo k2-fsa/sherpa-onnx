@@ -20,10 +20,14 @@ set(sources
   endpoint.cc
   fire-red-vad-model-config.cc
   fire-red-vad-model.cc
+  fa-ciada-features.cc
+  fa-ciada-model.cc
+  fa-ciada-search.cc
   fa-feature-extractor.cc
   fa-lexicon.cc
   features.cc
   file-utils.cc
+  forced-aligner-ciada-impl.cc
   forced-aligner-impl.cc
   forced-aligner-mfa-impl.cc
   forced-aligner.cc
@@ -874,6 +878,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     circular-buffer-test.cc
     context-graph-test.cc
     cpu-limit-test.cc
+    fa-ciada-search-test.cc
     fa-lexicon-test.cc
     forced-aligner-test.cc
     kaldi-decoder-test.cc

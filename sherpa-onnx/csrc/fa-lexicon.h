@@ -64,6 +64,10 @@ struct FaLexicon {
 std::vector<std::string> TokenizeFaText(const std::string &text,
                                         const FaLexicon &lexicon);
 
+// Splits a transcript on whitespace only, whatever its script is. It strips
+// punctuation from the edges of each word and lowercases the letters.
+std::vector<std::string> TokenizeFaTextOnWhitespace(const std::string &text);
+
 // Resolves the pronunciations of every token, with multi-token dictionary
 // keys applied as pronunciation contexts: when consecutive tokens
 // concatenate to a dictionary key (e.g. the hanzi pair 行长), the " || "

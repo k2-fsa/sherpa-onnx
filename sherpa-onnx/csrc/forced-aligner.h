@@ -5,6 +5,8 @@
 #ifndef SHERPA_ONNX_CSRC_FORCED_ALIGNER_H_
 #define SHERPA_ONNX_CSRC_FORCED_ALIGNER_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <string>
 #include <vector>
@@ -61,7 +63,16 @@ struct ForcedAlignmentOptions {
 };
 
 struct ForcedAlignerConfig {
-  /// Directory of one forced-alignment acoustic model. Required files:
+  /// Type of the acoustic model in model_dir:
+  ///   "mfa"    a kaldi GMM model trained with the Montreal Forced Aligner.
+  ///            It is the default, also when model_type is empty.
+  ///   "ciada"  the neural aligner Ciada. One model for all languages; the
+  ///            phones of the lexicon are IPA.
+  std::string model_type;
+
+  /// Directory of one forced-alignment acoustic model.
+  ///
+  /// Required files of a model with model_type "mfa":
   ///   meta.json    [required] feature chain + silence/OOV parameters
   ///                (parsed once at construction, field by field)
   ///   final.alimdl [required] alignment model (kaldi format:
@@ -72,6 +83,9 @@ struct ForcedAlignerConfig {
   ///                in meta.json when missing)
   ///   (final.mdl, phone_lm.fst, graphemes.txt, rules.yaml etc. are unused;
   ///   missing required files are reported by name)
+  ///
+  /// Required files of a model with model_type "ciada":
+  ///   speech.onnx, listen.onnx, pairs.onnx
   std::string model_dir;
 
   /// Pronunciation dictionary, one pronunciation per line:
@@ -96,7 +110,13 @@ struct ForcedAlignerConfig {
   std::string lexicon;
 
   /// Default alignment options; a stream can override them via SetOption().
+  /// Used only by model_type "mfa".
   ForcedAlignmentOptions options;
+
+  /// Number of threads and the execution provider of onnxruntime. Used only by
+  /// model_type "ciada".
+  int32_t num_threads = 1;
+  std::string provider = "cpu";
 
   /// true to print debug information: model info while loading, per-utterance
   /// alignment info in Compute(). It can also be enabled for a single stream

@@ -100,6 +100,22 @@ TEST(ForcedAlignerTest, MissingFilesThrow) {
     config.lexicon = "/no/such/lexicon.txt";
     EXPECT_THROW(ForcedAligner{config}, std::runtime_error);
   }
+  {
+    // unknown model type
+    ForcedAlignerConfig config;
+    config.model_type = "no-such-type";
+    config.model_dir = "/no/such/dir";
+    config.lexicon = "/no/such/lexicon.txt";
+    EXPECT_THROW(ForcedAligner{config}, std::invalid_argument);
+  }
+  {
+    // empty lexicon
+    ForcedAlignerConfig config;
+    config.model_type = "ciada";
+    config.model_dir = "/tmp";
+    config.lexicon = "";
+    EXPECT_THROW(ForcedAligner{config}, std::invalid_argument);
+  }
 }
 
 }  // namespace sherpa_onnx

@@ -149,8 +149,22 @@ It points at a forced-alignment acoustic model directory and a
 pronunciation dictionary, and carries the default alignment options.
 )doc";
 
+static constexpr const char *kForcedAlignerConfigModelTypeDoc = R"doc(
+Type of the acoustic model in ``model_dir``:
+
+  - ``"mfa"``: a kaldi GMM model trained with the Montreal Forced Aligner.
+    It is the default, also when it is empty.
+  - ``"ciada"``: the neural aligner Ciada. One model for all languages; the
+    phones of the lexicon are IPA.
+)doc";
+
 static constexpr const char *kForcedAlignerConfigModelDirDoc = R"doc(
-Directory of one forced-alignment acoustic model. Required files:
+Directory of one forced-alignment acoustic model.
+
+A model with ``model_type="ciada"`` needs ``speech.onnx``, ``listen.onnx``,
+and ``pairs.onnx``.
+
+A model with ``model_type="mfa"`` needs these files:
 
   - ``meta.json``: feature chain + silence/OOV parameters (parsed once
     at construction, field by field).
@@ -231,6 +245,16 @@ phrase with a two-character key: one phone group per character.
 static constexpr const char *kForcedAlignerConfigOptionsDoc = R"doc(
 Default alignment options. A stream can override any of them via
 :meth:`OfflineStream.set_option` before :meth:`ForcedAligner.compute`.
+)doc";
+
+static constexpr const char *kForcedAlignerConfigNumThreadsDoc = R"doc(
+Number of threads of onnxruntime. Used only by ``model_type="ciada"``.
+Default: 1.
+)doc";
+
+static constexpr const char *kForcedAlignerConfigProviderDoc = R"doc(
+Execution provider of onnxruntime. Used only by ``model_type="ciada"``.
+Default: ``"cpu"``.
 )doc";
 
 static constexpr const char *kForcedAlignerConfigDebugDoc = R"doc(
@@ -396,12 +420,18 @@ static void PybindForcedAlignerConfig(py::module *m) {
   using PyClass = ForcedAlignerConfig;
   py::class_<PyClass>(*m, "ForcedAlignerConfig", kForcedAlignerConfigDoc)
       .def(py::init<>())
+      .def_readwrite("model_type", &PyClass::model_type,
+                     kForcedAlignerConfigModelTypeDoc)
       .def_readwrite("model_dir", &PyClass::model_dir,
                      kForcedAlignerConfigModelDirDoc)
       .def_readwrite("lexicon", &PyClass::lexicon,
                      kForcedAlignerConfigLexiconDoc)
       .def_readwrite("options", &PyClass::options,
                      kForcedAlignerConfigOptionsDoc)
+      .def_readwrite("num_threads", &PyClass::num_threads,
+                     kForcedAlignerConfigNumThreadsDoc)
+      .def_readwrite("provider", &PyClass::provider,
+                     kForcedAlignerConfigProviderDoc)
       .def_readwrite("debug", &PyClass::debug, kForcedAlignerConfigDebugDoc)
       .def("validate",
            static_cast<bool (PyClass::*)() const>(&PyClass::Validate))

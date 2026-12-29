@@ -227,6 +227,10 @@ std::vector<std::string> TokenizeFaText(const std::string &text,
   return hanzi ? TokenizePerCharacter(cps) : TokenizeOnWhitespace(cps);
 }
 
+std::vector<std::string> TokenizeFaTextOnWhitespace(const std::string &text) {
+  return TokenizeOnWhitespace(Utf8ToUtf32(text));
+}
+
 std::vector<std::vector<std::vector<std::string>>> ResolveFaPronunciations(
     const std::vector<std::string> &words, const FaLexicon &lexicon) {
   size_t n = words.size();

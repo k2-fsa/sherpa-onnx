@@ -8,6 +8,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/forced-aligner-impl.h"
@@ -42,9 +43,20 @@ std::string ForcedAlignmentOptions::ToString() const {
 }
 
 void ForcedAlignerConfig::Register(ParseOptions *po) {
+  po->Register("model-type", &model_type,
+               "Type of the model in --model-dir: mfa (a kaldi GMM model of "
+               "the Montreal Forced Aligner, the default) or ciada (a neural "
+               "model for many languages).");
+  po->Register("num-threads", &num_threads,
+               "Number of threads. Used only by --model-type=ciada");
+  po->Register("provider", &provider,
+               "Specify a provider to use: cpu, cuda, coreml. Used only by "
+               "--model-type=ciada");
   po->Register(
       "model-dir", &model_dir,
-      "Directory of the acoustic model. It must contain:\n"
+      "Directory of the acoustic model. For --model-type=ciada it must\n"
+      "contain speech.onnx, listen.onnx and pairs.onnx. For\n"
+      "--model-type=mfa it must contain:\n"
       "  meta.json     feature chain parameters (mfcc/pitch/cmvn, silence\n"
       "                probability, OOV phone)\n"
       "  final.alimdl  the alignment model, kaldi format: TransitionModel +\n"
@@ -79,11 +91,25 @@ static bool ValidateForcedAlignerConfig(const ForcedAlignerConfig &config,
     SHERPA_ONNX_LOGE("lexicon is empty");
     return false;
   }
-  if (!exists(config.model_dir + "/meta.json")) {
-    SHERPA_ONNX_LOGE("no meta.json in model-dir: '%s'",
-                     config.model_dir.c_str());
+
+  std::vector<std::string> required;
+  if (config.model_type.empty() || config.model_type == "mfa") {
+    required = {"meta.json"};
+  } else if (config.model_type == "ciada") {
+    required = {"speech.onnx", "listen.onnx", "pairs.onnx"};
+  } else {
+    SHERPA_ONNX_LOGE("Unsupported model-type: '%s'. Expect mfa or ciada",
+                     config.model_type.c_str());
     return false;
   }
+  for (const auto &name : required) {
+    if (!exists(config.model_dir + "/" + name)) {
+      SHERPA_ONNX_LOGE("no %s in model-dir: '%s'", name.c_str(),
+                       config.model_dir.c_str());
+      return false;
+    }
+  }
+
   if (!exists(config.lexicon)) {
     SHERPA_ONNX_LOGE("lexicon does not exist: '%s'", config.lexicon.c_str());
     return false;
@@ -114,8 +140,11 @@ template bool ForcedAlignerConfig::Validate(NativeResourceManager *mgr) const;
 std::string ForcedAlignerConfig::ToString() const {
   std::ostringstream os;
   os << "ForcedAlignerConfig(";
+  os << "model_type=\"" << model_type << "\", ";
   os << "model_dir=\"" << model_dir << "\", ";
   os << "lexicon=\"" << lexicon << "\", ";
+  os << "num_threads=" << num_threads << ", ";
+  os << "provider=\"" << provider << "\", ";
   os << "debug=" << (debug ? "True" : "False") << ", ";
   os << options.ToString() << ")";
   return os.str();
