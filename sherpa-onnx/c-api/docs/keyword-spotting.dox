@@ -34,6 +34,10 @@ const SherpaOnnxKeywordSpotter *kws =
     SherpaOnnxCreateKeywordSpotter(&config);
 @endcode
 
+Token timestamps in @ref SherpaOnnxKeywordResult are in seconds from the
+beginning of the stream. Silence and earlier detections count toward elapsed
+time. Resetting the search keeps this time origin, so start_time stays zero.
+
 Model package: `sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01-mobile`
 
 Example source: [kws-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/kws-c-api.c)

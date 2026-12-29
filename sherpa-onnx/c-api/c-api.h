@@ -1694,14 +1694,15 @@ typedef struct SherpaOnnxKeywordResult {
   int32_t count;
 
   /**
-   * Per-token timestamps in seconds.
+   * Per-token timestamps in seconds from the beginning of the stream,
+   * including silence and earlier detections.
    *
    * This array has @c count elements. Element @c i corresponds to
    * `tokens_arr[i]`.
    */
   float *timestamps;
 
-  /** Start time of the current segment in seconds. */
+  /** Always zero. Timestamps refer to the full stream. */
   float start_time;
 
   /**

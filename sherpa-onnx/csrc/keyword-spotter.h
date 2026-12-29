@@ -30,11 +30,10 @@ struct KeywordResult {
   std::vector<std::string> tokens;
 
   /// timestamps.size() == tokens.size()
-  /// timestamps[i] records the time in seconds when tokens[i] is decoded.
+  /// Seconds from stream creation, including silence and previous hits.
   std::vector<float> timestamps;
 
-  /// Starting time of this segment.
-  /// When an endpoint is detected, it will change
+  /// Zero because token timestamps are relative to the full stream.
   float start_time = 0;
 
   /** Return a json string.

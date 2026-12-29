@@ -28,7 +28,7 @@ namespace sherpa_onnx {
 
 KeywordResult Convert(const TransducerKeywordResult &src,
                       const SymbolTable &sym_table, float frame_shift_ms,
-                      int32_t subsampling_factor, int32_t frames_since_start);
+                      int32_t subsampling_factor);
 
 class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
  public:
@@ -221,8 +221,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
     // TODO(fangjun): Remember to change these constants if needed
     int32_t frame_shift_ms = 10;
     int32_t subsampling_factor = 4;
-    return Convert(decoder_result, sym_, frame_shift_ms, subsampling_factor,
-                   s->GetNumFramesSinceStart());
+    return Convert(decoder_result, sym_, frame_shift_ms, subsampling_factor);
   }
 
  private:
@@ -276,7 +275,10 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   }
 
   void InitOnlineStream(OnlineStreamRknn *stream) const {
+    // Restart the encoder locally and keep timestamps on the stream clock.
+    stream->Reset();
     auto r = decoder_->GetEmptyResult();
+    r.frame_offset = stream->GetKeywordResult().frame_offset;
     SHERPA_ONNX_CHECK_EQ(r.hyps.Size(), 1);
     r.owner = this;
 

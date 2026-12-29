@@ -1469,9 +1469,9 @@ struct KeywordResult {
   std::string keyword;
   /** Decoded token sequence. */
   std::vector<std::string> tokens;
-  /** Per-token timestamps in seconds. */
+  /** Per-token times in seconds from the start of the stream. */
   std::vector<float> timestamps;
-  /** Segment start time in seconds. */
+  /** Zero because timestamps refer to the full stream. */
   float start_time = 0.0f;
   /** JSON representation of the result. */
   std::string json;
