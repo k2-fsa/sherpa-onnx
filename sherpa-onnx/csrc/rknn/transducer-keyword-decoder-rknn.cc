@@ -119,7 +119,8 @@ void TransducerKeywordDecoderRknn::Decode(std::vector<float> encoder_out,
     if (matched) {
       float ys_prob = 0.0;
       for (int32_t i = 0; i < matched_state->level; ++i) {
-        ys_prob += best_hyp.ys_probs[i];
+        ys_prob += best_hyp.ys_probs[best_hyp.ys_probs.size() -
+                                     matched_state->level + i];
       }
       ys_prob /= matched_state->level;
       if (best_hyp.num_trailing_blanks > num_trailing_blanks_ &&
