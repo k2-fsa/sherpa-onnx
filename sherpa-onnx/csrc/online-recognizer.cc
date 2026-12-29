@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cassert>
 #include <iomanip>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -35,6 +36,7 @@ namespace {
 template <typename T>
 std::string VecToString(const std::vector<T> &vec, int32_t precision = 6) {
   std::ostringstream oss;
+  oss.imbue(std::locale::classic());
   if (precision != 0) {
     oss << std::fixed << std::setprecision(precision);
   }
@@ -67,6 +69,7 @@ std::string VecToString<std::string>(const std::vector<std::string> &vec,
 
 std::string OnlineRecognizerResult::AsJsonString() const {
   std::ostringstream os;
+  os.imbue(std::locale::classic());
   os << "{ ";
   os << "\"text\": " << QuoteJsonString(text) << ", ";
   os << "\"tokens\": " << VecToString(tokens) << ", ";
@@ -155,11 +158,11 @@ static bool ValidateOnlineRecognizerConfig(
     }
   }
 
-  if (!config.hotwords_file.empty() &&
+  if ((!config.hotwords_file.empty() || !config.hotwords_buf.empty()) &&
       config.decoding_method != "modified_beam_search") {
     SHERPA_ONNX_LOGE(
-        "Please use --decoding-method=modified_beam_search if you"
-        " provide --hotwords-file. Given --decoding-method=%s",
+        "Please use --decoding-method=modified_beam_search if you provide "
+        "--hotwords-file or hotwords_buf. Given --decoding-method=%s",
         config.decoding_method.c_str());
     return false;
   }
@@ -307,6 +310,10 @@ void OnlineRecognizer::WarmpUpRecognizer(int32_t warmup, int32_t mbs) const {
 }
 
 void OnlineRecognizer::DecodeStreams(OnlineStream **ss, int32_t n) const {
+  if (n <= 0) {
+    return;
+  }
+
   impl_->DecodeStreams(ss, n);
 }
 

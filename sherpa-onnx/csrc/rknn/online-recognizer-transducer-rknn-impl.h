@@ -156,7 +156,7 @@ class OnlineRecognizerTransducerRknnImpl : public OnlineRecognizerImpl {
   }
 
   bool IsReady(OnlineStream *s) const override {
-    return s->GetNumProcessedFrames() + model_->ChunkSize() <
+    return s->GetNumProcessedFrames() + model_->ChunkSize() <=
            s->NumFramesReady();
   }
 

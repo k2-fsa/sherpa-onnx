@@ -46,6 +46,8 @@ class OfflineTransducerNeMoModel {
    * @param targets A int32 tensor of shape (batch_size, 1)
    * @param targets_length A int32 tensor of shape (batch_size,)
    * @param states The states for the decoder model.
+   * @param mode_id Optional int32 tensor of shape (batch_size,). Pass nullptr
+   *                when the decoder has no mode input.
    * @return Return a vector:
    *           - ans[0] is the decoder_out (a float tensor)
    *           - ans[1] is the decoder_out_length (a int32 tensor)
@@ -53,7 +55,19 @@ class OfflineTransducerNeMoModel {
    */
   std::pair<Ort::Value, std::vector<Ort::Value>> RunDecoder(
       Ort::Value targets, Ort::Value targets_length,
-      std::vector<Ort::Value> states) const;
+      std::vector<Ort::Value> states,
+      Ort::Value mode_id = Ort::Value{nullptr}) const;
+
+  /** Return whether the decoder takes a mode input. */
+  bool HasDecoderModeInput() const;
+
+  /** Return the decoder mode ID for a per-stream mode option.
+   *
+   * If the decoder has no mode input, this returns 0 without inspecting the
+   * option. Otherwise, an empty value selects the default mode, verbatim.
+   * Unsupported values produce a warning and also select verbatim.
+   */
+  int32_t GetDecoderModeId(const std::string &mode) const;
 
   std::vector<Ort::Value> GetDecoderInitStates(int32_t batch_size) const;
 

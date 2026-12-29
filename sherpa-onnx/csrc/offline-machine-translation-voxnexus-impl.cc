@@ -411,7 +411,7 @@ OfflineTranslationResult OfflineMachineTranslationVoxNexusImpl::Translate(
     return result;
   }
 
-  const std::string source_text = stream.GetSourceText();
+  const std::string &source_text = stream.GetSourceText();
   TranslateChunks(source_text, options, callback, user_data, &result);
   return result;
 }

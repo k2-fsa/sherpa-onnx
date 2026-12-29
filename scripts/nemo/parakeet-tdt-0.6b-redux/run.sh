@@ -23,33 +23,61 @@ curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/e
 
 ls -lh
 
+precision=${PRECISION:-all}
+case "$precision" in
+  all|fp32|int8|int4|int2) ;;
+  *) echo "Unsupported PRECISION: $precision" >&2; exit 1 ;;
+esac
+
 pip install \
   nemo_toolkit['asr'] \
   ipython \
   kaldi-native-fbank \
   librosa \
   onnx==1.23.2 \
+  onnx-ir==0.2.1 \
   onnxruntime==1.31.1 \
   safetensors \
   soundfile
 
-python3 ./export_onnx.py
-ls -lh *.onnx
+python3 ./export_onnx.py --precision "$precision"
+ls -lh *.onnx *.weights
+
+precisions=(fp32 int8 int4 int2)
+if [[ "$precision" != all ]]; then
+  precisions=("$precision")
+fi
 
 for w in en.wav de.wav fr.wav es.wav; do
-  echo "---fp32----"
-  python3 ./test_onnx.py \
-    --encoder ./encoder.onnx \
-    --decoder ./decoder.onnx \
-    --joiner ./joiner.onnx \
-    --tokens ./tokens.txt \
-    --wav $w
-
-  echo "---int8----"
-  python3 ./test_onnx.py \
-    --encoder ./encoder.int8.onnx \
-    --decoder ./decoder.int8.onnx \
-    --joiner ./joiner.int8.onnx \
-    --tokens ./tokens.txt \
-    --wav $w
+  for p in "${precisions[@]}"; do
+    case "$p" in
+      fp32)
+        encoder=encoder.onnx
+        decoder=decoder.onnx
+        joiner=joiner.onnx
+        ;;
+      int8)
+        encoder=encoder.int8.onnx
+        decoder=decoder.int8.onnx
+        joiner=joiner.int8.onnx
+        ;;
+      int4)
+        encoder=encoder.int4.onnx
+        decoder=decoder.onnx
+        joiner=joiner.onnx
+        ;;
+      int2)
+        encoder=encoder.int2.onnx
+        decoder=decoder.int8.onnx
+        joiner=joiner.int8.onnx
+        ;;
+    esac
+    echo "--- $p: $w ---"
+    python3 ./test_onnx.py \
+      --encoder "./$encoder" \
+      --decoder "./$decoder" \
+      --joiner "./$joiner" \
+      --tokens ./tokens.txt \
+      --wav "$w"
+  done
 done

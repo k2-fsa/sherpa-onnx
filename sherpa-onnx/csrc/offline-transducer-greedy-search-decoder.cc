@@ -5,10 +5,12 @@
 #include "sherpa-onnx/csrc/offline-transducer-greedy-search-decoder.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <utility>
 #include <vector>
 
+#include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/math.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/packed-sequence.h"
@@ -16,11 +18,121 @@
 
 namespace sherpa_onnx {
 
+// TDT and TinyASR RNN-T can emit multiple tokens per frame. Each utterance
+// advances independently and may have its own LSTM state.
+static std::vector<OfflineTransducerDecoderResult> DecodeUnpacked(
+    OfflineTransducerModel *model, Ort::Value *encoder_out,
+    const Ort::Value &encoder_out_length, int32_t n, float blank_penalty) {
+  const auto info = encoder_out->GetTensorTypeAndShapeInfo();
+  const auto shape = info.GetShape();
+  const auto length_shape =
+      encoder_out_length.GetTensorTypeAndShapeInfo().GetShape();
+
+  // DecodeStreams expects one result per input, even for a bad model output.
+  if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+      shape.size() != 3 || shape[2] == 0 || length_shape.size() != 1 ||
+      length_shape[0] != shape[0] || (n > 0 && shape[0] != n)) {
+    SHERPA_ONNX_LOGE("Expected encoder output [N, T, C] and lengths [N]");
+    const auto count = n == 0 && !shape.empty() ? shape[0] : n;
+    return std::vector<OfflineTransducerDecoderResult>(count);
+  }
+
+  const auto *lengths = encoder_out_length.GetTensorData<int64_t>();
+  const std::array<int64_t, 2> frame_shape{1, shape[2]};
+  auto memory =
+      Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+  auto *data = encoder_out->GetTensorMutableData<float>();
+  const int32_t vocab_size = model->VocabSize();
+  const int32_t num_durations = model->NumDurations();
+  const size_t num_logits = static_cast<size_t>(vocab_size) + num_durations;
+  const int32_t context_size = model->ContextSize();
+  const std::array<int64_t, 2> history_shape{1, context_size};
+
+  std::vector<OfflineTransducerDecoderResult> results(shape[0]);
+  for (int32_t i = 0; i < shape[0]; ++i) {
+    if (lengths[i] < 0 || lengths[i] > shape[1] || lengths[i] > INT32_MAX) {
+      SHERPA_ONNX_LOGE("Invalid encoder length for stream %d", i);
+      continue;
+    }
+    if (lengths[i] == 0) {
+      continue;
+    }
+
+    auto &r = results[i];
+    // Start with an all-blank history.
+    r.tokens.resize(context_size, 0);
+    Ort::Value state{nullptr};
+    auto predict = [&]() {
+      auto history = Ort::Value::CreateTensor<int64_t>(
+          memory, r.tokens.data() + r.tokens.size() - context_size,
+          context_size, history_shape.data(), history_shape.size());
+      return model->RunDecoder(std::move(history), &state);
+    };
+    auto prediction = predict();
+    int32_t repeats = 0;
+    for (int64_t t = 0; t < lengths[i];) {
+      auto frame = Ort::Value::CreateTensor<float>(
+          memory, data + (i * shape[1] + t) * shape[2], shape[2],
+          frame_shape.data(), frame_shape.size());
+      auto logits = model->RunJoiner(std::move(frame), View(&prediction));
+      // A dynamic joiner must also return one row of float logits per frame.
+      auto output = logits.GetTensorTypeAndShapeInfo();
+      if (output.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+          output.GetElementCount() != num_logits) {
+        SHERPA_ONNX_LOGE("Invalid joiner output for stream %d", i);
+        r = {};
+        break;
+      }
+
+      auto *p = logits.GetTensorMutableData<float>();
+      if (blank_penalty > 0.0) {
+        p[0] -= blank_penalty;
+      }
+
+      int32_t token = MaxElementIndex(p, vocab_size);
+      int32_t step = token == 0 ? 1 : 0;
+      if (num_durations != 0) {
+        // A blank chooses the best strictly positive duration.
+        const auto *durations = p + vocab_size;
+        step += MaxElementIndex(durations + step, num_durations - step);
+      }
+
+      if (token != 0) {
+        LogSoftmax(p, vocab_size);
+        r.tokens.push_back(token);
+        r.timestamps.push_back(t);
+        if (num_durations != 0) {
+          r.durations.push_back(step);
+        }
+        r.ys_log_probs.push_back(p[token]);
+        prediction = predict();
+      }
+
+      // TinyASR RNN-T allows three emissions per frame, TDT five with step 0.
+      repeats = step == 0 ? repeats + 1 : 0;
+      if (repeats == (num_durations == 0 ? 3 : 5)) {
+        step = 1;
+        repeats = 0;
+      }
+      t += step;
+    }
+    if (!r.tokens.empty()) {
+      r.tokens.erase(r.tokens.begin(), r.tokens.begin() + context_size);
+    }
+  }
+  return results;
+}
+
 std::vector<OfflineTransducerDecoderResult>
 OfflineTransducerGreedySearchDecoder::Decode(Ort::Value encoder_out,
                                              Ort::Value encoder_out_length,
                                              OfflineStream **ss /*= nullptr*/,
                                              int32_t n /*= 0*/) {
+  if (model_->RequiresGreedySearch()) {
+    return DecodeUnpacked(model_, &encoder_out, encoder_out_length, n,
+                          blank_penalty_);
+  }
+
   PackedSequence packed_encoder_out = PackPaddedSequence(
       model_->Allocator(), &encoder_out, &encoder_out_length);
 

@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - '.github/workflows/test-flutter-vad.yaml'
+      - 'build-android*.sh'
       - 'flutter-examples/**'
       - 'flutter/sherpa_onnx/**'
       - 'sherpa-onnx/csrc/**'

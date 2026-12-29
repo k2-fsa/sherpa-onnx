@@ -14,18 +14,18 @@ if(NOT BUILD_SHARED_LIBS)
   message(FATAL_ERROR "This file is for building shared libraries. BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 endif()
 
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-linux-aarch64-glibc2_17-Release-1.28.2.zip")
-set(onnxruntime_HASH "SHA256=28083273643f40fa6477ef9d53986fe216304710c4b1c743b217a4effd016339")
+set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-linux-aarch64-glibc2_17-Release-1.32.0.zip")
+set(onnxruntime_HASH "SHA256=e70217595bdaeb901929a2fbb7b98669379e2cf0b885e0553ab40c02602a4506")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
 # You can add more if you want.
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-linux-aarch64-glibc2_17-Release-1.28.2.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-linux-aarch64-glibc2_17-Release-1.28.2.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-linux-aarch64-glibc2_17-Release-1.28.2.zip
-  /tmp/onnxruntime-linux-aarch64-glibc2_17-Release-1.28.2.zip
-  /star-fj/fangjun/download/github/onnxruntime-linux-aarch64-glibc2_17-Release-1.28.2.zip
+  $ENV{HOME}/Downloads/onnxruntime-linux-aarch64-glibc2_17-Release-1.32.0.zip
+  ${CMAKE_SOURCE_DIR}/onnxruntime-linux-aarch64-glibc2_17-Release-1.32.0.zip
+  ${CMAKE_BINARY_DIR}/onnxruntime-linux-aarch64-glibc2_17-Release-1.32.0.zip
+  /tmp/onnxruntime-linux-aarch64-glibc2_17-Release-1.32.0.zip
+  /star-fj/fangjun/download/github/onnxruntime-linux-aarch64-glibc2_17-Release-1.32.0.zip
 )
 
 foreach(f IN LISTS possible_file_locations)

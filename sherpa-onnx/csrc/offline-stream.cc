@@ -8,6 +8,7 @@
 #include <cmath>
 #include <iomanip>
 #include <limits>
+#include <locale>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -502,6 +503,7 @@ float OfflineStream::GetOptionFloat(const std::string &key,
 
 std::string OfflineRecognitionResult::AsJsonString() const {
   std::ostringstream os;
+  os.imbue(std::locale::classic());
   os << "{";
 
   os << "\"lang\""

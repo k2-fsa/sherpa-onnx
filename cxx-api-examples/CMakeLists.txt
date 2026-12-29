@@ -141,6 +141,10 @@ target_link_libraries(offline-diacritization-cxx-api sherpa-onnx-cxx-api)
 add_executable(offline-punctuation-cxx-api ./offline-punctuation-cxx-api.cc)
 target_link_libraries(offline-punctuation-cxx-api sherpa-onnx-cxx-api)
 
+add_executable(offline-machine-translation-cxx-api
+               ./offline-machine-translation-cxx-api.cc)
+target_link_libraries(offline-machine-translation-cxx-api sherpa-onnx-cxx-api)
+
 add_executable(online-punctuation-cxx-api ./online-punctuation-cxx-api.cc)
 target_link_libraries(online-punctuation-cxx-api sherpa-onnx-cxx-api)
 

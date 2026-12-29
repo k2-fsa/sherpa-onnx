@@ -22,6 +22,7 @@ on:
       - '.github/scripts/common.sh'
       # - '.github/scripts/test-offline-diacritization.sh'
       - '.github/scripts/test-offline-transducer.sh'
+      - '.github/scripts/test-offline-tiny-asr.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-online-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
@@ -590,6 +591,15 @@ jobs:
           export EXE=sherpa-onnx-offline.exe
 
           .github/scripts/test-offline-ctc.sh
+
+      - name: Test offline TinyASR
+        if: ${{ matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && matrix.with_tts == 'OFF' && matrix.use_static_crt == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin/${{ matrix.build_type }}:$PATH
+          export EXE=sherpa-onnx-offline.exe
+
+          .github/scripts/test-offline-tiny-asr.sh
 
       - name: Test offline transducer for Windows arm64
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

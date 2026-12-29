@@ -9,6 +9,9 @@ trap 'bash ../.github/scripts/show-rust-binary-info.sh --all || true' EXIT
 
 bash ./run-version.sh
 
+bash ./run-zipformer-ctc.sh
+rm -rf sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03
+
 bash ./run-offline-vosk.sh
 bash ./run-streaming-vosk.sh
 cleanup_model_files
@@ -142,6 +145,9 @@ bash ./run-moonshine-v2.sh
 
 bash ./run-fire-red-asr-ctc.sh
 
+bash ./run-fire-red-asr.sh
+rm -rf sherpa-onnx-fire-red-asr2-zh_en-int8-2026-02-26
+
 bash ./run-w2v-bert-ctc.sh
 rm -rf sherpa-onnx-w2v-bert-ctc-gl-int8-2026-11-20
 
@@ -157,10 +163,14 @@ rm -rf sherpa-onnx-telespeech-ctc-int8-zh-2024-06-04
 bash ./run-omnilingual-asr-ctc.sh
 rm -rf sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12
 
-bash ./run-silero-vad-remove-silence.sh
-
-bash ./run-ten-vad-remove-silence.sh
-
+bash ./run-vad-remove-silence.sh silero
+# Windows loads the system ONNX Runtime ahead of PATH for test executables.
+if [[ "$OSTYPE" != msys* && "$OSTYPE" != cygwin* ]]; then
+  cargo test --test vad -- --ignored
+fi
+bash ./run-vad-remove-silence.sh ten
+bash ./run-vad-remove-silence.sh fire-red
+bash ./run-vad-asr.sh
 bash ./run-nemo-parakeet-en.sh
 bash ./run-nemo-canary.sh
 rm -rf sherpa-onnx-nemo-canary-*

@@ -11,6 +11,15 @@ for details.
 - [./streaming-vosk-decode-files](./streaming-vosk-decode-files) Streaming
   Vosk ONNX recognition in 0.2-second chunks with timing information.
   Run `./run.sh` from either example directory to download the model and run it.
+- [./vad](./vad) Stream-based Silero, TEN, and FireRed VAD for WAV files.
+- [./vad-with-sense-voice](./vad-with-sense-voice) Stream-based VAD with
+  SenseVoice ASR.
+- [./vad-non-streaming-qwen3-asr](./vad-non-streaming-qwen3-asr),
+  [./vad-non-streaming-asr-paraformer](./vad-non-streaming-asr-paraformer), and
+  [./vad-non-streaming-funasr-nano](./vad-non-streaming-funasr-nano) show the
+  same stream-based VAD workflow with Qwen3, Paraformer, and FunASR Nano.
+  Each directory provides `run-silero-vad.sh`, `run-ten-vad.sh`, and
+  `run-fire-red-vad.sh` to select Silero, TEN, or FireRed VAD.
 
 - [./speech-enhancement-gtcrn](./speech-enhancement-gtcrn) It shows how to use
   the offline speech denoiser API with GTCRN models.

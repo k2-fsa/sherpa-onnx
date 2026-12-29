@@ -21,6 +21,9 @@ VAD stream.
   Files are saved in [./web](./web).
 - [non_streaming_server.py](./non_streaming_server.py) WebSocket server for
   non-streaming models.
+- [offline-tiny-asr-decode-file.py](./offline-tiny-asr-decode-file.py) uses
+  `OfflineRecognizer.from_transducer` with the Korean INT8 package. See
+  [run.sh](../scripts/tiny_asr/run.sh) for the supported Zapformer languages.
 - [GigaAM-v4 streaming RNN-T](../scripts/gigaam-v4-streaming/) decodes
   English and Russian speech with partial results and a final flush.
 - [Orukeet](./orukeet.md) Download and serve the multilingual Orukeet model

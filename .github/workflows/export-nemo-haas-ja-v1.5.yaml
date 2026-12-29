@@ -1,0 +1,150 @@
+name: export-nemo-haas-ja-v1.5
+
+on:
+  push:
+    branches:
+      - haas-ja-v1.5
+
+  workflow_dispatch:
+
+concurrency:
+  group: export-nemo-haas-ja-v1.5-${{ github.ref }}
+  cancel-in-progress: true
+
+# The release and Hugging Face steps use their own tokens from secrets.
+permissions:
+  contents: read
+
+jobs:
+  export-nemo-haas-ja-v1_5:
+    name: export Haas-ja-v1.5
+    # flash-linear-attention needs triton, which has no macOS wheels
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # run.sh installs packages from PyPI; keep the token out of them.
+          persist-credentials: false
+
+      # torch with its CUDA libraries, NeMo, the 1.2 GB checkpoint and the
+      # fp32 export need more than the free space of the runner.
+      - name: Free up disk space
+        shell: bash
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Export and test
+        shell: bash
+        run: |
+          cd scripts/nemo/haas-ja-v1.5
+          ./run.sh
+
+      - name: Collect fp32 files
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+        shell: bash
+        run: |
+          cd scripts/nemo/haas-ja-v1.5
+
+          d=sherpa-onnx-nemo-haas-ja-v1.5
+          mkdir -p $d/test_wavs
+
+          cp -v encoder.onnx encoder.weights decoder.onnx joiner.onnx $d
+          cp -v tokens.txt bpe.vocab README.md $d
+          cp -v *.wav $d/test_wavs/
+
+          ls -lh $d
+          mv $d ../../..
+
+      - name: Collect int8 files
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+        shell: bash
+        run: |
+          cd scripts/nemo/haas-ja-v1.5
+
+          d=sherpa-onnx-nemo-haas-ja-v1.5-int8
+          mkdir -p $d/test_wavs
+
+          cp -v encoder.int8.onnx encoder.int8.weights decoder.int8.onnx joiner.int8.onnx $d
+          cp -v tokens.txt bpe.vocab README.md $d
+          cp -v *.wav $d/test_wavs/
+
+          tar cjvf $d.tar.bz2 $d
+
+          ls -lh $d
+          ls -lh *.tar.bz2
+
+          mv $d ../../..
+          mv $d.tar.bz2 ../../..
+
+      # The fp32 weights are over GitHub's 2 GB limit for a release asset,
+      # so only the int8 model is released here; both go to Hugging Face.
+      - name: Release
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file_glob: true
+          file: ./*.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: asr-models
+
+      - name: Install Hugging Face Hub
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+        run: python3 -m pip install huggingface_hub==1.3.5
+
+      - name: Create Hugging Face model repositories
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          for model in (
+              "sherpa-onnx-nemo-haas-ja-v1.5",
+              "sherpa-onnx-nemo-haas-ja-v1.5-int8",
+          ):
+              api.create_repo(
+                  repo_id=f"csukuangfj/{model}",
+                  repo_type="model",
+                  private=False,
+                  exist_ok=True,
+              )
+          PYTHON
+
+      - name: Upload models to Hugging Face
+        if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN0 }}
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          for model in (
+              "sherpa-onnx-nemo-haas-ja-v1.5",
+              "sherpa-onnx-nemo-haas-ja-v1.5-int8",
+          ):
+              api.upload_folder(
+                  repo_id=f"csukuangfj/{model}",
+                  repo_type="model",
+                  folder_path=model,
+              )
+          PYTHON

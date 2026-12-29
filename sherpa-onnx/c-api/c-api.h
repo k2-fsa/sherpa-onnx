@@ -884,6 +884,9 @@ SHERPA_ONNX_API void SherpaOnnxPrint(const SherpaOnnxDisplay *display,
 
 /**
  * @brief Configuration for a non-streaming transducer model.
+ *
+ * For TinyASR Zapformer and Zipformer, use `greedy_search`.
+ * @see offline_asr_tiny_asr
  */
 typedef struct SherpaOnnxOfflineTransducerModelConfig {
   /** Path to the encoder ONNX model. */
@@ -4841,8 +4844,8 @@ SHERPA_ONNX_API int32_t SherpaOnnxOfflineSpeakerDiarizationResultGetNumSegments(
  *
  * @param r A pointer returned by one of the
  *          SherpaOnnxOfflineSpeakerDiarizationProcess*() functions.
- * @return A newly allocated segment array. Free it with
- *         SherpaOnnxOfflineSpeakerDiarizationDestroySegment().
+ * @return A newly allocated segment array, or NULL if there are no segments.
+ *         Free it with SherpaOnnxOfflineSpeakerDiarizationDestroySegment().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationSegment *
 SherpaOnnxOfflineSpeakerDiarizationResultSortByStartTime(
@@ -4861,8 +4864,12 @@ SHERPA_ONNX_API void SherpaOnnxOfflineSpeakerDiarizationDestroySegment(
 /**
  * @brief Progress callback for offline speaker diarization.
  *
- * The current implementation reports progress but ignores the callback's
- * return value.
+ * Return 0 to continue. Return non-zero to stop early. The result then has no
+ * segments, but the caller must still destroy it with
+ * SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
+ *
+ * This is the opposite of the TTS and machine translation callbacks, where 0
+ * stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSpeakerDiarizationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -4894,9 +4901,10 @@ SherpaOnnxOfflineSpeakerDiarizationProcess(
  * @param sd A pointer returned by SherpaOnnxCreateOfflineSpeakerDiarization().
  * @param samples Input mono PCM samples normalized to [-1, 1].
  * @param n Number of input samples.
- * @param callback Progress callback.
+ * @param callback Progress callback. Return non-zero to stop early.
  * @param arg User pointer forwarded to @p callback.
- * @return A newly allocated diarization result. Free it with
+ * @return A newly allocated diarization result, without segments if
+ *         @p callback stopped early. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  *
  * @code
@@ -4919,8 +4927,9 @@ SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback(
  * @param sd A pointer returned by SherpaOnnxCreateOfflineSpeakerDiarization().
  * @param samples Input mono PCM samples normalized to [-1, 1].
  * @param n Number of input samples.
- * @param callback Progress callback.
- * @return A newly allocated diarization result. Free it with
+ * @param callback Progress callback. Return non-zero to stop early.
+ * @return A newly allocated diarization result, without segments if
+ *         @p callback stopped early. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationResult *
@@ -4977,8 +4986,10 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStream(
  * @param sd The diarizer that created @p stream.
  * @param stream A diarization stream owned by the caller.
  * @param callback Progress callback, or NULL to omit progress reporting.
+ *        Return non-zero to stop early.
  * @param arg User pointer forwarded to @p callback.
- * @return A newly allocated result, or NULL on failure. Free it with
+ * @return A newly allocated result, without segments if @p callback stopped
+ *         early, or NULL on failure. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationResult *
@@ -4994,7 +5005,9 @@ SherpaOnnxOfflineSpeakerDiarizationProcessStreamWithCallback(
  * @param sd The diarizer that created @p stream.
  * @param stream A diarization stream owned by the caller.
  * @param callback Progress callback, or NULL to omit progress reporting.
- * @return A newly allocated result, or NULL on failure. Free it with
+ *        Return non-zero to stop early.
+ * @return A newly allocated result, without segments if @p callback stopped
+ *         early, or NULL on failure. Free it with
  *         SherpaOnnxOfflineSpeakerDiarizationDestroyResult().
  */
 SHERPA_ONNX_API const SherpaOnnxOfflineSpeakerDiarizationResult *
@@ -5435,8 +5448,12 @@ SherpaOnnxOfflineSourceSeparationProcess(
 /**
  * @brief Progress callback for offline source separation.
  *
- * The current implementation reports progress but ignores the callback's
- * return value.
+ * Return 0 to continue. Return non-zero to stop early. The output then has no
+ * stems and its sample_rate is 0, but the caller must still destroy it with
+ * SherpaOnnxDestroySourceSeparationOutput().
+ *
+ * This is the opposite of the TTS and machine translation callbacks, where 0
+ * stops.
  */
 typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallback)(
     int32_t num_processed_chunks, int32_t num_total_chunks, void *arg);
@@ -5462,10 +5479,11 @@ typedef int32_t (*SherpaOnnxOfflineSourceSeparationProgressCallbackNoArg)(
  * @param num_samples   Number of samples per channel (all channels must have
  *                      the same length).
  * @param sample_rate   Input sample rate in Hz.
- * @param callback      Progress callback.
+ * @param callback      Progress callback. Return non-zero to stop early.
  * @param arg           User pointer forwarded to @p callback.
- * @return A newly allocated output on success, or NULL on error. Free it
- *         with SherpaOnnxDestroySourceSeparationOutput().
+ * @return A newly allocated output on success, without stems if @p callback
+ *         stopped early, or NULL on error. Free it with
+ *         SherpaOnnxDestroySourceSeparationOutput().
  *
  * @code
  * static int32_t ProgressCallback(int32_t done, int32_t total, void *arg) {
@@ -5492,9 +5510,10 @@ SherpaOnnxOfflineSourceSeparationProcessWithCallback(
  * @param num_samples   Number of samples per channel (all channels must have
  *                      the same length).
  * @param sample_rate   Input sample rate in Hz.
- * @param callback      Progress callback.
- * @return A newly allocated output on success, or NULL on error. Free it
- *         with SherpaOnnxDestroySourceSeparationOutput().
+ * @param callback      Progress callback. Return non-zero to stop early.
+ * @return A newly allocated output on success, without stems if @p callback
+ *         stopped early, or NULL on error. Free it with
+ *         SherpaOnnxDestroySourceSeparationOutput().
  */
 SHERPA_ONNX_API const SherpaOnnxSourceSeparationOutput *
 SherpaOnnxOfflineSourceSeparationProcessWithCallbackNoArg(
@@ -5774,22 +5793,89 @@ typedef struct SherpaOnnxOfflineMachineTranslation
     SherpaOnnxOfflineMachineTranslation;
 
 /** @brief Opaque text stream used by offline machine translation. */
-typedef struct SherpaOnnxOfflineTextStream
-    SherpaOnnxOfflineTextStream;
+typedef struct SherpaOnnxOfflineTextStream SherpaOnnxOfflineTextStream;
+
+/** @brief Result for one decoded source chunk.
+ * All string and token pointers are owned by the containing result and remain
+ * valid until SherpaOnnxOfflineMachineTranslationDestroyResult() is called.
+ */
+typedef struct SherpaOnnxOfflineTranslationChunkResult {
+  /** Inclusive UTF-8 byte offset in the original source text. */
+  int64_t source_begin;
+
+  /** Exclusive UTF-8 byte offset in the original source text. */
+  int64_t source_end;
+
+  /** Source UTF-8 text corresponding to this chunk. */
+  const char *source_text;
+
+  /** Translated UTF-8 text for this chunk. */
+  const char *text;
+
+  /** Generated decoder token IDs. */
+  const int64_t *token_ids;
+
+  /** Number of entries in token_ids. */
+  int32_t num_token_ids;
+
+  /** Number of encoder input tokens. */
+  int64_t input_tokens;
+
+  /** Number of generated decoder tokens. */
+  int64_t generated_tokens;
+
+  /** `eos` or `max_new_tokens`. */
+  const char *finish_reason;
+} SherpaOnnxOfflineTranslationChunkResult;
 
 /** Called after each decoded source chunk. Return zero to stop.
  * A callback invocation means decoding for that chunk has ended; the chunk may
  * still be incomplete when it reached max_new_tokens without producing EOS.
- * Inspect the JSON result's chunk finish_reason to distinguish `eos` from
+ * Inspect the result chunk's finish_reason to distinguish `eos` from
  * `max_new_tokens`.
- * The source_text and target_text pointers are valid only during the callback.
- * source_begin and source_end are UTF-8 byte offsets into the stream's source
- * text. user_data is passed through unchanged and is not owned by the library.
+ * The chunk pointer and all pointers inside it are valid only during the
+ * callback. user_data is passed through unchanged and is not owned by the
+ * library.
  */
 typedef int32_t (*SherpaOnnxOfflineMachineTranslationCallback)(
-    const char *source_text, const char *target_text, int64_t source_begin,
-    int64_t source_end, int64_t input_tokens, int64_t generated_tokens,
-    float progress, void *user_data);
+    const SherpaOnnxOfflineTranslationChunkResult *chunk, float progress,
+    void *user_data);
+
+/** @brief Complete result for one machine translation request.
+ * All pointers are owned by this result and remain valid until
+ * SherpaOnnxOfflineMachineTranslationDestroyResult() is called.
+ */
+typedef struct SherpaOnnxOfflineTranslationResult {
+  /** Combined translated UTF-8 text. */
+  const char *text;
+
+  /** Resolved source language tag. */
+  const char *source_language;
+
+  /** Resolved target language tag. */
+  const char *target_language;
+
+  /** Results for decoded source chunks. */
+  const SherpaOnnxOfflineTranslationChunkResult *chunks;
+
+  /** Number of entries in chunks. */
+  int32_t num_chunks;
+
+  /** Sum of encoder input tokens. */
+  int64_t input_tokens;
+
+  /** Sum of generated decoder tokens. */
+  int64_t generated_tokens;
+
+  /** Nonzero when the complete source text was translated. */
+  int32_t complete;
+
+  /** Nonzero when a callback cancelled translation. */
+  int32_t cancelled;
+
+  /** Error description, or an empty string when there was no error. */
+  const char *error;
+} SherpaOnnxOfflineTranslationResult;
 
 /** Create an offline machine translation engine. Return NULL on failure. */
 SHERPA_ONNX_API const SherpaOnnxOfflineMachineTranslation *
@@ -5818,6 +5904,14 @@ SHERPA_ONNX_API void SherpaOnnxOfflineTextStreamSetOption(
     const SherpaOnnxOfflineTextStream *stream, const char *key,
     const char *value);
 
+/** Return nonzero when a string-valued request option has been assigned. */
+SHERPA_ONNX_API int32_t SherpaOnnxOfflineTextStreamHasOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key);
+
+/** Return a request option, or an empty string when it is absent. */
+SHERPA_ONNX_API const char *SherpaOnnxOfflineTextStreamGetOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key);
+
 /** Translate one stream and invoke the callback after each decoded chunk.
  * A chunk that reaches max_new_tokens is reported too, even when it has no EOS.
  */
@@ -5828,9 +5922,19 @@ SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationTranslateStream(
 
 /** Return the result as an allocated indented JSON string. Free it with
  * SherpaOnnxOfflineMachineTranslationFreeText(). */
-SHERPA_ONNX_API const char *
-SherpaOnnxOfflineMachineTranslationGetResultAsJson(
+SHERPA_ONNX_API const char *SherpaOnnxOfflineMachineTranslationGetResultAsJson(
     const SherpaOnnxOfflineTextStream *stream);
+
+/** Return an owned structured result snapshot, or NULL for an invalid stream.
+ * Release it with SherpaOnnxOfflineMachineTranslationDestroyResult(). */
+SHERPA_ONNX_API const SherpaOnnxOfflineTranslationResult *
+SherpaOnnxOfflineMachineTranslationGetResult(
+    const SherpaOnnxOfflineTextStream *stream);
+
+/** Release a result returned by SherpaOnnxOfflineMachineTranslationGetResult.
+ */
+SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationDestroyResult(
+    const SherpaOnnxOfflineTranslationResult *result);
 
 /** Free text returned by the machine translation C API. */
 SHERPA_ONNX_API void SherpaOnnxOfflineMachineTranslationFreeText(

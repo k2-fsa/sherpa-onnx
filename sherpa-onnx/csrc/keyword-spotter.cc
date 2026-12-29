@@ -8,6 +8,7 @@
 #include <cassert>
 #include <fstream>
 #include <iomanip>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -25,19 +26,20 @@
 
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/keyword-spotter-impl.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
 
 std::string KeywordResult::AsJsonString() const {
   std::ostringstream os;
+  os.imbue(std::locale::classic());
   os << "{";
   os << "\"start_time\":" << std::fixed << std::setprecision(2) << start_time
      << ", ";
 
   os << "\"keyword\""
      << ": ";
-  os << "\"" << keyword << "\""
-     << ", ";
+  os << QuoteJsonString(keyword) << ", ";
 
   os << "\""
      << "timestamps"
@@ -69,7 +71,7 @@ std::string KeywordResult::AsJsonString() const {
          << "\"";
       os.flags(oldFlags);
     } else {
-      os << sep << "\"" << t << "\"";
+      os << sep << QuoteJsonString(t);
     }
     sep = ", ";
   }

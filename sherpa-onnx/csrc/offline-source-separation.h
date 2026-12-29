@@ -28,6 +28,9 @@ struct OfflineSourceSeparationConfig {
 
   bool Validate() const;
 
+  template <typename Manager>
+  bool Validate(Manager *mgr) const;
+
   std::string ToString() const;
 };
 
@@ -52,6 +55,8 @@ struct OfflineSourceSeparationOutput {
 
 class OfflineSourceSeparationImpl;
 
+// Return 0 to continue. Return non-zero to stop early; Process() then returns
+// an empty output.
 using OfflineSourceSeparationProgressCallback = std::function<int32_t(
     int32_t processed_chunks, int32_t num_chunks, void *arg)>;
 

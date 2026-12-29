@@ -60,6 +60,11 @@ class SymbolTable {
 
   bool IsByteBpe() const { return is_bbpe_; }
 
+  /// Return true if the tokens come from a BPE model, i.e., each token with
+  /// more than two characters is a merge of single characters or tokens with
+  /// smaller IDs. In unigram models, ▁THE may come before ▁TH and HE.
+  bool IsBpe() const { return is_bpe_; }
+
   /// Read-only access to the symbol-to-id map (e.g. to derive model
   /// metadata such as canary language tokens from the loaded vocab).
   const std::unordered_map<std::string, int32_t> &sym2id() const {
@@ -82,6 +87,9 @@ class SymbolTable {
 
   // true for byte BPE. false for non byte BPE.
   bool is_bbpe_ = false;
+
+  // true if the ID of a token is also its merge priority
+  bool is_bpe_ = false;
 };
 
 std::ostream &operator<<(std::ostream &os, const SymbolTable &symbol_table);

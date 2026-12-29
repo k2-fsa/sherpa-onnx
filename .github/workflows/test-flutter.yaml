@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - '.github/workflows/test-flutter.yaml'
+      - 'build-android*.sh'
       - 'flutter/**'
       - 'flutter-examples/**'
 

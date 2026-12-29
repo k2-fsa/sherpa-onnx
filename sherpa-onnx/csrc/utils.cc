@@ -4,8 +4,10 @@
 
 #include "sherpa-onnx/csrc/utils.h"
 
+#include <algorithm>
 #include <cassert>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -28,6 +30,58 @@ static bool ContainsUnknownToken(const std::string &line) {
     }
   }
   return false;
+}
+
+// Split a word the way a BPE model does it: start with single characters and
+// always merge the pair with the smallest token ID.
+//
+// ssentencepiece looks for the split with the highest total score. That is
+// right only for unigram models. For BPE it returns tokens that the model does
+// not emit for this word, so the hotword is never matched.
+static std::vector<std::string> EncodeByMerging(
+    const std::string &word, const SymbolTable &symbol_table) {
+  std::vector<std::string> ans = {"\xe2\x96\x81"};  // ▁
+  for (char32_t c : Utf8ToUtf32(word)) {
+    ans.push_back(Utf32ToUtf8(c));
+  }
+
+  while (true) {
+    int32_t best_id = std::numeric_limits<int32_t>::max();
+    size_t best = 0;
+    for (size_t i = 0; i + 1 < ans.size(); ++i) {
+      std::string merged = ans[i] + ans[i + 1];
+      if (symbol_table.Contains(merged) && symbol_table[merged] < best_id) {
+        best_id = symbol_table[merged];
+        best = i;
+      }
+    }
+
+    if (best_id == std::numeric_limits<int32_t>::max()) {
+      return ans;
+    }
+
+    ans[best] += ans[best + 1];
+    ans.erase(ans.begin() + best + 1);
+  }
+}
+
+static std::vector<std::string> EncodeBpe(
+    const std::string &word, const SymbolTable &symbol_table,
+    const ssentencepiece::Ssentencepiece *bpe_encoder) {
+  std::vector<std::string> ans;
+  if (symbol_table.IsBpe()) {
+    ans = EncodeByMerging(word, symbol_table);
+    if (std::all_of(ans.begin(), ans.end(), [&symbol_table](const auto &t) {
+          return symbol_table.Contains(t);
+        })) {
+      return ans;
+    }
+    // bpe_encoder handles characters that are not in tokens.txt
+  }
+
+  ans.clear();
+  bpe_encoder->Encode(word, &ans);
+  return ans;
 }
 
 static bool EncodeBase(const std::vector<std::string> &lines,
@@ -89,6 +143,24 @@ static bool EncodeBase(const std::vector<std::string> &lines,
     tmp_phrases.push_back(phrase);
     tmp_thresholds.push_back(threshold);
   }
+
+  if (has_oov) {
+    // All or nothing: a line with a token missing from tokens.txt must not
+    // be kept with that token dropped, e.g., "A <oov> C" would become "A C"
+    // and boost or trigger on a different token sequence.
+    ids->clear();
+    if (scores != nullptr) {
+      scores->clear();
+    }
+    if (phrases != nullptr) {
+      phrases->clear();
+    }
+    if (thresholds != nullptr) {
+      thresholds->clear();
+    }
+    return false;
+  }
+
   if (scores != nullptr) {
     if (has_scores) {
       scores->swap(tmp_scores);
@@ -110,7 +182,7 @@ static bool EncodeBase(const std::vector<std::string> &lines,
       thresholds->clear();
     }
   }
-  return !has_oov;
+  return true;
 }
 
 bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
@@ -189,9 +261,7 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
           oss << " " << w;
         }
       } else if (modeling_unit == "bpe") {
-        std::vector<std::string> bpes;
-        bpe_encoder->Encode(word, &bpes);
-        for (const auto &bpe : bpes) {
+        for (const auto &bpe : EncodeBpe(word, symbol_table, bpe_encoder)) {
           oss << " " << bpe;
         }
       } else if (modeling_unit == "bbpe") {
@@ -230,9 +300,7 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
         }
         for (const auto &w : SplitUtf8(word)) {
           if (isalpha(w[0])) {
-            std::vector<std::string> bpes;
-            bpe_encoder->Encode(w, &bpes);
-            for (const auto &bpe : bpes) {
+            for (const auto &bpe : EncodeBpe(w, symbol_table, bpe_encoder)) {
               oss << " " << bpe;
             }
           } else {

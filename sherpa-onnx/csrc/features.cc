@@ -117,7 +117,7 @@ class FeatureExtractor::Impl {
             "You changed the input sampling rate!! Expected: %d, given: "
             "%d",
             resampler_->GetInputSamplingRate(), sampling_rate);
-        SHERPA_ONNX_EXIT(-1);
+        return;
       }
 
       std::vector<float> samples;

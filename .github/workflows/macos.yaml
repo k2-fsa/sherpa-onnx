@@ -15,6 +15,7 @@ on:
       - '.github/scripts/test-offline-cohere-transcribe.sh'
       - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-offline-transducer.sh'
+      - '.github/scripts/test-offline-tiny-asr.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
       - '.github/scripts/test-online-ctc.sh'
@@ -45,6 +46,7 @@ on:
       - '.github/scripts/test-offline-cohere-transcribe.sh'
       - '.github/scripts/test-offline-cohere-transcribe-2.0-nano.sh'
       - '.github/scripts/test-offline-transducer.sh'
+      - '.github/scripts/test-offline-tiny-asr.sh'
       - '.github/scripts/test-offline-ctc.sh'
       - '.github/scripts/test-offline-tts.sh'
       - '.github/scripts/test-online-ctc.sh'
@@ -130,7 +132,7 @@ jobs:
         shell: bash
         run: |
           url=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
-          for model in silero_vad.onnx silero_vad_v5.onnx \
+          for model in silero_vad.onnx lei-jun-test.wav silero_vad_v5.onnx \
             ten-vad.onnx ten-vad.int8.onnx \
             fire_red_vad.onnx fire_red_vad.int8.onnx; do
             curl -fSL --retry 3 "$url/$model" -o "/tmp/$model"
@@ -156,6 +158,7 @@ jobs:
 
           cd build
           make -j2
+          cp /tmp/{silero_vad.onnx,lei-jun-test.wav} sherpa-onnx/csrc/
           cp -av /tmp/gemma-tokenizer-test-data.json .
           cp -av /tmp/tokenizer.json .
           make install
@@ -178,7 +181,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          for model in silero_vad.onnx silero_vad_v5.onnx \
+          for model in silero_vad.onnx lei-jun-test.wav silero_vad_v5.onnx \
             ten-vad.onnx ten-vad.int8.onnx \
             fire_red_vad.onnx fire_red_vad.int8.onnx; do
             rm -f "/tmp/$model"
@@ -483,6 +486,15 @@ jobs:
           export EXE=sherpa-onnx-online-speaker-diarization
 
           .github/scripts/test-online-speaker-diarization.sh
+
+      - name: Test offline TinyASR
+        if: ${{ matrix.build_type == 'Release' && matrix.lib_type == 'static' && matrix.with_tts == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-tiny-asr.sh
 
       - name: Test offline transducer
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

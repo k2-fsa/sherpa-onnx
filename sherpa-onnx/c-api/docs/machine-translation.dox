@@ -7,6 +7,11 @@ VoxNexus-MT. The API is stream-based so a caller can reuse one translator for
 multiple requests and can receive each decoded source chunk through a
 callback.
 
+The C++ API provides the same functionality through
+`sherpa_onnx::cxx::OfflineMachineTranslation` and
+`sherpa_onnx::cxx::OfflineTextStream`. These wrappers manage their C handles
+with RAII and return typed translation results.
+
 The model packages are available from the
 [sherpa-onnx `mt-models` release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models).
 The model weights and tokenizer have license conditions separate from the
@@ -70,16 +75,17 @@ options `source_language` and `target_language`, and the integer options
 `max_source_tokens`, `max_new_tokens`, and `split_text`.
 
 @code
-static int32_t OnChunk(const char *source_text, const char *target_text,
-                       int64_t source_begin, int64_t source_end,
-                       int64_t input_tokens, int64_t generated_tokens,
-                       float progress, void *user_data) {
+static int32_t OnChunk(
+    const SherpaOnnxOfflineTranslationChunkResult *chunk, float progress,
+    void *user_data) {
   (void)user_data;
   printf("%.0f%% [%lld:%lld]\n%s\n%s\n",
-         progress * 100, (long long)source_begin, (long long)source_end,
-         source_text, target_text);
-  printf("input=%lld output=%lld\n", (long long)input_tokens,
-         (long long)generated_tokens);
+         progress * 100, (long long)chunk->source_begin,
+         (long long)chunk->source_end, chunk->source_text, chunk->text);
+  printf("input=%lld output=%lld finish=%s\n",
+         (long long)chunk->input_tokens, (long long)chunk->generated_tokens,
+         chunk->finish_reason);
+  printf("generated token IDs=%d\n", chunk->num_token_ids);
   return 1;  // Return 0 to stop before the next chunk.
 }
 
@@ -105,27 +111,41 @@ model or runtime exceptions are logged and do not cross the C boundary.
 The callback is invoked after decoding each source chunk. A chunk can be
 reported with `finish_reason` equal to `max_new_tokens` when generation reaches
 the output limit before EOS; this is a decoded chunk, but its translation may be
-incomplete. Check the JSON result's `complete`, `cancelled`, `error`, and each
+incomplete. Check the result's `complete`, `cancelled`, `error`, and each
 chunk's `finish_reason` before treating the result as complete.
 
-The callback's source and target pointers are valid only during the callback.
-Copy them if they must be retained. `source_begin` and `source_end` are UTF-8
-byte offsets into the original source text, using the half-open range
-`[source_begin, source_end)`.
+The callback receives a pointer to a temporary
+@ref SherpaOnnxOfflineTranslationChunkResult. The chunk and all string and
+token pointers inside it are valid only during the callback; copy them if they
+must be retained. `source_begin` and `source_end` are UTF-8 byte offsets into
+the original source text, using the half-open range `[source_begin, source_end)`.
+`token_ids` contains `num_token_ids` generated decoder IDs.
+Return zero to stop before the next chunk. The callback's `user_data` pointer
+is passed through unchanged and remains owned by the caller.
 
 @section machine_translation_result Read and release the result
 
-After translation, retrieve an indented JSON snapshot. The JSON contains the
+After translation, retrieve an owned structured snapshot. It contains the
 combined translation, resolved languages, per-chunk results, token counts, and
-completion or cancellation status.
+completion or cancellation status. The result, its arrays, and its strings
+remain valid until the matching destroy function is called.
 
 @code
+const SherpaOnnxOfflineTranslationResult *result =
+    SherpaOnnxOfflineMachineTranslationGetResult(stream);
+if (result) {
+  printf("%s\n", result->text);
+  for (int32_t i = 0; i < result->num_chunks; ++i) {
+    const SherpaOnnxOfflineTranslationChunkResult *chunk = &result->chunks[i];
+    printf("Source: %s\nTarget: %s\n", chunk->source_text, chunk->text);
+  }
+  SherpaOnnxOfflineMachineTranslationDestroyResult(result);
+}
+
+// Use the JSON accessor when a serialized result is preferred.
 const char *json =
     SherpaOnnxOfflineMachineTranslationGetResultAsJson(stream);
-if (json) {
-  puts(json);
-  SherpaOnnxOfflineMachineTranslationFreeText(json);
-}
+if (json) SherpaOnnxOfflineMachineTranslationFreeText(json);
 
 SherpaOnnxOfflineMachineTranslationDestroyStream(stream);
 SherpaOnnxDestroyOfflineMachineTranslation(translator);
@@ -133,4 +153,6 @@ SherpaOnnxDestroyOfflineMachineTranslation(translator);
 
 The complete example is
 [`offline-machine-translation-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-machine-translation-c-api.c).
+The C++ example is
+[`offline-machine-translation-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/offline-machine-translation-cxx-api.cc).
 */

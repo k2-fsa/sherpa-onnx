@@ -34,8 +34,6 @@ $EXE \
   --output-vocals-wav=spleeter_output_vocals.wav \
   --output-accompaniment-wav=spleeter_output_accompaniment.wav
 
-rm -rf sherpa-onnx-spleeter-2stems-fp16
-
 log "------------------------------------------------------------"
 log "Run UVR"
 log "------------------------------------------------------------"
@@ -49,6 +47,16 @@ $EXE \
   --output-vocals-wav=uvr_output_vocals.wav \
   --output-accompaniment-wav=uvr_output_non_vocals.wav
 
+# Available only if it is built with SHERPA_ONNX_ENABLE_TESTS=ON
+if command -v offline-source-separation-test; then
+  log "stop from the progress callback"
+  cp -r sherpa-onnx-spleeter-2stems-fp16 /tmp/
+  cp UVR-MDX-NET-Voc_FT.onnx /tmp/
+  cp qi-feng-le-zh.wav /tmp/
+  offline-source-separation-test
+fi
+
+rm -rf sherpa-onnx-spleeter-2stems-fp16
 rm ./UVR-MDX-NET-Voc_FT.onnx \
 
 mkdir source-separation-wavs

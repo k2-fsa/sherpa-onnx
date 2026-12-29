@@ -1099,7 +1099,36 @@ VoiceActivityDetector VoiceActivityDetector::Create(
 
 VoiceActivityDetector::VoiceActivityDetector(
     const SherpaOnnxVoiceActivityDetector *p)
-    : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(p) {}
+    : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(p),
+      default_stream_(nullptr) {}
+
+VoiceActivityDetector::VoiceActivityDetector(
+    VoiceActivityDetector &&other) noexcept
+    : MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>(
+          std::move(other)),
+      default_stream_(std::move(other.default_stream_)) {}
+
+VoiceActivityDetector &VoiceActivityDetector::operator=(
+    VoiceActivityDetector &&other) noexcept {
+  if (this == &other) {
+    return *this;
+  }
+
+  default_stream_ = OnlineStream(nullptr);
+  MoveOnly<VoiceActivityDetector, SherpaOnnxVoiceActivityDetector>::operator=(
+      std::move(other));
+  default_stream_ = std::move(other.default_stream_);
+
+  return *this;
+}
+
+const OnlineStream *VoiceActivityDetector::GetDefaultStream() const {
+  if (default_stream_.Get() == nullptr && p_ != nullptr) {
+    default_stream_ = CreateStream();
+  }
+
+  return default_stream_.Get() == nullptr ? nullptr : &default_stream_;
+}
 
 int32_t VoiceActivityDetector::SampleRate() const {
   return SherpaOnnxVoiceActivityDetectorSampleRate(p_);
@@ -1168,59 +1197,86 @@ void VoiceActivityDetector::Destroy(
   SherpaOnnxDestroyVoiceActivityDetector(p);
 }
 
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
 void VoiceActivityDetector::AcceptWaveform(const float *samples,
                                            int32_t n) const {
-  SherpaOnnxVoiceActivityDetectorAcceptWaveform(p_, samples, n);
+  if (samples == nullptr || n <= 0) {
+    return;
+  }
+
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream == nullptr) {
+    return;
+  }
+
+  int32_t sample_rate = SampleRate();
+  int32_t chunk_size = sample_rate / 5;
+  if (chunk_size < 1) {
+    chunk_size = 1;
+  }
+
+  int32_t offset = 0;
+  while (offset < n) {
+    int32_t num_samples = n - offset;
+    if (num_samples > chunk_size) {
+      num_samples = chunk_size;
+    }
+
+    stream->AcceptWaveform(sample_rate, samples + offset, num_samples);
+    while (IsReady(stream)) {
+      Process(stream);
+    }
+    offset += num_samples;
+  }
 }
 
 bool VoiceActivityDetector::IsEmpty() const {
-  return SherpaOnnxVoiceActivityDetectorEmpty(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  return stream == nullptr || IsEmpty(stream);
 }
 
 bool VoiceActivityDetector::IsDetected() const {
-  return SherpaOnnxVoiceActivityDetectorDetected(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  return stream != nullptr && IsDetected(stream);
 }
 
 void VoiceActivityDetector::Pop() const {
-  SherpaOnnxVoiceActivityDetectorPop(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Pop(stream);
+  }
 }
 
 void VoiceActivityDetector::Clear() const {
-  SherpaOnnxVoiceActivityDetectorClear(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Clear(stream);
+  }
 }
 
 SpeechSegment VoiceActivityDetector::Front() const {
-  auto f = SherpaOnnxVoiceActivityDetectorFront(p_);
-
-  SpeechSegment segment;
-  if (!f) return segment;
-  segment.start = f->start;
-  segment.samples = std::vector<float>{f->samples, f->samples + f->n};
-
-  SherpaOnnxDestroySpeechSegment(f);
-
-  return segment;
+  const OnlineStream *stream = GetDefaultStream();
+  return stream == nullptr ? SpeechSegment{} : Front(stream);
 }
 
 std::shared_ptr<SpeechSegment> VoiceActivityDetector::FrontPtr() const {
-  auto segment = Front();
+  const OnlineStream *stream = GetDefaultStream();
+  auto segment = stream == nullptr ? SpeechSegment{} : Front(stream);
   return std::make_shared<SpeechSegment>(segment);
 }
 
 void VoiceActivityDetector::Reset() const {
-  SherpaOnnxVoiceActivityDetectorReset(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Reset(stream);
+  }
 }
 
 void VoiceActivityDetector::Flush() const {
-  SherpaOnnxVoiceActivityDetectorFlush(p_);
+  const OnlineStream *stream = GetDefaultStream();
+  if (stream != nullptr) {
+    Flush(stream);
+  }
 }
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic pop
-#endif
 
 LinearResampler LinearResampler::Create(int32_t samp_rate_in_hz,
                                         int32_t samp_rate_out_hz,
@@ -1458,8 +1514,7 @@ static int32_t SourceSeparationProgressCallback(int32_t num_processed_chunks,
                                                 int32_t num_total_chunks,
                                                 void *arg) {
   auto *cb = static_cast<OfflineSourceSeparationProgressCallback *>(arg);
-  (*cb)(num_processed_chunks, num_total_chunks);
-  return 0;
+  return (*cb)(num_processed_chunks, num_total_chunks);
 }
 
 SourceSeparationOutput OfflineSourceSeparation::Process(
@@ -1782,8 +1837,7 @@ static int32_t DiarizationProgressCallback(int32_t num_processed_chunks,
                                            int32_t num_total_chunks,
                                            void *arg) {
   auto *cb = static_cast<OfflineSpeakerDiarizationProgressCallback *>(arg);
-  (*cb)(num_processed_chunks, num_total_chunks);
-  return 0;
+  return (*cb)(num_processed_chunks, num_total_chunks);
 }
 
 OfflineSpeakerDiarization OfflineSpeakerDiarization::Create(
@@ -1924,6 +1978,164 @@ std::string OfflineDiacritization::AddDiacritics(
   std::string ans(result);
   SherpaOfflineDiacritizationFreeText(result);
   return ans;
+}
+
+// ============================================================================
+// Offline machine translation
+// ============================================================================
+
+static SherpaOnnxOfflineMachineTranslationConfig Convert(
+    const OfflineMachineTranslationConfig &config) {
+  SherpaOnnxOfflineMachineTranslationConfig c;
+  memset(&c, 0, sizeof(c));
+
+  c.model.voxnexus.encoder = config.model.voxnexus.encoder.c_str();
+  c.model.voxnexus.decoder = config.model.voxnexus.decoder.c_str();
+  c.model.voxnexus.tokenizer = config.model.voxnexus.tokenizer.c_str();
+  c.model.num_threads = config.model.num_threads;
+  c.model.provider = config.model.provider.c_str();
+  c.model.debug = config.model.debug;
+  c.source_language = config.source_language.c_str();
+  c.target_language = config.target_language.c_str();
+  c.max_source_tokens = config.max_source_tokens;
+  c.max_new_tokens = config.max_new_tokens;
+  c.split_text = config.split_text ? 1 : -1;
+
+  return c;
+}
+
+static OfflineTranslationChunkResult Convert(
+    const SherpaOnnxOfflineTranslationChunkResult *chunk) {
+  OfflineTranslationChunkResult ans;
+  if (!chunk) {
+    return ans;
+  }
+
+  ans.source_begin = chunk->source_begin;
+  ans.source_end = chunk->source_end;
+  ans.source_text = chunk->source_text ? chunk->source_text : "";
+  ans.text = chunk->text ? chunk->text : "";
+  if (chunk->token_ids && chunk->num_token_ids > 0) {
+    ans.token_ids.assign(chunk->token_ids,
+                         chunk->token_ids + chunk->num_token_ids);
+  }
+  ans.input_tokens = chunk->input_tokens;
+  ans.generated_tokens = chunk->generated_tokens;
+  ans.finish_reason = chunk->finish_reason ? chunk->finish_reason : "";
+  return ans;
+}
+
+OfflineMachineTranslation OfflineMachineTranslation::Create(
+    const OfflineMachineTranslationConfig &config) {
+  auto c = Convert(config);
+  auto p = SherpaOnnxCreateOfflineMachineTranslation(&c);
+  return OfflineMachineTranslation(p);
+}
+
+OfflineMachineTranslation::OfflineMachineTranslation(
+    const SherpaOnnxOfflineMachineTranslation *p)
+    : MoveOnly<OfflineMachineTranslation, SherpaOnnxOfflineMachineTranslation>(
+          p) {}
+
+void OfflineMachineTranslation::Destroy(
+    const SherpaOnnxOfflineMachineTranslation *p) const {
+  SherpaOnnxDestroyOfflineMachineTranslation(p);
+}
+
+OfflineTextStream OfflineMachineTranslation::CreateStream() const {
+  auto p = SherpaOnnxOfflineMachineTranslationCreateStream(p_);
+  return OfflineTextStream(p);
+}
+
+void OfflineMachineTranslation::TranslateStream(
+    const OfflineTextStream *stream,
+    const OfflineTranslationCallback &callback /*= nullptr*/) const {
+  SherpaOnnxOfflineMachineTranslationCallback c_callback = nullptr;
+  OfflineTranslationCallback callback_copy = callback;
+
+  if (callback_copy) {
+    c_callback = [](const SherpaOnnxOfflineTranslationChunkResult *chunk,
+                    float progress, void *arg) -> int32_t {
+      auto *cpp_callback = static_cast<const OfflineTranslationCallback *>(arg);
+      auto cpp_chunk = Convert(chunk);
+      return (*cpp_callback)(cpp_chunk, progress);
+    };
+  }
+
+  SherpaOnnxOfflineMachineTranslationTranslateStream(
+      p_, stream->Get(), c_callback, callback_copy ? &callback_copy : nullptr);
+}
+
+OfflineTextStream::OfflineTextStream(const SherpaOnnxOfflineTextStream *p)
+    : MoveOnly<OfflineTextStream, SherpaOnnxOfflineTextStream>(p) {}
+
+void OfflineTextStream::Destroy(const SherpaOnnxOfflineTextStream *p) const {
+  SherpaOnnxOfflineMachineTranslationDestroyStream(p);
+}
+
+void OfflineTextStream::SetSourceText(const std::string &text) const {
+  SherpaOnnxOfflineTextStreamSetSourceText(p_, text.c_str());
+}
+
+void OfflineTextStream::SetOption(const std::string &key,
+                                  const std::string &value) const {
+  SherpaOnnxOfflineTextStreamSetOption(p_, key.c_str(), value.c_str());
+}
+
+bool OfflineTextStream::HasOption(const std::string &key) const {
+  return SherpaOnnxOfflineTextStreamHasOption(p_, key.c_str()) != 0;
+}
+
+std::string OfflineTextStream::GetOption(const std::string &key) const {
+  const char *value = SherpaOnnxOfflineTextStreamGetOption(p_, key.c_str());
+  return value ? value : "";
+}
+
+OfflineTranslationResult OfflineTextStream::GetResult() const {
+  OfflineTranslationResult ans;
+  std::unique_ptr<const SherpaOnnxOfflineTranslationResult,
+                  decltype(&SherpaOnnxOfflineMachineTranslationDestroyResult)>
+      result(SherpaOnnxOfflineMachineTranslationGetResult(p_),
+             SherpaOnnxOfflineMachineTranslationDestroyResult);
+  if (!result) {
+    return ans;
+  }
+
+  ans.text = result->text ? result->text : "";
+  ans.source_language = result->source_language ? result->source_language : "";
+  ans.target_language = result->target_language ? result->target_language : "";
+  ans.input_tokens = result->input_tokens;
+  ans.generated_tokens = result->generated_tokens;
+  ans.complete = result->complete != 0;
+  ans.cancelled = result->cancelled != 0;
+  ans.error = result->error ? result->error : "";
+  ans.chunks.reserve(result->num_chunks);
+
+  for (int32_t i = 0; i < result->num_chunks; ++i) {
+    const auto &src = result->chunks[i];
+    OfflineTranslationChunkResult chunk;
+    chunk.source_begin = src.source_begin;
+    chunk.source_end = src.source_end;
+    chunk.source_text = src.source_text ? src.source_text : "";
+    chunk.text = src.text ? src.text : "";
+    chunk.input_tokens = src.input_tokens;
+    chunk.generated_tokens = src.generated_tokens;
+    chunk.finish_reason = src.finish_reason ? src.finish_reason : "";
+    if (src.token_ids && src.num_token_ids > 0) {
+      chunk.token_ids.assign(src.token_ids, src.token_ids + src.num_token_ids);
+    }
+    ans.chunks.push_back(std::move(chunk));
+  }
+
+  return ans;
+}
+
+std::string OfflineTextStream::GetResultAsJson() const {
+  std::unique_ptr<const char,
+                  decltype(&SherpaOnnxOfflineMachineTranslationFreeText)>
+      json(SherpaOnnxOfflineMachineTranslationGetResultAsJson(p_),
+           SherpaOnnxOfflineMachineTranslationFreeText);
+  return json ? json.get() : "";
 }
 
 // ============================================================

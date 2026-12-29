@@ -35,7 +35,7 @@ static void PybindOfflineSourceSeparationConfig(py::module *m) {
       .def(py::init<const OfflineSourceSeparationModelConfig &>(),
            py::arg("model") = OfflineSourceSeparationModelConfig{})
       .def_readwrite("model", &PyClass::model)
-      .def("validate", &PyClass::Validate)
+      .def("validate", [](const PyClass &self) { return self.Validate(); })
       .def("__str__", &PyClass::ToString);
 }
 

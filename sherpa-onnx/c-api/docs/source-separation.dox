@@ -6,6 +6,11 @@ sherpa-onnx supports source separation through the
 model family by filling in the corresponding field of
 @ref SherpaOnnxOfflineSourceSeparationModelConfig.
 
+Use @ref SherpaOnnxOfflineSourceSeparationProcessWithCallback() to report
+progress. The callback is invoked after processing each chunk. Return non-zero
+from it to stop early. The output then has no stems, but it must still be
+destroyed.
+
 @see SherpaOnnxCreateOfflineSourceSeparation,
      SherpaOnnxOfflineSourceSeparationConfig
 

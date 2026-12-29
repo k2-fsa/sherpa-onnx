@@ -25,6 +25,7 @@ set(sources
   features.cc
   file-utils.cc
   forced-aligner-impl.cc
+  forced-aligner-mfa-impl.cc
   forced-aligner.cc
   fst-utils.cc
   homophone-replacer.cc
@@ -207,6 +208,7 @@ list(APPEND sources
 )
 
 list(APPEND sources
+  litert-config.cc
   qnn-config.cc
 )
 
@@ -278,6 +280,13 @@ if(SHERPA_ONNX_ENABLE_ASCEND_NPU)
     ./ascend/offline-whisper-model-ascend.cc
     ./ascend/offline-zipformer-ctc-model-ascend.cc
     ./ascend/utils.cc
+  )
+endif()
+
+if(SHERPA_ONNX_ENABLE_LITERT)
+  list(APPEND sources
+    ./lite_rt/offline-w2v-bert-ctc-model-litert.cc
+    ./lite_rt/utils.cc
   )
 endif()
 
@@ -482,6 +491,10 @@ endif()
 
 if(SHERPA_ONNX_ENABLE_QNN)
   target_include_directories(sherpa-onnx-core PRIVATE ${QNN_SDK_ROOT}/include/QNN)
+endif()
+
+if(SHERPA_ONNX_ENABLE_LITERT)
+  target_link_libraries(sherpa-onnx-core litert)
 endif()
 
 if(SHERPA_ONNX_ENABLE_SPACEMIT)
@@ -881,6 +894,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
+    offline-source-separation-test.cc
     offline-stream-test.cc
     offline-text-chunk-test.cc
     offline-text-stream-test.cc
@@ -890,6 +904,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     packed-sequence-test.cc
     pad-sequence-test.cc
     online-ctc-fst-decoder-config-test.cc
+    online-recognizer-config-test.cc
     online-stream-test.cc
     online-recognizer-result-test.cc
     online-recognizer-transducer-impl-test.cc
@@ -906,11 +921,15 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     unbind-test.cc
     utfcpp-test.cc
     utils-test.cc
+    vad-model-config-test.cc
     vad-stream-state-test.cc
     wave-reader-test.cc
   )
   if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    list(APPEND sherpa_onnx_test_srcs vad-model-test.cc)
+    list(APPEND sherpa_onnx_test_srcs
+      vad-model-test.cc
+      vad-stream-isolation-test.cc
+    )
   endif()
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
@@ -927,6 +946,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     list(APPEND sherpa_onnx_test_srcs
       fast-clustering-test.cc
       nemotron-diarization-test.cc
+      offline-speaker-diarization-test.cc
     )
   endif()
 
@@ -956,9 +976,17 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     sherpa_onnx_add_test(${source})
   endforeach()
 
+  if(SHERPA_ONNX_ENABLE_C_API)
+    target_link_libraries(offline-source-separation-test PRIVATE sherpa-onnx-cxx-api)
+    target_compile_definitions(offline-source-separation-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
+  endif()
+
   if(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION AND SHERPA_ONNX_ENABLE_C_API)
     target_link_libraries(nemotron-diarization-test PRIVATE sherpa-onnx-cxx-api)
     target_compile_definitions(nemotron-diarization-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
+
+    target_link_libraries(offline-speaker-diarization-test PRIVATE sherpa-onnx-cxx-api)
+    target_compile_definitions(offline-speaker-diarization-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
   endif()
 endif()
 
