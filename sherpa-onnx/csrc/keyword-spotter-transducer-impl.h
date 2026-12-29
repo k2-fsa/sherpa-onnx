@@ -26,8 +26,8 @@
 namespace sherpa_onnx {
 
 inline KeywordResult Convert(const TransducerKeywordResult &src,
-                             const SymbolTable &sym_table, float frame_shift_ms,
-                             int32_t subsampling_factor) {
+                             const SymbolTable &sym_table,
+                             float frame_shift_s) {
   KeywordResult r;
   r.tokens.reserve(src.tokens.size());
   r.timestamps.reserve(src.tokens.size());
@@ -45,7 +45,6 @@ inline KeywordResult Convert(const TransducerKeywordResult &src,
     r.keyword = r.keyword.substr(1);
   }
 
-  float frame_shift_s = frame_shift_ms / 1000. * subsampling_factor;
   for (auto t : src.timestamps) {
     float time = frame_shift_s * t;
     r.timestamps.push_back(time);
@@ -209,13 +208,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       auto s = ss[i];
       auto r = s->GetKeywordResult(true);
       int32_t num_trailing_blanks = r.num_trailing_blanks;
-      // assume subsampling_factor is 4
-      // assume frameshift is 0.01 second
-      float trailing_silence = num_trailing_blanks * 4 * 0.01;
-
-      // it resets automatically after detecting 1.5 seconds of silence
-      float threshold = 1.5;
-      if (trailing_silence > threshold) {
+      if (num_trailing_blanks * FrameShiftSeconds() > 1.5f) {
         Reset(s);
       }
     }
@@ -283,13 +276,15 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   KeywordResult GetResult(OnlineStream *s) const override {
     TransducerKeywordResult decoder_result = s->GetKeywordResult(true);
 
-    // TODO(fangjun): Remember to change these constants if needed
-    int32_t frame_shift_ms = 10;
-    int32_t subsampling_factor = 4;
-    return Convert(decoder_result, sym_, frame_shift_ms, subsampling_factor);
+    return Convert(decoder_result, sym_, FrameShiftSeconds());
   }
 
  private:
+  float FrameShiftSeconds() const {
+    return FeatureFrameShiftSeconds(config_.feat_config) *
+           model_->SubsamplingFactor();
+  }
+
   void InitKeywords(std::istream &is) {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {

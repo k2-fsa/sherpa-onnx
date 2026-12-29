@@ -105,6 +105,18 @@ void KeywordSpotterConfig::Register(ParseOptions *po) {
       "你 好 世 界");
 }
 
+float KeywordSpotterImpl::FeatureFrameShiftSeconds(
+    const FeatureExtractorConfig &feat) {
+  // Match the integer sample step used by kaldi-native-fbank's WindowShift().
+  const float shift = feat.sampling_rate * 0.001f * feat.frame_shift_ms;
+  if (!std::isfinite(shift) || shift < 1 ||
+      static_cast<double>(shift) > std::numeric_limits<int32_t>::max()) {
+    return 0;
+  }
+
+  return static_cast<int32_t>(shift) / static_cast<float>(feat.sampling_rate);
+}
+
 // The keyword spotter reads keywords that are already split into tokens and
 // never builds a BPE encoder, so unlike the streaming recognizer it does not
 // need bpe_vocab. Clearing modeling_unit skips that check and keeps every
@@ -148,10 +160,7 @@ static bool ValidateKeywordSpotterConfig(const KeywordSpotterConfig &config,
     return false;
   }
 
-  // Match kaldi-native-fbank's WindowShift() before it truncates to int32_t.
-  const float shift = feat.sampling_rate * 0.001f * feat.frame_shift_ms;
-  if (!std::isfinite(shift) || shift < 1 ||
-      static_cast<double>(shift) > std::numeric_limits<int32_t>::max()) {
+  if (KeywordSpotterImpl::FeatureFrameShiftSeconds(feat) == 0) {
     SHERPA_ONNX_LOGE(
         "Frame shift must be at least one sample and fit in int32_t. "
         "Got %g ms at %d Hz.",

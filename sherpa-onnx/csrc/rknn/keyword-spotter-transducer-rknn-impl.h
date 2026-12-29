@@ -27,8 +27,7 @@
 namespace sherpa_onnx {
 
 KeywordResult Convert(const TransducerKeywordResult &src,
-                      const SymbolTable &sym_table, float frame_shift_ms,
-                      int32_t subsampling_factor);
+                      const SymbolTable &sym_table, float frame_shift_s);
 
 class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
  public:
@@ -179,13 +178,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   void DecodeStream(OnlineStreamRknn *s) const {
     auto r = s->GetKeywordResult(true);
     int32_t num_trailing_blanks = r.num_trailing_blanks;
-    // assume subsampling_factor is 4
-    // assume frameshift is 0.01 second
-    float trailing_silence = num_trailing_blanks * 4 * 0.01;
-
-    // it resets automatically after detecting 1.5 seconds of silence
-    float threshold = 1.5;
-    if (trailing_silence > threshold) {
+    if (num_trailing_blanks * FrameShiftSeconds() > 1.5f) {
       Reset(s);
     }
 
@@ -218,13 +211,16 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   KeywordResult GetResult(OnlineStream *s) const override {
     TransducerKeywordResult decoder_result = s->GetKeywordResult(true);
 
-    // TODO(fangjun): Remember to change these constants if needed
-    int32_t frame_shift_ms = 10;
-    int32_t subsampling_factor = 4;
-    return Convert(decoder_result, sym_, frame_shift_ms, subsampling_factor);
+    return Convert(decoder_result, sym_, FrameShiftSeconds());
   }
 
  private:
+  float FrameShiftSeconds() const {
+    int32_t frames = model_->GetEncoderOutAttr().dims[1];
+    int32_t factor = frames > 0 ? model_->ChunkShift() / frames : 0;
+    return FeatureFrameShiftSeconds(config_.feat_config) * factor;
+  }
+
   void InitKeywords(std::istream &is) {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {

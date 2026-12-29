@@ -23,6 +23,9 @@ class KeywordSpotterImpl {
   static std::unique_ptr<KeywordSpotterImpl> Create(
       Manager *mgr, const KeywordSpotterConfig &config);
 
+  /// Effective feature frame shift in seconds, or zero for an invalid step.
+  static float FeatureFrameShiftSeconds(const FeatureExtractorConfig &feat);
+
   virtual ~KeywordSpotterImpl() = default;
 
   virtual std::unique_ptr<OnlineStream> CreateStream() const = 0;
