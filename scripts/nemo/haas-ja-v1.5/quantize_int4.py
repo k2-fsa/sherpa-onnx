@@ -241,18 +241,19 @@ def rewrite(graph, selected):
                 code_name = initializer(
                     prefix + "_codes", codes.T if transposed else codes
                 )
-                scale_name = initializer(prefix + "_scales", scales[:, 0])
-                dequantized = unique(prefix + "_dequantized")
-                zero = initializer(
-                    prefix + "_zero", np.zeros(scales.shape[0], dtype=np.int8)
+                scale_shape = (1, -1) if transposed else (-1, 1)
+                scale_name = initializer(
+                    prefix + "_scales", scales[:, 0].reshape(scale_shape)
                 )
-                nodes.append(
-                    helper.make_node(
-                        "DequantizeLinear",
-                        [code_name, scale_name, zero],
-                        [dequantized],
-                        axis=1 if transposed else 0,
-                    )
+                floats = unique(prefix + "_float")
+                dequantized = unique(prefix + "_dequantized")
+                nodes.extend(
+                    [
+                        helper.make_node(
+                            "Cast", [code_name], [floats], to=onnx.TensorProto.FLOAT
+                        ),
+                        helper.make_node("Mul", [floats, scale_name], [dequantized]),
+                    ]
                 )
                 node.input[1] = dequantized
                 nodes.append(node)
