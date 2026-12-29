@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>  // NOLINT
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -71,9 +73,9 @@ class OfflineNeMoTransducerEncoderQnn::Impl {
 
       bool is_last = start == last_start;
       if (!is_last && num_out != window_out_) {
-        SHERPA_ONNX_LOGE("The QNN encoder returned %d of %d frames", num_out,
-                         window_out_);
-        SHERPA_ONNX_EXIT(-1);
+        throw std::runtime_error("The QNN encoder returned " +
+                                 std::to_string(num_out) + " of " +
+                                 std::to_string(window_out_) + " frames");
       }
 
       int32_t offset = start / subsampling_;
@@ -123,16 +125,14 @@ class OfflineNeMoTransducerEncoderQnn::Impl {
     if (!model_->SetInputTensorData(kFeatures, x.data(), x.size()) ||
         !model_->SetInputTensorData(kLength, &num_frames, 1) ||
         !model_->Run()) {
-      SHERPA_ONNX_LOGE("Failed to run the QNN encoder");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("Failed to run the QNN encoder");
     }
 
     auto length = model_->GetOutputTensorDataInt32(length_name_);
     auto out = model_->GetOutputTensorData(out_name_);
     if (length.size() != 1 || length[0] < 0 || length[0] > window_out_ ||
         out.size() != static_cast<size_t>(encoder_dim_) * window_out_) {
-      SHERPA_ONNX_LOGE("Unexpected output from the QNN encoder");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("Unexpected output from the QNN encoder");
     }
 
     *num_out = length[0];
@@ -142,17 +142,15 @@ class OfflineNeMoTransducerEncoderQnn::Impl {
 
   std::vector<int32_t> CheckedShape(const std::string &name, size_t rank) {
     if (!model_->HasTensor(name)) {
-      SHERPA_ONNX_LOGE("The QNN encoder has no tensor '%s'", name.c_str());
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("The QNN encoder has no tensor " + name);
     }
 
     auto shape = model_->TensorShape(name);
     if (shape.size() != rank || shape[0] != 1 ||
         std::any_of(shape.begin(), shape.end(),
                     [](int32_t d) { return d <= 0; })) {
-      SHERPA_ONNX_LOGE("Unexpected shape for tensor '%s' of the QNN encoder",
-                       name.c_str());
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error("Unexpected shape for QNN encoder tensor " +
+                               name);
     }
 
     return shape;
@@ -165,9 +163,9 @@ class OfflineNeMoTransducerEncoderQnn::Impl {
     // The encoder output, and the number of its valid frames
     const auto &names = model_->OutputTensorNames();
     if (names.size() != 2) {
-      SHERPA_ONNX_LOGE("The QNN encoder should have 2 outputs. Given: %d",
-                       static_cast<int32_t>(names.size()));
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error(
+          "The QNN encoder should have 2 outputs. Given: " +
+          std::to_string(names.size()));
     }
     bool first_is_length = model_->TensorShape(names[0]).size() == 1;
     length_name_ = names[first_is_length ? 0 : 1];
@@ -183,12 +181,13 @@ class OfflineNeMoTransducerEncoderQnn::Impl {
 
     if (subsampling_ < 1 || window_ != window_out_ * subsampling_ ||
         window_ <= 2 * kContextFrames) {
-      SHERPA_ONNX_LOGE(
-          "The QNN encoder should map (1, feat_dim, T) to (1, encoder_dim, "
-          "T / subsampling_factor), where T is a multiple of the subsampling "
-          "factor and more than %d. Given (1, %d, %d) -> (1, %d, %d)",
-          2 * kContextFrames, feat_dim_, window_, encoder_dim_, window_out_);
-      SHERPA_ONNX_EXIT(-1);
+      std::ostringstream os;
+      os << "The QNN encoder should map (1, feat_dim, T) to (1, encoder_dim, "
+            "T / subsampling_factor), where T is a multiple of the subsampling "
+            "factor and more than "
+         << 2 * kContextFrames << ". Given (1, " << feat_dim_ << ", " << window_
+         << ") -> (1, " << encoder_dim_ << ", " << window_out_ << ")";
+      throw std::runtime_error(os.str());
     }
   }
 

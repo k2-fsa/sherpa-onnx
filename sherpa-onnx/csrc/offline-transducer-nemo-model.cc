@@ -8,6 +8,7 @@
 #include <array>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -252,11 +253,10 @@ class OfflineTransducerNeMoModel::Impl {
     if (LookupCustomModelMetaData(decoder_sess_->GetModelMetadata(),
                                   "vocab_size", allocator_)
             .empty()) {
-      SHERPA_ONNX_LOGE(
+      throw std::runtime_error(
           "With a QNN encoder, decoder.onnx must have the metadata of "
-          "encoder.onnx. Please add it to '%s'",
-          config_.transducer.decoder_filename.c_str());
-      SHERPA_ONNX_EXIT(-1);
+          "encoder.onnx. Please add it to " +
+          config_.transducer.decoder_filename);
     }
 
     ReadMetaData(decoder_sess_.get(), "decoder");
@@ -265,8 +265,7 @@ class OfflineTransducerNeMoModel::Impl {
     qnn_encoder_ = std::make_unique<OfflineNeMoTransducerEncoderQnn>(config_);
     feat_dim_ = qnn_encoder_->FeatureDim();
 #else
-    SHERPA_ONNX_LOGE("Please rebuild sherpa-onnx with QNN enabled");
-    SHERPA_ONNX_EXIT(-1);
+    throw std::runtime_error("Please rebuild sherpa-onnx with QNN enabled");
 #endif
   }
 
