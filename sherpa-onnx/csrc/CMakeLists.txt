@@ -889,6 +889,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     packed-sequence-test.cc
     pad-sequence-test.cc
     online-ctc-fst-decoder-config-test.cc
+    online-recognizer-config-test.cc
     online-stream-test.cc
     online-recognizer-result-test.cc
     online-recognizer-transducer-impl-test.cc
