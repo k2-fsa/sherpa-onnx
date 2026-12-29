@@ -808,6 +808,45 @@ TEST(NormalizeLexiconKey, MatchesAcrossDecompositionAndCase) {
   EXPECT_EQ(NormalizeLexiconKey(std::string("J\xcc\x8c")), std::string("\xc7\xb0"));
 }
 
+static std::vector<std::string> SplitOov(const std::string &word) {
+  auto in_lexicon = [](const std::string &key) {
+    return key == "hello" || key == "don't" || key == "yes" || key == "no" ||
+           key == "well-known";
+  };
+  std::vector<std::string> words = {"a", word, "b"};
+  bool changed = SplitOovWord(1, in_lexicon, &words);
+  EXPECT_EQ(changed, words != (std::vector<std::string>{"a", word, "b"}));
+  EXPECT_EQ(words.front(), "a");
+  EXPECT_EQ(words.back(), "b");
+  return {words.begin() + 1, words.end() - 1};
+}
+
+TEST(SplitOovWord, StripsAttachedPunctuation) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("\"Hello\""), Words{"Hello"});
+  EXPECT_EQ(SplitOov("“Hello”"), Words{"Hello"});
+  EXPECT_EQ(SplitOov("(hello)"), Words{"hello"});
+  EXPECT_EQ(SplitOov("'don't'"), Words{"don't"});
+  EXPECT_EQ(SplitOov("“Don’t”"), Words{"Don't"});
+  EXPECT_EQ(SplitOov("(well-known)"), Words{"well-known"});
+}
+
+TEST(SplitOovWord, SplitsInsideWords) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("yes—no"), (Words{"yes", " ", "no"}));
+  EXPECT_EQ(SplitOov("\"yes/no\""), (Words{"yes", " ", "no"}));
+  EXPECT_EQ(SplitOov("(yes-no)"), Words{"yes-no"});
+}
+
+TEST(SplitOovWord, NothingToSplit) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("xyz"), Words{"xyz"});
+  EXPECT_EQ(SplitOov("yes-xyz"), Words{"yes-xyz"});
+  EXPECT_EQ(SplitOov("-"), Words{"-"});
+  EXPECT_EQ(SplitOov("“"), Words{"“"});
+  EXPECT_EQ(SplitOov("你好"), Words{"你好"});
+}
+
 TEST(SplitLexiconPieces, HyphenJoinsPieces) {
   // "two-thirds" is one spoken word: only the first piece takes a boundary.
   auto pieces = SplitLexiconPieces(Utf8ToUtf32("two-thirds"));

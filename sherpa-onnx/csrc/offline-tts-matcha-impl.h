@@ -1020,6 +1020,14 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
         }
 
         if (!found) {
+          auto in_lexicon = [this](const std::string &key) {
+            return lexicon_.count(key) > 0 || lexicon_str_.count(key) > 0;
+          };
+          if (SplitOovWord(i, in_lexicon, &words)) {
+            n = static_cast<int32_t>(words.size());
+            continue;
+          }
+
           // For CJK text, split into individual characters and look up each
           if (ContainsCJK(words[i])) {
             std::vector<std::string> chars = SplitUtf8(words[i]);
@@ -1246,6 +1254,14 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
         }
 
         if (!found) {
+          auto in_lexicon = [this](const std::string &key) {
+            return lexicon_.count(key) > 0 || lexicon_str_.count(key) > 0;
+          };
+          if (SplitOovWord(i, in_lexicon, &words)) {
+            n = static_cast<int32_t>(words.size());
+            continue;
+          }
+
           // Fallback: check lexicon_str_ (old-format, token string entries)
           std::string key = NormalizeLexiconKey(words[i]);
           auto it_str = lexicon_str_.find(key);

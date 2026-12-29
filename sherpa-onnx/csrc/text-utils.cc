@@ -11,6 +11,8 @@
 #include <charconv>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
+#include <iterator>
 #include <limits>
 #include <sstream>
 #include <string>
@@ -651,6 +653,64 @@ std::vector<bool> AssignLexiconPieceBoundaries(
     pending = false;
   }
   return out;
+}
+
+bool SplitOovWord(int32_t i,
+                  const std::function<bool(const std::string &)> &in_lexicon,
+                  std::vector<std::string> *words) {
+  const std::string word = (*words)[i];
+  if (ContainsCJK(word) || in_lexicon(NormalizeLexiconKey(word))) {
+    return false;
+  }
+
+  std::u32string u32 = Utf8ToUtf32(word);
+  size_t begin = 0;
+  size_t end = u32.size();
+  while (begin < end && !IsLexiconWordChar(u32[begin])) {
+    ++begin;
+  }
+
+  while (end > begin && !IsLexiconWordChar(u32[end - 1])) {
+    --end;
+  }
+
+  std::u32string core = u32.substr(begin, end - begin);
+  if (core.empty()) {
+    return false;
+  }
+
+  // Lexicons use a plain apostrophe, e.g., don't
+  std::u32string plain = core;
+  std::replace(plain.begin(), plain.end(), U'\u2019', U'\'');
+
+  std::vector<std::string> pieces;
+  if (std::string s = Utf32ToUtf8(core); in_lexicon(NormalizeLexiconKey(s))) {
+    pieces.push_back(std::move(s));
+  } else if (s = Utf32ToUtf8(plain); in_lexicon(NormalizeLexiconKey(s))) {
+    pieces.push_back(std::move(s));
+  } else {
+    for (auto &piece : SplitLexiconPieces(core)) {
+      if (pieces.empty()) {
+        pieces.push_back(std::move(piece.text));
+      } else if (piece.needs_boundary) {
+        pieces.emplace_back(" ");
+        pieces.push_back(std::move(piece.text));
+      } else {
+        // The caller splits it at '-' if it is not in the lexicon
+        pieces.back() += '-' + piece.text;
+      }
+    }
+  }
+
+  if (pieces.size() == 1 && pieces[0] == word) {
+    return false;
+  }
+
+  (*words)[i] = std::move(pieces[0]);
+  words->insert(words->begin() + i + 1,
+                std::make_move_iterator(pieces.begin() + 1),
+                std::make_move_iterator(pieces.end()));
+  return true;
 }
 
 static inline bool InRange(uint8_t x, uint8_t low, uint8_t high) {

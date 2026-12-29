@@ -9,6 +9,7 @@
 
 #include <cctype>
 #include <cstdint>
+#include <functional>
 #include <istream>
 #include <limits>
 #include <string>
@@ -192,6 +193,17 @@ std::vector<LexiconPiece> SplitLexiconPieces(const std::u32string &core);
 // the words around it together.
 std::vector<bool> AssignLexiconPieceBoundaries(
     const std::vector<bool> &needs_boundary, const std::vector<bool> &found);
+
+// Call it when words[i] is not in the lexicon. Punctuation may be attached to
+// it, e.g., "\"hello\"", "(twice)" or "yes—no". It replaces words[i]
+// with the parts to look up, with a " " wherever a word boundary belongs.
+//
+// @param in_lexicon It returns true if a normalized key is in the lexicon.
+// @return Return false if there is nothing to split. words is then unchanged.
+bool SplitOovWord(int32_t i,
+                  const std::function<bool(const std::string &)> &in_lexicon,
+                  std::vector<std::string> *words);
+
 void ToLowerCase(std::string *in_out);
 
 std::string RemoveInvalidUtf8Sequences(const std::string &text,
