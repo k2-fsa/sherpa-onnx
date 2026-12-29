@@ -296,6 +296,9 @@ void LengthsToMask(const std::vector<int64_t> &lengths,
 
 // TTS text chunking helpers.
 std::vector<std::string> SplitByBlankLines(const std::string &text);
+// Split text into sentences. '.', '!' and '?' end a sentence only when
+// whitespace follows them, and not after abbreviations such as "Dr." and
+// "U.S.". So "3.14" and "www.example.com" are kept whole.
 std::vector<std::string> SplitByPunctuation(const std::string &text);
 // Split text at all punctuation boundaries: sentence-ending (.!?) and
 // mid-sentence (,;: and their Chinese equivalents).
