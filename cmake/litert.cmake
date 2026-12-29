@@ -98,5 +98,13 @@ function(download_litert)
     IMPORTED_NO_SONAME ON
     INTERFACE_INCLUDE_DIRECTORIES "${litert_sdk_SOURCE_DIR};${generated}"
   )
-  install(FILES ${library} ${dispatch} DESTINATION lib)
+
+  # The library may be a symbolic link, which install(FILES) would copy as a
+  # link. Install the file it points to, under the name that we link with.
+  get_filename_component(library_file ${library} REALPATH)
+  get_filename_component(library_name ${library} NAME)
+  install(FILES ${library_file} DESTINATION lib RENAME ${library_name})
+  if(dispatch)
+    install(FILES ${dispatch} DESTINATION lib)
+  endif()
 endfunction()
