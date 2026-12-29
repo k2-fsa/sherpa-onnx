@@ -69,6 +69,9 @@ class OfflineTransducerModel {
   /** True for TDT and TinyASR RNN-T models. */
   bool RequiresGreedySearch() const;
 
+  /** Return true if the encoder supports padded batches. */
+  bool SupportBatchProcessing() const;
+
   /** Number of duration logits after the token logits, or 0 for RNN-T.
    *  The duration at index i advances the encoder by i output frames.
    */

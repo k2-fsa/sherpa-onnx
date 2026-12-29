@@ -215,6 +215,19 @@ class OfflineRecognizerTransducerImpl : public OfflineRecognizerImpl {
   }
 
   void DecodeStreams(OfflineStream **ss, int32_t n) const override {
+    if (model_->SupportBatchProcessing()) {
+      DecodeBatch(ss, n);
+    } else {
+      for (int32_t i = 0; i != n; ++i) {
+        DecodeBatch(ss + i, 1);
+      }
+    }
+  }
+
+  OfflineRecognizerConfig GetConfig() const override { return config_; }
+
+ private:
+  void DecodeBatch(OfflineStream **ss, int32_t n) const {
     auto memory_info =
         Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -273,8 +286,6 @@ class OfflineRecognizerTransducerImpl : public OfflineRecognizerImpl {
     }
   }
 
-  OfflineRecognizerConfig GetConfig() const override { return config_; }
-
   void InitHotwords() {
     // each line in hotwords_file contains space-separated words
 
@@ -319,7 +330,6 @@ class OfflineRecognizerTransducerImpl : public OfflineRecognizerImpl {
         hotwords_, config_.hotwords_score, boost_scores_);
   }
 
- private:
   void CheckModifiedBeamSearch() const {
     if (model_->RequiresGreedySearch()) {
       throw std::invalid_argument(

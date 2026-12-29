@@ -20,7 +20,7 @@ mkdir -p /tmp/icefall-models
 test ! -e "/tmp/icefall-models/$repo"
 mv "$repo" /tmp/icefall-models/
 _sherpa_register_cleanup "/tmp/icefall-models/$repo"
-python3 ./sherpa-onnx/python/tests/test_offline_recognizer.py TestOfflineRecognizer.test_tiny_asr
+python3 ./sherpa-onnx/python/tests/test_offline_recognizer.py -k tiny_asr
 rm -rf "/tmp/icefall-models/$repo"
 
 log "test kaldi nnet3 (vosk ONNX)"

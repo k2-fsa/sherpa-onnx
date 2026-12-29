@@ -200,6 +200,13 @@ class OfflineTransducerModel::Impl {
   bool RequiresGreedySearch() const {
     return is_tiny_asr_ || num_durations_ != 0;
   }
+
+  bool SupportBatchProcessing() const {
+    // Padding can change TinyASR Zipformer predictions. Only the stateless
+    // TDT (Zapformer) supports padded batches among TinyASR models.
+    return !is_tiny_asr_ || (num_durations_ != 0 && hidden_size_ == 0);
+  }
+
   int32_t NumDurations() const { return num_durations_; }
   int32_t VocabSize() const { return vocab_size_; }
   int32_t ContextSize() const { return context_size_; }
@@ -484,6 +491,10 @@ int32_t OfflineTransducerModel::VocabSize() const { return impl_->VocabSize(); }
 
 bool OfflineTransducerModel::RequiresGreedySearch() const {
   return impl_->RequiresGreedySearch();
+}
+
+bool OfflineTransducerModel::SupportBatchProcessing() const {
+  return impl_->SupportBatchProcessing();
 }
 
 int32_t OfflineTransducerModel::NumDurations() const {

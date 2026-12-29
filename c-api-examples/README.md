@@ -10,8 +10,9 @@ for details.
 ## File descriptions
 
 - [zipformer-c-api.c](./zipformer-c-api.c) also shows the transducer settings
-  for [TinyASR Zapformer and Zipformer](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/tiny_asr/run.sh). Use the exported model
-  files and token table with `greedy_search`.
+  for [TinyASR Zapformer](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/tiny_asr/run.sh)
+  and TinyASR Zipformer. Use the model files and token table from the same
+  package with `greedy_search`.
 
 - [Offline speaker diarization](./offline-speaker-diarization-c-api.c) and
   [streaming Nemotron 3 examples](../sherpa-onnx/c-api/docs/speaker-diarization.dox).
