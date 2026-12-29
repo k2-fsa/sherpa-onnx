@@ -31,30 +31,26 @@ def get_args():
 
 
 def create_fbank():
-    opts = knf.FbankOptions()
-    opts.frame_opts.dither = 0
-    opts.frame_opts.remove_dc_offset = False
-    opts.frame_opts.window_type = "hann"
-
-    opts.mel_opts.low_freq = 0
-    opts.mel_opts.num_bins = 128
-
-    opts.mel_opts.is_librosa = True
-
-    fbank = knf.OnlineFbank(opts)
-    return fbank
+    opts = knf.NemoFbankOptions(
+        samp_freq=16000,
+        frame_shift_ms=10,
+        frame_length_ms=25,
+        num_mel_bins=128,
+        low_freq=0,
+        high_freq=0,
+        preemph_coeff=0.97,
+    )
+    return knf.OnlineNemoFbank(opts)
 
 
 def compute_features(audio, fbank):
     assert len(audio.shape) == 1, audio.shape
     fbank.accept_waveform(16000, audio)
-    ans = []
-    processed = 0
-    while processed < fbank.num_frames_ready:
-        ans.append(np.array(fbank.get_frame(processed)))
-        processed += 1
-    ans = np.stack(ans)
-    return ans
+    fbank.input_finished()
+    num_frames = fbank.num_frames_ready
+    ans, sample_offset = fbank.get_frames(0, num_frames, is_final=True)
+    assert sample_offset == 0, sample_offset
+    return np.asarray(ans)
 
 
 def tokens_to_text(tokens):
