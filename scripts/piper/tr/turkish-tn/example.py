@@ -191,6 +191,50 @@ def main():
             "KDV’yi ödeyin.",
             "ka de ve'yi ödeyin.",
         ),
+        (
+            "Sıcaklık -5'e düştü.",
+            "Sıcaklık eksi beş'e düştü.",
+        ),
+        (
+            "Enflasyon -%5 oldu.",
+            "Enflasyon eksi yüzde beş oldu.",
+        ),
+        (
+            "%5-%10 arası faiz.",
+            "yüzde beş ile yüzde on arası faiz.",
+        ),
+        (
+            "09:00-18:00 saatleri arasında açığız.",
+            "dokuz ile on sekiz saatleri arasında açığız.",
+        ),
+        (
+            "₺12,50 ödedim, 100 USD'ye aldım.",
+            "on iki lira elli kuruş ödedim, yüz dolar'a aldım.",
+        ),
+        (
+            "$2,5 milyar yatırım.",
+            "iki virgül beş milyar dolar yatırım.",
+        ),
+        (
+            "12500000 TL kredi.",
+            "on iki milyon beş yüz bin lira kredi.",
+        ),
+        (
+            "Tutar:1.250,50 TL",
+            "Tutar: bin iki yüz elli lira elli kuruş",
+        ),
+        (
+            "Doğum tarihi 1985-03-12.",
+            "Doğum tarihi on iki mart bin dokuz yüz seksen beş.",
+        ),
+        (
+            "3. Sk. No:5",
+            "üçüncü sokak numara beş",
+        ),
+        (
+            "100 200 300 kişi",
+            "yüz, iki yüz, üç yüz kişi",
+        ),
     ]
     for text, expected in cases:
         result = text

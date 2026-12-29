@@ -54,7 +54,7 @@ jobs:
         run: |
           mkdir test
           tar xf turkish-tn.tar.bz2 -C test
-          fsts=$(ls test/turkish-tn/tr_tn_*.fst | sort -t_ -k3 -n | paste -sd, -)
+          fsts=$(ls test/turkish-tn/tr_tn_*.fst | paste -sd, -)
           echo "fsts: $fsts"
           python3 scripts/piper/tr/turkish-tn/example.py "$fsts"
 
