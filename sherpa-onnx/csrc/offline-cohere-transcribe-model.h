@@ -86,6 +86,13 @@ class OfflineCohereTranscribeModel {
   OrtAllocator *Allocator() const;
   int32_t GetMaxSeqLen() const;
 
+  /** Return the maximum number of tokens to generate for an utterance.
+   *
+   * @param num_feature_frames Number of feature frames of the utterance.
+   * @param prompt_len Number of tokens in the prompt.
+   */
+  int32_t GetMaxNumTokens(int32_t num_feature_frames, int32_t prompt_len) const;
+
   /** Return true if the model is Cohere Transcribe 2.0 (GQA decoder).
    * It is detected from the model_type metadata of the encoder.
    */
