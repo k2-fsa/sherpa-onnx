@@ -13,7 +13,6 @@
 #include "sherpa-onnx/python/csrc/forced-aligner.h"
 #include "sherpa-onnx/python/csrc/homophone-replacer.h"
 #include "sherpa-onnx/python/csrc/kaldi-model-config.h"
-#include "sherpa-onnx/python/csrc/litert-config.h"
 #include "sherpa-onnx/python/csrc/keyword-spotter.h"
 #include "sherpa-onnx/python/csrc/offline-ctc-fst-decoder-config.h"
 #include "sherpa-onnx/python/csrc/offline-diacritization.h"
@@ -66,7 +65,6 @@ PYBIND11_MODULE(_sherpa_onnx, m) {
   PybindFeatures(&m);
   PybindOnlineCtcFstDecoderConfig(&m);
   PybindKaldiModelConfig(&m);
-  PybindLiteRtConfig(&m);
   PybindOnlineModelConfig(&m);
   PybindOnlineLMConfig(&m);
   PybindOnlineStream(&m);

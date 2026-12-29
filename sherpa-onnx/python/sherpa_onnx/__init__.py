@@ -18,7 +18,6 @@ from sherpa_onnx.lib._sherpa_onnx import (
     GenerationConfig,
     HomophoneReplacerConfig,
     KaldiModelConfig,
-    LiteRtConfig,
     OfflineCanaryModelConfig,
     OfflineCohereTranscribeModelConfig,
     OfflineCtcFstDecoderConfig,
