@@ -30,15 +30,18 @@ namespace {
 // Decoder output after a token sequence. It depends only on the tokens, so all
 // hypotheses with the same tokens share one node and the decoder runs once.
 struct DecoderNode {
-  // Set until the decoder has consumed token
-  std::shared_ptr<DecoderNode> parent;
+  // Decoder states before token. Set until the decoder has consumed token,
+  // null for the first token of an utterance
+  std::shared_ptr<std::vector<Ort::Value>> prev_states;
+
   int32_t token = 0;
 
   Ort::Value out{nullptr};
-  std::vector<Ort::Value> states;
+  std::shared_ptr<std::vector<Ort::Value>> states;
 
-  // Does not own the nodes: they are freed once no hypothesis needs them
-  std::unordered_map<int32_t, std::weak_ptr<DecoderNode>> next;
+  // Owns the nodes: a pruned token sequence is often extended again from the
+  // same node on the next frame
+  std::unordered_map<int32_t, std::shared_ptr<DecoderNode>> next;
 };
 
 struct NeMoHypothesis {
@@ -73,15 +76,13 @@ static Ort::Value BuildModeInput(OfflineTransducerNeMoModel *model,
 static std::shared_ptr<DecoderNode> GetNextNode(
     const std::shared_ptr<DecoderNode> &node, int32_t token) {
   auto &next = node->next[token];
-  auto ans = next.lock();
-  if (!ans) {
-    ans = std::make_shared<DecoderNode>();
-    ans->parent = node;
-    ans->token = token;
-    next = ans;
+  if (!next) {
+    next = std::make_shared<DecoderNode>();
+    next->prev_states = node->states;
+    next->token = token;
   }
 
-  return ans;
+  return next;
 }
 
 // Run the decoder for the token of the given node if that has not been done.
@@ -105,19 +106,21 @@ static void RunDecoder(OfflineTransducerNeMoModel *model, DecoderNode *node,
       memory_info, &length, 1, length_shape.data(), length_shape.size());
 
   std::vector<Ort::Value> states;
-  if (node->parent) {
-    for (auto &s : node->parent->states) {
+  if (node->prev_states) {
+    for (auto &s : *node->prev_states) {
       states.push_back(View(&s));
     }
   } else {
     states = model->GetDecoderInitStates(1);
   }
 
-  std::tie(node->out, node->states) =
-      model->RunDecoder(std::move(token), std::move(token_length),
-                        std::move(states), std::move(mode));
+  auto out = model->RunDecoder(std::move(token), std::move(token_length),
+                               std::move(states), std::move(mode));
+  node->out = std::move(out.first);
+  node->states =
+      std::make_shared<std::vector<Ort::Value>>(std::move(out.second));
 
-  node->parent.reset();
+  node->prev_states.reset();
 }
 
 // Merge hypotheses with the same token sequence (log-add of their scores,
