@@ -83,7 +83,15 @@ jobs:
           from huggingface_hub import HfApi
 
           model = os.environ["MODEL"]
-          HfApi().upload_folder(repo_id=f"csukuangfj/{model}", folder_path=model)
+          repo_id = f"csukuangfj/{model}"
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.create_repo(
+              repo_id=repo_id,
+              repo_type="model",
+              private=False,
+              exist_ok=True,
+          )
+          api.upload_folder(repo_id=repo_id, folder_path=model)
           PY
 
       - name: Release
