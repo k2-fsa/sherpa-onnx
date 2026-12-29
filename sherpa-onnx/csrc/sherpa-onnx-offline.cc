@@ -33,6 +33,20 @@ See https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/in
     --decoding-method=greedy_search \
     /path/to/foo.wav [bar.wav foobar.wav ...]
 
+TinyASR (Korean, greedy search)
+
+See https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+
+  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-tiny-asr-zapformer-ko-int8.tar.bz2
+  tar xvf sherpa-onnx-tiny-asr-zapformer-ko-int8.tar.bz2
+
+  ./bin/sherpa-onnx-offline \
+    --tokens=./sherpa-onnx-tiny-asr-zapformer-ko-int8/tokens.txt \
+    --encoder=./sherpa-onnx-tiny-asr-zapformer-ko-int8/encoder.int8.onnx \
+    --decoder=./sherpa-onnx-tiny-asr-zapformer-ko-int8/decoder.int8.onnx \
+    --joiner=./sherpa-onnx-tiny-asr-zapformer-ko-int8/joiner.int8.onnx \
+    --decoding-method=greedy_search \
+    ./sherpa-onnx-tiny-asr-zapformer-ko-int8/test_wavs/0.wav
 
 (2) Paraformer from FunASR
 
