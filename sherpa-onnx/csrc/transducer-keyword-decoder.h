@@ -5,6 +5,7 @@
 #ifndef SHERPA_ONNX_CSRC_TRANSDUCER_KEYWORD_DECODER_H_
 #define SHERPA_ONNX_CSRC_TRANSDUCER_KEYWORD_DECODER_H_
 
+#include <deque>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,30 +17,36 @@ namespace sherpa_onnx {
 
 class KeywordSpotterImpl;
 
+// One complete match, independent of the live search state.
+struct KeywordMatch {
+  /// IDs of the matched tokens, without decoder context or blanks.
+  std::vector<int64_t> tokens;
+
+  /// Original label, empty when the text is derived from tokens.
+  std::string keyword;
+
+  /// Stream-relative output frame for each token, after subsampling.
+  std::vector<int32_t> timestamps;
+};
+
 struct TransducerKeywordResult {
   /// Identifies the spotter that initialized the stream. Never dereferenced.
   const KeywordSpotterImpl *owner = nullptr;
 
-  /// Number of frames after subsampling we have decoded so far
+  /// Output frames since the stream was created, including silence.
   int32_t frame_offset = 0;
 
-  /// The decoded token IDs for keywords
-  std::vector<int64_t> tokens;
-
-  /// The triggered keyword
-  std::string keyword;
-
-  /// number of trailing blank frames decoded so far
+  /// Consecutive blank frames on the best path.
   int32_t num_trailing_blanks = 0;
 
-  /// timestamps[i] contains the output frame index where tokens[i] is decoded.
-  std::vector<int32_t> timestamps;
-
-  /// True until the next decode after a caller reads a hit.
-  bool reported = false;
-
-  // used only in modified beam_search
+  /// Live beam, independent of the pending matches.
   Hypotheses hyps;
+
+  /// Completed matches in frame order.
+  std::deque<KeywordMatch> matches;
+
+  /// The front match was returned to the caller during this decode step.
+  bool reported = false;
 };
 
 class TransducerKeywordDecoder {

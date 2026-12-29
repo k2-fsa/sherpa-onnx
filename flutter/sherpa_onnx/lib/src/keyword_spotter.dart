@@ -164,7 +164,9 @@ class KeywordSpotter {
     return ready == 1;
   }
 
-  /// Fetch the current keyword spotting result for [stream].
+  /// Read the oldest pending detection for [stream].
+  /// After each decode, read and [reset] until the keyword is empty.
+  /// Unread detections stay queued without a size limit.
   KeywordResult getResult(OnlineStream stream) {
     if (SherpaOnnxBindings.getKeywordResultAsJson == null) {
       throw Exception("Please initialize sherpa-onnx first");
@@ -202,7 +204,7 @@ class KeywordSpotter {
     SherpaOnnxBindings.decodeKeywordStream?.call(ptr, stream.ptr);
   }
 
-  /// Reset the internal state for [stream].
+  /// Remove the oldest hit, even if unread, and restart the search.
   void reset(OnlineStream stream) {
     if (SherpaOnnxBindings.resetKeywordStream == null) {
       throw Exception("Please initialize sherpa-onnx first");

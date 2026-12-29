@@ -1859,8 +1859,8 @@ SHERPA_ONNX_API void SherpaOnnxDecodeKeywordStream(
 /**
  * @brief Reset a keyword stream after a keyword is detected.
  *
- * The examples call this immediately after a successful trigger so the next
- * keyword can be detected independently.
+ * Remove the oldest pending detection, even if unread. Keep later detections
+ * and restart the encoder and search at the current stream position.
  *
  * @param spotter A pointer returned by SherpaOnnxCreateKeywordSpotter().
  * @param stream A pointer returned by SherpaOnnxCreateKeywordStream() or
@@ -1885,10 +1885,14 @@ SHERPA_ONNX_API void SherpaOnnxDecodeMultipleKeywordStreams(
     const SherpaOnnxOnlineStream **streams, int32_t n);
 
 /**
- * @brief Get the current keyword spotting result for a stream.
+ * @brief Copy the oldest pending detection for a stream.
  *
- * The returned snapshot may represent either "no trigger yet" or a detected
- * keyword. A common pattern is to check whether `strlen(r->keyword) != 0`.
+ * An empty keyword means no detection is pending. Repeated reads, including
+ * JSON reads, return the same hit until reset or the next decode of this
+ * stream. A decode removes only a hit already read. Unread hits stay queued
+ * through silence. The queue has no size limit. After each decode, read and
+ * call SherpaOnnxResetKeywordStream() once per hit until the keyword is empty.
+ * Serialize access to each stream.
  *
  * @param spotter A pointer returned by SherpaOnnxCreateKeywordSpotter().
  * @param stream A pointer returned by SherpaOnnxCreateKeywordStream() or
@@ -1897,12 +1901,16 @@ SHERPA_ONNX_API void SherpaOnnxDecodeMultipleKeywordStreams(
  *         SherpaOnnxDestroyKeywordResult().
  *
  * @code
- * const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(kws, stream);
- * if (r && r->json && strlen(r->keyword)) {
- *   fprintf(stderr, "Detected keyword: %s\n", r->json);
+ * for (;;) {
+ *   const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(kws, stream);
+ *   if (!r || !r->keyword[0]) {
+ *     SherpaOnnxDestroyKeywordResult(r);
+ *     break;
+ *   }
+ *   fprintf(stderr, "%s\n", r->json);
+ *   SherpaOnnxDestroyKeywordResult(r);
  *   SherpaOnnxResetKeywordStream(kws, stream);
  * }
- * SherpaOnnxDestroyKeywordResult(r);
  * @endcode
  * @see SherpaOnnxDestroyKeywordResult
  */
@@ -1920,7 +1928,9 @@ SHERPA_ONNX_API void SherpaOnnxDestroyKeywordResult(
     const SherpaOnnxKeywordResult *r);
 
 /**
- * @brief Get the current keyword spotting result as JSON.
+ * @brief Copy the oldest pending detection as JSON.
+ *
+ * This counts as a read, just like SherpaOnnxGetKeywordResult().
  *
  * @param spotter A pointer returned by SherpaOnnxCreateKeywordSpotter().
  * @param stream A pointer returned by SherpaOnnxCreateKeywordStream() or

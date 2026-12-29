@@ -26,7 +26,7 @@
 
 namespace sherpa_onnx {
 
-KeywordResult Convert(const TransducerKeywordResult &src,
+KeywordResult Convert(const KeywordMatch &src,
                       const SymbolTable &sym_table, float frame_shift_s);
 
 class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
@@ -172,22 +172,24 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   }
 
   void Reset(OnlineStream *s) const override {
-    InitOnlineStream(reinterpret_cast<OnlineStreamRknn *>(s));
+    auto &state = s->GetKeywordResult();
+    if (!state.matches.empty()) {
+      state.matches.pop_front();
+    }
+    InitOnlineStream(static_cast<OnlineStreamRknn *>(s));
   }
 
   void DecodeStream(OnlineStreamRknn *s) const {
     auto &r = s->GetKeywordResult();
     if (r.reported) {
-      r.tokens.clear();
-      r.timestamps.clear();
-      r.keyword.clear();
+      r.matches.pop_front();
       r.reported = false;
     }
     int32_t num_trailing_blanks = r.num_trailing_blanks;
     // Allow the decoder to see enough blanks to confirm a pending hit.
     if (num_trailing_blanks * FrameShiftSeconds() > 1.5f &&
         num_trailing_blanks > config_.num_trailing_blanks) {
-      Reset(s);
+      InitOnlineStream(s);
     }
 
     int32_t chunk_size = model_->ChunkSize();
@@ -217,10 +219,12 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   }
 
   KeywordResult GetResult(OnlineStream *s) const override {
-    auto &decoder_result = s->GetKeywordResult();
-    decoder_result.reported = !decoder_result.tokens.empty();
-
-    return Convert(decoder_result, sym_, FrameShiftSeconds());
+    auto &r = s->GetKeywordResult();
+    if (r.matches.empty()) {
+      return {};
+    }
+    r.reported = true;
+    return Convert(r.matches.front(), sym_, FrameShiftSeconds());
   }
 
  private:
@@ -283,6 +287,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
     // Restart the encoder locally and keep timestamps on the stream clock.
     stream->Reset();
     auto r = decoder_->GetEmptyResult();
+    r.matches = std::move(stream->GetKeywordResult().matches);
     r.frame_offset = stream->GetKeywordResult().frame_offset;
     SHERPA_ONNX_CHECK_EQ(r.hyps.Size(), 1);
     r.owner = this;

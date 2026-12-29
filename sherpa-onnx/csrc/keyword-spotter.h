@@ -130,7 +130,8 @@ class KeywordSpotter {
    */
   bool IsReady(OnlineStream *s) const;
 
-  // Remember to call it after detecting a keyword
+  /// Remove the oldest hit, even if unread, and restart the search.
+  /// Later detections remain queued.
   void Reset(OnlineStream *s) const;
 
   /** Decode a single stream. */
@@ -148,6 +149,10 @@ class KeywordSpotter {
    */
   void DecodeStreams(OnlineStream **ss, int32_t n) const;
 
+  /// Copy the oldest pending hit. Its keyword is empty if none is pending.
+  /// Reads are repeatable until Reset or the next decode on this stream.
+  /// Unread hits stay queued without a size limit, including during silence.
+  /// After each decode, call GetResult and Reset until the keyword is empty.
   KeywordResult GetResult(OnlineStream *s) const;
 
  private:

@@ -16,7 +16,7 @@ for details.
 
 - [kws-c-api.c](./kws-c-api.c) and [kws-cxx-api.cc](../cxx-api-examples/kws-cxx-api.cc)
   show keyword spotting. See the [keyword spotting guide](../sherpa-onnx/c-api/docs/keyword-spotting.dox)
-  for timestamp conventions.
+  for the result queue, reset behavior and timestamps.
 
 - [Offline speaker diarization](./offline-speaker-diarization-c-api.c) and
   [streaming Nemotron 3 examples](../sherpa-onnx/c-api/docs/speaker-diarization.dox).

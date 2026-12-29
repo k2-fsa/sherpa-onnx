@@ -173,13 +173,14 @@ impl KeywordSpotter {
         }
     }
 
-    /// Reset the detector state for `stream`.
+    /// Remove the oldest hit, even if unread, and restart the search.
     pub fn reset(&self, stream: &OnlineStream) {
         unsafe { sys::SherpaOnnxResetKeywordStream(self.ptr, stream.ptr) }
     }
 
-    /// Copy the current keyword result. Repeated reads return the same
-    /// result until reset or the next decode on this stream.
+    /// Copy the oldest hit. Reads are stable until reset or the next decode.
+    /// Unread hits stay queued without a size limit. After each decode, read
+    /// and reset once per hit until this returns None.
     pub fn get_result(&self, stream: &OnlineStream) -> Option<KeywordResult> {
         unsafe {
             let p = sys::SherpaOnnxGetKeywordResult(self.ptr, stream.ptr);

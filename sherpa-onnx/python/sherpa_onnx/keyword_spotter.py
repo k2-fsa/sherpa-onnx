@@ -51,11 +51,12 @@ class KeywordSpotter(object):
 
         while kws.is_ready(stream):
             kws.decode_stream(stream)
-            r = kws.get_result(stream)
-            if r != "":
-                # Remember to call reset right after detecting a keyword
+            while True:
+                keyword = kws.get_result(stream)
+                if not keyword:
+                    break
+                print(keyword, kws.timestamps(stream))
                 kws.reset_stream(stream)
-                print(f"Detected: {r}")
 
     Example with inline keywords::
 
@@ -67,10 +68,12 @@ class KeywordSpotter(object):
 
         while kws.is_ready(stream):
             kws.decode_stream(stream)
-            r = kws.get_result(stream)
-            if r != "":
+            while True:
+                keyword = kws.get_result(stream)
+                if not keyword:
+                    break
+                print(keyword, kws.timestamps(stream))
                 kws.reset_stream(stream)
-                print(f"Detected: {r}")
 
     Please refer to the following files for more usages:
 
@@ -185,8 +188,8 @@ class KeywordSpotter(object):
     def reset_stream(self, s: OnlineStream):
         """Reset the stream after a keyword is detected.
 
-        You should call this right after a keyword is detected and before
-        feeding more audio to the stream.
+        Remove the oldest detection, even if unread, and restart the encoder
+        and search at the current position. Later detections remain queued.
 
         Args:
           s:
@@ -247,7 +250,12 @@ class KeywordSpotter(object):
         return self.keyword_spotter.is_ready(s)
 
     def get_result(self, s: OnlineStream) -> str:
-        """Get the keyword spotting result as a string.
+        """Return the oldest pending keyword.
+
+        This method, tokens() and timestamps() read the same detection until
+        reset_stream() or the next decode. Unread detections stay queued
+        through silence with no size limit. After each decode, read and call
+        reset_stream() once per detection until the keyword is empty.
 
         Args:
           s:

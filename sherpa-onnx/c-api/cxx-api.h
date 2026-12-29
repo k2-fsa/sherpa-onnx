@@ -1523,10 +1523,13 @@ class SHERPA_ONNX_API KeywordSpotter
   /** @brief Decode multiple ready streams in parallel. */
   void Decode(const OnlineStream *ss, int32_t n) const;
 
-  /** @brief Reset a stream after a keyword trigger. */
+  /** @brief Remove the oldest hit, even if unread, and restart the search.
+   * Later detections remain queued. */
   void Reset(const OnlineStream *s) const;
 
-  /** @brief Return the copied keyword spotting result for a stream. */
+  /** @brief Copy the oldest hit or return an empty keyword if none is pending.
+   * Reads are stable until Reset or the next decode. Unread hits stay queued
+   * without a size limit. After each decode, read and reset once per hit. */
   KeywordResult GetResult(const OnlineStream *s) const;
 
  private:

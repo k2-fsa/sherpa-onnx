@@ -125,11 +125,12 @@ void TransducerKeywordDecoderRknn::Decode(std::vector<float> encoder_out,
       ys_prob /= matched_state->level;
       if (best_hyp.num_trailing_blanks > num_trailing_blanks_ &&
           ys_prob >= matched_state->ac_threshold) {
-        r.tokens = {best_hyp.ys.end() - matched_state->level,
-                    best_hyp.ys.end()};
-        r.timestamps = {best_hyp.timestamps.end() - matched_state->level,
-                        best_hyp.timestamps.end()};
-        r.keyword = matched_state->phrase;
+        auto &hit = r.matches.emplace_back();
+        int32_t n = matched_state->level;
+        hit.tokens.assign(best_hyp.ys.end() - n, best_hyp.ys.end());
+        hit.keyword = matched_state->phrase;
+        hit.timestamps.assign(best_hyp.timestamps.end() - n,
+                              best_hyp.timestamps.end());
 
         hyps = Hypotheses({{blanks, 0, s->GetContextGraph()->Root()}});
       }
