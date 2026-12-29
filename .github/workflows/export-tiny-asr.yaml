@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-22.04
     strategy:
       matrix:
-        language: [ko, ja]
+        language: &languages [ko, ja, lt, lv]
     env:
       MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}
     steps:
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-22.04
     strategy:
       matrix:
-        language: [ko, ja]
+        language: *languages
         suffix: ["", "-int8"]
     env:
       MODEL: sherpa-onnx-tiny-asr-zapformer-${{ matrix.language }}${{ matrix.suffix }}
