@@ -6,6 +6,8 @@ scripts=$(cd "$(dirname "$0")" && pwd)
 revision=7a22af6ecb5b28aab96afb92be6b528b079a4d7d
 base=https://huggingface.co/TelegramMessenger/TinyASR/resolve/$revision
 lang=${1:-ko}
+pack=$lang
+locale=
 case "$lang" in
   ko)
     source_model="original Korean"
@@ -21,14 +23,21 @@ case "$lang" in
     audio=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07
     samples=(ja.wav)
     ;;
+  lt | lv)
+    pack=lt-lv
+    source_model="original Lithuanian and Latvian"
+    weights=model.safetensors
+    sha256=49e5195f9ba771148849c0aba70f714f156507e1c71c6b9d652e7da55f80f117
+    locale=${lang}_$lang
+    ;;
   *)
-    echo "Usage: $0 [ko|ja]" >&2
+    echo "Usage: $0 [ko|ja|lt|lv]" >&2
     exit 1
     ;;
 esac
 
 package=sherpa-onnx-tiny-asr-zapformer-$lang
-checkpoint=checkpoint-$lang
+checkpoint=checkpoint-$pack
 mkdir -p recipe "$checkpoint" "$package/test_wavs"
 fetch() {
   curl -fLsS --retry 3 "$1" -o "$2"
@@ -45,7 +54,7 @@ done
 export PYTHONPATH="$PWD/recipe${PYTHONPATH:+:$PYTHONPATH}"
 
 for f in config.json tokens.json "$weights"; do
-  fetch "$base/checkpoints/float32/$lang/$f" "$checkpoint/$f"
+  fetch "$base/checkpoints/float32/$pack/$f" "$checkpoint/$f"
 done
 python3 - "$checkpoint/$weights" "$sha256" <<'PY'
 import hashlib
@@ -56,6 +65,7 @@ with open(sys.argv[1], "rb") as f:
 if digest != sys.argv[2]:
     raise SystemExit("TinyASR checkpoint checksum mismatch")
 PY
+
 fetch "$base/LICENSE" "$package/LICENSE"
 cat > "$package/README.md" <<EOF
 ---
@@ -67,7 +77,7 @@ base_model: TelegramMessenger/TinyASR
 
 # TinyASR Zapformer ($lang)
 
-These ONNX models come from the [$source_model checkpoint](${base/resolve/blob}/checkpoints/float32/$lang/$weights)
+These ONNX models come from the [$source_model checkpoint](${base/resolve/blob}/checkpoints/float32/$pack/$weights)
 in [TelegramMessenger/TinyASR](${base/resolve/tree}).
 
 The checkpoint's SHA-256 digest is \`$sha256\`.
@@ -78,17 +88,22 @@ ONNX Runtime dynamic quantization to produce the \`*.int8.onnx\` files from
 the FP32 graphs. It converts the upstream \`tokens.json\` to \`tokens.txt\`.
 
 See [LICENSE](LICENSE) for the upstream model license.
-The [test audio](${audio/resolve/tree}/test_wavs) comes from a separate repository.
 EOF
 
-for f in "${samples[@]}"; do
-  fetch "$audio/test_wavs/$f" "$package/test_wavs/$f"
-done
+if [[ -n $locale ]]; then
+  samples=(0.wav)
+  python3 "$scripts/download_test_wav.py" "$locale" "$package/test_wavs/0.wav" >> "$package/README.md"
+else
+  for f in "${samples[@]}"; do
+    fetch "$audio/test_wavs/$f" "$package/test_wavs/$f"
+  done
+  echo "The [test audio](${audio/resolve/tree}/test_wavs) comes from a separate repository." >> "$package/README.md"
+fi
 
 cd "$package"
 args=(--checkpoint "../$checkpoint/$weights" --language "$lang")
 python3 "$scripts/export_onnx.py" "${args[@]}"
-ls -lh *.onnx
+ls -lh ./*.onnx
 python3 "$scripts/verify_export.py" "${args[@]}" test_wavs/*.wav
 
 for suffix in onnx int8.onnx; do
