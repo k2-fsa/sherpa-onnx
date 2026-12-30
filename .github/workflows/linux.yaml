@@ -30,6 +30,7 @@ on:
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
       - '.github/scripts/test-offline-machine-translation.sh'
+      - 'CMakeLists.txt'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -63,6 +64,7 @@ on:
       - '.github/scripts/test-c-api.sh'
       - '.github/scripts/test-cxx-api.sh'
       - '.github/scripts/test-offline-machine-translation.sh'
+      - 'CMakeLists.txt'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -77,7 +79,7 @@ concurrency:
 
 jobs:
   linux:
-    name: ${{ matrix.build_type }} shared-${{ matrix.shared_lib }} tts-${{ matrix.with_tts }}
+    name: Build ${{ matrix.build_type }} shared-${{ matrix.shared_lib }} abi-${{ matrix.cxx11_abi }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -85,7 +87,7 @@ jobs:
         os: [ubuntu-latest]
         build_type: [Release, Debug]
         shared_lib: [ON, OFF]
-        with_tts: [ON, OFF]
+        cxx11_abi: [ON, OFF]
 
     steps:
       - uses: actions/checkout@v4
@@ -105,66 +107,20 @@ jobs:
           ls -lh
           du -h -d1 .
 
-      - name: Download VAD unit test models
+      - name: Build sherpa-onnx
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/vad-test-models"
-          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
-          for model in silero_vad.onnx lei-jun-test.wav silero_vad_v5.onnx \
-            ten-vad.onnx ten-vad.int8.onnx \
-            fire_red_vad.onnx fire_red_vad.int8.onnx; do
-            curl -fSL --retry 3 "$url/$model" \
-              -o "$RUNNER_TEMP/vad-test-models/$model"
-          done
-
-      - name: Download T5Gemma 2 tokenizer test data
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/t5gemma2-tokenizer-test"
-          url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
-          curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" \
-            -o "$RUNNER_TEMP/t5gemma2-tokenizer-test/gemma-tokenizer-test-data.json"
-          model_url=https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
-          archive="$RUNNER_TEMP/t5gemma2-tokenizer-test/model.tar.bz2"
-          curl -fSL --retry 3 "$model_url" -o "$archive"
-          tar xvf "$archive" -C "$RUNNER_TEMP/t5gemma2-tokenizer-test"
-          cp "$RUNNER_TEMP/t5gemma2-tokenizer-test/sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json" \
-            "$RUNNER_TEMP/t5gemma2-tokenizer-test/tokenizer.json"
-
-      - name: Build sherpa-onnx and run unit tests
-        shell: bash
-        run: |
+          mkdir -p build
+          chmod a+rwx build
           docker run --rm \
             --volume ${{ github.workspace }}/:/home/runner/work/sherpa-onnx/sherpa-onnx \
-            --volume "$RUNNER_TEMP/vad-test-models:/vad-test-models:ro" \
-            --volume "$RUNNER_TEMP/t5gemma2-tokenizer-test:/t5gemma2-tokenizer-test:ro" \
-            quay.io/pypa/manylinux2014_x86_64 \
+            ghcr.io/csukuangfj/manylinux2014-x86_64-gcc11:latest \
             bash -e -c '
               uname -a
+              export CC="$(command -v gcc)"
+              export CXX="$(command -v g++)"
               gcc --version
-
-              # use gcc 11. the default is gcc 10
-
-              # See https://github.com/nealef/clefos/issues/9
-              echo "multilib_policy=best" >> /etc/yum.conf
-              echo "skip_missing_names_on_install=False" >> /etc/yum.conf
-              sed -i "/^override_install_langs=/d" /etc/yum.conf
-              yum -y update
-              yum -y install yum-utils curl
-              yum-config-manager --enable extras
-              yum -y install centos-release-scl-rh
-              yum -y install devtoolset-11-binutils devtoolset-11-gcc devtoolset-11-gcc-c++ devtoolset-11-gcc-gfortran
-
-              # see https://stackoverflow.com/questions/72904802/can-not-find-required-gcc-version-after-devtoolset-installation
-              ls -lh /opt/rh/devtoolset-11
-
-              source /opt/rh/devtoolset-11/enable
-
-              echo "which gcc"
-              which gcc
-
-              echo "gcc --version"
-              gcc --version
+              g++ --version
 
               cmake --version
               cat /etc/*release
@@ -184,29 +140,48 @@ jobs:
 
               p=$PWD
 
-              mkdir build
+              mkdir -p build
               cd build
 
               cmake \
                 -DALSA_INCLUDE_DIR=$p/alsa-lib/include \
                 -DALSA_LIBRARY=$p/alsa-lib/src/.libs/libasound.so \
-                -D SHERPA_ONNX_ENABLE_TTS=${{ matrix.with_tts }} \
+                -D SHERPA_ONNX_ENABLE_TTS=ON \
                 -D SHERPA_ONNX_ENABLE_TESTS=ON \
                 -D CMAKE_BUILD_TYPE=${{ matrix.build_type }} \
                 -D BUILD_SHARED_LIBS=${{ matrix.shared_lib }} \
+                -D SHERPA_ONNX_USE_CXX11_ABI=${{ matrix.cxx11_abi }} \
                 -D CMAKE_INSTALL_PREFIX=./install \
                 ..
 
               make -j2
 
-              cp /vad-test-models/*.onnx /tmp/
-              cp /vad-test-models/{silero_vad.onnx,lei-jun-test.wav} sherpa-onnx/csrc/
-              cp /t5gemma2-tokenizer-test/gemma-tokenizer-test-data.json .
-              cp /t5gemma2-tokenizer-test/tokenizer.json .
-              ctest --verbose --no-tests=error -R "^vad-model-test$"
-              ctest --output-on-failure --no-tests=error -E "^vad-model-test$"
-
               make install
+
+              if [[ "${{ matrix.shared_lib }}" == "ON" ]]; then
+                cxx_api_lib=install/lib/libsherpa-onnx-cxx-api.so
+              else
+                cxx_api_lib=install/lib/libsherpa-onnx-cxx-api.a
+              fi
+              if [[ ! -f "$cxx_api_lib" ]]; then
+                echo "C++ API library not found: $cxx_api_lib"
+                exit 1
+              fi
+
+              cxx_api_symbols=$(nm -C --defined-only "$cxx_api_lib" | grep -F "sherpa_onnx::cxx::ReadWave(" || true)
+              echo "C++ API ABI probe symbol in $cxx_api_lib:"
+              echo "$cxx_api_symbols"
+              if [[ "${{ matrix.cxx11_abi }}" == "ON" ]]; then
+                if ! grep -Fq "std::__cxx11::basic_string" <<< "$cxx_api_symbols"; then
+                  echo "Expected the C++11 ABI symbol in $cxx_api_lib"
+                  exit 1
+                fi
+              else
+                if ! grep -Fq "std::string" <<< "$cxx_api_symbols" || grep -Fq "std::__cxx11::basic_string" <<< "$cxx_api_symbols"; then
+                  echo "Expected the old libstdc++ ABI symbol in $cxx_api_lib"
+                  exit 1
+                fi
+              fi
 
               ls -lh lib
               ls -lh bin
@@ -247,19 +222,18 @@ jobs:
           readelf -d build/bin/sherpa-onnx
           rm -rfv build/install/lib/pkgconfig
 
+          find build -name CTestTestfile.cmake -print > ctest-files.txt
+          tar cf linux-test-runtime.tar \
+            build/bin \
+            build/lib \
+            build/_deps/onnxruntime-src/lib \
+            build/install \
+            -T ctest-files.txt
+
       - uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-with-tts-${{ matrix.with_tts }}
-          path: install/*
-
-      - name: Test offline machine translation
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline-machine-translation
-
-          .github/scripts/test-offline-machine-translation.sh
+          name: release-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: linux-test-runtime.tar
 
       - name: Copy files
         shell: bash
@@ -270,15 +244,17 @@ jobs:
 
           if [[ ${{ matrix.shared_lib }} == 'ON' ]]; then
             suffix=shared
+            if [[ ${{ matrix.cxx11_abi }} == 'ON' ]]; then
+              suffix=shared-cxx11-abi
+            fi
           else
             suffix=static
+            if [[ ${{ matrix.cxx11_abi }} == 'ON' ]]; then
+              suffix=static-cxx11-abi
+            fi
           fi
 
-          if [[ ${{ matrix.with_tts }} == ON ]]; then
-            dst=sherpa-onnx-${SHERPA_ONNX_VERSION}-linux-x64-$suffix
-          else
-            dst=sherpa-onnx-${SHERPA_ONNX_VERSION}-linux-x64-$suffix-no-tts
-          fi
+          dst=sherpa-onnx-${SHERPA_ONNX_VERSION}-linux-x64-$suffix
           mkdir $dst
 
           cp -a build/install/bin $dst/
@@ -328,294 +304,91 @@ jobs:
           file_glob: true
           overwrite: true
           file: sherpa-onnx-*.tar.bz2
+  unit-tests:
+    name: Unit tests shared-${{ matrix.shared_lib }} abi-${{ matrix.cxx11_abi }} (${{ matrix.build_type }})
+    needs: linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        build_type: [Release, Debug]
+        shared_lib: [ON, OFF]
+        cxx11_abi: [ON, OFF]
+    steps:
 
-      - name: Test fa
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          export PATH=$PWD/build/bin:$PATH
+      - uses: actions/checkout@v4
 
-          .github/scripts/test-fa.sh
-
-      - name: Test kaldi offline (vosk ONNX models)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          export PATH=$PWD/build/bin:$PATH
-
-          .github/scripts/test-kaldi-offline.sh
-
-      - name: Test kaldi online (vosk ONNX models)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          export PATH=$PWD/build/bin:$PATH
-
-          .github/scripts/test-kaldi-online.sh
-
-      - name: Show fa result zh-aishell3-pinyin
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: cat zh-aishell3-pinyin.TextGrid
-
-      - name: Show fa result zh-biaobei-pinyin
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: cat zh-biaobei-pinyin.TextGrid
-
-      - name: Show fa result zh-large-pinyin
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: cat zh-large-pinyin.TextGrid
-
-      - name: Show fa result english-mfa-v2.2.1
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: cat english-mfa-v2.2.1.TextGrid
-
-      - name: Show fa result english-mfa-v3.0.0
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: cat english-mfa-v3.0.0.TextGrid
-
-      - name: Show fa result english-mfa-v3.1.0
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: cat english-mfa-v3.1.0.TextGrid
-
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      - uses: actions/download-artifact@v4
         with:
-          name: fa-textgrids-${{ matrix.build_type }}-shared-${{ matrix.shared_lib }}-tts-${{ matrix.with_tts }}
-          path: |
-            ./*.TextGrid
-            ./*.wav
+          name: release-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: .
 
-      - name: Clean up fa files
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      - name: Extract build artifacts
+        shell: bash
+        run: tar xf linux-test-runtime.tar
+
+      - name: Set library paths
         shell: bash
         run: |
-          rm -rf zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin
-          rm -rf english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0
-          rm -f ./*.TextGrid ./zh.wav ./en.wav
+          echo "$PWD/build/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$PWD/build/lib:$PWD/build/_deps/onnxruntime-src/lib:$PWD/install/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
 
-      - name: Test offline source separation
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      - name: Download VAD unit test models
         shell: bash
         run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline-source-separation
+          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+          for model in silero_vad.onnx lei-jun-test.wav silero_vad_v5.onnx ten-vad.onnx ten-vad.int8.onnx fire_red_vad.onnx fire_red_vad.int8.onnx; do
+            curl -fSL --retry 3 "$url/$model" -o "$RUNNER_TEMP/$model"
+          done
+          cp "$RUNNER_TEMP"/*.onnx /tmp/
+          cp "$RUNNER_TEMP/silero_vad.onnx" "$RUNNER_TEMP/lei-jun-test.wav" sherpa-onnx/csrc/
 
-          .github/scripts/test-offline-source-separation.sh
+      - name: Download T5Gemma 2 tokenizer test data
+        shell: bash
+        run: |
+          url=https://huggingface.co/csukuangfj/tmp-files/resolve/main/gemma
+          curl -fSL --retry 3 "$url/gemma-tokenizer-test-data.json" -o gemma-tokenizer-test-data.json
+          model_url=https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+          curl -fSL --retry 3 "$model_url" -o "$RUNNER_TEMP/model.tar.bz2"
+          tar xvf "$RUNNER_TEMP/model.tar.bz2" -C "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/sherpa-onnx-voxnexus-mt-0.6b-int4/tokenizer.json" .
 
-      - uses: actions/upload-artifact@v4
+      - name: Run unit tests
+        shell: bash
+        run: |
+          ctest --test-dir build --verbose --no-tests=error -R "^vad-model-test$"
+          ctest --test-dir build --output-on-failure --no-tests=error -E "^vad-model-test$"
+
+  api-tests:
+    name: C and C++ API tests shared-${{ matrix.shared_lib }} abi-${{ matrix.cxx11_abi }} (${{ matrix.build_type }})
+    needs: linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        build_type: [Release, Debug]
+        shared_lib: [ON, OFF]
+        cxx11_abi: [ON, OFF]
+    steps:
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
         with:
-          name: source-separation-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-with-tts-${{ matrix.with_tts }}
-          path: ./source-separation-wavs/*.wav
+          name: release-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: .
 
-      - name: Test offline Cohere Transcribe
-        if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
+      - name: Extract build artifacts
+        shell: bash
+        run: tar xf linux-test-runtime.tar
+
+      - name: Set library paths
         shell: bash
         run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline
-
-          readelf -d build/bin/sherpa-onnx-offline
-
-          .github/scripts/test-offline-cohere-transcribe.sh
-          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
-          du -h -d1 .
-
-      - name: Test offline CTC
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline
-
-          .github/scripts/test-offline-ctc.sh
-          du -h -d1 .
-
-      - name: Test offline speech denoiser
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline-denoiser
-
-          .github/scripts/test-offline-speech-denoiser.sh
-
-      - name: Test offline TTS
-        if: matrix.with_tts == 'ON' && !startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline-tts
-
-          .github/scripts/test-offline-tts.sh
-          du -h -d1 .
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: speech-denoiser-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-with-tts-${{ matrix.with_tts }}
-          path: ./*speech*.wav
-
-      - uses: actions/upload-artifact@v4
-        if: matrix.with_tts == 'ON'
-        with:
-          name: tts-generated-test-files-${{ matrix.build_type }}-${{ matrix.shared_lib }}-with-tts-${{ matrix.with_tts }}
-          path: tts
-
-      - name: Test offline FireRedASR
-        if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline
-
-          readelf -d build/bin/sherpa-onnx-offline
-
-          .github/scripts/test-offline-fire-red-asr.sh
-          du -h -d1 .
-
-      - name: Test offline w2v-BERT CTC
-        if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline
-
-          .github/scripts/test-offline-w2v-bert-ctc.sh
-          du -h -d1 .
-
-      - name: Test offline Moonshine
-        if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline
-
-          readelf -d build/bin/sherpa-onnx-offline
-
-          .github/scripts/test-offline-moonshine.sh
-          du -h -d1 .
-
-      - name: Test C++ API
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export CXX_STREAMING_ZIPFORMER_EXE=streaming-zipformer-cxx-api
-          export CXX_WHISPER_EXE=whisper-cxx-api
-          export CXX_SENSE_VOICE_EXE=sense-voice-cxx-api
-
-          .github/scripts/test-cxx-api.sh
-          du -h -d1 .
-
-      - name: Test offline speaker diarization
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline-speaker-diarization
-
-          .github/scripts/test-speaker-diarization.sh
-
-      - name: Test online speaker diarization
-        if: ${{ matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && matrix.with_tts == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-online-speaker-diarization
-
-          .github/scripts/test-online-speaker-diarization.sh
-
-      - name: Test offline TinyASR
-        if: ${{ matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && matrix.with_tts == 'OFF' && !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline
-
-          .github/scripts/test-offline-tiny-asr.sh
-
-      - name: Test offline transducer
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline
-
-          .github/scripts/test-offline-transducer.sh
-          du -h -d1 .
-
-      - name: Test online punctuation
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-online-punctuation
-
-          .github/scripts/test-online-punctuation.sh
-          du -h -d1 .
-
-      - name: Test online transducer
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx
-
-          .github/scripts/test-online-transducer.sh
-          du -h -d1 .
-
-      - name: Test online transducer (C API)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=decode-file-c-api
-
-          .github/scripts/test-online-transducer.sh
-          du -h -d1 .
-
-      - name: Test spoken language identification (C++ API)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx-offline-language-identification
-
-          .github/scripts/test-spoken-language-identification.sh
-          du -h -d1 .
-
-      - name: Test online CTC
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          du -h -d1 .
-          export PATH=$PWD/build/bin:$PATH
-          export EXE=sherpa-onnx
-
-          .github/scripts/test-online-ctc.sh
-          du -h -d1 .
-
+          echo "$PWD/build/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$PWD/build/lib:$PWD/build/_deps/onnxruntime-src/lib:$PWD/install/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Test C API
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         shell: bash
@@ -631,8 +404,345 @@ jobs:
           .github/scripts/test-c-api.sh
           du -h -d1 .
 
-      - name: Test offline punctuation
+      - name: Test C++ API
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export CXX_STREAMING_ZIPFORMER_EXE=streaming-zipformer-cxx-api
+          export CXX_WHISPER_EXE=whisper-cxx-api
+          export CXX_SENSE_VOICE_EXE=sense-voice-cxx-api
+
+          .github/scripts/test-cxx-api.sh
+          du -h -d1 .
+
+
+  integration-tests:
+    name: ${{ matrix.test_group }} shared-${{ matrix.shared_lib }} abi-${{ matrix.cxx11_abi }} (${{ matrix.build_type }})
+    needs: linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        build_type: [Release, Debug]
+        shared_lib: [ON, OFF]
+        cxx11_abi: [ON, OFF]
+        test_group: [translation, alignment-english, alignment-chinese, alignment-kaldi-offline, alignment-kaldi-online, enhancement-separation, enhancement-denoiser, enhancement-diarization, enhancement-online-diarization, tts, speech-asr-a, speech-asr-b, speech-whisper, speech-tiny-asr, speech-offline-ctc, speech-offline-transducer, speech-online, speech-online-paraformer, speech-kws, other-punctuation, other-text, other-audio-tagging]
+    steps:
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: .
+
+      - name: Extract build artifacts
+        shell: bash
+        run: tar xf linux-test-runtime.tar
+
+      - name: Set library paths
+        shell: bash
+        run: |
+          echo "$PWD/build/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$PWD/build/lib:$PWD/build/_deps/onnxruntime-src/lib:$PWD/install/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+      - name: Test offline machine translation
+        if: ${{ matrix.test_group == 'translation' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-machine-translation
+
+          .github/scripts/test-offline-machine-translation.sh
+
+      - name: Test English forced alignment models
+        if: ${{ matrix.test_group == 'alignment-english' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-fa.sh english
+
+      - name: Test Chinese forced alignment models
+        if: ${{ matrix.test_group == 'alignment-chinese' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-fa.sh chinese
+
+      - name: Test kaldi offline (vosk ONNX models)
+        if: ${{ matrix.test_group == 'alignment-kaldi-offline' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-offline.sh
+
+      - name: Test kaldi online (vosk ONNX models)
+        if: ${{ matrix.test_group == 'alignment-kaldi-online' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+
+          .github/scripts/test-kaldi-online.sh
+
+      - name: Show fa result zh-aishell3-pinyin
+        if: ${{ matrix.test_group == 'alignment-chinese' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: cat zh-aishell3-pinyin.TextGrid
+
+      - name: Show fa result zh-biaobei-pinyin
+        if: ${{ matrix.test_group == 'alignment-chinese' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: cat zh-biaobei-pinyin.TextGrid
+
+      - name: Show fa result zh-large-pinyin
+        if: ${{ matrix.test_group == 'alignment-chinese' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: cat zh-large-pinyin.TextGrid
+
+      - name: Show fa result english-mfa-v2.2.1
+        if: ${{ matrix.test_group == 'alignment-english' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: cat english-mfa-v2.2.1.TextGrid
+
+      - name: Show fa result english-mfa-v3.0.0
+        if: ${{ matrix.test_group == 'alignment-english' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: cat english-mfa-v3.0.0.TextGrid
+
+      - name: Show fa result english-mfa-v3.1.0
+        if: ${{ matrix.test_group == 'alignment-english' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: cat english-mfa-v3.1.0.TextGrid
+
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ (matrix.test_group == 'alignment-english' || matrix.test_group == 'alignment-chinese') && (!startsWith(github.ref, 'refs/tags/')) }}
+        with:
+          name: fa-textgrids-${{ matrix.test_group }}-${{ matrix.build_type }}-shared-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: |
+            ./*.TextGrid
+            ./*.wav
+
+      - name: Clean up fa files
+        if: ${{ (matrix.test_group == 'alignment-english' || matrix.test_group == 'alignment-chinese') && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          rm -rf zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin
+          rm -rf english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0
+          rm -f ./*.TextGrid ./zh.wav ./en.wav
+
+      - name: Test offline source separation
+        if: ${{ matrix.test_group == 'enhancement-separation' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-source-separation
+
+          .github/scripts/test-offline-source-separation.sh
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.test_group == 'enhancement-separation'
+        with:
+          name: source-separation-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: ./source-separation-wavs/*.wav
+
+      - name: Test offline Cohere Transcribe
+        if: ${{ matrix.test_group == 'speech-asr-a' && (matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          readelf -d build/bin/sherpa-onnx-offline
+
+          .github/scripts/test-offline-cohere-transcribe.sh
+          .github/scripts/test-offline-cohere-transcribe-2.0-nano.sh
+          du -h -d1 .
+
+      - name: Test offline CTC
+        if: ${{ matrix.test_group == 'speech-offline-ctc' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-ctc.sh
+          du -h -d1 .
+
+      - name: Test offline speech denoiser
+        if: ${{ matrix.test_group == 'enhancement-denoiser' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-denoiser
+
+          .github/scripts/test-offline-speech-denoiser.sh
+
+      - name: Test offline TTS
+        if: ${{ matrix.test_group == 'tts' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-tts
+
+          .github/scripts/test-offline-tts.sh
+          du -h -d1 .
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.test_group == 'enhancement-denoiser'
+        with:
+          name: speech-denoiser-${{ matrix.build_type }}-with-shared-lib-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: ./*speech*.wav
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.test_group == 'tts' && (!startsWith(github.ref, 'refs/tags/')) }}
+        with:
+          name: tts-generated-test-files-${{ matrix.build_type }}-${{ matrix.shared_lib }}-abi-${{ matrix.cxx11_abi }}
+          path: tts
+
+      - name: Test offline FireRedASR
+        if: ${{ matrix.test_group == 'speech-asr-a' && (matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          readelf -d build/bin/sherpa-onnx-offline
+
+          .github/scripts/test-offline-fire-red-asr.sh
+          du -h -d1 .
+
+      - name: Test offline w2v-BERT CTC
+        if: ${{ matrix.test_group == 'speech-asr-b' && (matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-w2v-bert-ctc.sh
+          du -h -d1 .
+
+      - name: Test offline Moonshine
+        if: ${{ matrix.test_group == 'speech-asr-b' && (matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          readelf -d build/bin/sherpa-onnx-offline
+
+          .github/scripts/test-offline-moonshine.sh
+          du -h -d1 .
+
+      - name: Test offline speaker diarization
+        if: ${{ matrix.test_group == 'enhancement-diarization' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-speaker-diarization
+
+          .github/scripts/test-speaker-diarization.sh
+
+      - name: Test online speaker diarization
+        if: ${{ matrix.test_group == 'enhancement-online-diarization' && (matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && !startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-online-speaker-diarization
+
+          .github/scripts/test-online-speaker-diarization.sh
+
+      - name: Test offline TinyASR
+        if: ${{ matrix.test_group == 'speech-tiny-asr' && (matrix.build_type == 'Release' && matrix.shared_lib == 'ON' && !startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-tiny-asr.sh
+
+      - name: Test offline transducer
+        if: ${{ matrix.test_group == 'speech-offline-transducer' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline
+
+          .github/scripts/test-offline-transducer.sh
+          du -h -d1 .
+
+      - name: Test online punctuation
+        if: ${{ matrix.test_group == 'other-punctuation' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-online-punctuation
+
+          .github/scripts/test-online-punctuation.sh
+          du -h -d1 .
+
+      - name: Test online transducer
+        if: ${{ matrix.test_group == 'speech-online' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx
+
+          .github/scripts/test-online-transducer.sh
+          du -h -d1 .
+
+      - name: Test online transducer (C API)
+        if: ${{ matrix.test_group == 'speech-online' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=decode-file-c-api
+
+          .github/scripts/test-online-transducer.sh
+          du -h -d1 .
+
+      - name: Test spoken language identification (C++ API)
+        if: ${{ matrix.test_group == 'other-text' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx-offline-language-identification
+
+          .github/scripts/test-spoken-language-identification.sh
+          du -h -d1 .
+
+      - name: Test online CTC
+        if: ${{ matrix.test_group == 'speech-online' && (!startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          du -h -d1 .
+          export PATH=$PWD/build/bin:$PATH
+          export EXE=sherpa-onnx
+
+          .github/scripts/test-online-ctc.sh
+          du -h -d1 .
+
+      - name: Test offline punctuation
+        if: ${{ matrix.test_group == 'other-punctuation' && (!startsWith(github.ref, 'refs/tags/')) }}
         shell: bash
         run: |
           du -h -d1 .
@@ -643,7 +753,7 @@ jobs:
           du -h -d1 .
 
       - name: Test offline diacritization
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ matrix.test_group == 'other-text' && (!startsWith(github.ref, 'refs/tags/')) }}
         shell: bash
         run: |
           du -h -d1 .
@@ -654,7 +764,7 @@ jobs:
           du -h -d1 .
 
       - name: Test Audio tagging
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ matrix.test_group == 'other-audio-tagging' && (!startsWith(github.ref, 'refs/tags/')) }}
         shell: bash
         run: |
           du -h -d1 .
@@ -665,7 +775,7 @@ jobs:
           du -h -d1 .
 
       - name: Test transducer kws
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ matrix.test_group == 'speech-kws' && (!startsWith(github.ref, 'refs/tags/')) }}
         shell: bash
         run: |
           du -h -d1 .
@@ -677,7 +787,7 @@ jobs:
 
 
       - name: Test offline Whisper
-        if: matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')
+        if: ${{ matrix.test_group == 'speech-whisper' && (matrix.build_type != 'Debug' && !startsWith(github.ref, 'refs/tags/')) }}
         shell: bash
         run: |
           du -h -d1 .
@@ -690,7 +800,7 @@ jobs:
           du -h -d1 .
 
       - name: Test online paraformer
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ matrix.test_group == 'speech-online-paraformer' && (!startsWith(github.ref, 'refs/tags/')) }}
         shell: bash
         run: |
           du -h -d1 .

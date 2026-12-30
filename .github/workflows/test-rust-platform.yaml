@@ -57,21 +57,30 @@ jobs:
             build_shared_libs=OFF
           fi
 
+          cxx11_abi=ON
+          if [[ "${{ inputs.os }}" == "ubuntu-latest" ]]; then
+            cxx11_abi=OFF
+          fi
+          echo "Using SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi for ${{ inputs.os }} (${{ inputs.link_mode }})"
+
           if [[ "${{ inputs.os }}" == "windows-latest" ]]; then
             cmake -A x64 -D SHERPA_ONNX_ENABLE_BINARY=OFF \
               -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
               -D SHERPA_ONNX_USE_STATIC_CRT=ON \
               -D SHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
               -D CMAKE_INSTALL_PREFIX=./install ..
           elif [[ "${{ inputs.os }}" == "windows-11-arm" ]]; then
             cmake -A ARM64 -D SHERPA_ONNX_ENABLE_BINARY=OFF \
               -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
               -D SHERPA_ONNX_USE_STATIC_CRT=ON \
               -D SHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
               -D CMAKE_INSTALL_PREFIX=./install ..
           else
             cmake -D SHERPA_ONNX_ENABLE_BINARY=OFF \
               -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
               -D CMAKE_INSTALL_PREFIX=./install ..
           fi
 

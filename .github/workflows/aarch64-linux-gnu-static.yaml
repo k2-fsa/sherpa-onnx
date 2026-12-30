@@ -15,6 +15,7 @@ on:
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
       - '.github/scripts/test-offline-machine-translation.sh'
+      - 'CMakeLists.txt'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
       - 'toolchains/aarch64-linux-gnu.toolchain.cmake'

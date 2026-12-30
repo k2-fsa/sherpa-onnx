@@ -13,6 +13,7 @@ on:
       - '.github/scripts/rust/**'
       - '.github/scripts/common.sh'
       - '.github/scripts/show-rust-binary-info.sh'
+      - 'CMakeLists.txt'
       - 'sherpa-onnx/rust/**'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
