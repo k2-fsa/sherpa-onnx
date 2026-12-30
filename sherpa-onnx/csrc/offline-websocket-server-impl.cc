@@ -237,9 +237,9 @@ void OfflineWebsocketServer::OnMessage(connection_hdl hdl,
         // Compute the limit in double: the product exceeds INT32_MAX
         // for a large sample rate, and converting it to int32_t is UB
         // (it saturates on ARM64, which would allow a huge resize below).
-        double max_byte_size = decoder_.GetConfig().max_utterance_length *
-                               static_cast<double>(connection_data->sample_rate) *
-                               sizeof(float);
+        double max_byte_size =
+            decoder_.GetConfig().max_utterance_length *
+            static_cast<double>(connection_data->sample_rate) * sizeof(float);
         if (static_cast<double>(connection_data->expected_byte_size) >
             max_byte_size) {
           float num_samples =
