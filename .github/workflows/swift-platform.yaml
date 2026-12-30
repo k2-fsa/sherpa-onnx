@@ -125,6 +125,7 @@ jobs:
           - vad-asr-sense-voice
           - decode-file
           - decode-file-non-streaming
+          - machine-translation
 
     steps:
       - uses: actions/checkout@v4
