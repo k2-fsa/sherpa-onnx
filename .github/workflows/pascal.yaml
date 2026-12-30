@@ -517,6 +517,9 @@ jobs:
           time ./run-remove-silence.sh
           echo "---"
 
+          time bash ./run-remove-silence-fire-red-vad.sh
+          echo "---"
+
           ls -lh
 
           popd
@@ -561,6 +564,10 @@ jobs:
           rm -rf sherpa-onnx-*
           echo "---"
 
+          time bash ./run-vad-asr.sh
+          rm -rf sherpa-onnx-*
+          echo "---"
+
           ls -lh
 
           popd
@@ -572,6 +579,18 @@ jobs:
 
           pushd read-wav
           ./run.sh
+          echo "---"
+          ls -lh
+          popd
+
+      - name:  Run Pascal test (Machine translation)
+        shell: bash
+        run: |
+          cd ./pascal-api-examples
+
+          pushd machine-translation
+          time bash ./run-machine-translation.sh
+          rm -rf sherpa-onnx-voxnexus-mt-*
           echo "---"
           ls -lh
           popd
