@@ -35,7 +35,7 @@ import torch.nn.functional as F
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from torch import nn
 
-from quantize_int2 import write_manifest
+from quantize_int4 import write_manifest
 
 # Add parent directory to path to import generate_bpe_vocab
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -306,7 +306,7 @@ def main():
     asr_model = asr_model.float()
     asr_model.eval()
 
-    # Preserve the reference ternary/INT8 tensor identities before ONNX assigns
+    # Preserve the reference Q4/INT8 tensor identities before ONNX assigns
     # generated initializer names or transposes Linear weights.
     write_manifest(asr_model)
 

@@ -89,16 +89,16 @@ jobs:
           mv $d ../../..
           mv $d.tar.bz2 ../../..
 
-      - name: Collect int2 files
+      - name: Collect int4 files
         if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         shell: bash
         run: |
           cd scripts/nemo/haas-ja-v1.5
 
-          d=sherpa-onnx-nemo-haas-ja-v1.5-int2
+          d=sherpa-onnx-nemo-haas-ja-v1.5-int4
           mkdir -p $d/test_wavs
 
-          cp -v encoder.int2.onnx encoder.int2.weights decoder.int8.onnx joiner.int8.onnx $d
+          cp -v encoder.int4.onnx encoder.int4.weights decoder.int8.onnx joiner.int8.onnx $d
           cp -v tokens.txt bpe.vocab README.md $d
           cp -v *.wav $d/test_wavs/
 
@@ -111,7 +111,7 @@ jobs:
           mv $d.tar.bz2 ../../..
 
       # The fp32 weights are over GitHub's 2 GB limit for a release asset.
-      # INT8 and ternary INT2 archives are released here; all precisions go to HF.
+      # INT8 and INT4 archives are released here; all precisions go to HF.
       - name: Release
         if: github.repository_owner == 'k2-fsa' || github.repository_owner == 'csukuangfj'
         uses: svenstaro/upload-release-action@v2
@@ -164,7 +164,7 @@ jobs:
           for model in (
               "sherpa-onnx-nemo-haas-ja-v1.5",
               "sherpa-onnx-nemo-haas-ja-v1.5-int8",
-              "sherpa-onnx-nemo-haas-ja-v1.5-int2",
+              "sherpa-onnx-nemo-haas-ja-v1.5-int4",
           ):
               create_repo_with_retry(f"csukuangfj/{model}")
           PYTHON
@@ -182,7 +182,7 @@ jobs:
           for model in (
               "sherpa-onnx-nemo-haas-ja-v1.5",
               "sherpa-onnx-nemo-haas-ja-v1.5-int8",
-              "sherpa-onnx-nemo-haas-ja-v1.5-int2",
+              "sherpa-onnx-nemo-haas-ja-v1.5-int4",
           ):
               api.upload_folder(
                   repo_id=f"csukuangfj/{model}",

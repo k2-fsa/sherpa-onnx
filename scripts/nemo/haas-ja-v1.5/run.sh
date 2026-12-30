@@ -33,14 +33,14 @@ pip install \
   onnxruntime \
   soundfile
 
-python3 ./test_quantize_int2.py
+python3 ./test_quantize_int4.py
 python3 ./export_onnx.py
-python3 ./quantize_int2.py
+python3 ./quantize_int4.py
 ls -lh *.onnx *.weights
 
 for w in test_ja_1.wav test_ja_2.wav ja2.wav; do
   for mode in verbatim intended; do
-    for precision in fp32 int8 int2; do
+    for precision in fp32 int8 int4; do
       if [ "$precision" = fp32 ]; then
         encoder=./encoder.onnx
         decoder=./decoder.onnx
@@ -50,7 +50,7 @@ for w in test_ja_1.wav test_ja_2.wav ja2.wav; do
         decoder=./decoder.int8.onnx
         joiner=./joiner.int8.onnx
       else
-        encoder=./encoder.int2.onnx
+        encoder=./encoder.int4.onnx
         decoder=./decoder.int8.onnx
         joiner=./joiner.int8.onnx
       fi
