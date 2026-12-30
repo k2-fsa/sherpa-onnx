@@ -8,4 +8,4 @@ if [ ! -e ./sherpa-onnx-voxnexus-mt-0.6b-int4/shared_weights.data ]; then
   rm sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
 fi
 
-dotnet run -- "$@"
+dotnet run

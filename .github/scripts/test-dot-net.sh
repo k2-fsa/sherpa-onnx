@@ -24,7 +24,7 @@ cleanup_model_files
 ls -lh
 
 cd ../offline-machine-translation
-./run.sh --test
+./run.sh
 cleanup_model_files
 ls -lh
 

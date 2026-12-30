@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Runtime.InteropServices;
-
 namespace SherpaOnnx
 {
-    [StructLayout(LayoutKind.Sequential)]
     public struct OfflineMachineTranslationConfig
     {
         public OfflineMachineTranslationConfig()
@@ -21,11 +18,9 @@ namespace SherpaOnnx
         public OfflineMachineTranslationModelConfig Model;
 
         /// <summary>Source language alias or tag; may be supplied as a stream option.</summary>
-        [MarshalAs(UnmanagedType.LPStr)]
         public string SourceLanguage;
 
         /// <summary>Target language alias or tag; may be supplied as a stream option.</summary>
-        [MarshalAs(UnmanagedType.LPStr)]
         public string TargetLanguage;
 
         /// <summary>Maximum source tokens per chunk; zero uses 64.</summary>

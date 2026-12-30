@@ -7,9 +7,9 @@ https://k2-fsa.github.io/sherpa/onnx/csharp-api/index.html
 for details.
 
 - [./offline-machine-translation](./offline-machine-translation) Offline VoxNexus
-  INT4 machine translation with reusable text streams and per-chunk progress.
+  INT4 machine translation with per-chunk progress.
   From the example directory, run `./run.sh` to download the released model and
-  translate; `./run.sh --test` also verifies reuse, UTF-8 options and cancellation.
+  translate.
   The model is not Apache-2.0 licensed; read the [model license](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/blob/main/LICENSE),
   [Gemma Terms](https://ai.google.dev/gemma/terms) and the archive's LICENSE,
   GEMMA_TERMS and NOTICE before use or redistribution.
