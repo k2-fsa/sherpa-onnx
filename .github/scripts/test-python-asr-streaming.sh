@@ -369,6 +369,34 @@ if [[ x$OS != x'windows-latest' ]]; then
 
   python3 ./python-api-examples/keyword-spotter.py
 
+  # Check list-relative paths, positional files and both JSON destinations.
+  printf '# WAV files\n\ntest_wavs/3.wav\n' > "$repo/kws-list.txt"
+  python3 ./python-api-examples/keyword-spotter.py \
+    --tokens="$repo/tokens.txt" \
+    --encoder="$repo/encoder-epoch-12-avg-2-chunk-16-left-64.onnx" \
+    --decoder="$repo/decoder-epoch-12-avg-2-chunk-16-left-64.onnx" \
+    --joiner="$repo/joiner-epoch-12-avg-2-chunk-16-left-64.onnx" \
+    --keywords-file="$repo/test_wavs/test_keywords.txt" \
+    --audio-list="$repo/kws-list.txt" \
+    --output="$repo/kws.json" \
+    "$repo/test_wavs/0.wav" > "$repo/kws-stdout.json"
+
+  cmp "$repo/kws.json" "$repo/kws-stdout.json"
+  python3 - "$repo/kws.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+with open(sys.argv[1], encoding="utf-8") as f:
+    results = json.load(f)
+
+assert [Path(r["file"]).name for r in results] == ["3.wav", "0.wav"]
+hits = results[0]["keywords"]
+assert [h["keyword"] for h in hits] == ["文森特卡索", "法国"]
+assert all(h["tokens"] and 0 <= h["start"] < h["end"] for h in hits)
+assert results[1]["keywords"] == []
+PY
+
   python3 sherpa-onnx/python/tests/test_keyword_spotter.py --verbose
 
   rm -rf $repo
