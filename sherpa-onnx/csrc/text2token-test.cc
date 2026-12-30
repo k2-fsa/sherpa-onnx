@@ -341,4 +341,66 @@ TEST(TEXT2TOKEN, TEST_bbpe_non_cjk) {
   EXPECT_EQ(scores, expected_scores);
 }
 
+// A ':' or '#' token whose remainder is not a number used to reach std::stof,
+// which throws std::invalid_argument or std::out_of_range. The exception left
+// EncodeHotwords, and through the C API it reached a C caller, which cannot
+// catch it, so the process aborted. Such a line is now reported like any other
+// line that cannot be encoded.
+// See https://github.com/k2-fsa/sherpa-onnx/issues/4528
+TEST(TEXT2TOKEN, TEST_hotword_non_numeric_score_is_all_or_nothing) {
+  std::string tokens = "<unk> 0\n▁ 1\na 2\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  std::istringstream iss("a :x");
+  std::vector<std::vector<int32_t>> ids = {{99}};
+  std::vector<float> scores = {99};
+
+  EXPECT_FALSE(
+      EncodeHotwords(iss, "cjkchar", sym_table, nullptr, &ids, &scores));
+  EXPECT_TRUE(ids.empty());
+  EXPECT_TRUE(scores.empty());
+}
+
+TEST(TEXT2TOKEN, TEST_hotword_bare_threshold_is_all_or_nothing) {
+  std::string tokens = "<unk> 0\n▁ 1\na 2\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  std::istringstream iss("#");
+  std::vector<std::vector<int32_t>> ids = {{99}};
+  std::vector<float> scores = {99};
+
+  EXPECT_FALSE(
+      EncodeHotwords(iss, "cjkchar", sym_table, nullptr, &ids, &scores));
+  EXPECT_TRUE(ids.empty());
+  EXPECT_TRUE(scores.empty());
+}
+
+TEST(TEXT2TOKEN, TEST_hotword_out_of_range_score_is_all_or_nothing) {
+  std::string tokens = "<unk> 0\n▁ 1\na 2\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  std::istringstream iss("a :1e999");
+  std::vector<std::vector<int32_t>> ids = {{99}};
+  std::vector<float> scores = {99};
+
+  EXPECT_FALSE(
+      EncodeHotwords(iss, "cjkchar", sym_table, nullptr, &ids, &scores));
+  EXPECT_TRUE(ids.empty());
+  EXPECT_TRUE(scores.empty());
+}
+
+TEST(TEXT2TOKEN, TEST_hotword_valid_score_is_unchanged) {
+  std::string tokens = "<unk> 0\n▁ 1\na 2\n";
+  auto sym_table = SymbolTable(tokens, false);
+
+  std::istringstream iss("a :1.5");
+  std::vector<std::vector<int32_t>> ids;
+  std::vector<float> scores;
+
+  EXPECT_TRUE(
+      EncodeHotwords(iss, "cjkchar", sym_table, nullptr, &ids, &scores));
+  EXPECT_EQ(ids, std::vector<std::vector<int32_t>>({{2}}));
+  EXPECT_EQ(scores, std::vector<float>({1.5}));
+}
+
 }  // namespace sherpa_onnx
