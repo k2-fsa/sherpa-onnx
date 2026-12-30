@@ -870,6 +870,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     lfr-test.cc
     math-test.cc
     offline-ctc-fst-decoder-config-test.cc
+    offline-punctuation-ct-transformer-segments-test.cc
     offline-recognizer-canary-impl-test.cc
     offline-recognizer-cohere-transcribe-impl-test.cc
     offline-recognizer-ctc-impl-test.cc
@@ -880,7 +881,6 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
-    offline-punctuation-ct-transformer-segments-test.cc
     offline-source-separation-test.cc
     offline-stream-test.cc
     offline-text-chunk-test.cc
