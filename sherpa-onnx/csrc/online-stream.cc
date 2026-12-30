@@ -105,9 +105,7 @@ class OnlineStream::Impl {
 
   void Reset() {
     std::scoped_lock lock(mutex_);
-    // we don't reset the feature extractor
-    start_frame_index_ += num_processed_frames_;
-    num_processed_frames_ = 0;
+    ResetFrameCounters();
   }
 
   int32_t &GetNumProcessedFrames() {
@@ -158,6 +156,29 @@ class OnlineStream::Impl {
 
   OnlineParaformerDecoderResult &GetParaformerResult() {
     return paraformer_result_;
+  }
+
+  OnlineParaformerDecoderResult CopyParaformerResult(
+      int32_t *segment, int32_t *frames_since_start) const {
+    std::scoped_lock lock(mutex_);
+    *segment = segment_;
+    *frames_since_start = start_frame_index_;
+    return paraformer_result_;
+  }
+
+  void ResetParaformer() {
+    std::scoped_lock lock(mutex_);
+    if (!paraformer_result_.tokens.empty()) {
+      ++segment_;
+    }
+
+    paraformer_result_ = {};
+    states_.clear();
+    paraformer_encoder_out_cache_.clear();
+    paraformer_alpha_cache_.clear();
+
+    // Keep the feature cache for the next overlapping chunk.
+    ResetFrameCounters();
   }
 
   int32_t FeatureDim() const { return feat_extractor_.FeatureDim(); }
@@ -262,6 +283,12 @@ class OnlineStream::Impl {
   }
 
  private:
+  void ResetFrameCounters() {
+    // We don't reset the feature extractor.
+    start_frame_index_ += num_processed_frames_;
+    num_processed_frames_ = 0;
+  }
+
   FeatureExtractor feat_extractor_;
   mutable std::mutex mutex_;
   /// For contextual-biasing
@@ -383,6 +410,13 @@ void OnlineStream::SetParaformerResult(const OnlineParaformerDecoderResult &r) {
 OnlineParaformerDecoderResult &OnlineStream::GetParaformerResult() {
   return impl_->GetParaformerResult();
 }
+
+OnlineParaformerDecoderResult OnlineStream::CopyParaformerResult(
+    int32_t *segment, int32_t *frames_since_start) const {
+  return impl_->CopyParaformerResult(segment, frames_since_start);
+}
+
+void OnlineStream::ResetParaformer() { impl_->ResetParaformer(); }
 
 void OnlineStream::SetStates(std::vector<Ort::Value> states) {
   impl_->SetStates(std::move(states));

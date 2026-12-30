@@ -95,6 +95,29 @@ TEST(OnlineStream, NemoFlushesResamplerTail) {
             reference.GetBufferedFeatures(0, 10, true, nullptr));
 }
 
+TEST(OnlineStream, ParaformerSegmentAfterReset) {
+  OnlineStream stream;
+  stream.GetParaformerResult().tokens = {1};
+  stream.GetParaformerFeatCache() = {0.5f};
+  stream.GetNumProcessedFrames() = 60;
+  stream.ResetParaformer();
+
+  int32_t segment = 0;
+  int32_t frames_since_start = 0;
+  auto result = stream.CopyParaformerResult(&segment, &frames_since_start);
+  EXPECT_TRUE(result.tokens.empty());
+  EXPECT_EQ(segment, 1);
+  EXPECT_EQ(frames_since_start, 60);
+  EXPECT_EQ(stream.GetParaformerFeatCache(), std::vector<float>{0.5f});
+
+  // Silence advances the frame offset without consuming a segment ID.
+  stream.GetNumProcessedFrames() = 60;
+  stream.ResetParaformer();
+  stream.CopyParaformerResult(&segment, &frames_since_start);
+  EXPECT_EQ(segment, 1);
+  EXPECT_EQ(frames_since_start, 120);
+}
+
 TEST(OnlineStream, LastFrameAfterReset) {
   OnlineStream stream(FeatureExtractorConfig{});
   std::vector<float> audio(16000, 0.1f);
