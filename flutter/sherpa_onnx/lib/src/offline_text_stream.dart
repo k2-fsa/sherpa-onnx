@@ -8,8 +8,9 @@ import './utils.dart';
 
 /// Input stream for offline machine translation.
 ///
-/// One stream can be reused for several requests. Do not change or free it
-/// while it is being translated, for example from the translation callback.
+/// One stream can be reused for several requests. Changing its source text or
+/// freeing it while it is being translated, for example from the translation
+/// callback, throws a [StateError].
 class OfflineTextStream {
   /// The user has to call [OfflineTextStream.free]() to avoid memory leak.
   OfflineTextStream({required this.ptr});
@@ -25,12 +26,19 @@ class OfflineTextStream {
       return;
     }
 
+    if (isTranslating) {
+      throw StateError('Cannot free a stream while it is being translated');
+    }
+
     SherpaOnnxBindings.sherpaOnnxOfflineMachineTranslationDestroyStream
         ?.call(ptr);
     ptr = nullptr;
   }
 
   /// Set the source text and clear the previous result. Options are kept.
+  ///
+  /// [text] must not contain NUL characters. The C API would drop everything
+  /// after the first one.
   void setSourceText(String text) {
     if (SherpaOnnxBindings.sherpaOnnxOfflineTextStreamSetSourceText == null) {
       throw Exception("Please initialize sherpa-onnx first");
@@ -38,6 +46,14 @@ class OfflineTextStream {
 
     if (ptr == nullptr) {
       return;
+    }
+
+    if (isTranslating) {
+      throw StateError('Cannot change a stream while it is being translated');
+    }
+
+    if (text.contains('\x00')) {
+      throw ArgumentError('The source text must not contain NUL characters');
     }
 
     final pText = text.toNativeUtf8();
@@ -114,4 +130,7 @@ class OfflineTextStream {
   }
 
   Pointer<SherpaOnnxOfflineTextStream> ptr;
+
+  /// true while a translator uses this stream. The translator sets it.
+  bool isTranslating = false;
 }

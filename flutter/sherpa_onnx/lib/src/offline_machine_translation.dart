@@ -73,7 +73,8 @@ class OfflineMachineTranslation {
     return OfflineMachineTranslation._(ptr: ptr, config: config);
   }
 
-  /// Release the native translator. Free its streams first.
+  /// Release the native translator. Free its streams first. It throws a
+  /// [StateError] while a translation is running, for example in its callback.
   void free() {
     if (SherpaOnnxBindings.sherpaOnnxDestroyOfflineMachineTranslation == null) {
       throw Exception("Please initialize sherpa-onnx first");
@@ -82,6 +83,11 @@ class OfflineMachineTranslation {
     if (ptr == nullptr) {
       return;
     }
+
+    if (_numRunning > 0) {
+      throw StateError('Cannot free a translator while it is translating');
+    }
+
     SherpaOnnxBindings.sherpaOnnxDestroyOfflineMachineTranslation?.call(ptr);
     ptr = nullptr;
   }
@@ -129,6 +135,10 @@ class OfflineMachineTranslation {
       throw Exception("The translator or the stream has been freed");
     }
 
+    if (stream.isTranslating) {
+      throw StateError('The stream is already being translated');
+    }
+
     if (callback == null) {
       SherpaOnnxBindings.sherpaOnnxOfflineMachineTranslationTranslateStream
           ?.call(ptr, stream.ptr, nullptr, nullptr);
@@ -149,8 +159,13 @@ class OfflineMachineTranslation {
         }
       }, exceptionalReturn: 0);
 
+      // The callback must not free what the native code is still using.
+      ++_numRunning;
+      stream.isTranslating = true;
       SherpaOnnxBindings.sherpaOnnxOfflineMachineTranslationTranslateStream
           ?.call(ptr, stream.ptr, wrapper.nativeFunction, nullptr);
+      stream.isTranslating = false;
+      --_numRunning;
 
       wrapper.close();
 
@@ -204,4 +219,7 @@ class OfflineMachineTranslation {
 
   Pointer<SherpaOnnxOfflineMachineTranslation> ptr;
   final OfflineMachineTranslationConfig config;
+
+  // A callback can translate another stream, so more than one can be running.
+  int _numRunning = 0;
 }
