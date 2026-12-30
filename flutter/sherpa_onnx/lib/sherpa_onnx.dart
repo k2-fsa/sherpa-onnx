@@ -64,6 +64,9 @@ export 'src/web/forced_aligner.dart'
 export 'src/homophone_replacer_config.dart';
 export 'src/kaldi_model_config.dart';
 export 'src/keyword_spotter_config.dart';
+export 'src/machine_translation_config.dart';
+export 'src/web/machine_translation.dart'
+    if (dart.library.io) 'src/machine_translation.dart';
 export 'src/web/keyword_spotter.dart'
     if (dart.library.io) 'src/keyword_spotter.dart';
 export 'src/offline_punctuation_config.dart';
