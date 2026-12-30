@@ -128,6 +128,8 @@ jobs:
                 -DSHERPA_ONNX_ENABLE_TESTS=OFF
                 -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
                 -DCMAKE_INSTALL_PREFIX=/workspace/build/install
+                -DCMAKE_C_COMPILER_LAUNCHER=ccache
+                -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               )
               if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
                 if [[ ! -x /workspace/toolchain/bin/arm-none-linux-gnueabihf-gcc ]]; then
@@ -213,25 +215,26 @@ jobs:
               fi
               export CCACHE_DIR=/ccache
               export CCACHE_BASEDIR=/workspace
-              export CMAKE_C_COMPILER_LAUNCHER=ccache
-              export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-              python3 -m pip install cmake
+              CXX="$(command -v g++)"
+              cxx_flags=()
               if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
                 export PATH=/workspace/toolchain/bin:$PATH
+                CXX=arm-linux-gnueabihf-g++
+                cxx_flags+=(-march=armv7-a -mfloat-abi=hard -mfpu=neon)
               fi
 
-              cmake_args=(
-                -DCMAKE_BUILD_TYPE=Release
-                -DSHERPA_ONNX_SOURCE_DIR=/workspace
-                -DSHERPA_ONNX_BUILD_DIR=/workspace/build
-                -DCMAKE_INSTALL_PREFIX=/workspace/build/install-cxx11-abi
-              )
-              if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
-                cmake_args+=("-DCMAKE_TOOLCHAIN_FILE=/workspace/toolchains/arm-linux-gnueabihf.toolchain.cmake")
-              fi
-
-              cmake -S .github/scripts/nightly-cxx11-wrapper -B build/cxx11-wrapper "${cmake_args[@]}"
-              cmake --build build/cxx11-wrapper --target install --parallel 2
+              mkdir -p build/install-cxx11-abi/lib
+              ccache "$CXX" \
+                -std=c++17 -O3 -DNDEBUG -fPIC -shared \
+                -U_GLIBCXX_USE_CXX11_ABI -D_GLIBCXX_USE_CXX11_ABI=1 \
+                "${cxx_flags[@]}" \
+                -I/workspace \
+                -I/workspace/build/_deps/json-src/single_include \
+                /workspace/sherpa-onnx/c-api/cxx-api.cc \
+                -L/workspace/build/install/lib \
+                -lsherpa-onnx-c-api \
+                -Wl,-rpath,'$ORIGIN' \
+                -o /workspace/build/install-cxx11-abi/lib/libsherpa-onnx-cxx-api.so
             '
 
       - name: Check Linux C++ API ABI symbols
@@ -239,6 +242,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          sudo chown -R "$(id -u):$(id -g)" "${{ runner.temp }}/sherpa-onnx-ccache"
           abi0_lib=build/install/lib/libsherpa-onnx-cxx-api.so
           abi1_lib=build/install-cxx11-abi/lib/libsherpa-onnx-cxx-api.so
           for lib in "$abi0_lib" "$abi1_lib"; do
