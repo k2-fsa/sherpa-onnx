@@ -267,9 +267,15 @@ const SherpaOnnxOnlineStream *SherpaOnnxCreateOnlineStream(
 const SherpaOnnxOnlineStream *SherpaOnnxCreateOnlineStreamWithHotwords(
     const SherpaOnnxOnlineRecognizer *recognizer, const char *hotwords) {
   if (!recognizer) return nullptr;
-  SherpaOnnxOnlineStream *stream =
-      new SherpaOnnxOnlineStream(recognizer->impl->CreateStream(hotwords));
-  return stream;
+  try {
+    SherpaOnnxOnlineStream *stream =
+        new SherpaOnnxOnlineStream(recognizer->impl->CreateStream(hotwords));
+    return stream;
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("Failed to create an online stream with hotwords: %s",
+                     e.what());
+    return nullptr;
+  }
 }
 
 void SherpaOnnxDestroyOnlineStream(const SherpaOnnxOnlineStream *stream) {
@@ -800,9 +806,15 @@ const SherpaOnnxOfflineStream *SherpaOnnxCreateOfflineStream(
 const SherpaOnnxOfflineStream *SherpaOnnxCreateOfflineStreamWithHotwords(
     const SherpaOnnxOfflineRecognizer *recognizer, const char *hotwords) {
   if (!recognizer) return nullptr;
-  SherpaOnnxOfflineStream *stream =
-      new SherpaOnnxOfflineStream(recognizer->impl->CreateStream(hotwords));
-  return stream;
+  try {
+    SherpaOnnxOfflineStream *stream =
+        new SherpaOnnxOfflineStream(recognizer->impl->CreateStream(hotwords));
+    return stream;
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("Failed to create an offline stream with hotwords: %s",
+                     e.what());
+    return nullptr;
+  }
 }
 
 void SherpaOnnxDestroyOfflineStream(const SherpaOnnxOfflineStream *stream) {
