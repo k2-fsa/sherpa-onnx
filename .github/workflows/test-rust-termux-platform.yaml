@@ -1,0 +1,184 @@
+name: test-rust-termux-platform
+
+on:
+  workflow_call:
+    inputs:
+      arch:
+        required: true
+        type: string
+      runner:
+        required: true
+        type: string
+
+jobs:
+  build:
+    name: Build Termux ${{ inputs.arch }}
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        shell: bash
+        run: |
+          ./new-release.sh
+          git diff .
+
+      - name: Free disk space
+        if: inputs.runner == 'ubuntu-latest'
+        shell: bash
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h
+
+      - name: Make workspace writable
+        shell: bash
+        run: |
+          if [[ "${{ inputs.arch }}" == "aarch64" ]]; then
+            android_abi=arm64-v8a
+          else
+            android_abi=x86_64
+          fi
+          chmod -R 777 "${{ github.workspace }}"
+          mkdir -p "${{ github.workspace }}/build/install/jniLibs/$android_abi" "${{ github.workspace }}/build/archive"
+          chmod -R 777 "${{ github.workspace }}/build"
+
+      - name: Build sherpa-onnx (shared)
+        shell: bash
+        run: |
+          docker run --rm \
+            --volume "${{ github.workspace }}/:/k2-fsa/sherpa-onnx" \
+            termux/termux-docker:${{ inputs.arch }} \
+          bash -c '
+            set -e
+            apt update -y
+            apt install -y cmake make git libc++ clang python openssl
+            apt install -y android-liblog || true
+            apt install -y libandroid-dev || true
+            apt install -y android-libandroid || true
+
+            cd /k2-fsa/sherpa-onnx/build
+            cmake \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_SHARED_LIBS=ON \
+              -DCMAKE_INSTALL_PREFIX=./install \
+              -DSHERPA_ONNX_ENABLE_TTS=ON \
+              -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=ON \
+              -DSHERPA_ONNX_ENABLE_BINARY=OFF \
+              -DSHERPA_ONNX_ENABLE_PYTHON=OFF \
+              -DSHERPA_ONNX_ENABLE_TESTS=OFF \
+              -DSHERPA_ONNX_ENABLE_CHECK=OFF \
+              -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+              -DSHERPA_ONNX_ENABLE_JNI=OFF \
+              -DSHERPA_ONNX_ENABLE_C_API=ON \
+              -DSHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY=OFF \
+              ..
+            make -j$(nproc) install
+            ls -lh install/lib/
+          '
+
+      - name: Create Android prebuilt archive
+        shell: bash
+        run: |
+          if [[ "${{ inputs.arch }}" == "aarch64" ]]; then
+            android_abi=arm64-v8a
+          else
+            android_abi=x86_64
+          fi
+          SHERPA_ONNX_VERSION=$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d "\"" -f 2)
+          cp -v build/install/lib/*.so "build/install/jniLibs/$android_abi/"
+          tar cjf "build/archive/sherpa-onnx-v${SHERPA_ONNX_VERSION}-android.tar.bz2" -C build/install jniLibs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-termux-libs-${{ inputs.arch }}
+          path: |
+            build/install
+            build/archive
+          if-no-files-found: error
+
+  test:
+    name: Test Termux ${{ matrix.group }} (${{ inputs.arch }}, ${{ matrix.lib_setup }})
+    needs: build
+    runs-on: ${{ inputs.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [unit, basic, alignment, enhancement, tts, asr, features, vad-streaming, translation]
+        lib_setup: [lib_dir, archive_dir]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-termux-libs-${{ inputs.arch }}
+          path: build
+
+      - name: Make workspace writable
+        shell: bash
+        run: |
+          chmod -R 777 "${{ github.workspace }}"
+          mkdir -p rust-api-examples/.cargo
+          cat > rust-api-examples/.cargo/config.toml <<'PATCH'
+          [patch.crates-io]
+          sherpa-onnx = { path = "../sherpa-onnx/rust/sherpa-onnx" }
+          sherpa-onnx-sys = { path = "../sherpa-onnx/rust/sherpa-onnx-sys" }
+          PATCH
+
+      - name: Run Rust test group in Termux
+        shell: bash
+        run: |
+          docker run --rm \
+            --volume "${{ github.workspace }}/:/k2-fsa/sherpa-onnx" \
+            termux/termux-docker:${{ inputs.arch }} \
+          bash -c '
+            set -ex
+            apt update -y
+            apt install -y libc++ clang git openssl rust
+            rustc --version
+            cargo --version
+            export LD_LIBRARY_PATH=/k2-fsa/sherpa-onnx/build/install/lib:/data/data/com.termux/files/usr/lib:$LD_LIBRARY_PATH
+            export RUST_LINK_MODE=shared
+            export RUST_RUNNER_OS=Linux
+            cd /k2-fsa/sherpa-onnx
+            if [ "$1" = "archive_dir" ]; then
+              export SHERPA_ONNX_ARCHIVE_DIR=/k2-fsa/sherpa-onnx/build/archive
+            else
+              export SHERPA_ONNX_LIB_DIR=/k2-fsa/sherpa-onnx/build/install/lib
+            fi
+            bash .github/scripts/rust/test-group.sh "$2"
+          ' -- "${{ matrix.lib_setup }}" "${{ matrix.group }}"
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-english-mfa-v3.1.0-rust-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}
+          path: rust-api-examples/test-forced-alignment-english
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-zh-aishell3-pinyin-rust-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}
+          path: rust-api-examples/test-forced-alignment-chinese
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.group == 'tts'
+        with:
+          name: tts-waves-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}
+          path: rust-api-examples/generated-*-rust.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.group == 'enhancement'
+        with:
+          name: speech-enhancement-voxlock-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}
+          path: |
+            rust-api-examples/offline_speech_enhancement_voxlock
+            rust-api-examples/offline_speech_enhancement_voxlock_with_voice_sample
+            rust-api-examples/streaming_speech_enhancement_voxlock
+            rust-api-examples/streaming_speech_enhancement_voxlock_with_voice_sample
+          if-no-files-found: warn
