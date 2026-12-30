@@ -198,3 +198,17 @@ bash ./run-streaming-speech-enhancement-dpdfnet.sh
 
 bash ./run-cohere-transcribe.sh
 rm -rf sherpa-onnx-cohere-transcribe-*
+
+# Machine translation downloads a 400 MB model package, so it runs last and the
+# extracted package is removed as soon as the assertions have passed.
+mt_log=offline-machine-translation-rust.log
+if ! bash ./run-offline-machine-translation.sh >"$mt_log" 2>&1; then
+  cat "$mt_log"
+  exit 1
+fi
+cat "$mt_log"
+grep -q '^Complete: true$' "$mt_log"
+test "$(grep -c '^Complete: true$' "$mt_log")" -eq 2
+grep -Eq '^Translation: .+' "$mt_log"
+rm -f "$mt_log"
+rm -rf sherpa-onnx-voxnexus-mt-0.6b-int4
