@@ -4383,17 +4383,45 @@ begin
 end;
 
 { The C API stops when the callback returns zero and continues on any other
-  value, so True has to reach it as a nonzero integer. }
-var
-  _OfflineMachineTranslationCallback: TSherpaOnnxOfflineMachineTranslationCallback;
-  _OfflineMachineTranslationCallbackArg: Pointer;
+  value, so True has to reach it as a nonzero integer.
+
+  The callback and its argument travel as the user_data of a single call,
+  which the C API passes back unchanged to every chunk of that call. One
+  record per call keeps them apart, so a callback that starts another
+  translation cannot redirect the chunks of the call it belongs to. }
+type
+  _OfflineMachineTranslationCallbackContext = record
+    Callback: TSherpaOnnxOfflineMachineTranslationCallback;
+    Arg: Pointer;
+  end;
+  POfflineMachineTranslationCallbackContext = ^_OfflineMachineTranslationCallbackContext;
 
 function _OfflineMachineTranslationCallbackWrapper(
   Chunk: PSherpaOnnxOfflineTranslationChunkResult; Progress: cfloat;
   UserData: Pointer): cint32; cdecl;
+var
+  Context: POfflineMachineTranslationCallbackContext;
+  Callback: TSherpaOnnxOfflineMachineTranslationCallback;
+  Arg: Pointer;
 begin
-  if _OfflineMachineTranslationCallback(ExtractTranslationChunk(Chunk),
-    Progress, _OfflineMachineTranslationCallbackArg) then
+  Callback := nil;
+  Arg := nil;
+
+  Context := POfflineMachineTranslationCallbackContext(UserData);
+  if Context <> nil then
+    begin
+      Callback := Context^.Callback;
+      Arg := Context^.Arg
+    end;
+
+  if not Assigned(Callback) then
+    begin
+      { No callback was registered for this call, so keep translating. }
+      Result := 1;
+      Exit
+    end;
+
+  if Callback(ExtractTranslationChunk(Chunk), Progress, Arg) then
     begin
       Result := 1
     end
@@ -4437,14 +4465,15 @@ end;
 procedure TSherpaOnnxOfflineMachineTranslation.Translate(
   Stream: TSherpaOnnxOfflineTextStream;
   Callback: TSherpaOnnxOfflineMachineTranslationCallback; Arg: Pointer);
+var
+  Context: _OfflineMachineTranslationCallbackContext;
 begin
-  _OfflineMachineTranslationCallback := Callback;
-  _OfflineMachineTranslationCallbackArg := Arg;
-
   if Assigned(Callback) then
     begin
+      Context.Callback := Callback;
+      Context.Arg := Arg;
       SherpaOnnxOfflineMachineTranslationTranslateStream(Self.Handle,
-        Stream.Handle, @_OfflineMachineTranslationCallbackWrapper, nil)
+        Stream.Handle, @_OfflineMachineTranslationCallbackWrapper, @Context)
     end
   else
     begin
