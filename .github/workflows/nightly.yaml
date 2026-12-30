@@ -47,8 +47,8 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Set up ccache for Linux Docker builds
-        if: runner.os == 'Linux'
+      - name: Set up ccache
+        if: runner.os == 'Linux' || runner.os == 'macOS'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           max-size: 2G
@@ -75,6 +75,14 @@ jobs:
             -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
             -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
           )
+
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:/opt/homebrew/opt/ccache/libexec:$PATH"
+            cmake_args+=(
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            )
+          fi
 
           case "${{ matrix.target }}" in
             linux-arm32)
@@ -233,7 +241,7 @@ jobs:
                 /workspace/sherpa-onnx/c-api/cxx-api.cc \
                 -L/workspace/build/install/lib \
                 -lsherpa-onnx-c-api \
-                -Wl,-rpath,'$ORIGIN' \
+                -Wl,-rpath,\$ORIGIN \
                 -o /workspace/build/install-cxx11-abi/lib/libsherpa-onnx-cxx-api.so
             '
 
