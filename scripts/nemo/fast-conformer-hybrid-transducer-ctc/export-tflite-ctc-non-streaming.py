@@ -116,6 +116,10 @@ class CtcWrapper(torch.nn.Module):
                 "Use a newer nemo_toolkit (tested with 3.0.0)."
             )
         conv.forward = types.MethodType(masked_conv_forward, conv)
+        # With a chunking factor above 1, a batch of one goes through
+        # conv_split_by_channel(), which skips the masked forward above.
+        # 1 means no chunking for inputs this small.
+        encoder.pre_encode.subsampling_conv_chunking_factor = 1
         self.encoder = encoder
         self.decoder = decoder
 
@@ -187,9 +191,13 @@ def main():
     frames_list = lengths_to_frames(args.lengths)
 
     if args.model.endswith(".nemo"):
-        asr_model = nemo_asr.models.ASRModel.restore_from(args.model)
+        asr_model = nemo_asr.models.ASRModel.restore_from(
+            args.model, map_location=torch.device("cpu")
+        )
     else:
-        asr_model = nemo_asr.models.ASRModel.from_pretrained(model_name=args.model)
+        asr_model = nemo_asr.models.ASRModel.from_pretrained(
+            model_name=args.model, map_location=torch.device("cpu")
+        )
     asr_model.eval()
 
     decoder = get_ctc_decoder(asr_model)

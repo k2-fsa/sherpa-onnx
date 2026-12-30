@@ -64,7 +64,8 @@ def load_tokens(filename: str):
     id2token = dict()
     with open(filename, encoding="utf-8") as f:
         for line in f:
-            t, idx = line.split()
+            # Split at the last space, so that a space token keeps its name.
+            t, idx = line.rstrip("\n").rsplit(" ", maxsplit=1)
             id2token[int(idx)] = t
     return id2token
 
@@ -109,7 +110,9 @@ def to_text(ids, id2token) -> str:
 def max_abs_diff(a: np.ndarray, b: np.ndarray) -> float:
     if a.shape != b.shape:
         return float("inf")
-    return float(np.abs(a - b).max())
+    diff = float(np.abs(a - b).max())
+    # NaN would pass any "diff > max_diff" check
+    return diff if np.isfinite(diff) else float("inf")
 
 
 class TfliteModel:

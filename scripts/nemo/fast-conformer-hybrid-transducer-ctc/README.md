@@ -36,7 +36,8 @@ non-streaming model above to fixed-length portable `.tflite` graphs for
 LiteRT, the same way as `scripts/w2v-bert/export_tflite.py`:
 
 ```bash
-pip install ai-edge-litert==2.3.0 litert-torch==0.10.0 "torch==2.10.*" nemo_toolkit[asr]
+pip install ai-edge-litert==2.3.0 litert-torch==0.10.0 "torch==2.10.*" nemo_toolkit[asr] \
+  onnxruntime kaldi-native-fbank soundfile
 
 ./export-tflite-ctc-non-streaming.py --model parakeet-tdt_ctc-110m --lengths 5,10
 
