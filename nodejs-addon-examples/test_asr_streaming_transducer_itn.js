@@ -37,7 +37,7 @@ const stream = recognizer.createStream();
 const wave = sherpa_onnx.readWave(waveFilename);
 stream.acceptWaveform({sampleRate: wave.sampleRate, samples: wave.samples});
 
-const tailPadding = new Float32Array(wave.sampleRate * 0.4);
+const tailPadding = new Float32Array(wave.sampleRate * 0.66);
 stream.acceptWaveform({samples: tailPadding, sampleRate: wave.sampleRate});
 
 while (recognizer.isReady(stream)) {

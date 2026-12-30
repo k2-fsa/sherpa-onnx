@@ -377,8 +377,8 @@ int main(int argc, char **argv) {
   }
 
   // add some tail padding
-  float tail_paddings[4800] = {0};  // 0.3 seconds at 16 kHz sample rate
-  SherpaOnnxOnlineStreamAcceptWaveform(stream, 16000, tail_paddings, 4800);
+  float tail_paddings[10560] = {0};  // 0.66 seconds at 16 kHz sample rate
+  SherpaOnnxOnlineStreamAcceptWaveform(stream, 16000, tail_paddings, 10560);
   SherpaOnnxOnlineStreamInputFinished(stream);
 
   while (SherpaOnnxIsOnlineStreamReady(recognizer, stream)) {

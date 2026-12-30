@@ -93,7 +93,7 @@ int32_t main() {
 
   // add some tail padding
   std::vector<float> tail_paddings(
-      static_cast<int32_t>(wave.sample_rate * 0.3), 0.0f);
+      static_cast<int32_t>(wave.sample_rate * 0.66), 0.0f);
   stream.AcceptWaveform(wave.sample_rate, tail_paddings.data(),
                         tail_paddings.size());
 
