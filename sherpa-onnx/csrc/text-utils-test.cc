@@ -179,6 +179,23 @@ TEST(SplitByAllPunctuation, MixedPunctuation) {
   EXPECT_EQ(result[3], "d");
 }
 
+TEST(SplitByAllPunctuation, KeepsNumbersAndAbbreviationsTogether) {
+  for (const std::string text :
+       {"Pi is 3.14 today", "It opens at 10:30 today",
+        "We sold 1,250,000 units", "She lives in the U.S. now",
+        "Ask Dr. Smith or J. R. Jones", "Bring fruit e.g. apples",
+        "Visit www.example.com now"}) {
+    EXPECT_EQ(SplitByAllPunctuation(text), std::vector<std::string>{text});
+  }
+}
+
+TEST(SplitByAllPunctuation, SplitsWithoutSpaceAfterPunctuation) {
+  std::vector<std::string> expected = {"It works.", "Try it,", "in 2026,",
+                                       "or later:", "now"};
+  EXPECT_EQ(SplitByAllPunctuation("It works.Try it,in 2026, or later:now"),
+            expected);
+}
+
 TEST(SplitByAllPunctuation, NoPunctuation) {
   auto result = SplitByAllPunctuation("hello world");
   ASSERT_EQ(result.size(), 1u);

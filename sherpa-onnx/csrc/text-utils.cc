@@ -1562,6 +1562,25 @@ bool EndsWithSupertonicAbbreviation(const std::u32string &s) {
          (n == 2 || !IsPythonWordChar(s[n - 3]));
 }
 
+// Return true if the last character of s, a chunk boundary, is part of a
+// number, an abbreviation or a domain name, e.g., "3.14", "10:30", "1,000",
+// "U.S.", "Dr. Smith" or "example.com". next is the character after s, or 0.
+bool EndsInsideNumberOrAbbreviation(const std::u32string &s, char32_t next) {
+  char32_t c = s.back();
+  char32_t prev = s.size() > 1 ? s[s.size() - 2] : 0;
+  auto is_digit = [](char32_t d) { return d >= U'0' && d <= U'9'; };
+
+  if (c == U'.' || c == U',' || c == U':') {
+    if (is_digit(prev) && is_digit(next)) return true;
+  }
+
+  // A capital letter after the period is more likely a missing space, e.g.,
+  // "It works.Try it".
+  return c == U'.' &&
+         (EndsWithSupertonicAbbreviation(s) ||
+          (IsPythonWordChar(prev) && next >= U'a' && next <= U'z'));
+}
+
 struct SupertonicSentence {
   std::string text;
   // Whether whitespace followed the sentence in the text.
@@ -1667,9 +1686,11 @@ std::vector<std::string> SplitByAllPunctuation(const std::string &text) {
     if (!s.empty()) sentences.emplace_back(std::move(s));
     cur.clear();
   };
-  for (char32_t c : Utf8ToUtf32(text)) {
-    cur.push_back(c);
-    if (IsChunkBoundary(c)) {
+  std::u32string u32 = Utf8ToUtf32(text);
+  for (size_t i = 0; i < u32.size(); ++i) {
+    cur.push_back(u32[i]);
+    char32_t next = i + 1 < u32.size() ? u32[i + 1] : 0;
+    if (IsChunkBoundary(u32[i]) && !EndsInsideNumberOrAbbreviation(cur, next)) {
       flush();
     }
   }
