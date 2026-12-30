@@ -38,7 +38,10 @@ jobs:
 
       - name: Make workspace writable
         shell: bash
-        run: chmod -R 777 "${{ github.workspace }}"
+        run: |
+          chmod -R 777 "${{ github.workspace }}"
+          mkdir -p "${{ github.workspace }}/build"
+          chmod -R 777 "${{ github.workspace }}/build"
 
       - name: Build sherpa-onnx (shared)
         shell: bash
