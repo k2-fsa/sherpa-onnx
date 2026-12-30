@@ -127,9 +127,10 @@ See https://github.com/FunAudioLLM/Fun-ASR-Nano-2512
     --funasr-nano-embedding=/path/to/embedding.onnx \
     /path/to/foo.wav [bar.wav foobar.wav ...]
 
-Note: Each file is decoded on its own. --batch-size=N decodes N files per
-model call, padded to the longest of them, which costs memory that grows
-with N and can change a quantized model's output.
+Note: Each file is decoded on its own. --batch-size=N passes up to N files at
+a time to the recognizer. Some models still decode them one by one. The others
+pad them to the longest, which costs memory that grows with N and can change a
+quantized model's output.
 
 foo.wav should be of single channel, 16-bit PCM encoded wave file; its
 sampling rate can be arbitrary and does not need to be 16kHz.
@@ -165,7 +166,8 @@ for a list of pre-trained models to download.
   // quantized model computes for the shorter files.
   int32_t batch_size = 1;
   po.Register("batch-size", &batch_size,
-              "Files decoded per model call, padded to the longest. 1 (the "
+              "Maximum number of files passed to the recognizer at a time. "
+              "Models that support batching pad them to the longest. 1 (the "
               "default) decodes each file on its own.");
 
   po.Read(argc, argv);
