@@ -906,11 +906,105 @@ final class SherpaOnnxForcedAlignmentResult extends Struct {
   external Pointer<SherpaOnnxForcedAlignmentTier> tiers;
 }
 
+final class SherpaOnnxOfflineMachineTranslationVoxNexusModelConfig
+    extends Struct {
+  external Pointer<Utf8> encoder;
+
+  external Pointer<Utf8> decoder;
+
+  external Pointer<Utf8> tokenizer;
+}
+
+final class SherpaOnnxOfflineMachineTranslationModelConfig extends Struct {
+  external SherpaOnnxOfflineMachineTranslationVoxNexusModelConfig voxnexus;
+
+  @Int32()
+  external int numThreads;
+
+  external Pointer<Utf8> provider;
+
+  @Int32()
+  external int debug;
+}
+
+final class SherpaOnnxOfflineMachineTranslationConfig extends Struct {
+  external SherpaOnnxOfflineMachineTranslationModelConfig model;
+
+  external Pointer<Utf8> sourceLanguage;
+
+  external Pointer<Utf8> targetLanguage;
+
+  @Int32()
+  external int maxSourceTokens;
+
+  @Int32()
+  external int maxNewTokens;
+
+  @Int32()
+  external int splitText;
+}
+
+final class SherpaOnnxOfflineTranslationChunkResult extends Struct {
+  @Int64()
+  external int sourceBegin;
+
+  @Int64()
+  external int sourceEnd;
+
+  external Pointer<Utf8> sourceText;
+
+  external Pointer<Utf8> text;
+
+  external Pointer<Int64> tokenIds;
+
+  @Int32()
+  external int numTokenIds;
+
+  @Int64()
+  external int inputTokens;
+
+  @Int64()
+  external int generatedTokens;
+
+  external Pointer<Utf8> finishReason;
+}
+
+final class SherpaOnnxOfflineTranslationResult extends Struct {
+  external Pointer<Utf8> text;
+
+  external Pointer<Utf8> sourceLanguage;
+
+  external Pointer<Utf8> targetLanguage;
+
+  external Pointer<SherpaOnnxOfflineTranslationChunkResult> chunks;
+
+  @Int32()
+  external int numChunks;
+
+  @Int64()
+  external int inputTokens;
+
+  @Int64()
+  external int generatedTokens;
+
+  @Int32()
+  external int complete;
+
+  @Int32()
+  external int cancelled;
+
+  external Pointer<Utf8> error;
+}
+
 final class SherpaOnnxForcedAligner extends Opaque {}
 
 final class SherpaOnnxOfflinePunctuation extends Opaque {}
 
 final class SherpaOnnxOnlinePunctuation extends Opaque {}
+
+final class SherpaOnnxOfflineMachineTranslation extends Opaque {}
+
+final class SherpaOnnxOfflineTextStream extends Opaque {}
 
 final class SherpaOnnxAudioTagging extends Opaque {}
 
@@ -2138,7 +2232,154 @@ typedef SherpaOnnxGetGitDate = SherpaOnnxGetGitDateNative;
 typedef SherpaOnnxGetOnnxruntimeVersionStrNative = Pointer<Utf8> Function();
 typedef SherpaOnnxGetOnnxruntimeVersionStr = SherpaOnnxGetOnnxruntimeVersionStrNative;
 
+typedef SherpaOnnxOfflineMachineTranslationCallbackNative =
+    Int32 Function(
+      Pointer<SherpaOnnxOfflineTranslationChunkResult> chunk,
+      Float progress,
+      Pointer<Void> userData,
+    );
+
+typedef SherpaOnnxOfflineMachineTranslationCallback =
+    int Function(
+      Pointer<SherpaOnnxOfflineTranslationChunkResult> chunk,
+      double progress,
+      Pointer<Void> userData,
+    );
+
+typedef SherpaOnnxCreateOfflineMachineTranslationNative =
+    Pointer<SherpaOnnxOfflineMachineTranslation> Function(
+      Pointer<SherpaOnnxOfflineMachineTranslationConfig>,
+    );
+
+typedef SherpaOnnxCreateOfflineMachineTranslation =
+    SherpaOnnxCreateOfflineMachineTranslationNative;
+
+typedef SherpaOnnxDestroyOfflineMachineTranslationNative =
+    Void Function(Pointer<SherpaOnnxOfflineMachineTranslation>);
+
+typedef SherpaOnnxDestroyOfflineMachineTranslation =
+    void Function(Pointer<SherpaOnnxOfflineMachineTranslation>);
+
+typedef SherpaOnnxOfflineMachineTranslationCreateStreamNative =
+    Pointer<SherpaOnnxOfflineTextStream> Function(
+      Pointer<SherpaOnnxOfflineMachineTranslation>,
+    );
+
+typedef SherpaOnnxOfflineMachineTranslationCreateStream =
+    SherpaOnnxOfflineMachineTranslationCreateStreamNative;
+
+typedef SherpaOnnxOfflineMachineTranslationDestroyStreamNative =
+    Void Function(Pointer<SherpaOnnxOfflineTextStream>);
+
+typedef SherpaOnnxOfflineMachineTranslationDestroyStream =
+    void Function(Pointer<SherpaOnnxOfflineTextStream>);
+
+typedef SherpaOnnxOfflineTextStreamSetSourceTextNative =
+    Void Function(Pointer<SherpaOnnxOfflineTextStream>, Pointer<Utf8>);
+
+typedef SherpaOnnxOfflineTextStreamSetSourceText =
+    void Function(Pointer<SherpaOnnxOfflineTextStream>, Pointer<Utf8>);
+
+typedef SherpaOnnxOfflineTextStreamSetOptionNative =
+    Void Function(
+      Pointer<SherpaOnnxOfflineTextStream>,
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+    );
+
+typedef SherpaOnnxOfflineTextStreamSetOption =
+    void Function(
+      Pointer<SherpaOnnxOfflineTextStream>,
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+    );
+
+typedef SherpaOnnxOfflineTextStreamHasOptionNative =
+    Int32 Function(Pointer<SherpaOnnxOfflineTextStream>, Pointer<Utf8>);
+
+typedef SherpaOnnxOfflineTextStreamHasOption =
+    int Function(Pointer<SherpaOnnxOfflineTextStream>, Pointer<Utf8>);
+
+typedef SherpaOnnxOfflineTextStreamGetOptionNative =
+    Pointer<Utf8> Function(Pointer<SherpaOnnxOfflineTextStream>, Pointer<Utf8>);
+
+typedef SherpaOnnxOfflineTextStreamGetOption =
+    SherpaOnnxOfflineTextStreamGetOptionNative;
+
+typedef SherpaOnnxOfflineMachineTranslationTranslateStreamNative =
+    Void Function(
+      Pointer<SherpaOnnxOfflineMachineTranslation>,
+      Pointer<SherpaOnnxOfflineTextStream>,
+      Pointer<
+        NativeFunction<SherpaOnnxOfflineMachineTranslationCallbackNative>
+      >,
+      Pointer<Void>,
+    );
+
+typedef SherpaOnnxOfflineMachineTranslationTranslateStream =
+    void Function(
+      Pointer<SherpaOnnxOfflineMachineTranslation>,
+      Pointer<SherpaOnnxOfflineTextStream>,
+      Pointer<
+        NativeFunction<SherpaOnnxOfflineMachineTranslationCallbackNative>
+      >,
+      Pointer<Void>,
+    );
+
+typedef SherpaOnnxOfflineMachineTranslationGetResultAsJsonNative =
+    Pointer<Utf8> Function(Pointer<SherpaOnnxOfflineTextStream>);
+
+typedef SherpaOnnxOfflineMachineTranslationGetResultAsJson =
+    SherpaOnnxOfflineMachineTranslationGetResultAsJsonNative;
+
+typedef SherpaOnnxOfflineMachineTranslationGetResultNative =
+    Pointer<SherpaOnnxOfflineTranslationResult> Function(
+      Pointer<SherpaOnnxOfflineTextStream>,
+    );
+
+typedef SherpaOnnxOfflineMachineTranslationGetResult =
+    SherpaOnnxOfflineMachineTranslationGetResultNative;
+
+typedef SherpaOnnxOfflineMachineTranslationDestroyResultNative =
+    Void Function(Pointer<SherpaOnnxOfflineTranslationResult>);
+
+typedef SherpaOnnxOfflineMachineTranslationDestroyResult =
+    void Function(Pointer<SherpaOnnxOfflineTranslationResult>);
+
+typedef SherpaOnnxOfflineMachineTranslationFreeTextNative =
+    Void Function(Pointer<Utf8>);
+
+typedef SherpaOnnxOfflineMachineTranslationFreeText =
+    void Function(Pointer<Utf8>);
+
 class SherpaOnnxBindings {
+  static SherpaOnnxCreateOfflineMachineTranslation?
+  sherpaOnnxCreateOfflineMachineTranslation;
+  static SherpaOnnxDestroyOfflineMachineTranslation?
+  sherpaOnnxDestroyOfflineMachineTranslation;
+  static SherpaOnnxOfflineMachineTranslationCreateStream?
+  sherpaOnnxOfflineMachineTranslationCreateStream;
+  static SherpaOnnxOfflineMachineTranslationDestroyStream?
+  sherpaOnnxOfflineMachineTranslationDestroyStream;
+  static SherpaOnnxOfflineTextStreamSetSourceText?
+  sherpaOnnxOfflineTextStreamSetSourceText;
+  static SherpaOnnxOfflineTextStreamSetOption?
+  sherpaOnnxOfflineTextStreamSetOption;
+  static SherpaOnnxOfflineTextStreamHasOption?
+  sherpaOnnxOfflineTextStreamHasOption;
+  static SherpaOnnxOfflineTextStreamGetOption?
+  sherpaOnnxOfflineTextStreamGetOption;
+  static SherpaOnnxOfflineMachineTranslationTranslateStream?
+  sherpaOnnxOfflineMachineTranslationTranslateStream;
+  static SherpaOnnxOfflineMachineTranslationGetResultAsJson?
+  sherpaOnnxOfflineMachineTranslationGetResultAsJson;
+  static SherpaOnnxOfflineMachineTranslationGetResult?
+  sherpaOnnxOfflineMachineTranslationGetResult;
+  static SherpaOnnxOfflineMachineTranslationDestroyResult?
+  sherpaOnnxOfflineMachineTranslationDestroyResult;
+  static SherpaOnnxOfflineMachineTranslationFreeText?
+  sherpaOnnxOfflineMachineTranslationFreeText;
+
   static SherpaOnnxCreateOfflineSpeechDenoiser?
   sherpaOnnxCreateOfflineSpeechDenoiser;
 
@@ -3311,6 +3552,92 @@ class SherpaOnnxBindings {
         .lookup<NativeFunction<SherpaOnnxGetOnnxruntimeVersionStrNative>>(
           'SherpaOnnxGetOnnxruntimeVersionStr',
         )
+        .asFunction();
+
+    sherpaOnnxCreateOfflineMachineTranslation ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxCreateOfflineMachineTranslationNative>
+        >('SherpaOnnxCreateOfflineMachineTranslation')
+        .asFunction();
+
+    sherpaOnnxDestroyOfflineMachineTranslation ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxDestroyOfflineMachineTranslationNative>
+        >('SherpaOnnxDestroyOfflineMachineTranslation')
+        .asFunction();
+
+    sherpaOnnxOfflineMachineTranslationCreateStream ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxOfflineMachineTranslationCreateStreamNative>
+        >('SherpaOnnxOfflineMachineTranslationCreateStream')
+        .asFunction();
+
+    sherpaOnnxOfflineMachineTranslationDestroyStream ??= dynamicLibrary
+        .lookup<
+          NativeFunction<
+            SherpaOnnxOfflineMachineTranslationDestroyStreamNative
+          >
+        >('SherpaOnnxOfflineMachineTranslationDestroyStream')
+        .asFunction();
+
+    sherpaOnnxOfflineTextStreamSetSourceText ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxOfflineTextStreamSetSourceTextNative>
+        >('SherpaOnnxOfflineTextStreamSetSourceText')
+        .asFunction();
+
+    sherpaOnnxOfflineTextStreamSetOption ??= dynamicLibrary
+        .lookup<NativeFunction<SherpaOnnxOfflineTextStreamSetOptionNative>>(
+          'SherpaOnnxOfflineTextStreamSetOption',
+        )
+        .asFunction();
+
+    sherpaOnnxOfflineTextStreamHasOption ??= dynamicLibrary
+        .lookup<NativeFunction<SherpaOnnxOfflineTextStreamHasOptionNative>>(
+          'SherpaOnnxOfflineTextStreamHasOption',
+        )
+        .asFunction();
+
+    sherpaOnnxOfflineTextStreamGetOption ??= dynamicLibrary
+        .lookup<NativeFunction<SherpaOnnxOfflineTextStreamGetOptionNative>>(
+          'SherpaOnnxOfflineTextStreamGetOption',
+        )
+        .asFunction();
+
+    sherpaOnnxOfflineMachineTranslationTranslateStream ??= dynamicLibrary
+        .lookup<
+          NativeFunction<
+            SherpaOnnxOfflineMachineTranslationTranslateStreamNative
+          >
+        >('SherpaOnnxOfflineMachineTranslationTranslateStream')
+        .asFunction();
+
+    sherpaOnnxOfflineMachineTranslationGetResultAsJson ??= dynamicLibrary
+        .lookup<
+          NativeFunction<
+            SherpaOnnxOfflineMachineTranslationGetResultAsJsonNative
+          >
+        >('SherpaOnnxOfflineMachineTranslationGetResultAsJson')
+        .asFunction();
+
+    sherpaOnnxOfflineMachineTranslationGetResult ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxOfflineMachineTranslationGetResultNative>
+        >('SherpaOnnxOfflineMachineTranslationGetResult')
+        .asFunction();
+
+    sherpaOnnxOfflineMachineTranslationDestroyResult ??= dynamicLibrary
+        .lookup<
+          NativeFunction<
+            SherpaOnnxOfflineMachineTranslationDestroyResultNative
+          >
+        >('SherpaOnnxOfflineMachineTranslationDestroyResult')
+        .asFunction();
+
+    sherpaOnnxOfflineMachineTranslationFreeText ??= dynamicLibrary
+        .lookup<
+          NativeFunction<SherpaOnnxOfflineMachineTranslationFreeTextNative>
+        >('SherpaOnnxOfflineMachineTranslationFreeText')
         .asFunction();
   }
 }
