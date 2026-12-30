@@ -35,6 +35,8 @@ import torch.nn.functional as F
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from torch import nn
 
+from quantize_int4 import write_manifest
+
 # Add parent directory to path to import generate_bpe_vocab
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from generate_bpe_vocab import generate_bpe_vocab_from_model
@@ -303,6 +305,10 @@ def main():
     # The checkpoint is stored in bfloat16. Export in float32.
     asr_model = asr_model.float()
     asr_model.eval()
+
+    # Preserve the reference Q4/INT8 tensor identities before ONNX assigns
+    # generated initializer names or transposes Linear weights.
+    write_manifest(asr_model)
 
     with open("./tokens.txt", "w", encoding="utf-8") as f:
         for i, s in enumerate(asr_model.joint.vocabulary):
