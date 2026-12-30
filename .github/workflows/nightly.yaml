@@ -62,6 +62,12 @@ jobs:
           arch: amd64_arm64
           toolset: '14.44'
 
+      - name: Set up ARMv7 emulation
+        if: matrix.target == 'linux-arm32'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - name: Configure
         if: runner.os != 'Linux'
         shell: bash
@@ -280,7 +286,15 @@ jobs:
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             version_bin+=".exe"
           fi
-          "$version_bin"
+          if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
+            docker run --rm \
+              --platform linux/arm/v7 \
+              --volume "$GITHUB_WORKSPACE:/workspace" \
+              quay.io/pypa/manylinux_2_35_armv7l \
+              /workspace/build/install/bin/sherpa-onnx-version
+          else
+            "$version_bin"
+          fi
 
       - name: Package
         shell: bash
@@ -322,25 +336,13 @@ jobs:
           path: sherpa-onnx-nightly-${{ matrix.target }}-shared*.tar.bz2
           if-no-files-found: error
 
-  publish:
-    name: Publish nightly release
-    needs: build
-    if: always() && needs.build.result == 'success' && (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa')
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: nightly-*
-          path: dist
-          merge-multiple: true
-
       - name: Release nightly assets from csukuangfj
         if: github.repository_owner == 'csukuangfj'
         uses: svenstaro/upload-release-action@v2
         with:
           file_glob: true
           overwrite: true
-          file: dist/*.tar.bz2
+          file: sherpa-onnx-nightly-${{ matrix.target }}-shared*.tar.bz2
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
           tag: nightly
@@ -351,5 +353,5 @@ jobs:
         with:
           file_glob: true
           overwrite: true
-          file: dist/*.tar.bz2
+          file: sherpa-onnx-nightly-${{ matrix.target }}-shared*.tar.bz2
           tag: nightly
