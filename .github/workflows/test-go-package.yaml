@@ -258,7 +258,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -352,7 +352,7 @@ jobs:
             echo "=== ${test} passed ==="
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: contains(matrix.tests, 'non-streaming-tts') || contains(matrix.tests, 'zero-shot-zipvoice-tts') || contains(matrix.tests, 'zero-shot-pocket-tts') || contains(matrix.tests, 'supertonic-tts')
         with:
           name: tts-waves-${{ matrix.os }}-${{ matrix.arch }}
@@ -367,42 +367,42 @@ jobs:
             go-api-examples/supertonic-tts/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: contains(matrix.tests, 'voxlock')
         with:
           name: speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.arch }}
           path: go-api-examples/speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: contains(matrix.tests, 'voxlock')
         with:
           name: speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.arch }}
           path: go-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: contains(matrix.tests, 'voxlock')
         with:
           name: streaming-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.arch }}
           path: go-api-examples/streaming-speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: contains(matrix.tests, 'voxlock')
         with:
           name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.arch }}
           path: go-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-english-mfa-v3.1.0-go-${{ matrix.os }}-${{ matrix.arch }}
           # each dir holds the test wav, the TextGrid and the word clips
           path: test-forced-alignment-english
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-zh-aishell3-pinyin-go-${{ matrix.os }}-${{ matrix.arch }}
           path: test-forced-alignment-chinese

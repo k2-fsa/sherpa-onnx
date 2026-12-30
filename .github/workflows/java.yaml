@@ -50,7 +50,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -106,7 +106,7 @@ jobs:
           mvn package
           ls -lh target/*.jar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-jar-${{ matrix.os }}
           path: sherpa-onnx/java-api/target
@@ -209,22 +209,22 @@ jobs:
             --textgrid java-api-examples/ForcedAlignmentChinese/zh.TextGrid \
             --out-dir word-clips-zh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-english-mfa-v3.1.0-${{ matrix.os }}
           path: java-api-examples/ForcedAlignmentEnglish/en.TextGrid
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-zh-aishell3-pinyin-${{ matrix.os }}
           path: java-api-examples/ForcedAlignmentChinese/zh.TextGrid
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-english-mfa-v3.1.0-${{ matrix.os }}
           path: ./word-clips-en
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-zh-aishell3-pinyin-${{ matrix.os }}
           path: ./word-clips-zh
@@ -246,7 +246,7 @@ jobs:
           ./run-streaming-speech-enhancement-voxlock.sh
           ./run-streaming-speech-enhancement-voxlock-with-voice-sample.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: NonStreamingSpeechEnhancementVoxLock-${{ matrix.os }}
           # each run-*.sh keeps its input and output wavs in a folder named
@@ -254,19 +254,19 @@ jobs:
           path: java-api-examples/NonStreamingSpeechEnhancementVoxLock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: NonStreamingSpeechEnhancementVoxLockWithVoiceSample-${{ matrix.os }}
           path: java-api-examples/NonStreamingSpeechEnhancementVoxLockWithVoiceSample
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: StreamingSpeechEnhancementVoxLock-${{ matrix.os }}
           path: java-api-examples/StreamingSpeechEnhancementVoxLock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: StreamingSpeechEnhancementVoxLockWithVoiceSample-${{ matrix.os }}
           path: java-api-examples/StreamingSpeechEnhancementVoxLockWithVoiceSample
@@ -323,7 +323,7 @@ jobs:
           rm -f vocos-22khz-univ.onnx
           rm -f piper-phonemize-*.jar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-wav-files-${{ matrix.os }}
           path: |
@@ -629,7 +629,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -752,7 +752,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -908,7 +908,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -1041,7 +1041,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -1160,7 +1160,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:

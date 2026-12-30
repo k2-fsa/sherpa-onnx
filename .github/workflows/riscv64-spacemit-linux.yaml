@@ -35,7 +35,7 @@ jobs:
         lib_type: [shared] #, static]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -164,7 +164,7 @@ jobs:
 
           tar cjvf ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.lib_type == 'shared'
         with:
           name: sherpa-onnx-linux-riscv64-spacemit-shared
@@ -205,7 +205,7 @@ jobs:
 
             git push https://csukuangfj2:$HF_TOKEN@huggingface.co/csukuangfj2/sherpa-onnx-libs main
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.lib_type == 'static'
         with:
           name: sherpa-onnx-linux-riscv64-spacemit-static
@@ -306,7 +306,7 @@ jobs:
             --output-filename=./liliana-piper-en_US-lessac-medium.wav \
             'liliana, the most beautiful and lovely assistant of our team!'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.lib_type == 'shared'
         with:
           name: wave

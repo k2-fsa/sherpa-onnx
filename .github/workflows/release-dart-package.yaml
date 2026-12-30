@@ -24,7 +24,7 @@ jobs:
         os: [ubuntu-latest]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -76,7 +76,7 @@ jobs:
           tar cjvf $dst.tar.bz2 $dst
           ls -lh *.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-x64
           path: ./*.tar.bz2
@@ -91,7 +91,7 @@ jobs:
         os: [ubuntu-22.04-arm]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -143,7 +143,7 @@ jobs:
           tar cjvf $dst.tar.bz2 $dst
           ls -lh *.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-aarch64
           path: ./*.tar.bz2
@@ -157,7 +157,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -180,13 +180,13 @@ jobs:
           git diff
 
       - name: Retrieve artifact from linux x64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: linux-x64
           path: /tmp
 
       - name: Retrieve artifact from linux aarch64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: linux-aarch64
           path: /tmp
@@ -240,7 +240,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx_linux.zip to_be_published
           ls -lh /tmp/sherpa_onnx_linux.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_linux
           path: /tmp/sherpa_onnx_linux.zip
@@ -281,7 +281,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -356,7 +356,7 @@ jobs:
           zip -r -y -y /tmp/sherpa_onnx_macos.zip to_be_published
           ls -lh /tmp/sherpa_onnx_macos.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_macos
           path: /tmp/sherpa_onnx_macos.zip
@@ -397,7 +397,7 @@ jobs:
     runs-on: windows-2022
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -428,7 +428,7 @@ jobs:
 
           ls -lh install/lib/*.dll
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
           path: build/install/lib/*.dll
@@ -439,7 +439,7 @@ jobs:
     runs-on: windows-11-arm
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -474,7 +474,7 @@ jobs:
 
           ls -lh install/lib/*.dll
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-arm64
           path: build/install/lib/*.dll
@@ -488,7 +488,7 @@ jobs:
     runs-on: windows-2022
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -524,13 +524,13 @@ jobs:
           git status
 
       - name: Download x64 libs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-x64
           path: flutter/sherpa_onnx_windows/windows/x64
 
       - name: Download arm64 libs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-arm64
           path: flutter/sherpa_onnx_windows/windows/arm64
@@ -550,7 +550,7 @@ jobs:
           version: 3.44.5
 
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_windows
           path: /tmp/to_be_published
@@ -591,7 +591,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -658,7 +658,7 @@ jobs:
           tar cjfv android_arm64.tar.bz2 ./to_be_published
           ls -lh android_arm64.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-arm64
           path: /tmp/android_arm64.tar.bz2
@@ -677,7 +677,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx_android_arm64.zip to_be_published
           ls -lh /tmp/sherpa_onnx_android_arm64.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_android_arm64
           path: /tmp/sherpa_onnx_android_arm64.zip
@@ -718,7 +718,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -785,7 +785,7 @@ jobs:
           tar cjfv android_armeabi.tar.bz2 ./to_be_published
           ls -lh android_armeabi.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-armeabi
           path: /tmp/android_armeabi.tar.bz2
@@ -804,7 +804,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx_android_armeabi.zip to_be_published
           ls -lh /tmp/sherpa_onnx_android_armeabi.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_android_armeabi
           path: /tmp/sherpa_onnx_android_armeabi.zip
@@ -845,7 +845,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -912,7 +912,7 @@ jobs:
           tar cjfv android_x86.tar.bz2 ./to_be_published
           ls -lh *.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-x86
           path: /tmp/android_x86.tar.bz2
@@ -931,7 +931,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx_android_x86.zip to_be_published
           ls -lh /tmp/sherpa_onnx_android_x86.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_android_x86
           path: /tmp/sherpa_onnx_android_x86.zip
@@ -972,7 +972,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -1039,7 +1039,7 @@ jobs:
           tar cjfv android_x64.tar.bz2 ./to_be_published
           ls -lh *.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-x64
           path: /tmp/android_x64.tar.bz2
@@ -1058,7 +1058,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx_android_x86_64.zip to_be_published
           ls -lh /tmp/sherpa_onnx_android_x86_64.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_android_x86_64
           path: /tmp/sherpa_onnx_android_x86_64.zip
@@ -1099,7 +1099,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -1174,7 +1174,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx_ios.zip to_be_published
           ls -lh /tmp/sherpa_onnx_ios.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_ios
           path: /tmp/sherpa_onnx_ios.zip
@@ -1215,7 +1215,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -1309,7 +1309,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx_web.zip to_be_published
           ls -lh /tmp/sherpa_onnx_web.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx_web
           path: /tmp/sherpa_onnx_web.zip
@@ -1351,7 +1351,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -1403,7 +1403,7 @@ jobs:
           zip -r -y /tmp/sherpa_onnx.zip to_be_published
           ls -lh /tmp/sherpa_onnx.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-sherpa_onnx
           path: /tmp/sherpa_onnx.zip

@@ -29,7 +29,7 @@ jobs:
         python-version: ["3.12"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -84,7 +84,7 @@ jobs:
 
           test -s kokoro-english-tn.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kokoro-english-tn
           path: english-tn.tar.bz2

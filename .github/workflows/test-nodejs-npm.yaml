@@ -27,7 +27,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -60,7 +60,7 @@ jobs:
 
           export d=nodejs-examples
           ./.github/scripts/nodejs-wasm/test-nodejs-npm-${{ matrix.shard }}.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-waves-${{ matrix.os }}-${{ matrix.shard }}
           # all TTS outputs: *-lexicon.wav, *-phonemize.wav, plus the
@@ -68,26 +68,26 @@ jobs:
           path: nodejs-examples/test-*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-offline-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.shard }}
           # this workflow runs the tests from nodejs-examples (export d=...)
           path: nodejs-examples/test-offline-speech-enhancement-voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-offline-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.shard }}
           path: nodejs-examples/test-offline-speech-enhancement-voxlock-with-voice-sample
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-online-speech-enhancement-voxlock-${{ matrix.os }}-${{ matrix.shard }}
           path: nodejs-examples/test-online-speech-enhancement-voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-online-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}-${{ matrix.shard }}
           path: nodejs-examples/test-online-speech-enhancement-voxlock-with-voice-sample

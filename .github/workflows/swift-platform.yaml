@@ -13,7 +13,7 @@ jobs:
     name: Build ${{ inputs.os }}
     runs-on: ${{ inputs.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -67,7 +67,7 @@ jobs:
             tar -cjf swift-install.tar.bz2 -C build-macos install
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: swift-build-${{ inputs.os }}
           path: swift-install.tar.bz2
@@ -127,11 +127,11 @@ jobs:
           - decode-file-non-streaming
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: swift-build-${{ inputs.os }}
 
@@ -197,21 +197,21 @@ jobs:
         shell: bash
         run: bash .github/scripts/swift/${{ matrix.shard }}.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.shard == 'forced-alignment-english'
         with:
           name: fa-english-mfa-v3.1.0-swift-${{ inputs.os }}
           path: swift-api-examples/test-forced-alignment-english
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.shard == 'forced-alignment-chinese'
         with:
           name: fa-zh-aishell3-pinyin-swift-${{ inputs.os }}
           path: swift-api-examples/test-forced-alignment-chinese
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: startsWith(matrix.shard, 'tts-')
         with:
           name: tts-waves-${{ matrix.shard }}-${{ inputs.os }}
@@ -220,28 +220,28 @@ jobs:
             swift-api-examples/generated-*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.shard == 'speech-enhancement-voxlock'
         with:
           name: speech-enhancement-voxlock-${{ inputs.os }}
           path: swift-api-examples/wav/speech-enhancement-voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.shard == 'speech-enhancement-voxlock-voice'
         with:
           name: speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}
           path: swift-api-examples/wav/speech-enhancement-voxlock-with-voice-sample
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.shard == 'online-speech-enhancement-voxlock'
         with:
           name: online-speech-enhancement-voxlock-${{ inputs.os }}
           path: swift-api-examples/wav/online-speech-enhancement-voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.shard == 'online-speech-enhancement-voxlock-voice'
         with:
           name: online-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}

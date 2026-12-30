@@ -20,7 +20,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: ccache
         if: inputs.os != 'macos-15-intel'
@@ -138,7 +138,7 @@ jobs:
           rm -rf "build/archive/$archive_name"
           ls -lh build/archive
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
           path: |
@@ -161,7 +161,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up MSVC
         if: startsWith(inputs.os, 'windows')
@@ -169,7 +169,7 @@ jobs:
         with:
           arch: ${{ inputs.os == 'windows-11-arm' && 'amd64_arm64' || 'x64' }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
           path: build
@@ -242,28 +242,28 @@ jobs:
           RUST_RUNNER_OS: ${{ runner.os }}
         run: bash .github/scripts/rust/test-group.sh "${{ matrix.group }}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'alignment'
         with:
           name: fa-english-mfa-v3.1.0-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-english
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'alignment'
         with:
           name: fa-zh-aishell3-pinyin-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-chinese
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'tts'
         with:
           name: tts-waves-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/generated-*-rust.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'enhancement'
         with:
           name: speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}

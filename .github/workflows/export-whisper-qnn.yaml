@@ -21,7 +21,7 @@ jobs:
         model_name: ["tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en", "distil-medium.en", "distil-small.en", "medium-aishell"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -95,7 +95,7 @@ jobs:
           tar cjvf $dst.tar.bz2 $dst
           ls -lh *.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.model_name }}
           path: ./*.tar.bz2
@@ -106,7 +106,7 @@ jobs:
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -132,10 +132,10 @@ jobs:
         ${{ fromJson(needs.generate_build_matrix.outputs.matrix) }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Retrieve artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.model_name }}
           path: /tmp/
@@ -471,7 +471,7 @@ jobs:
           echo "---binary---"
           ls -lh binary
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.model_name }}-${{ matrix.soc }}json
           path: ./non_quant/*.json

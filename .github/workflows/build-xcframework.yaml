@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -63,7 +63,7 @@ jobs:
           echo "iOS static xcframework structure verified"
 
       - name: Upload xcframework.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-ios-static-xcframework
           path: ./build-ios/*.xcframework.zip
@@ -73,7 +73,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -118,7 +118,7 @@ jobs:
           echo "iOS shared xcframework structure verified"
 
       - name: Upload xcframework.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-ios-shared-xcframework
           path: ./build-ios-shared/*.xcframework.zip
@@ -128,7 +128,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -186,7 +186,7 @@ jobs:
           ./version-c-api
 
       - name: Upload xcframework.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-macos-static-xcframework
           path: ./build-macos/*.xcframework.zip
@@ -196,7 +196,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -262,7 +262,7 @@ jobs:
           ./version-c-api
 
       - name: Upload xcframework.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-macos-shared-xcframework
           path: ./build-macos-shared/*.xcframework.zip
@@ -287,10 +287,10 @@ jobs:
           - ios-apps-shared
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download xcframework artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: ./artifacts
 
@@ -308,7 +308,7 @@ jobs:
 
     steps:
       - name: Download all xcframework artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: ./artifacts
 

@@ -26,7 +26,7 @@ jobs:
         version: ["v2", "v3", "ultra"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Show disk space
         run: |

@@ -43,7 +43,7 @@ jobs:
           - { target: windows-arm64, os: windows-11-arm }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -180,7 +180,7 @@ jobs:
           find "$archive_dir/$package" -type f -exec ls -lh {} +
           rm -rf "$archive_dir"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nightly-${{ matrix.target }}
           path: sherpa-onnx-nightly-${{ matrix.target }}-shared.tar.bz2
@@ -192,7 +192,7 @@ jobs:
     if: always() && needs.build.result == 'success' && (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: nightly-*
           path: dist

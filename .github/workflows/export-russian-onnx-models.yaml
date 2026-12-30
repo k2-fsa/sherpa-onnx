@@ -19,7 +19,7 @@ jobs:
         python-version: ["3.12"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: vosk-model-ru (zipformer v1)
         shell: bash

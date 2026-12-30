@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: git config --global core.symlinks true
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -204,44 +204,44 @@ jobs:
 
           .github/scripts/test-dart.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-waves-${{ matrix.os }}
           path: dart-api-examples/tts/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-${{ matrix.os }}
           path: dart-api-examples/speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
           path: dart-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming-speech-enhancement-voxlock-${{ matrix.os }}
           path: dart-api-examples/streaming-speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
           path: dart-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-english-mfa-v3.1.0-dart-${{ matrix.os }}
           # the dir holds the test wav, the TextGrid and the word clips
           path: dart-api-examples/test-forced-alignment-english
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-zh-aishell3-pinyin-dart-${{ matrix.os }}
           path: dart-api-examples/test-forced-alignment-chinese
