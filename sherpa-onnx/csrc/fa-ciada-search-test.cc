@@ -158,6 +158,34 @@ TEST(FaCiadaSearchTest, BandAroundLongPause) {
   EXPECT_FALSE(IsInsideBand(path, MakeCiadaBand(places, kSteps, 400), kSteps));
 }
 
+TEST(FaCiadaSearchTest, LengthsInLongSilence) {
+  // One word of 4 phones, and 10 seconds of silence after it. An alignment in
+  // which the word is still to come at the end of the silence has e^2000 times
+  // the weight of the right one up to there.
+  constexpr int32_t kSteps = 3000;
+  std::vector<float> edges = {1000, 1020, 1040, 1060, 1080};
+  FaCiadaScores s = MakeScores(4, kSteps);
+  s.pause.assign(kSteps, 1);
+  std::fill(s.pause.begin() + 1000, s.pause.begin() + 1092, -5.0f);
+  // Every change is as likely 12 steps later, so that no edge is sure
+  for (int32_t later : {0, 12}) {
+    s.from_pause[static_cast<int32_t>(edges[0]) + later] = 10;
+    for (int32_t k = 1; k != 4; ++k) {
+      s.change[k * kSteps + static_cast<int32_t>(edges[k]) + later] = 10;
+    }
+    s.to_pause[4 * kSteps + static_cast<int32_t>(edges[4]) + later] = 10;
+  }
+
+  FaCiadaPath path;
+  std::vector<FaCiadaPhoneLength> lengths(4);
+  ASSERT_TRUE(SearchCiadaPath(s, {0, 0, 0, 0}, lengths, &path));
+  for (int32_t k = 0; k != 4; ++k) {
+    EXPECT_NEAR(path.start[k], edges[k] + 6, 7);
+    EXPECT_NEAR(path.end[k], edges[k + 1] + 6, 7);
+    EXPECT_GT(path.end[k], path.start[k] + 5);
+  }
+}
+
 TEST(FaCiadaSearchTest, TooShort) {
   FaCiadaPath path;
   EXPECT_FALSE(

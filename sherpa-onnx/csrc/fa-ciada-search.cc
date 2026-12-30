@@ -629,27 +629,42 @@ void SearchWithLengths(const FaCiadaScores &scores,
 
   // in[t] is the log weight of entering a phone at t. Returns that of leaving
   // it. direction is 1 to go forward in time and -1 to go backward.
+  //
+  // In a long recording, the weights spread by e^1000 and more, which does not
+  // fit into a double. So we sum block by block, each relative to its own best
+  // weight.
   auto last = [](const std::vector<double> &in,
                  const std::vector<double> &weights, int32_t direction) {
     auto W = static_cast<int32_t>(in.size()) - 1;
-    double top = *std::max_element(in.begin(), in.end());
+    auto index = [&](int32_t i) { return direction > 0 ? i : W - i; };
     std::vector<double> out(W + 1, -kInf);
-    if (top == -kInf) {
-      return out;
-    }
-    std::vector<double> sum(W + 1 + kMaxLength);
-    for (int32_t i = 0; i <= W; ++i) {
-      double x = std::exp(in[direction > 0 ? i : W - i] - top);
-      if (x < 1e-290) {
+    std::vector<double> sum;
+    for (int32_t begin = 0; begin < W; begin += kMaxLength) {
+      int32_t end = std::min(begin + kMaxLength, W);
+      double top = -kInf;
+      for (int32_t i = begin; i != end; ++i) {
+        top = std::max(top, in[index(i)]);
+      }
+      if (top == -kInf) {
         continue;
       }
-      double *p = sum.data() + i + 1;
-      for (int32_t d = 0; d != kMaxLength; ++d) {
-        p[d] += x * weights[d];
+      // sum[i] is the weight of leaving the phone at begin + 1 + i
+      sum.assign(2 * kMaxLength, 0);
+      for (int32_t i = begin; i != end; ++i) {
+        double x = std::exp(in[index(i)] - top);
+        if (x < 1e-290) {
+          continue;
+        }
+        double *p = sum.data() + i - begin;
+        for (int32_t d = 0; d != kMaxLength; ++d) {
+          p[d] += x * weights[d];
+        }
       }
-    }
-    for (int32_t i = 1; i <= W; ++i) {
-      out[direction > 0 ? i : W - i] = Log(sum[i]) + top;
+      int32_t n = std::min(2 * kMaxLength, W - begin);
+      for (int32_t i = 0; i != n; ++i) {
+        double &o = out[index(begin + 1 + i)];
+        o = LogAdd(o, Log(sum[i]) + top);
+      }
     }
     return out;
   };
