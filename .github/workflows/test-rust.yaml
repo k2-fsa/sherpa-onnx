@@ -24,13 +24,12 @@ concurrency:
 
 jobs:
   platform:
-    name: ${{ matrix.os }} (${{ matrix.link_mode }}, ${{ matrix.lib_setup }})
+    name: ${{ matrix.os }} (${{ matrix.link_mode }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, macos-15-intel, ubuntu-22.04-arm, windows-latest, windows-11-arm]
         link_mode: [shared, static]
-        lib_setup: [lib_dir, archive_dir]
         exclude:
           # Static linking on x86_64 Linux crashes with "free(): invalid pointer"
           - os: ubuntu-latest
@@ -39,28 +38,18 @@ jobs:
     with:
       os: ${{ matrix.os }}
       link_mode: ${{ matrix.link_mode }}
-      lib_setup: ${{ matrix.lib_setup }}
 
   termux:
-    name: Termux ${{ matrix.arch }} (${{ matrix.lib_setup }})
+    name: Termux ${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: aarch64
             runner: ubuntu-24.04-arm
-            lib_setup: lib_dir
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-            lib_setup: archive_dir
           - arch: x86_64
             runner: ubuntu-latest
-            lib_setup: lib_dir
-          - arch: x86_64
-            runner: ubuntu-latest
-            lib_setup: archive_dir
     uses: ./.github/workflows/test-rust-termux-platform.yaml
     with:
       arch: ${{ matrix.arch }}
       runner: ${{ matrix.runner }}
-      lib_setup: ${{ matrix.lib_setup }}

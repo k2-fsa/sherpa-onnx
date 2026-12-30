@@ -9,13 +9,10 @@ on:
       link_mode:
         required: true
         type: string
-      lib_setup:
-        required: true
-        type: string
 
 jobs:
   build:
-    name: Build ${{ inputs.os }} (${{ inputs.link_mode }}, ${{ inputs.lib_setup }})
+    name: Build ${{ inputs.os }} (${{ inputs.link_mode }})
     runs-on: ${{ inputs.os }}
     steps:
       - name: Install unzip
@@ -100,7 +97,6 @@ jobs:
           fi
 
       - name: Create prebuilt library archive
-        if: inputs.lib_setup == 'archive_dir'
         shell: bash
         run: |
           SHERPA_ONNX_VERSION=$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d "\"" -f 2)
@@ -135,20 +131,21 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}-${{ inputs.lib_setup }}
+          name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
           path: |
             build/install
             build/archive
           if-no-files-found: error
 
   test:
-    name: Test ${{ matrix.group }} (${{ inputs.os }}, ${{ inputs.link_mode }}, ${{ inputs.lib_setup }})
+    name: Test ${{ matrix.group }} (${{ inputs.os }}, ${{ inputs.link_mode }}, ${{ matrix.lib_setup }})
     needs: build
     runs-on: ${{ inputs.os }}
     strategy:
       fail-fast: false
       matrix:
         group: [unit, basic, alignment, enhancement, tts, asr, features, vad-streaming, translation]
+        lib_setup: [lib_dir, archive_dir]
     steps:
       - name: Install unzip
         if: runner.os == 'Windows'
@@ -165,13 +162,13 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}-${{ inputs.lib_setup }}
+          name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
           path: build
 
       - name: Set library paths
         shell: bash
         run: |
-          if [[ "${{ inputs.lib_setup }}" == "lib_dir" ]]; then
+          if [[ "${{ matrix.lib_setup }}" == "lib_dir" ]]; then
             echo "SHERPA_ONNX_LIB_DIR=$PWD/build/install/lib" >> "$GITHUB_ENV"
           else
             echo "SHERPA_ONNX_ARCHIVE_DIR=$PWD/build/archive" >> "$GITHUB_ENV"
@@ -239,28 +236,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: matrix.group == 'alignment'
         with:
-          name: fa-english-mfa-v3.1.0-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ inputs.lib_setup }}
+          name: fa-english-mfa-v3.1.0-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-english
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         if: matrix.group == 'alignment'
         with:
-          name: fa-zh-aishell3-pinyin-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ inputs.lib_setup }}
+          name: fa-zh-aishell3-pinyin-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-chinese
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         if: matrix.group == 'tts'
         with:
-          name: tts-waves-${{ inputs.os }}-${{ inputs.link_mode }}-${{ inputs.lib_setup }}
+          name: tts-waves-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/generated-*-rust.wav
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         if: matrix.group == 'enhancement'
         with:
-          name: speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.link_mode }}-${{ inputs.lib_setup }}
+          name: speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: |
             rust-api-examples/offline_speech_enhancement_voxlock
             rust-api-examples/offline_speech_enhancement_voxlock_with_voice_sample
