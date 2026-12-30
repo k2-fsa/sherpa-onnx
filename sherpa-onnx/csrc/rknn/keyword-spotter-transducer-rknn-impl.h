@@ -52,9 +52,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       InitKeywordsFromBufStr();
     }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   template <typename Manager>
@@ -76,9 +74,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       InitKeywordsFromBufStr();
     }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   std::unique_ptr<OnlineStream> CreateStream() const override {
@@ -230,10 +226,34 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   }
 
  private:
+  void InitDecoder() {
+    ValidateModelDimensions(model_->ContextSize(), model_->VocabSize(),
+                            model_->ChunkSize(), model_->ChunkShift());
+    const auto attr = model_->GetEncoderOutAttr();
+    int32_t frames = attr.dims[1];
+    int32_t width = attr.dims[2];
+    if (frames <= 0 || width <= 0) {
+      throw std::invalid_argument("Invalid RKNN encoder output, frames=" +
+                                  std::to_string(frames) +
+                                  ", width=" + std::to_string(width));
+    }
+    // Frame timestamps require an integral number of input frames per output.
+    int32_t shift = model_->ChunkShift();
+    if (shift % frames != 0) {
+      throw std::invalid_argument("RKNN decode_chunk_len=" +
+                                  std::to_string(shift) +
+                                  " must be divisible by output frames=" +
+                                  std::to_string(frames));
+    }
+    subsampling_factor_ = shift / frames;
+
+    decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
+        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
+        unk_id_);
+  }
+
   float FrameShiftSeconds() const {
-    int32_t frames = model_->GetEncoderOutAttr().dims[1];
-    int32_t factor = frames > 0 ? model_->ChunkShift() / frames : 0;
-    return FeatureFrameShiftSeconds(config_.feat_config) * factor;
+    return FeatureFrameShiftSeconds(config_.feat_config) * subsampling_factor_;
   }
 
   void InitKeywords(std::istream &is) {
@@ -313,6 +333,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   std::unique_ptr<TransducerKeywordDecoderRknn> decoder_;
   SymbolTable sym_;
   int32_t unk_id_ = -1;
+  int32_t subsampling_factor_ = 0;
 };
 
 }  // namespace sherpa_onnx

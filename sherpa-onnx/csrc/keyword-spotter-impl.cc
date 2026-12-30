@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 
 #if __ANDROID_API__ >= 9
 #include "android/asset_manager.h"
@@ -24,6 +25,26 @@
 #endif
 
 namespace sherpa_onnx {
+
+void KeywordSpotterImpl::ValidateModelDimensions(int32_t context_size,
+                                                 int32_t vocab_size,
+                                                 int32_t chunk_size,
+                                                 int32_t chunk_shift) {
+  if (context_size <= 0) {
+    throw std::invalid_argument("Expected context_size > 0, got " +
+                                std::to_string(context_size));
+  }
+  if (vocab_size <= 0) {
+    throw std::invalid_argument("Expected vocab_size > 0, got " +
+                                std::to_string(vocab_size));
+  }
+  if (chunk_size <= 0 || chunk_shift <= 0 || chunk_shift > chunk_size) {
+    throw std::invalid_argument("Expected 0 < decode_chunk_len <= T, got "
+                                "decode_chunk_len=" +
+                                std::to_string(chunk_shift) +
+                                ", T=" + std::to_string(chunk_size));
+  }
+}
 
 std::unique_ptr<KeywordSpotterImpl> KeywordSpotterImpl::Create(
     const KeywordSpotterConfig &config) {

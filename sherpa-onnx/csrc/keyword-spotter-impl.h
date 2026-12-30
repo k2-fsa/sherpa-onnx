@@ -40,6 +40,10 @@ class KeywordSpotterImpl {
   virtual void DecodeStreams(OnlineStream **ss, int32_t n) const = 0;
 
   virtual KeywordResult GetResult(OnlineStream *s) const = 0;
+
+ protected:
+  static void ValidateModelDimensions(int32_t context_size, int32_t vocab_size,
+                                      int32_t chunk_size, int32_t chunk_shift);
 };
 
 }  // namespace sherpa_onnx

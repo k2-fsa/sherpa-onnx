@@ -80,9 +80,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       InitKeywordsFromBufStr();
     }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoder>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   template <typename Manager>
@@ -107,9 +105,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       InitKeywordsFromBufStr();
     }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoder>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   std::unique_ptr<OnlineStream> CreateStream() const override {
@@ -298,6 +294,20 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   }
 
  private:
+  void InitDecoder() {
+    ValidateModelDimensions(model_->ContextSize(), model_->VocabSize(),
+                            model_->ChunkSize(), model_->ChunkShift());
+    int32_t factor = model_->SubsamplingFactor();
+    if (factor <= 0) {
+      throw std::invalid_argument("Expected subsampling factor > 0, got " +
+                                  std::to_string(factor));
+    }
+
+    decoder_ = std::make_unique<TransducerKeywordDecoder>(
+        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
+        unk_id_);
+  }
+
   float FrameShiftSeconds() const {
     return FeatureFrameShiftSeconds(config_.feat_config) *
            model_->SubsamplingFactor();
