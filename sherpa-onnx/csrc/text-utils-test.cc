@@ -330,6 +330,15 @@ TEST(MergeShortSentencesByWords, PunctuationOnlyMerged) {
   EXPECT_EQ(result[0], "hello world.");
 }
 
+TEST(MergeShortSentencesByWords, KeepsSpaceAfterPunctuation) {
+  for (const std::string text :
+       {"Oh, Tom, come here", "Stop. Wait... It is 3.14", "你好,世界。你好",
+        "你好，世界！"}) {
+    EXPECT_EQ(MergeShortSentencesByWords(SplitByAllPunctuation(text), 20),
+              std::vector<std::string>{text});
+  }
+}
+
 TEST(SplitLongSentenceByWords, Short) {
   auto result = SplitLongSentenceByWords("hello world", 20);
   ASSERT_EQ(result.size(), 1u);

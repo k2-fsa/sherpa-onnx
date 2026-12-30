@@ -1908,9 +1908,15 @@ std::vector<std::string> MergeShortSentencesByWords(
     std::string piece = Trim(s);
     if (piece.empty()) continue;
 
-    // Don't add space between pieces — preserve original spacing.
-    // SplitByAllPunctuation strips trailing space from each piece,
-    // so punctuation runs directly into the next text (correct for CJK).
+    // SplitByAllPunctuation strips the space after the punctuation. Add it
+    // back, e.g., "Well, yes", but not before CJK text or more punctuation.
+    if (!buffer.empty() &&
+        IsChunkBoundary(static_cast<unsigned char>(buffer.back()))) {
+      char32_t first = Utf8ToUtf32(piece).front();
+      if (!IsCJK(first) && !IsChunkBoundary(first)) {
+        buffer += ' ';
+      }
+    }
     buffer += piece;
 
     if (static_cast<size_t>(CountWords(buffer)) >= min_words) {
