@@ -47,6 +47,14 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Set up ccache for Linux Docker builds
+        if: runner.os == 'Linux'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          max-size: 2G
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/sherpa-onnx-ccache
+
       - name: Set up MSVC for Windows ARM64
         if: matrix.target == 'windows-arm64'
         uses: ilammy/msvc-dev-cmd@v1
@@ -100,9 +108,17 @@ jobs:
         run: |
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/workspace" \
+            --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
             "${{ matrix.image }}" \
             bash -e -c '
               cd /workspace
+              if ! command -v ccache >/dev/null 2>&1; then
+                (dnf install -y ccache || yum install -y ccache)
+              fi
+              export CCACHE_DIR=/ccache
+              export CCACHE_BASEDIR=/workspace
+              export CMAKE_C_COMPILER_LAUNCHER=ccache
+              export CMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake_args=(
                 -DCMAKE_BUILD_TYPE=Release
                 -DBUILD_SHARED_LIBS=ON
@@ -155,9 +171,15 @@ jobs:
           if [[ "${{ matrix.target }}" == linux-* ]]; then
             docker run --rm \
               --volume "$GITHUB_WORKSPACE:/workspace" \
+              --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
               "${{ matrix.image }}" \
               bash -e -c '
                 cd /workspace
+                if ! command -v ccache >/dev/null 2>&1; then
+                  (dnf install -y ccache || yum install -y ccache)
+                fi
+                export CCACHE_DIR=/ccache
+                export CCACHE_BASEDIR=/workspace
                 export PATH=/workspace/toolchain/bin:$PATH
                 cmake --build build --target install --parallel 2
               '
@@ -182,9 +204,17 @@ jobs:
 
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/workspace" \
+            --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
             "$image" \
             bash -e -c '
               cd /workspace
+              if ! command -v ccache >/dev/null 2>&1; then
+                (dnf install -y ccache || yum install -y ccache)
+              fi
+              export CCACHE_DIR=/ccache
+              export CCACHE_BASEDIR=/workspace
+              export CMAKE_C_COMPILER_LAUNCHER=ccache
+              export CMAKE_CXX_COMPILER_LAUNCHER=ccache
               python3 -m pip install cmake
               if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
                 export PATH=/workspace/toolchain/bin:$PATH
