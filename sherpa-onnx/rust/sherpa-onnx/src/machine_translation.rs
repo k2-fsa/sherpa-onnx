@@ -352,8 +352,9 @@ where
     let cb = &mut *(arg as *mut F);
     // The chunk and its pointers are only valid during the callback.
     let chunk = OfflineTranslationChunk::from_sys(chunk);
-    // The C function stops on a non-zero value.
-    i32::from(!cb(&chunk, progress))
+    // The C function stops when the callback returns zero and continues on a
+    // non-zero value, so `true` must reach it as a non-zero integer.
+    i32::from(cb(&chunk, progress))
 }
 
 impl Drop for OfflineMachineTranslation {
@@ -479,6 +480,48 @@ impl Drop for OfflineTextStream {
 mod callback_tests {
     use super::*;
 
+    struct Fixture {
+        source_text: CString,
+        text: CString,
+        finish_reason: CString,
+        token_ids: Vec<i64>,
+    }
+
+    impl Fixture {
+        fn new() -> Self {
+            Self {
+                source_text: CString::new("hello").unwrap(),
+                text: CString::new("ni hao").unwrap(),
+                finish_reason: CString::new("eos").unwrap(),
+                token_ids: vec![11, 22, 33],
+            }
+        }
+
+        fn chunk(&self) -> sys::OfflineTranslationChunkResult {
+            sys::OfflineTranslationChunkResult {
+                source_begin: 0,
+                source_end: 5,
+                source_text: self
+                    .source_text
+                    .as_ptr(),
+                text: self
+                    .text
+                    .as_ptr(),
+                token_ids: self
+                    .token_ids
+                    .as_ptr(),
+                num_token_ids: self
+                    .token_ids
+                    .len() as i32,
+                input_tokens: 4,
+                generated_tokens: 3,
+                finish_reason: self
+                    .finish_reason
+                    .as_ptr(),
+            }
+        }
+    }
+
     fn invoke<F>(callback: &mut F, chunk: *const sys::OfflineTranslationChunkResult) -> i32
     where
         F: FnMut(&OfflineTranslationChunk, f32) -> bool,
@@ -488,25 +531,12 @@ mod callback_tests {
     }
 
     #[test]
-    fn trampoline_copies_the_chunk_and_maps_the_return_value() {
-        let source_text = CString::new("hello").unwrap();
-        let text = CString::new("ni hao").unwrap();
-        let finish_reason = CString::new("eos").unwrap();
-        let token_ids = [11i64, 22, 33];
-        let chunk = sys::OfflineTranslationChunkResult {
-            source_begin: 0,
-            source_end: 5,
-            source_text: source_text.as_ptr(),
-            text: text.as_ptr(),
-            token_ids: token_ids.as_ptr(),
-            num_token_ids: 3,
-            input_tokens: 4,
-            generated_tokens: 3,
-            finish_reason: finish_reason.as_ptr(),
-        };
+    fn trampoline_copies_the_chunk() {
+        let fixture = Fixture::new();
+        let chunk = fixture.chunk();
 
         let mut seen = Vec::new();
-        let mut keep_going = |c: &OfflineTranslationChunk, progress: f32| {
+        let mut callback = |c: &OfflineTranslationChunk, progress: f32| {
             seen.push((
                 c.text
                     .clone(),
@@ -516,13 +546,22 @@ mod callback_tests {
             ));
             true
         };
-        let ret = invoke(&mut keep_going, &chunk);
+        invoke(&mut callback, &chunk);
 
-        assert_eq!(ret, 0);
         assert_eq!(seen, [("ni hao".to_string(), vec![11, 22, 33], 0.5_f32)]);
+    }
+
+    // The native side cancels when the callback returns zero and continues on
+    // any other value, so `true` must map to a non-zero integer.
+    #[test]
+    fn trampoline_maps_true_to_continue_and_false_to_cancel() {
+        let fixture = Fixture::new();
+        let chunk = fixture.chunk();
+
+        let mut keep_going = |_: &OfflineTranslationChunk, _: f32| true;
+        assert_ne!(invoke(&mut keep_going, &chunk), 0);
 
         let mut stop = |_: &OfflineTranslationChunk, _: f32| false;
-        let ret = invoke(&mut stop, &chunk);
-        assert_eq!(ret, 1);
+        assert_eq!(invoke(&mut stop, &chunk), 0);
     }
 }
