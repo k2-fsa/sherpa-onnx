@@ -12,6 +12,14 @@ for details.
 - [./add-punctuation-online](./add-punctuation-online) It shows how to use
   an online punctuation model to add punctuations and casing to text
 
+- [./offline-machine-translation](./offline-machine-translation) translates
+  two English sentences into Chinese with the same VoxNexus text stream.
+  Run `cd offline-machine-translation && bash ./run.sh` with Go and cgo enabled.
+  The script downloads and extracts the [INT4 model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models)
+  when missing. Keep `shared_weights.data` beside the encoder and decoder.
+  Before using or redistributing the weights, read the model's `LICENSE`,
+  `GEMMA_TERMS` and `NOTICE`. The weights have their own license.
+
 - [./non-streaming-decode-files](./non-streaming-decode-files) It shows how to use
   a non-streaming ASR model to decode files
 
