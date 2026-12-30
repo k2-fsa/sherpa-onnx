@@ -115,6 +115,21 @@ class TestKeywordSpotter(unittest.TestCase):
                 print(f"{wave_filename}\n{result[0:-1]}")
                 print("-" * 10)
 
+            # Decode the entire second recording before reading either hit.
+            stream = keyword_spotter.create_stream()
+            samples, sample_rate = read_wave(wave1)
+            stream.accept_waveform(sample_rate, samples)
+            stream.accept_waveform(sample_rate, np.zeros(sample_rate, dtype=np.float32))
+            stream.input_finished()
+            while keyword_spotter.is_ready(stream):
+                keyword_spotter.decode_stream(stream)
+
+            for expected in ("LOVELY CHILD", "FOREVER"):
+                self.assertEqual(keyword_spotter.get_result(stream), expected)
+                self._check_repeated_reads(keyword_spotter, stream, expected)
+                keyword_spotter.reset_stream(stream)
+            self.assertEqual(keyword_spotter.get_result(stream), "")
+
     def test_zipformer_transducer_cn(self):
         for use_int8 in [True, False]:
             if use_int8:
