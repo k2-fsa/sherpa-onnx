@@ -100,6 +100,7 @@ For concrete Flutter examples, see
 | [audio-tagging](./audio-tagging) | Audio tagging |
 | [keyword-spotter](./keyword-spotter) | Keyword spotting |
 | [add-punctuations](./add-punctuations) | Adding punctuations to text |
+| [machine-translation](./machine-translation) | Offline machine translation with the VoxNexus MT model |
 | [forced-alignment-english](./forced-alignment-english) | Forced alignment of an English utterance |
 | [forced-alignment-chinese](./forced-alignment-chinese) | Forced alignment of a Chinese utterance |
 | [speech-enhancement-gtcrn](./speech-enhancement-gtcrn) | Speech enhancement/denoising with GTCRN |
