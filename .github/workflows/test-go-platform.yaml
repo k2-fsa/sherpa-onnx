@@ -203,41 +203,12 @@ jobs:
 
   test:
     needs: build-libs
-    name: "Test group ${{ matrix.index }} (${{ inputs.os }} ${{ inputs.arch }})"
+    name: "Test ${{ matrix.group }} (${{ inputs.os }} ${{ inputs.arch }})"
     runs-on: ${{ inputs.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - index: vad-silero
-            tests: "vad"
-            vad_model: silero
-          - index: vad-ten
-            tests: "vad"
-            vad_model: ten
-          - index: vad-fire-red
-            tests: "vad"
-            vad_model: fire-red
-          - index: 0
-            tests: "hello-world non-streaming-vosk-decode-files streaming-vosk-decode-files speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample non-streaming-decode-files speaker-identification source-separation"
-          - index: 1
-            tests: "non-streaming-cohere-transcribe-decode-files non-streaming-qwen3-asr-decode-files supertonic-tts non-streaming-moonshine-v2-decode-files"
-          - index: 2
-            tests: "non-streaming-fire-red-asr-ctc-decode-files non-streaming-w2v-bert-ctc-decode-files zero-shot-pocket-tts zero-shot-zipvoice-tts non-streaming-funasr-nano-decode-files"
-          - index: 3
-            tests: "non-streaming-medasr-ctc-decode-files non-streaming-omnilingual-asr-ctc-decode-files non-streaming-tts non-streaming-tts-phonemize streaming-decode-files"
-          - index: 4
-            tests: "non-streaming-canary-decode-files speech-enhancement-gtcrn speech-enhancement-dpdfnet streaming-speech-enhancement-gtcrn"
-          - index: 5
-            tests: "streaming-speech-enhancement-dpdfnet audio-tagging keyword-spotting-from-file add-punctuation"
-          - index: 6
-            tests: "add-punctuation-online non-streaming-speaker-diarization streaming-hlg-decoding offline-zipformer-ctc-hlg"
-          - index: 7
-            tests: "non-streaming-speaker-diarization"
-          - index: 8
-            tests: "non-streaming-speaker-diarization"
-          - index: 9
-            tests: "forced-alignment-english forced-alignment-chinese"
+        group: [translation, basic, alignment, enhancement, tts, asr, features, vad-streaming]
 
     steps:
       - name: Install unzip
@@ -293,42 +264,30 @@ jobs:
           done
 
       - name: Setup Python
+        if: matrix.group == 'alignment'
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Install Python dependencies
+        if: matrix.group == 'alignment'
         shell: bash
         run: |
           python3 -m pip install --upgrade soundfile
 
-      - name: Translate with VoxNexus INT4
-        if: inputs.os == 'ubuntu-latest' && inputs.arch == 'amd64' && contains(matrix.tests, 'hello-world')
-        shell: bash
-        working-directory: go-api-examples/offline-machine-translation
-        run: bash ./run.sh
-
-      - name: Run tests
+      - name: Run Go test group
         shell: bash
         env:
-          VAD_MODEL: ${{ matrix.vad_model }}
+          GO_TEST_MODE: source
+          GO_TEST_ARCH: ${{ inputs.arch }}
           CC: ${{ inputs.os == 'windows-11-arm' && 'clang' || '' }}
           CXX: ${{ inputs.os == 'windows-11-arm' && 'clang++' || '' }}
-        run: |
-          for test in ${{ matrix.tests }}; do
-            if [[ "${{ inputs.arch }}" == "x86" && "$test" == "source-separation" ]]; then
-              continue
-            fi
-            echo "=== Running ${test} ==="
-            chmod +x .github/scripts/go/${test}.sh
-            .github/scripts/go/${test}.sh
-            echo "=== ${test} passed ==="
-          done
+        run: bash .github/scripts/go/test-group.sh "${{ matrix.group }}"
 
       - uses: actions/upload-artifact@v4
-        if: contains(matrix.tests, 'non-streaming-tts') || contains(matrix.tests, 'zero-shot-zipvoice-tts') || contains(matrix.tests, 'zero-shot-pocket-tts') || contains(matrix.tests, 'supertonic-tts')
+        if: matrix.group == 'tts'
         with:
-          name: tts-waves-${{ inputs.os }}-${{ inputs.arch }}-${{ matrix.index }}
+          name: tts-waves-${{ inputs.os }}-${{ inputs.arch }}-${{ matrix.group }}
           path: |
             go-api-examples/non-streaming-tts/*.wav
             go-api-examples/non-streaming-tts-phonemize/*.wav
@@ -341,34 +300,35 @@ jobs:
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
-        if: contains(matrix.tests, 'voxlock')
+        if: matrix.group == 'enhancement'
         with:
           name: speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.arch }}
           path: go-api-examples/speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
-        if: contains(matrix.tests, 'voxlock')
+        if: matrix.group == 'enhancement'
         with:
           name: speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.arch }}
           path: go-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
-        if: contains(matrix.tests, 'voxlock')
+        if: matrix.group == 'enhancement'
         with:
           name: streaming-speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.arch }}
           path: go-api-examples/streaming-speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
-        if: contains(matrix.tests, 'voxlock')
+        if: matrix.group == 'enhancement'
         with:
           name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.arch }}
           path: go-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
+        if: matrix.group == 'alignment'
         with:
           name: fa-english-mfa-v3.1.0-go-${{ inputs.os }}-${{ inputs.arch }}
           # each dir holds the test wav, the TextGrid and the word clips
@@ -376,6 +336,7 @@ jobs:
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
+        if: matrix.group == 'alignment'
         with:
           name: fa-zh-aishell3-pinyin-go-${{ inputs.os }}-${{ inputs.arch }}
           path: test-forced-alignment-chinese
