@@ -582,7 +582,12 @@ std::string NormalizeLexiconKey(const std::string &s) {
   // decomposed sequence that only composes afterwards (J + U+030C lowercases
   // to j + U+030C, which then composes to U+01F0 and matches a `ǰ` lexicon
   // key). The leading NFC keeps the already-composed cases working.
-  return NormalizeNfc(ToLowerCase(NormalizeNfc(s)));
+  std::u32string key = Utf8ToUtf32(NormalizeNfc(ToLowerCase(NormalizeNfc(s))));
+
+  // Phones, word processors and web pages write the apostrophe of don't as
+  // U+2019, while lexicons contain the ASCII one.
+  std::replace(key.begin(), key.end(), static_cast<char32_t>(0x2019), U'\'');
+  return Utf32ToUtf8(key);
 }
 
 int32_t CountLexiconPhraseWords(const std::string &key) {
@@ -613,7 +618,8 @@ int32_t CountLexiconPhraseWords(const std::string &key) {
   return count;
 }
 
-std::vector<LexiconPiece> SplitLexiconPieces(const std::u32string &core) {
+std::vector<LexiconPiece> SplitLexiconPieces(
+    const std::u32string &core, bool split_at_apostrophe /*= true*/) {
   std::vector<LexiconPiece> pieces;
   std::u32string piece;
   // A boundary belongs before the first piece, and before any piece that
@@ -621,7 +627,9 @@ std::vector<LexiconPiece> SplitLexiconPieces(const std::u32string &core) {
   bool pending_boundary = true;
 
   for (std::size_t k = 0; k <= core.size(); ++k) {
-    bool is_word = (k < core.size()) && IsLexiconWordChar(core[k]);
+    bool is_word =
+        (k < core.size()) && (IsLexiconWordChar(core[k]) ||
+                              (!split_at_apostrophe && core[k] == U'\''));
     if (is_word) {
       piece.push_back(core[k]);
       continue;
@@ -651,6 +659,182 @@ std::vector<bool> AssignLexiconPieceBoundaries(
     pending = false;
   }
   return out;
+}
+
+// Return the phonemes of an English ending, e.g. of s in John's, for a word
+// whose last phoneme is |last|. Return an empty vector for other endings.
+static std::vector<std::string> GetEndingPhonemes(const std::string &ending,
+                                                  const std::string &last) {
+  if (ending == "s") {
+    if (last == "s" || last == "z" || last == "ʃ" || last == "ʒ" ||
+        last == "ʧ" || last == "ʤ") {
+      return {"ɪ", "z"};  // boss's
+    }
+
+    if (last == "p" || last == "t" || last == "k" || last == "f" ||
+        last == "θ" || last == "x") {
+      return {"s"};  // Kate's
+    }
+
+    return {"z"};  // John's
+  }
+
+  if (ending == "d") {
+    if (last == "t" || last == "d") {
+      return {"ɪ", "d"};  // that'd
+    }
+
+    return {"d"};  // who'd
+  }
+
+  if (ending == "ll") {
+    return {"ə", "l"};  // that'll
+  }
+
+  if (ending == "re") {
+    return {"ə", "ɹ"};  // what're
+  }
+
+  if (ending == "ve") {
+    return {"ə", "v"};  // could've
+  }
+
+  return {};
+}
+
+// Look up |word|, then |word| without its English endings and, if
+// |split_at_apostrophe| is true, the parts between its apostrophes.
+//
+// |word| must be normalized with NormalizeLexiconKey().
+static std::vector<std::string> LookupWordWithoutEndings(
+    std::u32string word,
+    const std::unordered_map<std::string, std::vector<std::string>> &lexicon,
+    bool split_at_apostrophe, bool debug) {
+  // wouldn't've has two endings if wouldn't is not in the lexicon
+  constexpr std::size_t kMaxEndings = 2;
+
+  std::vector<std::string> ans;
+  std::vector<std::string> endings;
+
+  while (true) {
+    while (!word.empty() && word.back() == U'\'') {
+      word.pop_back();
+    }
+    word.erase(0, word.find_first_not_of(U'\''));
+
+    std::string key = Utf32ToUtf8(word);
+    auto it = lexicon.find(key);
+    if (it != lexicon.end()) {
+      if (debug) {
+        std::string phones_str;
+        for (const auto &p : it->second) {
+          phones_str += p + " ";
+        }
+        SHERPA_ONNX_LOGE("Lexicon matched: '%s' -> '%s'", key.c_str(),
+                         phones_str.c_str());
+      }
+
+      ans = it->second;
+      break;
+    }
+
+    std::size_t apostrophe = word.rfind(U'\'');
+    if (apostrophe == std::u32string::npos) {
+      break;
+    }
+
+    std::string ending = Utf32ToUtf8(word.substr(apostrophe + 1));
+    if (GetEndingPhonemes(ending, "").empty()) {
+      break;
+    }
+
+    if (endings.size() == kMaxEndings) {
+      return {};
+    }
+
+    endings.push_back(std::move(ending));
+    word.resize(apostrophe);
+  }
+
+  if (ans.empty() && split_at_apostrophe) {
+    auto pieces = SplitLexiconPieces(word);
+    for (const auto &piece : pieces) {
+      auto it = lexicon.find(piece.text);
+      if (pieces.size() < 2 || it == lexicon.end()) {
+        // Do not speak only the d of d'Artagnan.
+        return {};
+      }
+
+      if (!ans.empty()) {
+        ans.emplace_back(" ");
+      }
+      ans.insert(ans.end(), it->second.begin(), it->second.end());
+    }
+  }
+
+  if (ans.empty()) {
+    return {};
+  }
+
+  for (auto it = endings.rbegin(); it != endings.rend(); ++it) {
+    for (auto &p : GetEndingPhonemes(*it, ans.back())) {
+      ans.push_back(std::move(p));
+    }
+  }
+
+  return ans;
+}
+
+std::vector<std::string> LookupWordParts(
+    const std::string &word,
+    const std::unordered_map<std::string, std::vector<std::string>> &lexicon,
+    bool debug) {
+  std::u32string core = Utf8ToUtf32(NormalizeLexiconKey(word));
+
+  while (!core.empty() && !IsLexiconWordChar(core.back())) {
+    core.pop_back();
+  }
+
+  auto first = std::find_if(core.begin(), core.end(), IsLexiconWordChar);
+  core.erase(core.begin(), first);
+
+  if (core.empty()) {
+    SHERPA_ONNX_LOGE("OOV word skipped: '%s'", word.c_str());
+    return {};
+  }
+
+  auto ans = LookupWordWithoutEndings(core, lexicon, false, debug);
+  if (!ans.empty()) {
+    return ans;
+  }
+
+  // Keep the apostrophes here, so that the don't in don't-care is found.
+  auto pieces = SplitLexiconPieces(core, false);
+
+  std::vector<std::vector<std::string>> phonemes;
+  std::vector<bool> needs_boundary;
+  std::vector<bool> found;
+
+  for (const auto &piece : pieces) {
+    phonemes.push_back(LookupWordWithoutEndings(Utf8ToUtf32(piece.text),
+                                                lexicon, true, debug));
+    needs_boundary.push_back(piece.needs_boundary);
+    found.push_back(!phonemes.back().empty());
+
+    if (!found.back()) {
+      SHERPA_ONNX_LOGE("OOV word skipped: '%s'", piece.text.c_str());
+    }
+  }
+
+  auto boundaries = AssignLexiconPieceBoundaries(needs_boundary, found);
+  for (std::size_t i = 0; i < phonemes.size(); ++i) {
+    if (boundaries[i] && !ans.empty()) {
+      ans.emplace_back(" ");
+    }
+    ans.insert(ans.end(), phonemes[i].begin(), phonemes[i].end());
+  }
+
+  return ans;
 }
 
 static inline bool InRange(uint8_t x, uint8_t low, uint8_t high) {
