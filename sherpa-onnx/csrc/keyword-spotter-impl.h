@@ -14,6 +14,10 @@
 
 namespace sherpa_onnx {
 
+// Streams can outlive their spotter. Keep its identity alive without
+// retaining the model or relying on its address being unique over time.
+struct KeywordSpotterOwner {};
+
 class KeywordSpotterImpl {
  public:
   static std::unique_ptr<KeywordSpotterImpl> Create(
@@ -27,6 +31,9 @@ class KeywordSpotterImpl {
   static float FeatureFrameShiftSeconds(const FeatureExtractorConfig &feat);
 
   virtual ~KeywordSpotterImpl() = default;
+
+  const std::shared_ptr<const KeywordSpotterOwner> owner =
+      std::make_shared<KeywordSpotterOwner>();
 
   virtual std::unique_ptr<OnlineStream> CreateStream() const = 0;
 

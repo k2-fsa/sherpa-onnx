@@ -369,7 +369,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     r.matches = std::move(stream->GetKeywordResult().matches);
     r.frame_offset = stream->GetKeywordResult().frame_offset;
     SHERPA_ONNX_CHECK_EQ(r.hyps.Size(), 1);
-    r.owner = this;
+    r.owner = owner;
 
     SHERPA_ONNX_CHECK(stream->GetContextGraph() != nullptr);
     r.hyps.begin()->second.context_state = stream->GetContextGraph()->Root();

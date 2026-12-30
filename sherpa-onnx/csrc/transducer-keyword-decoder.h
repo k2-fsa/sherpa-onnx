@@ -6,6 +6,7 @@
 #define SHERPA_ONNX_CSRC_TRANSDUCER_KEYWORD_DECODER_H_
 
 #include <deque>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,7 +16,7 @@
 
 namespace sherpa_onnx {
 
-class KeywordSpotterImpl;
+struct KeywordSpotterOwner;
 
 // One complete match, independent of the live search state.
 struct KeywordMatch {
@@ -30,8 +31,8 @@ struct KeywordMatch {
 };
 
 struct TransducerKeywordResult {
-  /// Identifies the spotter that initialized the stream. Never dereferenced.
-  const KeywordSpotterImpl *owner = nullptr;
+  /// Shared only with the spotter and its streams.
+  std::shared_ptr<const KeywordSpotterOwner> owner;
 
   /// Output frames since the stream was created, including silence.
   int32_t frame_offset = 0;

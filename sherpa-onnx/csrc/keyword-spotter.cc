@@ -266,11 +266,11 @@ std::unique_ptr<OnlineStream> KeywordSpotter::CreateStream(
 }
 
 bool KeywordSpotter::IsReady(OnlineStream *s) const {
-  return s && s->GetKeywordResult().owner == impl_.get() && impl_->IsReady(s);
+  return s && s->GetKeywordResult().owner == impl_->owner && impl_->IsReady(s);
 }
 
 void KeywordSpotter::Reset(OnlineStream *s) const {
-  if (s && s->GetKeywordResult().owner == impl_.get()) {
+  if (s && s->GetKeywordResult().owner == impl_->owner) {
     impl_->Reset(s);
   }
 }
@@ -291,7 +291,7 @@ void KeywordSpotter::DecodeStreams(OnlineStream **ss, int32_t n) const {
     if (!IsReady(ss[i])) {
       if (!ss[i]) {
         SHERPA_ONNX_LOGE("Keyword stream at index %d is null", i);
-      } else if (ss[i]->GetKeywordResult().owner != impl_.get()) {
+      } else if (ss[i]->GetKeywordResult().owner != impl_->owner) {
         SHERPA_ONNX_LOGE(
             "Keyword stream at index %d belongs to another spotter", i);
       } else {
@@ -309,7 +309,7 @@ void KeywordSpotter::DecodeStreams(OnlineStream **ss, int32_t n) const {
 }
 
 KeywordResult KeywordSpotter::GetResult(OnlineStream *s) const {
-  if (!s || s->GetKeywordResult().owner != impl_.get()) {
+  if (!s || s->GetKeywordResult().owner != impl_->owner) {
     return {};
   }
   return impl_->GetResult(s);
