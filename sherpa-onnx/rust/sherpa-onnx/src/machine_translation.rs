@@ -376,13 +376,27 @@ impl Drop for OfflineMachineTranslation {
 /// through the translator, then read the result with
 /// [`get_result`](Self::get_result) or
 /// [`result_as_json`](Self::result_as_json).
+///
+/// A stream can be moved to another thread (`Send`), but cannot be shared
+/// across threads without synchronization (`!Sync`): its methods mutate native
+/// state even through shared references. To share a stream, use
+/// [`Mutex`](std::sync::Mutex) and hold the lock for the entire translation,
+/// including its callback.
+///
+/// ```compile_fail
+/// use sherpa_onnx::OfflineTextStream;
+///
+/// fn require_sync<T: Sync>() {}
+/// require_sync::<OfflineTextStream>();
+/// ```
 pub struct OfflineTextStream {
     ptr: *const sys::OfflineTextStream,
 }
 
-// SAFETY: The sherpa-onnx C library is thread-safe for single-object usage.
+// SAFETY: The stream exclusively owns its native text, options, and result,
+// with no thread-affine resources. Moving ownership does not allow concurrent
+// access; the raw pointer keeps the stream !Sync.
 unsafe impl Send for OfflineTextStream {}
-unsafe impl Sync for OfflineTextStream {}
 
 impl OfflineTextStream {
     /// Set the source UTF-8 text and clear the previous result.
