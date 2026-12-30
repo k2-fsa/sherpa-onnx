@@ -15,6 +15,28 @@ This directory contains examples for the JAVA API of sherpa-onnx.
 
 # Usage
 
+## Voice activity detection with independent streams
+
+Run `./run-vad-stream.sh` from this directory. It downloads the models and
+recordings from the [ASR release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models).
+[VadStream.java](VadStream.java) prints speech intervals.
+[VadStreamAsr.java](VadStreamAsr.java) sends segments from Silero and TEN to
+Whisper tiny.en (`Obama.wav`) and SenseVoice (`lei-jun-test.wav`).
+
+Create one `OnlineStream` per recording with `vad.createStream()`. Feed
+`stream.acceptWaveform(samples, inputSampleRate)` with the recording's rate.
+Segment start offsets and samples use `vad.getSampleRate()` from the model.
+Use the stream only with its creating detector. Release it before releasing
+the detector. The methods without a stream use a separate private default
+stream in the native detector.
+
+Call `vad.process(stream)` while `vad.isReady(stream)`. After each step,
+`isSpeechDetected(stream)` reports the speech state and `currentSegment(stream)`
+copies ongoing speech, if any. Drain completed segments with `front(stream)`
+and `pop(stream)` until `empty(stream)`. Call `flush(stream)` after the last
+chunk and drain again. Use `reset(stream)` before another recording.
+`clear(stream)` only discards queued segments.
+
 ## Offline machine translation
 
 ```bash

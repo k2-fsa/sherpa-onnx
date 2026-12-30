@@ -163,6 +163,12 @@ jobs:
           cd ./java-api-examples
           ./run-version-test.sh
 
+      - name: Check Java VAD streams with Whisper and SenseVoice
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        working-directory: java-api-examples
+        run: ./run-vad-stream.sh
+
       - name: Run Java machine translation test
         shell: bash
         run: |
