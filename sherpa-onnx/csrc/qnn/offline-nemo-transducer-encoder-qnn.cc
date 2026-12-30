@@ -34,6 +34,11 @@ class OfflineNeMoTransducerEncoderQnn::Impl {
     const auto &qnn = config.transducer.qnn_config;
     backend_ = std::make_unique<QnnBackend>(
         qnn.backend_lib, QnnBackendOptions{config.debug, qnn.htp_perf_mode});
+    if (!backend_->IsInitialized()) {
+      throw std::runtime_error("Failed to initialize the QNN backend from '" +
+                               qnn.backend_lib + "'");
+    }
+
     model_ = std::make_unique<QnnModel>(qnn.context_binary, qnn.system_lib,
                                         backend_.get(), BinaryContextTag{},
                                         config.debug);
