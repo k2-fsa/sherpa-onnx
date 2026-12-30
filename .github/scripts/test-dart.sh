@@ -315,3 +315,33 @@ popd
 pushd keyword-spotter
 ./run-zh.sh
 popd
+
+pushd machine-translation
+echo '----------machine translation----------'
+# The INT4 package is about 400 MB and the example really translates, so the
+# log is checked instead of only checking that the example compiled.
+mt_log=machine-translation.log
+if ! ./run-machine-translation.sh > "$mt_log" 2>&1; then
+  cat "$mt_log"
+  exit 1
+fi
+cat "$mt_log"
+grep -q '^Complete: true$' "$mt_log"
+grep -Eq '^Translation: .+' "$mt_log"
+
+# A chunk callback that returns false must stop the translation before the
+# next chunk. Run it with a small source token limit so the text needs more
+# than one chunk, otherwise the C API treats the last chunk as the end.
+cancel_log=machine-translation-cancel.log
+if ! ./run-machine-translation.sh --cancel-after-first-chunk true \
+    --max-source-tokens 24 > "$cancel_log" 2>&1; then
+  cat "$cancel_log"
+  exit 1
+fi
+cat "$cancel_log"
+grep -q '^Cancelled: true$' "$cancel_log"
+grep -q '^Complete: false$' "$cancel_log"
+grep -q '^Chunks decoded: 1$' "$cancel_log"
+rm -f "$mt_log" "$cancel_log"
+rm -rf sherpa-onnx-voxnexus-mt-0.6b-int4
+popd
