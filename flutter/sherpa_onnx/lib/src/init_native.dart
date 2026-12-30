@@ -38,7 +38,25 @@ DynamicLibrary loadDylib(String? path) {
   throw UnsupportedError('Unknown platform: ${Platform.operatingSystem}');
 }
 
-void initNativeBindings(String? path) {
-  final dylib = loadDylib(path);
-  SherpaOnnxBindings.init(dylib);
+DynamicLibrary? _library;
+String? _nativeLibraryPath;
+
+String? get nativeLibraryPath => _nativeLibraryPath;
+int get nativeLibraryHandle => _library!.handle.address;
+
+void initNativeBindings(String? path, {int? expectedHandle}) {
+  // A null path is a valid platform default. Pin the library itself since
+  // SherpaOnnxBindings.init caches individual functions, even on partial init.
+  final library = _library ?? loadDylib(path);
+  if (expectedHandle != null && library.handle.address != expectedHandle) {
+    throw StateError('The worker loaded a different sherpa-onnx library');
+  }
+  if (_library == null) {
+    // process() can open even when the native API isn't linked. Allow an
+    // explicit retry in that case, before any functions have been cached.
+    library.lookup<Void>('SherpaOnnxDecodeOfflineStream');
+    _library = library;
+    _nativeLibraryPath = path;
+  }
+  SherpaOnnxBindings.init(library);
 }

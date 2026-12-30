@@ -84,6 +84,11 @@ class OfflineRecognizer {
     decodeFn?.callAsFunction(handle, stream.ptr as JSObject);
   }
 
+  /// Background decoding requires a native Dart isolate.
+  Future<void> decodeAsync(OfflineStream stream) async {
+    throw UnsupportedError('decodeAsync is not supported on web');
+  }
+
   OfflineRecognizerResult getResult(OfflineStream stream) {
     final handle = ptr as JSObject;
     final getResultFn = handle.getProperty('getResult'.toJS) as JSFunction?;

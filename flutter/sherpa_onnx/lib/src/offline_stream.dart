@@ -5,11 +5,48 @@ import 'package:ffi/ffi.dart';
 
 import './sherpa_onnx_bindings.dart';
 
+// Track addresses in the owning isolate so a second wrapper around the same
+// pointer cannot free or use it while the worker is decoding.
+final _decoding = <int>{};
+
+void checkNotDecoding(Pointer<NativeType> ptr) {
+  if (_decoding.contains(ptr.address)) {
+    throw StateError('Wait for decodeAsync to finish before using this object');
+  }
+}
+
+Future<void> runOfflineDecode(
+  Pointer<SherpaOnnxOfflineRecognizer> recognizer,
+  OfflineStream stream,
+  Future<void> Function(int, int) decode,
+) async {
+  checkNotDecoding(recognizer);
+  final recognizerAddress = recognizer.address;
+  final streamAddress = stream.ptr.address;
+  if (recognizerAddress == 0 || streamAddress == 0) {
+    throw StateError('The recognizer or stream has been freed');
+  }
+  if (!stream._hasSamples) {
+    throw StateError('Call acceptWaveform with non-empty samples first');
+  }
+
+  _decoding.add(recognizerAddress);
+  _decoding.add(streamAddress);
+  try {
+    await decode(recognizerAddress, streamAddress);
+  } finally {
+    _decoding.remove(streamAddress);
+    _decoding.remove(recognizerAddress);
+  }
+}
+
 /// Input stream for offline APIs such as offline ASR, audio tagging, and
 /// spoken language identification.
 class OfflineStream {
   /// The user has to call OfflineStream.free() to avoid memory leak.
-  OfflineStream({required this.ptr});
+  OfflineStream({required Pointer<SherpaOnnxOfflineStream> ptr}) : _ptr = ptr;
+
+  bool _hasSamples = false;
 
   /// Release the native stream.
   void free() {
@@ -51,9 +88,12 @@ class OfflineStream {
     final pList = p.asTypedList(n);
     pList.setAll(0, samples);
 
-    SherpaOnnxBindings.acceptWaveformOffline?.call(ptr, sampleRate, p, n);
-
-    calloc.free(p);
+    try {
+      SherpaOnnxBindings.acceptWaveformOffline!.call(ptr, sampleRate, p, n);
+      _hasSamples = _hasSamples || n > 0;
+    } finally {
+      calloc.free(p);
+    }
   }
 
   /// Set a string option on the underlying stream.
@@ -114,5 +154,18 @@ class OfflineStream {
     return ans != 0;
   }
 
-  Pointer<SherpaOnnxOfflineStream> ptr;
+  Pointer<SherpaOnnxOfflineStream> _ptr;
+
+  Pointer<SherpaOnnxOfflineStream> get ptr {
+    checkNotDecoding(_ptr);
+    return _ptr;
+  }
+
+  set ptr(Pointer<SherpaOnnxOfflineStream> value) {
+    checkNotDecoding(_ptr);
+    if (value != _ptr) {
+      _hasSamples = false;
+    }
+    _ptr = value;
+  }
 }
