@@ -10,6 +10,9 @@ from typing import List, Optional, Tuple
 import numpy as np
 import sherpa_onnx
 
+DEFAULT_TAIL_PADDING = 0.66
+INT32_MAX = np.iinfo(np.int32).max
+
 
 def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -33,6 +36,7 @@ python3 ./python-api-examples/keyword-spotter.py \
   --decoder="$model/decoder-epoch-12-avg-2-chunk-16-left-64.onnx" \
   --joiner="$model/joiner-epoch-12-avg-2-chunk-16-left-64.onnx" \
   --keywords-file="$model/test_wavs/test_keywords.txt" \
+  --tail-padding=1.0 \
   --output=results.json \
   "$model/test_wavs/3.wav" "$model/test_wavs/4.wav"
 """,
@@ -65,8 +69,19 @@ python3 ./python-api-examples/keyword-spotter.py \
     parser.add_argument(
         "--num-trailing-blanks",
         type=int,
+        metavar="N",
         default=1,
-        help="Trigger when the trailing blank count exceeds this value (default %(default)s)",
+        help="Require more than N consecutive blank frames after the keyword "
+        "(default N=%(default)s). Larger values delay detection.",
+    )
+    parser.add_argument(
+        "--tail-padding",
+        type=float,
+        metavar="SECONDS",
+        default=DEFAULT_TAIL_PADDING,
+        help="Append silence to each file (default %(default)s seconds). "
+        "Use 0 to disable padding. A keyword at the end may need extra silence "
+        "to complete the final encoder chunk and satisfy --num-trailing-blanks.",
     )
     parser.add_argument(
         "--audio-list",
@@ -103,7 +118,10 @@ def read_audio_list(filename: Path) -> List[str]:
 
 
 def process_file(
-    kws: sherpa_onnx.KeywordSpotter, wave_filename: str, keywords: Optional[str] = None
+    kws: sherpa_onnx.KeywordSpotter,
+    wave_filename: str,
+    keywords: Optional[str] = None,
+    tail_padding: float = DEFAULT_TAIL_PADDING,
 ) -> List[dict]:
     """Collect all detections for a recording, including those in the last chunk.
 
@@ -111,15 +129,24 @@ def process_file(
         kws: A spotter reused across recordings.
         wave_filename: Path to a mono 16-bit PCM WAV file.
         keywords: Optional slash-separated extra keywords for this stream.
+        tail_padding: Seconds of silence to append before finishing input.
 
     Returns:
         Detections in order with the keyword, tokens, and first and last token
         timestamps in seconds from the beginning of the recording.
     """
     samples, sample_rate = read_wave(wave_filename)
+    # accept_waveform takes a signed 32-bit sample count per call.
+    if tail_padding > INT32_MAX / sample_rate:
+        raise ValueError(
+            f"--tail-padding is too large for '{wave_filename}' at {sample_rate} Hz"
+        )
+    padding_samples = int(tail_padding * sample_rate)
+
     s = kws.create_stream(keywords)
     s.accept_waveform(sample_rate, samples)
-    s.accept_waveform(sample_rate, np.zeros(int(0.66 * sample_rate), dtype=np.float32))
+    if padding_samples:
+        s.accept_waveform(sample_rate, np.zeros(padding_samples, dtype=np.float32))
     s.input_finished()
 
     detections = []
@@ -178,6 +205,10 @@ def main():
     args = parser.parse_args()
     if args.num_threads <= 0:
         parser.error("--num-threads must be positive")
+    if not 0 <= args.num_trailing_blanks <= INT32_MAX:
+        parser.error(f"--num-trailing-blanks must be between 0 and {INT32_MAX}")
+    if not np.isfinite(args.tail_padding) or args.tail_padding < 0:
+        parser.error("--tail-padding must be finite and nonnegative")
 
     try:
         files = read_audio_list(args.audio_list) if args.audio_list else []
@@ -213,7 +244,13 @@ def main():
             keywords_threshold=args.keywords_threshold,
             num_trailing_blanks=args.num_trailing_blanks,
         )
-        results = [{"file": f, "keywords": process_file(kws, f)} for f in files]
+        results = [
+            {
+                "file": f,
+                "keywords": process_file(kws, f, tail_padding=args.tail_padding),
+            }
+            for f in files
+        ]
         output = json.dumps(results, ensure_ascii=False, indent=2)
         print(output)
         if args.output:
