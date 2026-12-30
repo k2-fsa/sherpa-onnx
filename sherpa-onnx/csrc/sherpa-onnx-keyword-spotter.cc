@@ -67,6 +67,20 @@ for a list of pre-trained models to download.
 
   sherpa_onnx::KeywordSpotter keyword_spotter(config);
 
+  auto print_results = [&keyword_spotter](sherpa_onnx::OnlineStream *stream,
+                                          const std::string &filename) {
+    for (;;) {
+      auto result = keyword_spotter.GetResult(stream);
+      if (result.keyword.empty()) {
+        break;
+      }
+      fprintf(stderr, "%s\n", filename.c_str());
+      fprintf(stdout, "%s\n", result.AsJsonString().c_str());
+      fprintf(stderr, "\n");
+      keyword_spotter.Reset(stream);
+    }
+  };
+
   if (po.NumArgs() == 1) {
     const std::string wav_filename = po.GetArg(1);
 
@@ -96,14 +110,7 @@ for a list of pre-trained models to download.
     while (keyword_spotter.IsReady(s.get())) {
       keyword_spotter.DecodeStream(s.get());
 
-      auto r = keyword_spotter.GetResult(s.get());
-      if (!r.keyword.empty()) {
-        keyword_spotter.Reset(s.get());
-
-        fprintf(stderr, "%s\n", wav_filename.c_str());
-        fprintf(stdout, "%s\n", r.AsJsonString().c_str());
-        fprintf(stderr, "\n");
-      }
+      print_results(s.get(), wav_filename);
     }
 
     auto end = std::chrono::steady_clock::now();
@@ -157,14 +164,7 @@ for a list of pre-trained models to download.
         if (keyword_spotter.IsReady(p_ss)) {
           ready_streams.push_back(p_ss);
         }
-        std::ostringstream os;
-        const auto r = keyword_spotter.GetResult(p_ss);
-        if (!r.keyword.empty()) {
-          os << s.filename << "\n";
-          fprintf(stderr, "%s", os.str().c_str());
-          fprintf(stdout, "%s\n", r.AsJsonString().c_str());
-          fprintf(stderr, "\n");
-        }
+        print_results(p_ss, s.filename);
       }
 
       if (ready_streams.empty()) {

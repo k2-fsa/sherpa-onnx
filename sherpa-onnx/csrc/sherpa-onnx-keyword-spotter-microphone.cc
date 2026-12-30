@@ -110,8 +110,11 @@ for a list of pre-trained models to download.
     while (spotter.IsReady(s.get())) {
       spotter.DecodeStream(s.get());
 
-      const auto r = spotter.GetResult(s.get());
-      if (!r.keyword.empty()) {
+      for (;;) {
+        const auto r = spotter.GetResult(s.get());
+        if (r.keyword.empty()) {
+          break;
+        }
         display.Print(keyword_index, r.AsJsonString());
         fflush(stderr);
         keyword_index++;
