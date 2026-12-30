@@ -302,6 +302,12 @@ jobs:
         run: |
           python3 -m pip install --upgrade soundfile
 
+      - name: Translate with VoxNexus INT4
+        if: inputs.os == 'ubuntu-latest' && inputs.arch == 'amd64' && contains(matrix.tests, 'hello-world')
+        shell: bash
+        working-directory: go-api-examples/offline-machine-translation
+        run: bash ./run.sh
+
       - name: Run tests
         shell: bash
         env:

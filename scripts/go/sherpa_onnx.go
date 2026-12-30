@@ -43,6 +43,15 @@ package sherpa_onnx
 // #include "c-api.h"
 // extern int32_t _cgoGeneratedAudioCallback(float *samples,int32_t n,void *arg);
 // extern int32_t _cgoGeneratedAudioProgressCallback(float *samples, int32_t n, float p, void *arg);
+// extern int32_t _cgoTranslationCallback(SherpaOnnxOfflineTranslationChunkResult *, float, void *);
+// static inline int32_t translationCallback(
+//     const SherpaOnnxOfflineTranslationChunkResult *chunk, float progress, void *arg) {
+//   return _cgoTranslationCallback((SherpaOnnxOfflineTranslationChunkResult *)chunk, progress, arg);
+// }
+// static inline void translateWithCallback(const SherpaOnnxOfflineMachineTranslation *mt,
+//                                          const SherpaOnnxOfflineTextStream *s, void *arg) {
+//   SherpaOnnxOfflineMachineTranslationTranslateStream(mt, s, translationCallback, arg);
+// }
 import "C"
 import (
 	"encoding/json"
@@ -2465,6 +2474,211 @@ func (sd *OfflineSpeakerDiarization) Process(samples []float32) []OfflineSpeaker
 	}
 
 	return ans
+}
+
+// ============================================================
+// For offline machine translation
+// ============================================================
+type OfflineMachineTranslationVoxNexusModelConfig struct {
+	Encoder   string
+	Decoder   string
+	Tokenizer string
+}
+
+type OfflineMachineTranslationModelConfig struct {
+	VoxNexus   OfflineMachineTranslationVoxNexusModelConfig
+	NumThreads int
+	Provider   string
+	Debug      int
+}
+
+type OfflineMachineTranslationConfig struct {
+	Model           OfflineMachineTranslationModelConfig
+	SourceLanguage  string
+	TargetLanguage  string
+	MaxSourceTokens int // 0 defaults to 64 per chunk
+	MaxNewTokens    int // 0 defaults to 128 per chunk
+	SplitText       int // Negative disables splitting. Zero keeps it enabled.
+}
+
+type OfflineMachineTranslation struct {
+	impl *C.SherpaOnnxOfflineMachineTranslation
+}
+
+// OfflineTextStream holds one request and its options. Reuse it sequentially.
+type OfflineTextStream struct {
+	impl *C.SherpaOnnxOfflineTextStream
+}
+
+type OfflineTranslationChunkResult struct {
+	SourceBegin     int64 // Inclusive UTF-8 byte offset
+	SourceEnd       int64 // Exclusive UTF-8 byte offset
+	SourceText      string
+	Text            string
+	TokenIDs        []int64
+	InputTokens     int64
+	GeneratedTokens int64
+	FinishReason    string // "eos" or "max_new_tokens"
+}
+
+type OfflineTranslationResult struct {
+	Text            string
+	SourceLanguage  string
+	TargetLanguage  string
+	Chunks          []OfflineTranslationChunkResult
+	InputTokens     int64
+	GeneratedTokens int64
+	Complete        bool
+	Cancelled       bool
+	Error           string
+}
+
+// NewOfflineMachineTranslation returns nil if the model could not be loaded.
+func NewOfflineMachineTranslation(config *OfflineMachineTranslationConfig) *OfflineMachineTranslation {
+	var cfg C.SherpaOnnxOfflineMachineTranslationConfig
+	m := config.Model
+	cfg.model.voxnexus.encoder = C.CString(m.VoxNexus.Encoder)
+	defer C.free(unsafe.Pointer(cfg.model.voxnexus.encoder))
+	cfg.model.voxnexus.decoder = C.CString(m.VoxNexus.Decoder)
+	defer C.free(unsafe.Pointer(cfg.model.voxnexus.decoder))
+	cfg.model.voxnexus.tokenizer = C.CString(m.VoxNexus.Tokenizer)
+	defer C.free(unsafe.Pointer(cfg.model.voxnexus.tokenizer))
+	cfg.model.num_threads = C.int32_t(m.NumThreads)
+	if m.Provider != "" {
+		cfg.model.provider = C.CString(m.Provider)
+		defer C.free(unsafe.Pointer(cfg.model.provider))
+	}
+	cfg.model.debug = C.int32_t(m.Debug)
+	cfg.source_language = C.CString(config.SourceLanguage)
+	defer C.free(unsafe.Pointer(cfg.source_language))
+	cfg.target_language = C.CString(config.TargetLanguage)
+	defer C.free(unsafe.Pointer(cfg.target_language))
+	cfg.max_source_tokens = C.int32_t(config.MaxSourceTokens)
+	cfg.max_new_tokens = C.int32_t(config.MaxNewTokens)
+	cfg.split_text = C.int32_t(config.SplitText)
+
+	impl := C.SherpaOnnxCreateOfflineMachineTranslation(&cfg)
+	if impl == nil {
+		return nil
+	}
+	return &OfflineMachineTranslation{impl: impl}
+}
+
+func DeleteOfflineMachineTranslation(mt *OfflineMachineTranslation) {
+	C.SherpaOnnxDestroyOfflineMachineTranslation(mt.impl)
+	mt.impl = nil
+}
+
+// CreateStream creates a reusable stream. Release it with DeleteOfflineTextStream
+// before deleting the translator.
+func (mt *OfflineMachineTranslation) CreateStream() *OfflineTextStream {
+	impl := C.SherpaOnnxOfflineMachineTranslationCreateStream(mt.impl)
+	if impl == nil {
+		return nil
+	}
+	return &OfflineTextStream{impl: impl}
+}
+
+func DeleteOfflineTextStream(s *OfflineTextStream) {
+	C.SherpaOnnxOfflineMachineTranslationDestroyStream(s.impl)
+	s.impl = nil
+}
+
+func (s *OfflineTextStream) SetSourceText(text string) {
+	t := C.CString(text)
+	defer C.free(unsafe.Pointer(t))
+	C.SherpaOnnxOfflineTextStreamSetSourceText(s.impl, t)
+}
+
+func (s *OfflineTextStream) SetOption(key, value string) {
+	k, v := C.CString(key), C.CString(value)
+	defer C.free(unsafe.Pointer(k))
+	defer C.free(unsafe.Pointer(v))
+	C.SherpaOnnxOfflineTextStreamSetOption(s.impl, k, v)
+}
+
+func (s *OfflineTextStream) HasOption(key string) bool {
+	k := C.CString(key)
+	defer C.free(unsafe.Pointer(k))
+	return C.SherpaOnnxOfflineTextStreamHasOption(s.impl, k) != 0
+}
+
+func (s *OfflineTextStream) GetOption(key string) string {
+	k := C.CString(key)
+	defer C.free(unsafe.Pointer(k))
+	return C.GoString(C.SherpaOnnxOfflineTextStreamGetOption(s.impl, k))
+}
+
+func copyTranslationChunk(c *C.SherpaOnnxOfflineTranslationChunkResult) OfflineTranslationChunkResult {
+	ids := unsafe.Slice((*int64)(unsafe.Pointer(c.token_ids)), c.num_token_ids)
+	return OfflineTranslationChunkResult{
+		SourceBegin:     int64(c.source_begin),
+		SourceEnd:       int64(c.source_end),
+		SourceText:      C.GoString(c.source_text),
+		Text:            C.GoString(c.text),
+		TokenIDs:        append([]int64(nil), ids...),
+		InputTokens:     int64(c.input_tokens),
+		GeneratedTokens: int64(c.generated_tokens),
+		FinishReason:    C.GoString(c.finish_reason),
+	}
+}
+
+// OfflineTranslationCallback receives a Go-owned chunk and progress in [0, 1].
+// Return false to stop translation after this chunk.
+type OfflineTranslationCallback = func(chunk OfflineTranslationChunkResult, progress float32) bool
+
+//export _cgoTranslationCallback
+func _cgoTranslationCallback(chunk *C.SherpaOnnxOfflineTranslationChunkResult, progress C.float, arg unsafe.Pointer) C.int32_t {
+	h := *(*cgo.Handle)(arg)
+	cb := h.Value().(OfflineTranslationCallback)
+	if cb(copyTranslationChunk(chunk), float32(progress)) {
+		return 1
+	}
+	return 0
+}
+
+// TranslateStream runs synchronously. Pass nil to skip progress notifications.
+// Do not modify or release the stream or translator from the callback.
+func (mt *OfflineMachineTranslation) TranslateStream(s *OfflineTextStream, cb OfflineTranslationCallback) {
+	if cb == nil {
+		C.SherpaOnnxOfflineMachineTranslationTranslateStream(mt.impl, s.impl, nil, nil)
+		return
+	}
+	h := cgo.NewHandle(cb)
+	defer h.Delete()
+	C.translateWithCallback(mt.impl, s.impl, unsafe.Pointer(&h))
+}
+
+// GetResult returns a Go-owned snapshot that survives stream reuse and deletion.
+func (s *OfflineTextStream) GetResult() *OfflineTranslationResult {
+	r := C.SherpaOnnxOfflineMachineTranslationGetResult(s.impl)
+	if r == nil {
+		return nil
+	}
+	defer C.SherpaOnnxOfflineMachineTranslationDestroyResult(r)
+
+	ans := &OfflineTranslationResult{
+		Text:            C.GoString(r.text),
+		SourceLanguage:  C.GoString(r.source_language),
+		TargetLanguage:  C.GoString(r.target_language),
+		Chunks:          make([]OfflineTranslationChunkResult, r.num_chunks),
+		InputTokens:     int64(r.input_tokens),
+		GeneratedTokens: int64(r.generated_tokens),
+		Complete:        r.complete != 0,
+		Cancelled:       r.cancelled != 0,
+		Error:           C.GoString(r.error),
+	}
+	chunks := unsafe.Slice(r.chunks, r.num_chunks)
+	for i := range chunks {
+		ans.Chunks[i] = copyTranslationChunk(&chunks[i])
+	}
+	return ans
+}
+
+func (s *OfflineTextStream) GetResultAsJSON() string {
+	text := C.SherpaOnnxOfflineMachineTranslationGetResultAsJson(s.impl)
+	defer C.SherpaOnnxOfflineMachineTranslationFreeText(text)
+	return C.GoString(text)
 }
 
 // ============================================================
