@@ -23,6 +23,11 @@ cd ./version-test
 cleanup_model_files
 ls -lh
 
+cd ../offline-machine-translation
+./run.sh --test
+cleanup_model_files
+ls -lh
+
 cd ../non-streaming-vosk-decode-files
 ./run.sh
 cleanup_model_files
