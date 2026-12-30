@@ -691,6 +691,17 @@ type
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxTenVadModelConfig);
   end;
 
+  { FireRed VAD has no configurable window size. }
+  TSherpaOnnxFireRedVadModelConfig = record
+    Model: AnsiString;
+    Threshold: Single;
+    MinSilenceDuration: Single;
+    MinSpeechDuration: Single;
+    MaxSpeechDuration: Single;
+    function ToString: AnsiString;
+    class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxFireRedVadModelConfig);
+  end;
+
   TSherpaOnnxVadModelConfig = record
     SileroVad: TSherpaOnnxSileroVadModelConfig;
     SampleRate: Integer;
@@ -698,6 +709,7 @@ type
     Provider: AnsiString;
     Debug: Boolean;
     TenVad: TSherpaOnnxTenVadModelConfig;
+    FireRedVad: TSherpaOnnxFireRedVadModelConfig;
     function ToString: AnsiString;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxVadModelConfig);
   end;
@@ -1248,6 +1260,14 @@ type
     MaxSpeechDuration: cfloat;
   end;
 
+  SherpaOnnxFireRedVadModelConfig = record
+    Model: PAnsiChar;
+    Threshold: cfloat;
+    MinSilenceDuration: cfloat;
+    MinSpeechDuration: cfloat;
+    MaxSpeechDuration: cfloat;
+  end;
+
   SherpaOnnxVadModelConfig = record
     SileroVad: SherpaOnnxSileroVadModelConfig;
     SampleRate: cint32;
@@ -1255,6 +1275,7 @@ type
     Provider: PAnsiChar;
     Debug: cint32;
     TenVad: SherpaOnnxTenVadModelConfig;
+    FireRedVad: SherpaOnnxFireRedVadModelConfig;
   end;
   PSherpaOnnxVadModelConfig = ^SherpaOnnxVadModelConfig;
 
@@ -2825,6 +2846,20 @@ begin
     ]);
 end;
 
+function TSherpaOnnxFireRedVadModelConfig.ToString: AnsiString;
+begin
+  Result := Format('TSherpaOnnxFireRedVadModelConfig(' +
+    'Model := %s, ' +
+    'Threshold := %.2f, ' +
+    'MinSilenceDuration := %.2f, ' +
+    'MinSpeechDuration := %.2f, ' +
+    'MaxSpeechDuration := %.2f' +
+    ')',
+    [Self.Model, Self.Threshold, Self.MinSilenceDuration,
+     Self.MinSpeechDuration, Self.MaxSpeechDuration
+    ]);
+end;
+
 class operator TSherpaOnnxOfflineFunAsrNanoModelConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOfflineFunAsrNanoModelConfig);
 begin
   Dest.MaxNewTokens := 512;
@@ -2861,6 +2896,14 @@ begin
   Dest.MaxSpeechDuration := 5.0;
 end;
 
+class operator TSherpaOnnxFireRedVadModelConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxFireRedVadModelConfig);
+begin
+  Dest.Threshold := 0.5;
+  Dest.MinSilenceDuration := 0.25;
+  Dest.MinSpeechDuration := 0.25;
+  Dest.MaxSpeechDuration := 20.0;
+end;
+
 function TSherpaOnnxVadModelConfig.ToString: AnsiString;
 begin
   Result := Format('TSherpaOnnxVadModelConfig(' +
@@ -2869,10 +2912,11 @@ begin
     'NumThreads := %d, ' +
     'Provider := %s, ' +
     'Debug := %s, ' +
-    'TenVad := %s' +
+    'TenVad := %s, ' +
+    'FireRedVad := %s' +
     ')',
     [Self.SileroVad.ToString, Self.SampleRate, Self.NumThreads, Self.Provider,
-     Self.Debug.ToString, Self.TenVad.ToString
+     Self.Debug.ToString, Self.TenVad.ToString, Self.FireRedVad.ToString
     ]);
 end;
 
@@ -3046,6 +3090,12 @@ begin
   C.TenVad.MinSpeechDuration := Config.TenVad.MinSpeechDuration;
   C.TenVad.WindowSize := Config.TenVad.WindowSize;
   C.TenVad.MaxSpeechDuration := Config.TenVad.MaxSpeechDuration;
+
+  C.FireRedVad.Model := PAnsiChar(Config.FireRedVad.Model);
+  C.FireRedVad.Threshold := Config.FireRedVad.Threshold;
+  C.FireRedVad.MinSilenceDuration := Config.FireRedVad.MinSilenceDuration;
+  C.FireRedVad.MinSpeechDuration := Config.FireRedVad.MinSpeechDuration;
+  C.FireRedVad.MaxSpeechDuration := Config.FireRedVad.MaxSpeechDuration;
 
   C.SampleRate := Config.SampleRate;
   C.NumThreads := Config.NumThreads;
