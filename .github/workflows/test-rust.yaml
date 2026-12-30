@@ -30,10 +30,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, macos-15-intel, ubuntu-22.04-arm, windows-latest, windows-11-arm]
         link_mode: [shared, static]
-        exclude:
-          # Static linking on x86_64 Linux crashes with "free(): invalid pointer"
-          - os: ubuntu-latest
-            link_mode: static
     uses: ./.github/workflows/test-rust-platform.yaml
     with:
       os: ${{ matrix.os }}
