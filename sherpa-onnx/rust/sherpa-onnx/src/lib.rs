@@ -184,6 +184,10 @@
 //! - [`streaming_speech_enhancement_voxlock_with_voice_sample.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/streaming_speech_enhancement_voxlock_with_voice_sample.rs)
 //! - [`keyword_spotter.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/keyword_spotter.rs)
 //!
+//! ## Machine translation
+//!
+//! - [`offline_machine_translation.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/offline_machine_translation.rs)
+//!
 //! ## Misc
 //!
 //! - [`version.rs`](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/examples/version.rs)
@@ -284,6 +288,7 @@ mod display;
 mod forced_alignment;
 mod kaldi;
 mod kws;
+mod machine_translation;
 mod offline_asr;
 mod offline_punctuation;
 mod offline_speaker_diarization;
@@ -304,6 +309,7 @@ pub use display::*;
 pub use forced_alignment::*;
 pub use kaldi::*;
 pub use kws::*;
+pub use machine_translation::*;
 pub use offline_asr::*;
 pub use offline_punctuation::*;
 pub use offline_speaker_diarization::*;
@@ -363,6 +369,9 @@ mod serde_tests {
             OfflineFireRedAsrModelConfig,
             OfflineFunASRNanoModelConfig,
             OfflineLMConfig,
+            OfflineMachineTranslationConfig,
+            OfflineMachineTranslationModelConfig,
+            OfflineMachineTranslationVoxNexusModelConfig,
             OfflineMedAsrCtcModelConfig,
             OfflineModelConfig,
             OfflineMoonshineModelConfig,
