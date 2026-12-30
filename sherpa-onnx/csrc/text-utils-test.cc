@@ -838,6 +838,18 @@ TEST(SplitOovWord, SplitsInsideWords) {
   EXPECT_EQ(SplitOov("(yes-no)"), Words{"yes-no"});
 }
 
+TEST(SplitOovWord, KeepsContractionsInsideWords) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("don't-no"), Words{"don't-no"});
+  EXPECT_EQ(SplitOov("don’t-no"), Words{"don't-no"});
+  EXPECT_EQ(SplitOov("yes—don't"), (Words{"yes", " ", "don't"}));
+  EXPECT_EQ(SplitOov("yes—don’t"), (Words{"yes", " ", "don't"}));
+  EXPECT_EQ(SplitOov("yes—'don't'"), (Words{"yes", " ", "don't"}));
+  // Not in the lexicon
+  EXPECT_EQ(SplitOov("yes'no"), (Words{"yes", " ", "no"}));
+  EXPECT_EQ(SplitOov("xyz's-no"), (Words{"xyz", " ", "s-no"}));
+}
+
 TEST(SplitOovWord, NothingToSplit) {
   using Words = std::vector<std::string>;
   EXPECT_EQ(SplitOov("xyz"), Words{"xyz"});

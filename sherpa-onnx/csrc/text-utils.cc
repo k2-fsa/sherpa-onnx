@@ -655,6 +655,45 @@ std::vector<bool> AssignLexiconPieceBoundaries(
   return out;
 }
 
+// Like SplitLexiconPieces(), but a piece with an apostrophe inside, e.g.,
+// don't, is kept whole if it is in the lexicon.
+static std::vector<LexiconPiece> SplitKeepingContractions(
+    const std::u32string &core,
+    const std::function<bool(const std::string &)> &in_lexicon) {
+  std::vector<LexiconPiece> ans;
+  bool needs_boundary = true;
+  size_t k = 0;
+  while (k < core.size()) {
+    if (!IsLexiconWordChar(core[k])) {
+      if (core[k] != U'-') {
+        needs_boundary = true;
+      }
+      ++k;
+      continue;
+    }
+
+    size_t begin = k;
+    while (k < core.size() && (IsLexiconWordChar(core[k]) ||
+                               (core[k] == U'\'' && k + 1 < core.size() &&
+                                IsLexiconWordChar(core[k + 1])))) {
+      ++k;
+    }
+
+    std::u32string part = core.substr(begin, k - begin);
+    std::string s = Utf32ToUtf8(part);
+    if (in_lexicon(NormalizeLexiconKey(s))) {
+      ans.push_back({std::move(s), needs_boundary});
+    } else {
+      auto pieces = SplitLexiconPieces(part);
+      pieces[0].needs_boundary = needs_boundary;
+      ans.insert(ans.end(), std::make_move_iterator(pieces.begin()),
+                 std::make_move_iterator(pieces.end()));
+    }
+    needs_boundary = false;
+  }
+  return ans;
+}
+
 bool SplitOovWord(int32_t i,
                   const std::function<bool(const std::string &)> &in_lexicon,
                   std::vector<std::string> *words) {
@@ -689,7 +728,7 @@ bool SplitOovWord(int32_t i,
   } else if (s = Utf32ToUtf8(plain); in_lexicon(NormalizeLexiconKey(s))) {
     pieces.push_back(std::move(s));
   } else {
-    for (auto &piece : SplitLexiconPieces(core)) {
+    for (auto &piece : SplitKeepingContractions(plain, in_lexicon)) {
       if (pieces.empty()) {
         pieces.push_back(std::move(piece.text));
       } else if (piece.needs_boundary) {

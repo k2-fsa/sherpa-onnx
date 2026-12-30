@@ -1196,12 +1196,8 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
       int32_t n = static_cast<int32_t>(words.size());
 
       while (i < n) {
-        // Space tokens: insert space token ID
         if (words[i] == " ") {
-          auto it_space = token_str2id_.find(" ");
-          if (it_space != token_str2id_.end()) {
-            sentence_codepoints.push_back(it_space->second);
-          }
+          sentence_codepoints.push_back(static_cast<int32_t>(' '));
           ++i;
           continue;
         }
