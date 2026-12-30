@@ -517,7 +517,7 @@ jobs:
           time ./run-remove-silence.sh
           echo "---"
 
-          time ./run-remove-silence-fire-red-vad.sh
+          time bash ./run-remove-silence-fire-red-vad.sh
           echo "---"
 
           ls -lh
@@ -564,7 +564,7 @@ jobs:
           rm -rf sherpa-onnx-*
           echo "---"
 
-          time ./run-vad-asr.sh
+          time bash ./run-vad-asr.sh
           rm -rf sherpa-onnx-*
           echo "---"
 
