@@ -87,7 +87,8 @@ void PrepareCiadaSamples(std::vector<float> *samples) {
   constexpr float kDigitalSilence = 1e-9f;  // mean square, i.e., -90 dBFS
   constexpr int32_t kBlock = kCiadaSampleRate / 100;
 
-  std::mt19937 rng(0);
+  // The seed is fixed so that a recording always gives the same result
+  std::mt19937 rng(0);  // NOLINT
   std::normal_distribution<float> noise(0, kNoise);
   for (size_t begin = 0; begin < samples->size(); begin += kBlock) {
     size_t end = std::min(begin + kBlock, samples->size());

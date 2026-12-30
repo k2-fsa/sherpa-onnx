@@ -33,7 +33,7 @@ namespace sherpa_onnx {
 // Columns of the output of the speech model before it are not phones
 static constexpr int32_t kFirstPhone = 4;
 
-static const ForcedAlignerConfig &Check(const ForcedAlignerConfig &config) {
+static ForcedAlignerConfig Check(const ForcedAlignerConfig &config) {
   if (config.model_dir.empty()) {
     throw std::invalid_argument("ForcedAligner: model_dir must not be empty");
   }
@@ -212,7 +212,7 @@ std::vector<std::string> ForcedAlignerCiadaImpl::GetHeardPhones(
     previous = unit;
   }
   if (ans.empty()) {
-    ans.push_back("ə");
+    ans.emplace_back("ə");
   }
   return ans;
 }
@@ -335,6 +335,13 @@ ForcedAlignmentResult ForcedAlignerCiadaImpl::Compute(
         "ForcedAligner: the recording is silent; returning an empty result");
     return {};
   }
+  // The memory of the networks grows with the length
+  constexpr int32_t kMaxSamples = 12 * 60 * kCiadaSampleRate;
+  if (num_samples > kMaxSamples) {
+    throw std::runtime_error(
+        "ForcedAligner: the recording is longer than 12 minutes. Please cut it "
+        "at a pause and align the parts one by one");
+  }
   bool debug = stream->GetOptionInt("debug", config_.debug);
 
   PrepareCiadaSamples(&samples);
@@ -359,13 +366,6 @@ ForcedAlignmentResult ForcedAlignerCiadaImpl::Compute(
       begin = 0;
       end = num_samples;
     }
-  }
-  // The memory of the networks grows with the length
-  constexpr int32_t kMaxSamples = 12 * 60 * kCiadaSampleRate;
-  if (end - begin > kMaxSamples) {
-    throw std::runtime_error(
-        "ForcedAligner: the recording is longer than 12 minutes. Please cut it "
-        "at a pause and align the parts one by one");
   }
   if (end - begin != num_samples) {
     speech = model_.RunSpeech(samples.data() + begin, end - begin);

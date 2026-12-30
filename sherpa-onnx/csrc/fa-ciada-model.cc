@@ -69,7 +69,7 @@ class FaCiadaModel::Impl {
     // A long recording is processed in windows of 10 s, each with 2 s of
     // context on both sides, so that the memory does not grow with its length.
     int32_t num_windows = (n - kContext) / kWindow + 1;
-    auto run = [=](int32_t i) {
+    auto run = [this, samples, n, num_windows](int32_t i) {
       bool is_last = i + 1 == num_windows;
       int32_t left = std::max(0, i * kWindow - kContext);
       int32_t right = is_last ? n : (i + 1) * kWindow + kContext;
@@ -164,6 +164,7 @@ class FaCiadaModel::Impl {
       p[description_dim_ - 1] = 1;
 
       std::vector<std::vector<float>> parts;
+      parts.reserve(heard.size());
       for (auto &h : heard) {
         parts.push_back(GetColumns(h, num_steps, begin, n));
       }

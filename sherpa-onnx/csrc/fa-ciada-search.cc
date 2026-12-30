@@ -968,12 +968,15 @@ std::vector<FaCiadaChoice> ChooseCiadaPronunciations(
   return ans;
 }
 
-// Fills in the offsets from begin and end.
+// Fills in the offsets from begin and end. They stay at the largest size_t
+// instead of starting again from 0, which could happen on 32-bit platforms.
 static void SetOffsets(FaCiadaBand *band) {
+  constexpr size_t kMax = std::numeric_limits<size_t>::max();
   band->offset.assign(1, 0);
   for (size_t k = 0; k != band->begin.size(); ++k) {
-    band->offset.push_back(band->offset.back() +
-                           band->Width(static_cast<int32_t>(k)));
+    size_t last = band->offset.back();
+    auto width = static_cast<size_t>(band->Width(static_cast<int32_t>(k)));
+    band->offset.push_back(width > kMax - last ? kMax : last + width);
   }
 }
 
