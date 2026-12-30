@@ -26,15 +26,18 @@ concurrency:
 
 jobs:
   build:
-    name: ${{ matrix.target }}
+    name: ${{ matrix.target }}${{ matrix.cxx11_abi == 'ON' && ' ABI 1' || '' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: linux-x64, os: ubuntu-24.04, image: quay.io/pypa/manylinux2014_x86_64 }
-          - { target: linux-arm64, os: ubuntu-24.04-arm, image: quay.io/pypa/manylinux2014_aarch64 }
-          - { target: linux-arm32, os: ubuntu-24.04, image: quay.io/pypa/manylinux2014_x86_64 }
+          - { target: linux-x64, os: ubuntu-24.04, image: "ghcr.io/csukuangfj/manylinux2014-x86_64-gcc11:latest", cxx11_abi: 'OFF' }
+          - { target: linux-x64, os: ubuntu-24.04, image: "ghcr.io/csukuangfj/manylinux2014-x86_64-gcc11:latest", cxx11_abi: 'ON' }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, image: "ghcr.io/csukuangfj/manylinux2014-aarch64-gcc11:latest", cxx11_abi: 'OFF' }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, image: "ghcr.io/csukuangfj/manylinux2014-aarch64-gcc11:latest", cxx11_abi: 'ON' }
+          - { target: linux-arm32, os: ubuntu-24.04, image: "ghcr.io/csukuangfj/manylinux2014-x86_64-gcc11:latest", cxx11_abi: 'OFF' }
+          - { target: linux-arm32, os: ubuntu-24.04, image: "ghcr.io/csukuangfj/manylinux2014-x86_64-gcc11:latest", cxx11_abi: 'ON' }
           - { target: macos-x64, os: macos-latest }
           - { target: macos-arm64, os: macos-latest }
           - { target: macos-universal2, os: macos-latest }
@@ -106,6 +109,7 @@ jobs:
               cmake_args=(
                 -DCMAKE_BUILD_TYPE=Release
                 -DBUILD_SHARED_LIBS=ON
+                -DSHERPA_ONNX_USE_CXX11_ABI=${{ matrix.cxx11_abi }}
                 -DSHERPA_ONNX_ENABLE_TTS=ON
                 -DSHERPA_ONNX_ENABLE_PORTAUDIO=ON
                 -DSHERPA_ONNX_ENABLE_TESTS=OFF
@@ -145,6 +149,35 @@ jobs:
             cmake --build build --target install --parallel 2
           fi
 
+      - name: Check Linux C++ API ABI symbols
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lib=build/install/lib/libsherpa-onnx-cxx-api.so
+          if [[ ! -f "$lib" ]]; then
+            echo "C++ API shared library not found: $lib"
+            exit 1
+          fi
+
+          symbols=$(nm -D --defined-only "$lib" | awk '{ print $NF }' | grep 'ReadWave' || true)
+          echo "ReadWave symbols in $lib:"
+          printf '%s\n' "$symbols"
+          if [[ -z "$symbols" ]]; then
+            echo "No exported ReadWave symbol found in $lib"
+            exit 1
+          fi
+
+          if [[ "${{ matrix.cxx11_abi }}" == "ON" ]]; then
+            if ! grep -q '__cxx11' <<< "$symbols"; then
+              echo "Expected the C++11 ABI in $lib"
+              exit 1
+            fi
+          elif grep -q '__cxx11' <<< "$symbols"; then
+            echo "Expected the old libstdc++ ABI in $lib"
+            exit 1
+          fi
+
       - name: Check sherpa-onnx version
         shell: bash
         run: |
@@ -158,6 +191,9 @@ jobs:
         shell: bash
         run: |
           package="sherpa-onnx-nightly-${{ matrix.target }}-shared"
+          if [[ "${{ matrix.target }}" == linux-* && "${{ matrix.cxx11_abi }}" == "ON" ]]; then
+            package+="-cxx11-abi"
+          fi
           mkdir -p "$package"
           cp -a build/install/bin "$package/"
           cp -a build/install/include "$package/"
@@ -182,7 +218,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: nightly-${{ matrix.target }}
+          name: nightly-${{ matrix.target }}${{ matrix.cxx11_abi == 'ON' && '-cxx11-abi' || '' }}
           path: sherpa-onnx-nightly-${{ matrix.target }}-shared.tar.bz2
           if-no-files-found: error
 
