@@ -59,8 +59,8 @@ class FaCiadaModel::Impl {
         }) {}
 
   FaCiadaSpeech RunSpeech(const float *samples, int32_t n) const {
-    constexpr int32_t kWindow = 10 * kCiadaSampleRate;
-    constexpr int32_t kContext = 2 * kCiadaSampleRate;
+    static constexpr int32_t kWindow = 10 * kCiadaSampleRate;
+    static constexpr int32_t kContext = 2 * kCiadaSampleRate;
 
     if (n <= kWindow + 2 * kContext) {
       return RunSpeechOnce(samples, n);
