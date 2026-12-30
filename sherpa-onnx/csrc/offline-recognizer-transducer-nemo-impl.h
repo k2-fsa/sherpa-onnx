@@ -231,6 +231,14 @@ class OfflineRecognizerTransducerNeMoImpl : public OfflineRecognizerImpl {
 
  private:
   void PostInit() {
+    if (config_.decoding_method == "modified_beam_search" &&
+        !config_.lm_config.model.empty()) {
+      SHERPA_ONNX_LOGE(
+          "LM fusion is not implemented for modified_beam_search with "
+          "offline NeMo transducer models. Please remove --lm.");
+      SHERPA_ONNX_EXIT(-1);
+    }
+
     int32_t feat_dim = model_->FeatureDim();
 
     if (feat_dim > 0) {
