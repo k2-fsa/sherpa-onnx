@@ -83,14 +83,17 @@ int32_t main() {
   SherpaOnnxOnlineStreamInputFinished(stream);
   while (SherpaOnnxIsKeywordStreamReady(kws, stream)) {
     SherpaOnnxDecodeKeywordStream(kws, stream);
-    const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(kws, stream);
-    if (r && r->json && strlen(r->keyword)) {
+    for (;;) {
+      const SherpaOnnxKeywordResult *r =
+          SherpaOnnxGetKeywordResult(kws, stream);
+      if (!r || !r->keyword[0]) {
+        SherpaOnnxDestroyKeywordResult(r);
+        break;
+      }
       fprintf(stderr, "Detected keyword: %s\n", r->json);
-
-      // Remember to reset the keyword stream right after a keyword is detected
+      SherpaOnnxDestroyKeywordResult(r);
       SherpaOnnxResetKeywordStream(kws, stream);
     }
-    SherpaOnnxDestroyKeywordResult(r);
   }
   SherpaOnnxDestroyOnlineStream(stream);
 
@@ -108,14 +111,17 @@ int32_t main() {
   SherpaOnnxOnlineStreamInputFinished(stream);
   while (SherpaOnnxIsKeywordStreamReady(kws, stream)) {
     SherpaOnnxDecodeKeywordStream(kws, stream);
-    const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(kws, stream);
-    if (r && r->json && strlen(r->keyword)) {
+    for (;;) {
+      const SherpaOnnxKeywordResult *r =
+          SherpaOnnxGetKeywordResult(kws, stream);
+      if (!r || !r->keyword[0]) {
+        SherpaOnnxDestroyKeywordResult(r);
+        break;
+      }
       fprintf(stderr, "Detected keyword: %s\n", r->json);
-
-      // Remember to reset the keyword stream
+      SherpaOnnxDestroyKeywordResult(r);
       SherpaOnnxResetKeywordStream(kws, stream);
     }
-    SherpaOnnxDestroyKeywordResult(r);
   }
   SherpaOnnxDestroyOnlineStream(stream);
 
@@ -134,14 +140,17 @@ int32_t main() {
   SherpaOnnxOnlineStreamInputFinished(stream);
   while (SherpaOnnxIsKeywordStreamReady(kws, stream)) {
     SherpaOnnxDecodeKeywordStream(kws, stream);
-    const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(kws, stream);
-    if (r && r->json && strlen(r->keyword)) {
+    for (;;) {
+      const SherpaOnnxKeywordResult *r =
+          SherpaOnnxGetKeywordResult(kws, stream);
+      if (!r || !r->keyword[0]) {
+        SherpaOnnxDestroyKeywordResult(r);
+        break;
+      }
       fprintf(stderr, "Detected keyword: %s\n", r->json);
-
-      // Remember to reset the keyword stream
+      SherpaOnnxDestroyKeywordResult(r);
       SherpaOnnxResetKeywordStream(kws, stream);
     }
-    SherpaOnnxDestroyKeywordResult(r);
   }
   SherpaOnnxDestroyOnlineStream(stream);
 

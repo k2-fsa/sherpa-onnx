@@ -75,12 +75,12 @@ def main():
     s.input_finished()
     while kws.is_ready(s):
         kws.decode_stream(s)
-        r = kws.get_result(s)
-        if r != "":
-            # Remember to call reset right after detected a keyword
+        while True:
+            keyword = kws.get_result(s)
+            if not keyword:
+                break
+            print(f"Detected {keyword}")
             kws.reset_stream(s)
-
-            print(f"Detected {r}")
 
     print("----------Use pre-defined keywords + add a new keyword----------")
 
@@ -90,12 +90,12 @@ def main():
     s.input_finished()
     while kws.is_ready(s):
         kws.decode_stream(s)
-        r = kws.get_result(s)
-        if r != "":
-            # Remember to call reset right after detected a keyword
+        while True:
+            keyword = kws.get_result(s)
+            if not keyword:
+                break
+            print(f"Detected {keyword}")
             kws.reset_stream(s)
-
-            print(f"Detected {r}")
 
     print("----------Use pre-defined keywords + add 2 new keywords----------")
 
@@ -105,12 +105,12 @@ def main():
     s.input_finished()
     while kws.is_ready(s):
         kws.decode_stream(s)
-        r = kws.get_result(s)
-        if r != "":
-            # Remember to call reset right after detected a keyword
+        while True:
+            keyword = kws.get_result(s)
+            if not keyword:
+                break
+            print(f"Detected {keyword}")
             kws.reset_stream(s)
-
-            print(f"Detected {r}")
 
 
 if __name__ == "__main__":

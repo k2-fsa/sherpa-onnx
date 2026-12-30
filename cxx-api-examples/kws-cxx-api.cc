@@ -84,11 +84,12 @@ int32_t main() {
 
   while (kws.IsReady(&stream)) {
     kws.Decode(&stream);
-    auto r = kws.GetResult(&stream);
-    if (!r.keyword.empty()) {
+    for (;;) {
+      auto r = kws.GetResult(&stream);
+      if (r.keyword.empty()) {
+        break;
+      }
       std::cout << "Detected keyword: " << r.json << "\n";
-
-      // Remember to reset the keyword stream right after a keyword is detected
       kws.Reset(&stream);
     }
   }
@@ -108,11 +109,12 @@ int32_t main() {
 
   while (kws.IsReady(&stream)) {
     kws.Decode(&stream);
-    auto r = kws.GetResult(&stream);
-    if (!r.keyword.empty()) {
+    for (;;) {
+      auto r = kws.GetResult(&stream);
+      if (r.keyword.empty()) {
+        break;
+      }
       std::cout << "Detected keyword: " << r.json << "\n";
-
-      // Remember to reset the keyword stream right after a keyword is detected
       kws.Reset(&stream);
     }
   }
@@ -132,11 +134,12 @@ int32_t main() {
 
   while (kws.IsReady(&stream)) {
     kws.Decode(&stream);
-    auto r = kws.GetResult(&stream);
-    if (!r.keyword.empty()) {
+    for (;;) {
+      auto r = kws.GetResult(&stream);
+      if (r.keyword.empty()) {
+        break;
+      }
       std::cout << "Detected keyword: " << r.json << "\n";
-
-      // Remember to reset the keyword stream right after a keyword is detected
       kws.Reset(&stream);
     }
   }
