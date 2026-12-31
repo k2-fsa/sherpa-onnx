@@ -46,13 +46,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           # windows/arm64 needs Go >= 1.27: Go 1.26 cgo passes the MinGW-only
           # -mthreads flag, which clang rejects when it targets
           # aarch64-pc-windows-msvc (the ABI used to link the MSVC-built
           # sherpa-onnx-c-api.dll). Go 1.27 passes -pthread instead.
           # Other platforms keep the flexible spec.
+          cache: false
           go-version: ${{ matrix.platform.os == 'windows-11-arm' && '1.27.x' || '>=1.17' }}
 
       - name: Set up MinGW for x64
@@ -128,7 +129,6 @@ jobs:
       - name: Run Go test group
         shell: bash
         env:
-          GO_TEST_MODE: package
           GO_TEST_ARCH: ${{ matrix.platform.arch }}
           CC: ${{ matrix.platform.os == 'windows-11-arm' && 'clang' || '' }}
           CXX: ${{ matrix.platform.os == 'windows-11-arm' && 'clang++' || '' }}
