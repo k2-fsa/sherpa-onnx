@@ -63,9 +63,7 @@ case "${1:-}" in
     bash .github/scripts/go/non-streaming-tts-phonemize.sh
     ;;
   asr)
-    if [[ "$GO_TEST_MODE" == "source" ]]; then
-      run_example_run_sh non-streaming-vosk-decode-files
-    fi
+    run_example_run_sh non-streaming-vosk-decode-files
     run_example non-streaming-decode-files \
       run-dolphin-ctc-base.sh \
       run-fire-red-asr.sh \
@@ -85,9 +83,7 @@ case "${1:-}" in
     run_example non-streaming-qwen3-asr-decode-files run.sh
     run_example non-streaming-moonshine-v2-decode-files run.sh
     run_example non-streaming-fire-red-asr-ctc-decode-files run.sh
-    if [[ "$GO_TEST_MODE" == "source" ]]; then
-      run_example non-streaming-w2v-bert-ctc-decode-files run.sh
-    fi
+    run_example non-streaming-w2v-bert-ctc-decode-files run.sh
     run_example non-streaming-funasr-nano-decode-files run.sh
     run_example non-streaming-medasr-ctc-decode-files run.sh
     run_example non-streaming-omnilingual-asr-ctc-decode-files run.sh
@@ -95,9 +91,7 @@ case "${1:-}" in
     run_example offline-zipformer-ctc-hlg run.sh
     ;;
   features)
-    if [[ "$GO_TEST_MODE" == "source" ]]; then
-      run_example add-diacritics run.sh
-    fi
+    run_example add-diacritics run.sh
     run_example speaker-identification run.sh
     run_example non-streaming-speaker-diarization run.sh
     if [[ "$GO_TEST_ARCH" != "x86" ]]; then
@@ -109,12 +103,10 @@ case "${1:-}" in
     run_example add-punctuation-online run.sh
     ;;
   vad-streaming)
-    if [[ "$GO_TEST_MODE" == "source" ]]; then
-      VAD_MODEL=silero bash .github/scripts/go/vad.sh
-      VAD_MODEL=ten bash .github/scripts/go/vad.sh
-      VAD_MODEL=fire-red bash .github/scripts/go/vad.sh
-      run_example_run_sh streaming-vosk-decode-files
-    fi
+    VAD_MODEL=silero bash .github/scripts/go/vad.sh
+    VAD_MODEL=ten bash .github/scripts/go/vad.sh
+    VAD_MODEL=fire-red bash .github/scripts/go/vad.sh
+    run_example_run_sh streaming-vosk-decode-files
     run_example streaming-decode-files \
       run-paraformer.sh \
       run-t-one-ctc.sh \

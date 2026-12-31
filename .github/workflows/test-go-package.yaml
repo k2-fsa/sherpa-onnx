@@ -129,7 +129,6 @@ jobs:
       - name: Run Go test group
         shell: bash
         env:
-          GO_TEST_MODE: package
           GO_TEST_ARCH: ${{ matrix.platform.arch }}
           CC: ${{ matrix.platform.os == 'windows-11-arm' && 'clang' || '' }}
           CXX: ${{ matrix.platform.os == 'windows-11-arm' && 'clang++' || '' }}

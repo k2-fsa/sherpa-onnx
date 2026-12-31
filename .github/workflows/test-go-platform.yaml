@@ -338,7 +338,6 @@ jobs:
       - name: Run Go test group
         shell: bash
         env:
-          GO_TEST_MODE: source
           GO_TEST_ARCH: ${{ inputs.arch }}
           CC: ${{ inputs.os == 'windows-11-arm' && 'clang' || '' }}
           CXX: ${{ inputs.os == 'windows-11-arm' && 'clang++' || '' }}
