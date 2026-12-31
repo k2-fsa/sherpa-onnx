@@ -22,6 +22,10 @@ recordings from the [ASR release](https://github.com/k2-fsa/sherpa-onnx/releases
 [VadStream.java](VadStream.java) prints speech intervals.
 [VadStreamAsr.java](VadStreamAsr.java) sends segments from Silero and TEN to
 Whisper tiny.en (`Obama.wav`) and SenseVoice (`lei-jun-test.wav`).
+When the Java binding includes `FireRedVadModelConfig`, the same script
+builds [VadStreamFireRedAsr.java](VadStreamFireRedAsr.java) and checks both
+recordings with FireRed as well. Each VAD and ASR pair must produce a
+non-empty transcript from a detected segment.
 
 Create one `OnlineStream` per recording with `vad.createStream()`. Feed
 `stream.acceptWaveform(samples, inputSampleRate)` with the recording's rate.

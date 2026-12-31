@@ -3,7 +3,21 @@ set -eo pipefail
 
 source ./setup.sh
 base=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
-for file in silero_vad.onnx ten-vad.onnx Obama.wav lei-jun-test.wav; do
+files=(silero_vad.onnx ten-vad.onnx Obama.wav lei-jun-test.wav)
+sources=(VadStream.java VadStreamAsr.java)
+examples=(VadStreamAsr)
+detectors=(silero ten)
+
+# FireRed configuration is added in a separate Java binding change.
+if [ -f ../sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/FireRedVadModelConfig.java ]; then
+  files+=(fire_red_vad.onnx)
+  sources+=(VadStreamFireRedAsr.java)
+  examples+=(VadStreamFireRedAsr)
+  detectors+=(fire-red)
+else
+  echo "FireRedVadModelConfig is unavailable. Testing Silero and TEN only."
+fi
+for file in "${files[@]}"; do
   if [ ! -s "$file" ]; then
     curl -fSL -O "$base/$file"
   fi
@@ -20,13 +34,19 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 jars=(../sherpa-onnx/java-api/target/sherpa-onnx-jvm-*.jar)
-javac -cp "${jars[0]}" -d "$tmp" VadStream.java VadStreamAsr.java
+javac -cp "${jars[0]}" -d "$tmp" "${sources[@]}"
 
-java -Dsherpa_onnx.native.path="$PWD/../build/lib" -cp "$tmp:${jars[0]}" VadStream | tee "$tmp/vad.log"
+run_example() {
+  java -Dsherpa_onnx.native.path="$PWD/../build/lib" -cp "$tmp:${jars[0]}" "$1"
+}
+
+run_example VadStream | tee "$tmp/vad.log"
 grep -q '^Speech ' "$tmp/vad.log"
 
-java -Dsherpa_onnx.native.path="$PWD/../build/lib" -cp "$tmp:${jars[0]}" VadStreamAsr | tee "$tmp/asr.log"
-for vad in silero ten; do
+for example in "${examples[@]}"; do
+  run_example "$example" | tee -a "$tmp/asr.log"
+done
+for vad in "${detectors[@]}"; do
   for asr in whisper sense-voice; do
     grep -q "^$vad $asr .*: ." "$tmp/asr.log"
   done
