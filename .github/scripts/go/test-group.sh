@@ -95,6 +95,9 @@ case "${1:-}" in
     run_example offline-zipformer-ctc-hlg run.sh
     ;;
   features)
+    if [[ "$GO_TEST_MODE" == "source" ]]; then
+      run_example add-diacritics run.sh
+    fi
     run_example speaker-identification run.sh
     run_example non-streaming-speaker-diarization run.sh
     if [[ "$GO_TEST_ARCH" != "x86" ]]; then

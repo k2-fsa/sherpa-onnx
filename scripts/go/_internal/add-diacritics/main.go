@@ -1,0 +1,1 @@
+../../../../go-api-examples/add-diacritics/main.go
