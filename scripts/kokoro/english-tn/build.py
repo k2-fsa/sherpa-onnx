@@ -85,10 +85,11 @@ def number_rules(sigma):
     # Boundary restriction intentionally leaves version strings such as v3.14
     # unchanged; this is a measured subset, not a full English TN product.
     graph = pynini.union(
-        pynutil.add_weight(percent, -6),
-        pynutil.add_weight(decimal, -5),
-        pynutil.add_weight(ordinal, -5),
-        pynutil.add_weight(card, -1),
+        # Positive weights make one match for "1,000" cheaper than two.
+        pynutil.add_weight(percent, 0.25),
+        pynutil.add_weight(decimal, 0.5),
+        pynutil.add_weight(ordinal, 0.5),
+        pynutil.add_weight(card, 1),
     ).optimize()
     alnum = pynini.union(
         *"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
