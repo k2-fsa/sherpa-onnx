@@ -269,6 +269,20 @@ jobs:
           cp "$RUNNER_TEMP"/*.onnx /tmp/
           cp "$RUNNER_TEMP/silero_vad.onnx" "$RUNNER_TEMP/lei-jun-test.wav" sherpa-onnx/csrc/
 
+      - name: Check VAD output failure
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          if sherpa-onnx-vad --silero-vad-model=silero_vad.onnx \
+              lei-jun-test.wav missing/output.wav 2>vad.log; then
+            echo "Expected a nonzero exit status for a missing output directory"
+            exit 1
+          fi
+          grep -F "Failed to save to 'missing/output.wav'" vad.log
+          if grep -F "Saved to" vad.log; then
+            exit 1
+          fi
+
       - name: Download T5Gemma 2 tokenizer test data
         shell: bash
         run: |
