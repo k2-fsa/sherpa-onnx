@@ -34,26 +34,6 @@
 namespace sherpa_onnx {
 
 namespace {
-// copied from
-// https://stackoverflow.com/questions/216823/how-to-trim-a-stdstring
-const char *ws = " \t\n\r\f\v";
-
-// trim from end of string (right)
-inline void TrimRight(std::string *s, const char *t = ws) {
-  s->erase(s->find_last_not_of(t) + 1);
-}
-
-// trim from beginning of string (left)
-inline void TrimLeft(std::string *s, const char *t = ws) {
-  s->erase(0, s->find_first_not_of(t));
-}
-
-// trim from both ends of string (right then left)
-inline void Trim(std::string *s, const char *t = ws) {
-  TrimRight(s, t);
-  TrimLeft(s, t);
-}
-
 bool IsByteBPE(const char *s, int32_t n) {
   const uint8_t *p = reinterpret_cast<const uint8_t *>(s);
   if (n >= 3 && p[0] == 0xe2 && p[1] == 0x96 && p[2] == 0x81) {
@@ -118,7 +98,17 @@ std::unordered_map<std::string, int32_t> ReadTokens(
   std::string sym;
   int32_t id = -1;
   while (std::getline(is, line)) {
-    Trim(&line);
+    // An ID alone denotes the space token, even with trailing whitespace.
+    // Keep token boundaries independent of the C locale.
+    constexpr char kWhitespace[] = " \t\n\r\f\v";
+    const auto first = line.find_first_not_of(kWhitespace);
+    if (first == std::string::npos) {
+      line.clear();
+    } else {
+      const auto last = line.find_last_not_of(kWhitespace);
+      line.assign(line, first, last - first + 1);
+    }
+
     std::istringstream iss(line);
     iss >> sym;
     if (iss.eof()) {

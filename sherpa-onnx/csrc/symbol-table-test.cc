@@ -1,14 +1,32 @@
 // sherpa-onnx/csrc/symbol-table-test.cc
+//
+// Copyright (c)  2026  sherpa-onnx contributors
 
 #include "sherpa-onnx/csrc/symbol-table.h"
 
 #include <cstdint>
+#include <sstream>
 #include <string>
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/bbpe.h"
 
 namespace sherpa_onnx {
+
+TEST(SymbolTable, ReadTokensWithPadding) {
+  std::istringstream input("  <blk> 0\r\n"
+                           "\t1 \f\v\r\n"
+                           "  2 3\t\n"
+                           "哈哈 4");
+
+  const auto tokens = ReadTokens(input);
+
+  EXPECT_EQ(tokens.size(), 4u);
+  EXPECT_EQ(tokens.at("<blk>"), 0);
+  EXPECT_EQ(tokens.at(" "), 1);
+  EXPECT_EQ(tokens.at("2"), 3);
+  EXPECT_EQ(tokens.at("哈哈"), 4);
+}
 
 // Map each byte of text to its byte-level BPE symbol, as a bbpe model emits.
 static std::string ByteEncode(const std::string &text) {
