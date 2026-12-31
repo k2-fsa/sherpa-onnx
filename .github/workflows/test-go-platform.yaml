@@ -67,13 +67,14 @@ jobs:
         with:
           arch: arm64
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           # windows/arm64 needs Go >= 1.27: Go 1.26 cgo passes the MinGW-only
           # -mthreads flag, which clang rejects when it targets
           # aarch64-pc-windows-msvc (the ABI used to link the MSVC-built
           # sherpa-onnx-c-api.dll). Go 1.27 passes -pthread instead.
           # Other platforms keep the flexible spec.
+          cache: false
           go-version: ${{ inputs.os == 'windows-11-arm' && '1.27.x' || '>=1.17' }}
 
       - name: Set GOARCH for x86
@@ -276,13 +277,14 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           # windows/arm64 needs Go >= 1.27: Go 1.26 cgo passes the MinGW-only
           # -mthreads flag, which clang rejects when it targets
           # aarch64-pc-windows-msvc (the ABI used to link the MSVC-built
           # sherpa-onnx-c-api.dll). Go 1.27 passes -pthread instead.
           # Other platforms keep the flexible spec.
+          cache: false
           go-version: ${{ inputs.os == 'windows-11-arm' && '1.27.x' || '>=1.17' }}
 
       - name: Set up MinGW for x86
