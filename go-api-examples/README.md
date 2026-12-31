@@ -12,6 +12,9 @@ for details.
 - [./add-punctuation-online](./add-punctuation-online) It shows how to use
   an online punctuation model to add punctuations and casing to text
 
+- [./add-diacritics](./add-diacritics) It shows how to use
+  the CATT diacritization model to add diacritics to Arabic text
+
 - [./offline-machine-translation](./offline-machine-translation) translates
   two English sentences into Chinese with the same VoxNexus text stream.
   Run `cd offline-machine-translation && bash ./run.sh` with Go and cgo enabled.

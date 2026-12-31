@@ -2795,6 +2795,68 @@ func (punc *OnlinePunctuation) AddPunct(text string) string {
 	return textWithPunct
 }
 
+// ============================================================
+// For diacritization
+// ============================================================
+type OfflineDiacritizationModelConfig struct {
+	CattEncoder string
+	CattDecoder string
+	NumThreads  int
+	Debug       int // true to print debug information of the model
+	Provider    string
+}
+
+type OfflineDiacritizationConfig struct {
+	Model OfflineDiacritizationModelConfig
+}
+
+type OfflineDiacritization struct {
+	impl *C.struct_SherpaOnnxOfflineDiacritization
+}
+
+func NewOfflineDiacritization(config *OfflineDiacritizationConfig) *OfflineDiacritization {
+	cfg := C.struct_SherpaOnnxOfflineDiacritizationConfig{}
+
+	cfg.model.catt_encoder = C.CString(config.Model.CattEncoder)
+	defer C.free(unsafe.Pointer(cfg.model.catt_encoder))
+
+	cfg.model.catt_decoder = C.CString(config.Model.CattDecoder)
+	defer C.free(unsafe.Pointer(cfg.model.catt_decoder))
+
+	cfg.model.num_threads = C.int(config.Model.NumThreads)
+	cfg.model.debug = C.int(config.Model.Debug)
+	cfg.model.provider = C.CString(config.Model.Provider)
+	defer C.free(unsafe.Pointer(cfg.model.provider))
+
+	impl := C.SherpaOnnxCreateOfflineDiacritization(&cfg)
+	if impl == nil {
+		return nil
+	}
+	diacrt := &OfflineDiacritization{}
+	diacrt.impl = impl
+	return diacrt
+}
+
+func DeleteOfflineDiacritization(diacrt *OfflineDiacritization) {
+	C.SherpaOnnxDestroyOfflineDiacritization(diacrt.impl)
+	diacrt.impl = nil
+}
+
+func (diacrt *OfflineDiacritization) AddDiacritics(text string) string {
+	inputText := C.CString(text)
+	defer C.free(unsafe.Pointer(inputText))
+
+	p := C.SherpaOfflineDiacritizationAddDiacritics(diacrt.impl, inputText)
+	if p == nil {
+		return ""
+	}
+	defer C.SherpaOfflineDiacritizationFreeText(p)
+
+	textWithDiacritics := C.GoString(p)
+
+	return textWithDiacritics
+}
+
 // Configuration for the online/streaming recognizer.
 type KeywordSpotterConfig struct {
 	FeatConfig        FeatureConfig
