@@ -19,6 +19,12 @@ on:
       - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Download the native libraries from the nightly release instead of building them
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: test-dart-${{ github.ref }}
@@ -34,3 +40,4 @@ jobs:
     uses: ./.github/workflows/test-dart-platform.yaml
     with:
       os: ${{ matrix.os }}
+      use_nightly: ${{ inputs.use_nightly || false }}

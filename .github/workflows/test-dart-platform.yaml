@@ -7,6 +7,11 @@ on:
         description: Runner for native library builds and Dart tests
         required: true
         type: string
+      use_nightly:
+        description: Download native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-libs:
@@ -34,12 +39,13 @@ jobs:
           git diff .
 
       - name: ccache
-        if: "!startsWith(inputs.os, 'windows')"
+        if: inputs.use_nightly != true && !startsWith(inputs.os, 'windows')
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-dart
 
       - name: Build sherpa-onnx
+        if: inputs.use_nightly != true
         shell: bash
         run: |
           if [[ "${{ inputs.os }}" != windows* ]]; then
@@ -65,10 +71,66 @@ jobs:
             cmake --build . --target install --config Release
           fi
 
+      - name: Download nightly libraries
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          case "${{ inputs.os }}" in
+            ubuntu-latest)
+              target=linux-x64
+              ;;
+            ubuntu-24.04-arm)
+              target=linux-arm64
+              ;;
+            macos-latest)
+              target=macos-universal2
+              ;;
+            windows-2022)
+              target=windows-x64
+              ;;
+            *)
+              echo "Unsupported nightly Dart platform: ${{ inputs.os }}" >&2
+              exit 1
+              ;;
+          esac
+          archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir nightly-package
+          tar xjf "$archive" --directory nightly-package
+          package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+          test -d "$package_dir/lib"
+          echo "NIGHTLY_PACKAGE_DIR=$package_dir" >> "$GITHUB_ENV"
+
       - name: Copy libs
         shell: bash
         run: |
-          if [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
+          if [[ "${{ inputs.use_nightly }}" == true ]]; then
+            if [[ "${{ inputs.os }}" == macos-latest ]]; then
+              mkdir -p build-nightly-xcframework/Headers
+              cp -a "$NIGHTLY_PACKAGE_DIR/include/." build-nightly-xcframework/Headers/
+              onnxruntime_lib=$(find "$NIGHTLY_PACKAGE_DIR/lib" -maxdepth 1 -name 'libonnxruntime*.dylib' -print -quit)
+              test -n "$onnxruntime_lib"
+              xcodebuild -create-xcframework \
+                -library "$NIGHTLY_PACKAGE_DIR/lib/libsherpa-onnx-c-api.dylib" \
+                -headers build-nightly-xcframework/Headers \
+                -library "$onnxruntime_lib" \
+                -headers build-nightly-xcframework/Headers \
+                -output build-nightly-xcframework/sherpa-onnx.xcframework
+              mkdir -p flutter/sherpa_onnx_macos/macos/sherpa_onnx_macos
+              cp -a build-nightly-xcframework/sherpa-onnx.xcframework \
+                flutter/sherpa_onnx_macos/macos/sherpa_onnx_macos/
+            elif [[ "${{ inputs.os }}" == windows* ]]; then
+              mkdir -p flutter/sherpa_onnx_windows/windows/x64
+              cp -fv "$NIGHTLY_PACKAGE_DIR/lib/"*.dll flutter/sherpa_onnx_windows/windows/x64/
+            elif [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
+              mkdir -p flutter/sherpa_onnx_linux/linux/x64
+              cp -fv "$NIGHTLY_PACKAGE_DIR/lib/"* flutter/sherpa_onnx_linux/linux/x64/
+            else
+              mkdir -p flutter/sherpa_onnx_linux/linux/aarch64
+              cp -fv "$NIGHTLY_PACKAGE_DIR/lib/"* flutter/sherpa_onnx_linux/linux/aarch64/
+            fi
+          elif [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
             cp -fv build/install/lib/lib* ./flutter/sherpa_onnx_linux/linux/x64
             ls -lh ./flutter/sherpa_onnx_linux/linux/x64
           elif [[ "${{ inputs.os }}" == ubuntu-24.04-arm ]]; then
