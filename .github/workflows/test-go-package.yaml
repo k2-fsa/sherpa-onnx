@@ -132,7 +132,7 @@ jobs:
           GO_TEST_ARCH: ${{ matrix.platform.arch }}
           CC: ${{ matrix.platform.os == 'windows-11-arm' && 'clang' || '' }}
           CXX: ${{ matrix.platform.os == 'windows-11-arm' && 'clang++' || '' }}
-        run: bash .github/scripts/go/test-group.sh "${{ matrix.group }}"
+        run: bash .github/scripts/test-go-group.sh "${{ matrix.group }}"
 
       - uses: actions/upload-artifact@v7
         if: matrix.group == 'tts'

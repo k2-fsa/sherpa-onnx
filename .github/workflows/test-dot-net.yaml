@@ -37,6 +37,14 @@ jobs:
       nightly_target: linux-x64
       use_nightly: ${{ inputs.use_nightly || false }}
 
+  linux-arm64:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: ubuntu-22.04-arm
+      rid: linux-arm64
+      nightly_target: linux-arm64
+      use_nightly: ${{ inputs.use_nightly || false }}
+
   macos-x64:
     uses: ./.github/workflows/test-dot-net-platform.yaml
     with:
