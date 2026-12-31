@@ -129,7 +129,7 @@ fetch "$base/LICENSE" "$package/LICENSE"
 cat > "$package/README.md" <<EOF
 ---
 language: ${lang%%-*}
-license: gpl-3.0
+license: apache-2.0
 pipeline_tag: automatic-speech-recognition
 base_model: TelegramMessenger/TinyASR
 ---
