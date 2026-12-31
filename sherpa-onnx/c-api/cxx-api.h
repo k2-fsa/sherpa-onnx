@@ -673,6 +673,9 @@ struct OfflineModelConfig {
   std::string modeling_unit = "cjkchar";
   /** Optional BPE vocabulary. */
   std::string bpe_vocab;
+  /** Optional in-memory token content. If non-empty, it is used instead of a
+   * file. */
+  std::string tokens_buf;
   /** Telespeech CTC model file. */
   std::string telespeech_ctc;
   /** SenseVoice configuration. */

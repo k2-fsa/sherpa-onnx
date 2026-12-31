@@ -589,6 +589,11 @@ final class SherpaOnnxOfflineModelConfig extends Struct {
   external SherpaOnnxOfflineCohereTranscribeModelConfig cohereTranscribe;
   external SherpaOnnxOfflineW2vBertCtcModelConfig w2vBertCtc;
   external SherpaOnnxKaldiModelConfig kaldi;
+
+  external Pointer<Utf8> tokensBuf;
+
+  @Int32()
+  external int tokensBufSize;
 }
 
 final class SherpaOnnxOfflineRecognizerConfig extends Struct {

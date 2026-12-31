@@ -621,6 +621,8 @@ public func sherpaOnnxOfflineModelConfig(
   modelType: String = "",
   modelingUnit: String = "cjkchar",
   bpeVocab: String = "",
+  tokensBuf: String = "",
+  tokensBufSize: Int = 0,
   teleSpeechCtc: String = "",
   senseVoice: SherpaOnnxOfflineSenseVoiceModelConfig = sherpaOnnxOfflineSenseVoiceModelConfig(),
   moonshine: SherpaOnnxOfflineMoonshineModelConfig = sherpaOnnxOfflineMoonshineModelConfig(),
@@ -675,7 +677,9 @@ public func sherpaOnnxOfflineModelConfig(
     qwen3_asr: qwen3Asr,
     cohere_transcribe: cohereTranscribe,
     w2v_bert_ctc: w2vBertCtc,
-    kaldi: kaldi
+    kaldi: kaldi,
+    tokens_buf: toCPointer(tokensBuf),
+    tokens_buf_size: Int32(tokensBufSize)
   )
 }
 

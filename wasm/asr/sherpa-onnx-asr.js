@@ -1475,6 +1475,14 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
     config.kaldi = {modelDir: ''};
   }
 
+  if (!('tokensBuf' in config)) {
+    config.tokensBuf = '';
+  }
+
+  if (!('tokensBufSize' in config)) {
+    config.tokensBufSize = 0;
+  }
+
   if (!('funasrNano' in config)) {
     config.funasrNano = {
       encoderAdaptor: '',
@@ -1604,7 +1612,7 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const kaldi = initSherpaOnnxKaldiModelConfig(config.kaldi, Module);
 
   const len = transducer.len + paraformer.len + nemoCtc.len + whisper.len +
-      tdnn.len + 8 * 4 + senseVoice.len + moonshine.len + fireRedAsr.len +
+      tdnn.len + 10 * 4 + senseVoice.len + moonshine.len + fireRedAsr.len +
       dolphin.len + zipformerCtc.len + canary.len + wenetCtc.len +
       omnilingual.len + medasr.len + funasrNano.len + fireRedAsrCtc.len +
       qwen3Asr.len + cohereTranscribe.len + w2vBertCtc.len + kaldi.len;
@@ -1634,9 +1642,10 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   const bpeVocabLen = Module.lengthBytesUTF8(config.bpeVocab || '') + 1;
   const teleSpeechCtcLen =
       Module.lengthBytesUTF8(config.teleSpeechCtc || '') + 1;
+  const tokensBufLen = Module.lengthBytesUTF8(config.tokensBuf || '') + 1;
 
   const bufferLen = tokensLen + providerLen + modelTypeLen + modelingUnitLen +
-      bpeVocabLen + teleSpeechCtcLen;
+      bpeVocabLen + teleSpeechCtcLen + tokensBufLen;
 
   const buffer = Module._malloc(bufferLen);
 
@@ -1660,6 +1669,9 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
   Module.stringToUTF8(
       config.teleSpeechCtc || '', buffer + offset, teleSpeechCtcLen);
   offset += teleSpeechCtcLen;
+
+  Module.stringToUTF8(config.tokensBuf || '', buffer + offset, tokensBufLen);
+  offset += tokensBufLen;
 
   offset =
       transducer.len + paraformer.len + nemoCtc.len + whisper.len + tdnn.len;
@@ -1741,6 +1753,16 @@ function initSherpaOnnxOfflineModelConfig(config, Module) {
 
   Module._CopyHeap(kaldi.ptr, kaldi.len, ptr + offset);
   offset += kaldi.len;
+
+  Module.setValue(
+      ptr + offset,
+      buffer + tokensLen + providerLen + modelTypeLen + modelingUnitLen +
+          bpeVocabLen + teleSpeechCtcLen,
+      'i8*');  // tokens_buf
+  offset += 4;
+
+  Module.setValue(ptr + offset, config.tokensBufSize || 0, 'i32');
+  offset += 4;
 
   return {
     buffer: buffer,

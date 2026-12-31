@@ -112,15 +112,26 @@ static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
     }
   }
 
+  if (!config.tokens_buf.empty() && exists(config.tokens)) {
+    SHERPA_ONNX_LOGE(
+        "you can not provide a tokens_buf and a tokens file: '%s', "
+        "at the same time, which is confusing",
+        config.tokens.c_str());
+    return false;
+  }
+
   // For FunASR-nano and Qwen3-ASR, tokens file is not required (tokenizer is
   // loaded from directory).  Kaldi models embed their vocabulary in the
   // decoding graph (FST output symbols), so tokens.txt is not required
   // either.  Check tokens only for the other model types.
-  if (config.funasr_nano.encoder_adaptor.empty() &&
+  if (config.tokens_buf.empty() && config.funasr_nano.encoder_adaptor.empty() &&
       config.qwen3_asr.conv_frontend.empty() &&
       config.kaldi.model_dir.empty()) {
     if (!exists(config.tokens)) {
-      SHERPA_ONNX_LOGE("tokens: '%s' does not exist", config.tokens.c_str());
+      SHERPA_ONNX_LOGE(
+          "tokens: '%s' does not exist, you should provide "
+          "either a tokens buffer or a tokens file",
+          config.tokens.c_str());
       return false;
     }
   }

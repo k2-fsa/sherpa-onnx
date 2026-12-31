@@ -82,7 +82,8 @@ class OfflineRecognizerCtcImpl : public OfflineRecognizerImpl {
   explicit OfflineRecognizerCtcImpl(const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(config),
         config_(config),
-        symbol_table_(config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(OfflineCtcModel::Create(config_.model_config)) {
     Init();
   }
@@ -91,7 +92,8 @@ class OfflineRecognizerCtcImpl : public OfflineRecognizerImpl {
   OfflineRecognizerCtcImpl(Manager *mgr, const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(mgr, config),
         config_(config),
-        symbol_table_(mgr, config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(mgr, config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(OfflineCtcModel::Create(mgr, config_.model_config)) {
     Init();
   }

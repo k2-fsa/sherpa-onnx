@@ -124,6 +124,7 @@ Useful examples include:
 - [`nemo-ctc-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/nemo-ctc-c-api.c)
 - [`cohere-transcribe-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/cohere-transcribe-c-api.c) — see @ref offline_asr_cohere for v2 per-stream transcript modes.
 - [`dolphin-ctc-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/dolphin-ctc-c-api.c)
+- [`offline-tdnn-buffered-tokens-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-tdnn-buffered-tokens-c-api.c) — load `tokens.txt` from a memory buffer.
 
 **Streaming ASR (C API):**
 - [`streaming-vosk-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/streaming-vosk-c-api.c)

@@ -96,6 +96,9 @@ Args:
     The modeling unit used by the model (e.g., ``cjkchar``, ``bpe``).
   bpe_vocab:
     Path to the BPE vocabulary file.
+  tokens_buf:
+    Optional in-memory tokens.txt content. If non-empty, it is used
+    instead of ``tokens``.
 )doc";
 
 void PybindOfflineModelConfig(py::module *m) {
@@ -198,6 +201,7 @@ void PybindOfflineModelConfig(py::module *m) {
       .def_readwrite("model_type", &PyClass::model_type)
       .def_readwrite("modeling_unit", &PyClass::modeling_unit)
       .def_readwrite("bpe_vocab", &PyClass::bpe_vocab)
+      .def_readwrite("tokens_buf", &PyClass::tokens_buf)
       .def("validate",
            static_cast<bool (PyClass::*)() const>(&PyClass::Validate))
       .def("__str__", &PyClass::ToString);

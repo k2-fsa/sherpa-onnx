@@ -1175,6 +1175,20 @@ typedef struct SherpaOnnxOfflineModelConfig {
   SherpaOnnxOfflineW2vBertCtcModelConfig w2v_bert_ctc;
   /** Exported Kaldi nnet3 (Vosk ONNX) model configuration. */
   SherpaOnnxKaldiModelConfig kaldi;
+
+  /**
+   * Optional in-memory content of tokens.txt.
+   *
+   * When non-NULL and @c tokens_buf_size is greater than 0, the symbols are
+   * loaded from this buffer and @c tokens must be NULL or an empty string.
+   * The buffer does not need to be NUL-terminated and does not have to outlive
+   * @ref SherpaOnnxCreateOfflineRecognizer; the recognizer copies it during
+   * creation.
+   */
+  const char *tokens_buf;
+
+  /** Size in bytes of @c tokens_buf, excluding any trailing '\0'. */
+  int32_t tokens_buf_size;
 } SherpaOnnxOfflineModelConfig;
 
 /**

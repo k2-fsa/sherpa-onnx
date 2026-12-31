@@ -43,6 +43,7 @@ use crate::utils::to_c_ptr;
 use serde::{Deserialize, Serialize};
 use sherpa_onnx_sys as sys;
 use std::ffi::{CStr, CString};
+use std::ptr;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -519,6 +520,8 @@ pub struct OfflineModelConfig {
     pub modeling_unit: Option<String>,
     pub bpe_vocab: Option<String>,
     pub telespeech_ctc: Option<String>,
+    /// Optional in-memory tokens; used instead of `tokens` when set.
+    pub tokens_buf: Option<Vec<u8>>,
 }
 
 impl OfflineModelConfig {
@@ -593,6 +596,14 @@ impl OfflineModelConfig {
             kaldi: self
                 .kaldi
                 .to_sys(cstrings),
+            tokens_buf: self
+                .tokens_buf
+                .as_ref()
+                .map_or(ptr::null(), |buf| buf.as_ptr() as *const _),
+            tokens_buf_size: self
+                .tokens_buf
+                .as_ref()
+                .map_or(0, |buf| buf.len() as i32),
         }
     }
 }

@@ -178,6 +178,38 @@ jobs:
 
           rm -rf sherpa-onnx-streaming-ctc-*
 
+      - name: Test offline tdnn with tokens loaded from buffers
+        shell: bash
+        run: |
+          gcc -o offline-tdnn-buffered-tokens-c-api ./c-api-examples/offline-tdnn-buffered-tokens-c-api.c \
+            -I ./build/install/include \
+            -L ./build/install/lib/ \
+            -l sherpa-onnx-c-api \
+            -l onnxruntime
+
+          ls -lh offline-tdnn-buffered-tokens-c-api
+
+          if [[ ${{ matrix.os }} == ubuntu-latest ]]; then
+            ldd ./offline-tdnn-buffered-tokens-c-api
+            echo "----"
+            readelf -d ./offline-tdnn-buffered-tokens-c-api
+          fi
+
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-tdnn-yesno.tar.bz2
+          tar xvf sherpa-onnx-tdnn-yesno.tar.bz2
+          rm sherpa-onnx-tdnn-yesno.tar.bz2
+
+          ls -lh sherpa-onnx-tdnn-yesno
+          echo "---"
+          ls -lh sherpa-onnx-tdnn-yesno/test_wavs
+
+          export LD_LIBRARY_PATH=$PWD/build/install/lib:$LD_LIBRARY_PATH
+          export DYLD_LIBRARY_PATH=$PWD/build/install/lib:$DYLD_LIBRARY_PATH
+
+          ./offline-tdnn-buffered-tokens-c-api
+
+          rm -rf sherpa-onnx-tdnn-yesno
+
       - name: Test keywords spotting with tokens and keywords loaded from buffers
         shell: bash
         run: |

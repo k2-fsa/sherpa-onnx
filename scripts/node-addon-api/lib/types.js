@@ -344,6 +344,8 @@
  * @property {OfflineW2vBertCtcModelConfig} [w2vBertCtc]
  * @property {KaldiModelConfig} [kaldi]
  * @property {string} [tokens]
+ * @property {string} [tokensBuf]
+ * @property {number} [tokensBufSize]
  * @property {number} [numThreads]
  * @property {boolean|number} [debug]
  * @property {string} [provider]

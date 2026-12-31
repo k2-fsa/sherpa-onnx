@@ -24,6 +24,8 @@ public class OfflineModelConfig {
     private final KaldiModelConfig kaldi;
     private final String teleSpeech;
     private final String tokens;
+    private final String tokensBuf;
+    private final int tokensBufSize;
     private final int numThreads;
     private final boolean debug;
     private final String provider;
@@ -54,6 +56,8 @@ public class OfflineModelConfig {
         this.kaldi = builder.kaldi;
         this.teleSpeech = builder.teleSpeech;
         this.tokens = builder.tokens;
+        this.tokensBuf = builder.tokensBuf;
+        this.tokensBufSize = builder.tokensBufSize;
         this.numThreads = builder.numThreads;
         this.debug = builder.debug;
         this.provider = builder.provider;
@@ -146,6 +150,14 @@ public class OfflineModelConfig {
         return tokens;
     }
 
+    public String getTokensBuf() {
+        return tokensBuf;
+    }
+
+    public int getTokensBufSize() {
+        return tokensBufSize;
+    }
+
     public int getNumThreads() {
         return numThreads;
     }
@@ -197,6 +209,8 @@ public class OfflineModelConfig {
         private KaldiModelConfig kaldi = KaldiModelConfig.builder().build();
         private String teleSpeech = "";
         private String tokens = "";
+        private String tokensBuf = "";
+        private int tokensBufSize = 0;
         private int numThreads = 1;
         private boolean debug = true;
         private String provider = "cpu";
@@ -310,6 +324,16 @@ public class OfflineModelConfig {
 
         public Builder setTokens(String tokens) {
             this.tokens = tokens;
+            return this;
+        }
+
+        public Builder setTokensBuf(String tokensBuf) {
+            this.tokensBuf = tokensBuf;
+            return this;
+        }
+
+        public Builder setTokensBufSize(int tokensBufSize) {
+            this.tokensBufSize = tokensBufSize;
             return this;
         }
 

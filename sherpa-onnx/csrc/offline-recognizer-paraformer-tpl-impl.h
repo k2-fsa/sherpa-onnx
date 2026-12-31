@@ -28,7 +28,8 @@ class OfflineRecognizerParaformerTplImpl : public OfflineRecognizerImpl {
       const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(config),
         config_(config),
-        symbol_table_(config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<ParaformerModel>(config.model_config)) {
     if (config.decoding_method != "greedy_search") {
       SHERPA_ONNX_LOGE("Only greedy_search is supported at present. Given %s",
@@ -44,7 +45,8 @@ class OfflineRecognizerParaformerTplImpl : public OfflineRecognizerImpl {
                                      const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(mgr, config),
         config_(config),
-        symbol_table_(mgr, config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(mgr, config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<ParaformerModel>(mgr, config.model_config)) {
     if (config.decoding_method != "greedy_search") {
       SHERPA_ONNX_LOGE("Only greedy_search is supported at present. Given %s",

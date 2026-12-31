@@ -38,6 +38,8 @@ namespace SherpaOnnx
             CohereTranscribe = new OfflineCohereTranscribeModelConfig();
             W2vBertCtc = new OfflineW2vBertCtcModelConfig();
             Kaldi = new KaldiModelConfig();
+            TokensBuf = "";
+            TokensBufSize = 0;
         }
         public OfflineTransducerModelConfig Transducer;
         public OfflineParaformerModelConfig Paraformer;
@@ -82,5 +84,10 @@ namespace SherpaOnnx
         public OfflineCohereTranscribeModelConfig CohereTranscribe;
         public OfflineW2vBertCtcModelConfig W2vBertCtc;
         public KaldiModelConfig Kaldi;
+
+        [MarshalAs(UnmanagedType.LPStr)]
+        public string TokensBuf;
+
+        public int TokensBufSize;
     }
 }

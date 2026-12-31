@@ -202,6 +202,9 @@ export class OfflineModelConfig {
   public modelingUnit: string = "cjkchar";
   public bpeVocab: string = '';
   public telespeechCtc: string = '';
+  // Raw string data mirrored from the native OHOS binding; size is the string length.
+  public tokensBuf: string = '';
+  public tokensBufSize: number = 0;
   public senseVoice: OfflineSenseVoiceModelConfig = new OfflineSenseVoiceModelConfig();
   public moonshine: OfflineMoonshineModelConfig = new OfflineMoonshineModelConfig();
   public fireRedAsr: OfflineFireRedAsrModelConfig = new OfflineFireRedAsrModelConfig();

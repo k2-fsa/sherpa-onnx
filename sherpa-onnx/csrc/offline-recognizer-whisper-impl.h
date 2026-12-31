@@ -31,7 +31,8 @@ class OfflineRecognizerWhisperImpl : public OfflineRecognizerImpl {
   explicit OfflineRecognizerWhisperImpl(const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(config),
         config_(config),
-        symbol_table_(config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<OfflineWhisperModel>(config.model_config)) {
     Init();
   }
@@ -41,7 +42,8 @@ class OfflineRecognizerWhisperImpl : public OfflineRecognizerImpl {
                                const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(mgr, config),
         config_(config),
-        symbol_table_(mgr, config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(mgr, config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(
             std::make_unique<OfflineWhisperModel>(mgr, config.model_config)) {
     Init();
