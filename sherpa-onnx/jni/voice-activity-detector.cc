@@ -66,28 +66,42 @@ static VadModelConfig GetVadModelConfig(JNIEnv *env, jobject config, bool *ok) {
                              ten_vad_config_cls, ten_vad_config);
 
   // fire_red_vad
+  //
+  // Not every binding has this field yet (the Java config does not), and this
+  // conversion is shared by all of them. Look it up defensively so a missing
+  // field leaves the rest of the configuration intact instead of aborting.
   fid = env->GetFieldID(cls, "fireRedVadModelConfig",
                         "Lcom/k2fsa/sherpa/onnx/FireRedVadModelConfig;");
-  jobject fire_red_vad_config = env->GetObjectField(config, fid);
-  jclass fire_red_vad_config_cls = env->GetObjectClass(fire_red_vad_config);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    fid = nullptr;
+  }
+  if (fid != nullptr) {
+    jobject fire_red_vad_config = env->GetObjectField(config, fid);
+    if (fire_red_vad_config != nullptr) {
+      jclass fire_red_vad_config_cls = env->GetObjectClass(fire_red_vad_config);
 
-  SHERPA_ONNX_JNI_READ_STRING(ans.fire_red_vad.model, model,
-                              fire_red_vad_config_cls, fire_red_vad_config);
+      SHERPA_ONNX_JNI_READ_STRING(ans.fire_red_vad.model, model,
+                                  fire_red_vad_config_cls,
+                                  fire_red_vad_config);
 
-  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.threshold, threshold,
-                             fire_red_vad_config_cls, fire_red_vad_config);
+      SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.threshold, threshold,
+                                 fire_red_vad_config_cls,
+                                 fire_red_vad_config);
 
-  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_silence_duration,
-                             minSilenceDuration, fire_red_vad_config_cls,
-                             fire_red_vad_config);
+      SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_silence_duration,
+                                 minSilenceDuration, fire_red_vad_config_cls,
+                                 fire_red_vad_config);
 
-  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_speech_duration,
-                             minSpeechDuration, fire_red_vad_config_cls,
-                             fire_red_vad_config);
+      SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_speech_duration,
+                                 minSpeechDuration, fire_red_vad_config_cls,
+                                 fire_red_vad_config);
 
-  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.max_speech_duration,
-                             maxSpeechDuration, fire_red_vad_config_cls,
-                             fire_red_vad_config);
+      SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.max_speech_duration,
+                                 maxSpeechDuration, fire_red_vad_config_cls,
+                                 fire_red_vad_config);
+    }
+  }
 
   SHERPA_ONNX_JNI_READ_INT(ans.sample_rate, sampleRate, cls, config);
 
