@@ -15,6 +15,12 @@ on:
       - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Download native libraries from the nightly release instead of building them
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: test-go-${{ github.ref }}
@@ -46,3 +52,4 @@ jobs:
     with:
       os: ${{ matrix.os }}
       arch: ${{ matrix.arch }}
+      use_nightly: ${{ inputs.use_nightly || false }}

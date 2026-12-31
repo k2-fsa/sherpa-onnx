@@ -1011,9 +1011,9 @@ function initSherpaOnnxOfflineFunAsrNanoModelConfig(config, Module) {
   offset += userPromptLen;
 
   Module.setValue(ptr + 6 * 4, config.maxNewTokens || 512, 'i32');
-  Module.setValue(ptr + 7 * 4, config.temperature || 1e-6, 'float');
-  Module.setValue(ptr + 8 * 4, config.topP || 0.8, 'float');
-  Module.setValue(ptr + 9 * 4, config.seed || 42, 'i32');
+  Module.setValue(ptr + 7 * 4, config.temperature ?? 1e-6, 'float');
+  Module.setValue(ptr + 8 * 4, config.topP ?? 0.8, 'float');
+  Module.setValue(ptr + 9 * 4, config.seed ?? 42, 'i32');
   Module.setValue(ptr + 10 * 4, buffer + offset, 'i8*');
   offset += languageLen;
   Module.setValue(ptr + 11 * 4, config.itn || 0, 'i32');
@@ -1073,9 +1073,9 @@ function initSherpaOnnxOfflineQwen3AsrModelConfig(config, Module) {
 
   Module.setValue(ptr + 4 * 4, config.maxTotalLen || 512, 'i32');
   Module.setValue(ptr + 5 * 4, config.maxNewTokens || 128, 'i32');
-  Module.setValue(ptr + 6 * 4, config.temperature || 1e-6, 'float');
-  Module.setValue(ptr + 7 * 4, config.topP || 0.8, 'float');
-  Module.setValue(ptr + 8 * 4, config.seed || 42, 'i32');
+  Module.setValue(ptr + 6 * 4, config.temperature ?? 1e-6, 'float');
+  Module.setValue(ptr + 7 * 4, config.topP ?? 0.8, 'float');
+  Module.setValue(ptr + 8 * 4, config.seed ?? 42, 'i32');
   Module.setValue(ptr + 9 * 4, buffer + offset, 'i8*');
   offset += hotwordsLen;
 
@@ -1123,7 +1123,7 @@ function initSherpaOnnxOfflineWhisperModelConfig(config, Module) {
   Module.setValue(ptr + 12, buffer + offset, 'i8*');
   offset += taskLen;
 
-  Module.setValue(ptr + 16, config.tailPaddings || 2000, 'i32');
+  Module.setValue(ptr + 16, config.tailPaddings ?? 2000, 'i32');
   Module.setValue(ptr + 20, config.enableTokenTimestamps || 0, 'i32');
   Module.setValue(ptr + 24, config.enableSegmentTimestamps || 0, 'i32');
 

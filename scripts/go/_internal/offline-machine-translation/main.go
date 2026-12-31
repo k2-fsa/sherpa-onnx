@@ -1,0 +1,1 @@
+../../../../go-api-examples/offline-machine-translation/main.go

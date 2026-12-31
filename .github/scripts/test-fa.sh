@@ -22,6 +22,13 @@ log "------------------------------------------------------------"
 printf '%s' "不要问你的国家能为你做什么，而要问你能为你的国家做什么。" > zh-text.txt
 printf '%s' "ask not what your country can do for you, ask what you can do for your country." > en-text.txt
 
+fa_language=${1:-all}
+if [[ "$fa_language" != all && "$fa_language" != english && "$fa_language" != chinese ]]; then
+  echo "Usage: $0 [all|english|chinese]"
+  exit 2
+fi
+
+if [[ "$fa_language" == all || "$fa_language" == english ]]; then
 for model in english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0; do
   log "Test $model"
   download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/${model}.tar.bz2
@@ -42,7 +49,9 @@ for model in english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0; do
   cp $model/en.wav ./en.wav  # keep the wav for the artifact upload
   rm -rf $model
 done
+fi
 
+if [[ "$fa_language" == all || "$fa_language" == chinese ]]; then
 for model in zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin; do
   log "Test $model"
   download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/${model}.tar.bz2
@@ -63,7 +72,7 @@ for model in zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin; do
   cp $model/zh.wav ./zh.wav  # keep the wav for the artifact upload
   rm -rf $model
 done
-
+fi
 
 log "generated TextGrid files:"
 ls -lh *.TextGrid

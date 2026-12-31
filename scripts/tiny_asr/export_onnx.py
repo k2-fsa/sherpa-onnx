@@ -307,7 +307,7 @@ def main():
             "author": "TelegramMessenger",
             "maintainer": "k2-fsa",
             "url": "https://huggingface.co/TelegramMessenger/TinyASR",
-            "license": "GPL-3.0",
+            "license": "Apache-2.0",
         },
     )
     inputs = (torch.zeros(1, context, dtype=torch.int64),)

@@ -15,6 +15,7 @@ on:
       - "sherpa-onnx/csrc/**"
       - "sherpa-onnx/c-api/**"
       - "toolchains/**"
+      - "build-macos*.sh"
   workflow_dispatch:
 
 permissions:
@@ -32,9 +33,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: linux-x64, os: ubuntu-24.04, image: quay.io/pypa/manylinux2014_x86_64 }
-          - { target: linux-arm64, os: ubuntu-24.04-arm, image: quay.io/pypa/manylinux2014_aarch64 }
-          - { target: linux-arm32, os: ubuntu-24.04, image: quay.io/pypa/manylinux2014_x86_64 }
+          - { target: linux-x64, os: ubuntu-24.04, image: "ghcr.io/csukuangfj/manylinux2014-x86_64-gcc11:latest" }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, image: "ghcr.io/csukuangfj/manylinux2014-aarch64-gcc11:latest" }
+          - { target: linux-arm32, os: ubuntu-24.04, image: "ghcr.io/csukuangfj/manylinux2014-x86_64-gcc11:latest" }
           - { target: macos-x64, os: macos-latest }
           - { target: macos-arm64, os: macos-latest }
           - { target: macos-universal2, os: macos-latest }
@@ -43,9 +44,17 @@ jobs:
           - { target: windows-arm64, os: windows-11-arm }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
+
+      - name: Set up ccache
+        if: runner.os == 'Linux' || runner.os == 'macOS'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          max-size: 2G
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/sherpa-onnx-ccache
 
       - name: Set up MSVC for Windows ARM64
         if: matrix.target == 'windows-arm64'
@@ -53,6 +62,12 @@ jobs:
         with:
           arch: amd64_arm64
           toolset: '14.44'
+
+      - name: Set up ARMv7 emulation
+        if: matrix.target == 'linux-arm32'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
 
       - name: Configure
         if: runner.os != 'Linux'
@@ -67,6 +82,14 @@ jobs:
             -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
             -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
           )
+
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:/opt/homebrew/opt/ccache/libexec:$PATH"
+            cmake_args+=(
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            )
+          fi
 
           case "${{ matrix.target }}" in
             linux-arm32)
@@ -100,17 +123,28 @@ jobs:
         run: |
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/workspace" \
+            --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
             "${{ matrix.image }}" \
             bash -e -c '
               cd /workspace
+              if ! command -v ccache >/dev/null 2>&1; then
+                (dnf install -y ccache || yum install -y ccache)
+              fi
+              export CCACHE_DIR=/ccache
+              export CCACHE_BASEDIR=/workspace
+              export CMAKE_C_COMPILER_LAUNCHER=ccache
+              export CMAKE_CXX_COMPILER_LAUNCHER=ccache
               cmake_args=(
                 -DCMAKE_BUILD_TYPE=Release
                 -DBUILD_SHARED_LIBS=ON
+                -DSHERPA_ONNX_USE_CXX11_ABI=OFF
                 -DSHERPA_ONNX_ENABLE_TTS=ON
                 -DSHERPA_ONNX_ENABLE_PORTAUDIO=ON
                 -DSHERPA_ONNX_ENABLE_TESTS=OFF
                 -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
                 -DCMAKE_INSTALL_PREFIX=/workspace/build/install
+                -DCMAKE_C_COMPILER_LAUNCHER=ccache
+                -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
               )
               if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
                 if [[ ! -x /workspace/toolchain/bin/arm-none-linux-gnueabihf-gcc ]]; then
@@ -122,8 +156,29 @@ jobs:
                   ln -sf arm-none-linux-gnueabihf-gcc /workspace/toolchain/bin/arm-linux-gnueabihf-gcc
                   ln -sf arm-none-linux-gnueabihf-g++ /workspace/toolchain/bin/arm-linux-gnueabihf-g++
                 fi
+                export PATH=/workspace/toolchain/bin:$PATH
+                export CC=arm-linux-gnueabihf-gcc
+                export CXX=arm-linux-gnueabihf-g++
+                cmake_args+=("-DCMAKE_TOOLCHAIN_FILE=/workspace/toolchains/arm-linux-gnueabihf.toolchain.cmake")
+              elif [[ "${{ matrix.target }}" == "linux-arm64" ]]; then
+                export GCC_ROOT=/opt/gcc-11.4.0
+                export CC=$GCC_ROOT/bin/gcc
+                export CXX=$GCC_ROOT/bin/g++
+              else
+                export CC="$(command -v gcc)"
+                export CXX="$(command -v g++)"
+                case "$CC" in
+                  /opt/gcc-*) ;;
+                  *)
+                    echo "Expected GCC 11 from the image, got CC=$CC"
+                    exit 1
+                    ;;
+                esac
               fi
-              export PATH=/workspace/toolchain/bin:$PATH
+              echo "CC=$CC"
+              echo "CXX=$CXX"
+              "$CC" --version
+              "$CXX" --version
               cmake -S . -B build "${cmake_args[@]}"
             '
 
@@ -133,9 +188,15 @@ jobs:
           if [[ "${{ matrix.target }}" == linux-* ]]; then
             docker run --rm \
               --volume "$GITHUB_WORKSPACE:/workspace" \
+              --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
               "${{ matrix.image }}" \
               bash -e -c '
                 cd /workspace
+                if ! command -v ccache >/dev/null 2>&1; then
+                  (dnf install -y ccache || yum install -y ccache)
+                fi
+                export CCACHE_DIR=/ccache
+                export CCACHE_BASEDIR=/workspace
                 export PATH=/workspace/toolchain/bin:$PATH
                 cmake --build build --target install --parallel 2
               '
@@ -145,6 +206,80 @@ jobs:
             cmake --build build --target install --parallel 2
           fi
 
+      - name: Build ABI 1 C++ API wrapper separately
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
+            image='quay.io/pypa/manylinux_2_28_x86_64'
+          elif [[ "${{ matrix.target }}" == "linux-arm64" ]]; then
+            image='quay.io/pypa/manylinux_2_28_aarch64'
+          else
+            image='quay.io/pypa/manylinux_2_28_x86_64'
+          fi
+
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
+            "$image" \
+            bash -e -c '
+              cd /workspace
+              if ! command -v ccache >/dev/null 2>&1; then
+                (dnf install -y ccache || yum install -y ccache)
+              fi
+              export CCACHE_DIR=/ccache
+              export CCACHE_BASEDIR=/workspace
+              CXX="$(command -v g++)"
+              cxx_flags=()
+              if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
+                export PATH=/workspace/toolchain/bin:$PATH
+                CXX=arm-linux-gnueabihf-g++
+                cxx_flags+=(-march=armv7-a -mfloat-abi=hard -mfpu=neon)
+              fi
+
+              mkdir -p build/install-cxx11-abi/lib
+              ccache "$CXX" \
+                -std=c++17 -O3 -DNDEBUG -fPIC -shared \
+                -U_GLIBCXX_USE_CXX11_ABI -D_GLIBCXX_USE_CXX11_ABI=1 \
+                "${cxx_flags[@]}" \
+                -I/workspace \
+                -I/workspace/build/_deps/json-src/single_include \
+                /workspace/sherpa-onnx/c-api/cxx-api.cc \
+                -L/workspace/build/install/lib \
+                -lsherpa-onnx-c-api \
+                -Wl,-rpath,\$ORIGIN \
+                -o /workspace/build/install-cxx11-abi/lib/libsherpa-onnx-cxx-api.so
+            '
+
+      - name: Check Linux C++ API ABI symbols
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chown -R "$(id -u):$(id -g)" "${{ runner.temp }}/sherpa-onnx-ccache"
+          abi0_lib=build/install/lib/libsherpa-onnx-cxx-api.so
+          abi1_lib=build/install-cxx11-abi/lib/libsherpa-onnx-cxx-api.so
+          for lib in "$abi0_lib" "$abi1_lib"; do
+            if [[ ! -f "$lib" ]]; then
+              echo "C++ API shared library not found: $lib"
+              exit 1
+            fi
+          done
+
+          abi0_symbol=$(nm -D --defined-only "$abi0_lib" | awk '{ print $NF }' | grep 'ReadWave' || true)
+          abi1_symbol=$(nm -D --defined-only "$abi1_lib" | awk '{ print $NF }' | grep 'ReadWave' || true)
+          echo "ABI 0 ReadWave: $abi0_symbol"
+          echo "ABI 1 ReadWave: $abi1_symbol"
+          if [[ "$abi0_symbol" != *RKSs* || "$abi0_symbol" == *__cxx11* ]]; then
+            echo "ABI 0 library has an unexpected ReadWave symbol"
+            exit 1
+          fi
+          if [[ "$abi1_symbol" != *__cxx11* ]]; then
+            echo "ABI 1 library does not expose the C++11 ABI"
+            exit 1
+          fi
+
       - name: Check sherpa-onnx version
         shell: bash
         run: |
@@ -152,7 +287,15 @@ jobs:
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             version_bin+=".exe"
           fi
-          "$version_bin"
+          if [[ "${{ matrix.target }}" == "linux-arm32" ]]; then
+            docker run --rm \
+              --platform linux/arm/v7 \
+              --volume "$GITHUB_WORKSPACE:/workspace" \
+              quay.io/pypa/manylinux_2_35_armv7l \
+              /workspace/build/install/bin/sherpa-onnx-version
+          else
+            "$version_bin"
+          fi
 
       - name: Package
         shell: bash
@@ -174,29 +317,25 @@ jobs:
           echo "--- headers ---"
           ls -lh "$package/include"
           tar cjf "${package}.tar.bz2" "$package"
+
+          if [[ "${{ matrix.target }}" == linux-* ]]; then
+            wrapper_package="sherpa-onnx-nightly-${{ matrix.target }}-shared-cxx11-abi-lib"
+            mkdir -p "$wrapper_package/lib"
+            cp -av build/install-cxx11-abi/lib/libsherpa-onnx-cxx-api.so "$wrapper_package/lib/"
+            tar cjf "${wrapper_package}.tar.bz2" "$wrapper_package"
+          fi
+
           echo "--- archive ---"
           archive_dir=$(mktemp -d)
           tar xjf "${package}.tar.bz2" -C "$archive_dir"
           find "$archive_dir/$package" -type f -exec ls -lh {} +
           rm -rf "$archive_dir"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nightly-${{ matrix.target }}
-          path: sherpa-onnx-nightly-${{ matrix.target }}-shared.tar.bz2
+          path: sherpa-onnx-nightly-${{ matrix.target }}-shared*.tar.bz2
           if-no-files-found: error
-
-  publish:
-    name: Publish nightly release
-    needs: build
-    if: always() && needs.build.result == 'success' && (github.repository_owner == 'csukuangfj' || github.repository_owner == 'k2-fsa')
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: nightly-*
-          path: dist
-          merge-multiple: true
 
       - name: Release nightly assets from csukuangfj
         if: github.repository_owner == 'csukuangfj'
@@ -204,7 +343,7 @@ jobs:
         with:
           file_glob: true
           overwrite: true
-          file: dist/*.tar.bz2
+          file: sherpa-onnx-nightly-${{ matrix.target }}-shared*.tar.bz2
           repo_name: k2-fsa/sherpa-onnx
           repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
           tag: nightly
@@ -215,5 +354,107 @@ jobs:
         with:
           file_glob: true
           overwrite: true
-          file: dist/*.tar.bz2
+          file: sherpa-onnx-nightly-${{ matrix.target }}-shared*.tar.bz2
+          tag: nightly
+
+  macos-xcframework:
+    name: macos-${{ matrix.variant }}-xcframework
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: static
+            build_dir: build-macos
+          - variant: shared
+            build_dir: build-macos-shared
+          - variant: shared-onnxruntime-static
+            build_dir: build-macos-shared-sherpa-with-static-onnxruntime
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: nightly-macos-xcframework-${{ matrix.variant }}
+          max-size: 2G
+
+      - name: Build macOS xcframework
+        shell: bash
+        run: |
+          export CMAKE_C_COMPILER_LAUNCHER=ccache
+          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:/opt/homebrew/opt/ccache/libexec:$PATH"
+          ./${{ matrix.build_dir }}.sh
+
+      - name: Package nightly xcframework
+        shell: bash
+        run: |
+          # Keep the build-xcframework archive format and contents; replace only the version.
+          archives=("${{ matrix.build_dir }}"/*.xcframework.zip)
+          test "${#archives[@]}" -eq 1
+          cp "${archives[0]}" "sherpa-onnx-nightly-macos-${{ matrix.variant }}.xcframework.zip"
+
+      - name: Test xcframework
+        shell: bash
+        run: |
+          mkdir -p "${{ runner.temp }}/test-xcframework"
+          cd "${{ runner.temp }}/test-xcframework"
+          unzip -o "$GITHUB_WORKSPACE/sherpa-onnx-nightly-macos-${{ matrix.variant }}.xcframework.zip"
+          test -f sherpa-onnx.xcframework/Info.plist
+
+          if [[ "${{ matrix.variant }}" == shared-onnxruntime-static ]]; then
+            arch_dir="$PWD/sherpa-onnx.xcframework/macos-arm64_x86_64"
+            lib="$arch_dir/libsherpa-onnx-c-api.dylib"
+            test -f "$lib"
+            test -f "$arch_dir/Headers/sherpa-onnx/c-api/c-api.h"
+            test -f "$arch_dir/Headers/SherpaOnnxC/module.modulemap"
+            test ! -f "$arch_dir/Headers/module.modulemap"
+            otool -L "$lib"
+            if otool -L "$lib" | grep -q libonnxruntime; then
+              echo "ERROR: libonnxruntime is still a dynamic dependency!"
+              exit 1
+            fi
+            clang -o version-c-api "$GITHUB_WORKSPACE/c-api-examples/version-c-api.c" \
+              -I "$arch_dir/Headers" "$lib" \
+              -framework CoreFoundation -framework Foundation -lc++ \
+              -Wl,-rpath,"$arch_dir"
+          else
+            fw_path="$PWD/sherpa-onnx.xcframework/macos-arm64_x86_64/SherpaOnnxC.framework"
+            lib="$fw_path/Versions/A/SherpaOnnxC"
+            test -f "$lib"
+            test -f "$fw_path/Versions/A/Headers/sherpa-onnx/c-api/c-api.h"
+            test -f "$fw_path/Versions/A/Modules/module.modulemap"
+            ort_lib="$GITHUB_WORKSPACE/${{ matrix.build_dir }}/_deps/onnxruntime-src/lib"
+            clang -o version-c-api "$GITHUB_WORKSPACE/c-api-examples/version-c-api.c" \
+              -I "$fw_path/Headers" "$lib" \
+              -L "$ort_lib" -l onnxruntime \
+              -framework CoreFoundation -framework Foundation -lc++ \
+              -Wl,-rpath,"$(dirname "$fw_path")" -Wl,-rpath,"$ort_lib"
+          fi
+          ./version-c-api
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nightly-macos-${{ matrix.variant }}-xcframework
+          path: sherpa-onnx-nightly-macos-${{ matrix.variant }}.xcframework.zip
+          if-no-files-found: error
+
+      - name: Release nightly assets from csukuangfj
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          overwrite: true
+          file: sherpa-onnx-nightly-macos-${{ matrix.variant }}.xcframework.zip
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: nightly
+
+      - name: Release nightly assets from k2-fsa
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          overwrite: true
+          file: sherpa-onnx-nightly-macos-${{ matrix.variant }}.xcframework.zip
           tag: nightly

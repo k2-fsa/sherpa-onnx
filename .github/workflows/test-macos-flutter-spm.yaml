@@ -29,7 +29,7 @@ jobs:
     name: macOS Flutter demo with SPM
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -82,7 +82,7 @@ jobs:
           ls -lh flutter-hello-world-macos-spm.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-hello-world-macos-spm
           path: flutter-examples/hello_world/build/macos/Build/Products/Release/flutter-hello-world-macos-spm.zip

@@ -14,18 +14,25 @@ if(BUILD_SHARED_LIBS)
   message(FATAL_ERROR "This file is for building static libraries. BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 endif()
 
-set(onnxruntime_URL  "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17-cxx11-abi.zip")
-set(onnxruntime_HASH "SHA256=f869e86fe16843894a3c3b0389b7c286d48aaffd98aceac2228882788ca72093")
+if(SHERPA_ONNX_USE_CXX11_ABI)
+  set(onnxruntime_archive "onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17-cxx11-abi.zip")
+  set(onnxruntime_HASH "SHA256=f869e86fe16843894a3c3b0389b7c286d48aaffd98aceac2228882788ca72093")
+else()
+  set(onnxruntime_archive "onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17.zip")
+  set(onnxruntime_HASH "SHA256=ec2d44d2522eddc3b1009e75c63028f035db15ed59e4f6bcf48eb0a5ddfa9232")
+endif()
+
+set(onnxruntime_URL "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.32.0/${onnxruntime_archive}")
 
 # If you don't have access to the Internet,
 # please download onnxruntime to one of the following locations.
 # You can add more if you want.
 set(possible_file_locations
-  $ENV{HOME}/Downloads/onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17-cxx11-abi.zip
-  ${CMAKE_SOURCE_DIR}/onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17-cxx11-abi.zip
-  ${CMAKE_BINARY_DIR}/onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17-cxx11-abi.zip
-  /tmp/onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17-cxx11-abi.zip
-  /star-fj/fangjun/download/github/onnxruntime-linux-aarch64-static_lib-1.32.0-glibc2_17-cxx11-abi.zip
+  $ENV{HOME}/Downloads/${onnxruntime_archive}
+  ${CMAKE_SOURCE_DIR}/${onnxruntime_archive}
+  ${CMAKE_BINARY_DIR}/${onnxruntime_archive}
+  /tmp/${onnxruntime_archive}
+  /star-fj/fangjun/download/github/${onnxruntime_archive}
 )
 
 foreach(f IN LISTS possible_file_locations)

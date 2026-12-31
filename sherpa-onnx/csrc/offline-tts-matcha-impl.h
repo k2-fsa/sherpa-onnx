@@ -558,9 +558,13 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
           std::string punct(1, last);
           if (IsPunctuation(punct) && !ids.empty()) {
             auto it = token_str2id_.find(punct);
-            if (it != token_str2id_.end() && !ids.back().tokens.empty() &&
-                ids.back().tokens.back() != it->second) {
-              ids.back().tokens.push_back(it->second);
+            auto &tokens = ids.back().tokens;
+            // The punctuation may be followed by EOS
+            if (it != token_str2id_.end() && !tokens.empty() &&
+                tokens.back() != it->second &&
+                (tokens.size() < 2 ||
+                 tokens[tokens.size() - 2] != it->second)) {
+              tokens.push_back(it->second);
               if (debug) {
                 SHERPA_ONNX_LOGE("Trailing punctuation: '%s' -> %d",
                                  punct.c_str(), it->second);
@@ -1198,15 +1202,9 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
           continue;
         }
 
-        // Punctuation: look up in token_str2id_ or add as codepoint
+        // Single ASCII punctuation: add as codepoint
         if (IsPunctuation(words[i])) {
-          auto it_punct = token_str2id_.find(words[i]);
-          if (it_punct != token_str2id_.end()) {
-            sentence_codepoints.push_back(it_punct->second);
-          } else {
-            // Single ASCII punctuation — add as codepoint
-            sentence_codepoints.push_back(static_cast<int32_t>(words[i][0]));
-          }
+          sentence_codepoints.push_back(static_cast<int32_t>(words[i][0]));
           ++i;
           continue;
         }
@@ -1232,8 +1230,7 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
             }
             if (!sentence_codepoints.empty()) {
               int32_t last = sentence_codepoints.back();
-              if (last != ',' && last != '.' && last != '!' && last != '?' &&
-                  last != ';' && last != ':' && last != ' ') {
+              if (last != ' ') {
                 sentence_codepoints.push_back(static_cast<int32_t>(' '));
               }
             }

@@ -1,0 +1,275 @@
+name: test-rust-platform
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+      link_mode:
+        required: true
+        type: string
+
+jobs:
+  build:
+    name: Build ${{ inputs.os }} (${{ inputs.link_mode }})
+    runs-on: ${{ inputs.os }}
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - uses: actions/checkout@v7
+
+      - name: ccache
+        if: inputs.os != 'macos-15-intel'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ inputs.os }}-rust-${{ inputs.link_mode }}
+
+      - name: Update version
+        shell: bash
+        run: |
+          ./new-release.sh
+          git diff .
+
+      - name: Set up MSVC
+        if: startsWith(inputs.os, 'windows')
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ inputs.os == 'windows-11-arm' && 'amd64_arm64' || 'x64' }}
+
+      - name: Configure sherpa-onnx
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
+          cmake --version
+          mkdir build
+          cd build
+
+          if [[ "${{ inputs.link_mode }}" == "shared" ]]; then
+            build_shared_libs=ON
+          else
+            build_shared_libs=OFF
+          fi
+
+          cxx11_abi=ON
+          if [[ "${{ inputs.os }}" == "ubuntu-latest" ]]; then
+            cxx11_abi=OFF
+          fi
+          echo "Using SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi for ${{ inputs.os }} (${{ inputs.link_mode }})"
+
+          if [[ "${{ inputs.os }}" == "windows-latest" ]]; then
+            cmake -A x64 -D SHERPA_ONNX_ENABLE_BINARY=OFF \
+              -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
+              -D SHERPA_ONNX_USE_STATIC_CRT=ON \
+              -D SHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+              -D CMAKE_INSTALL_PREFIX=./install ..
+          elif [[ "${{ inputs.os }}" == "windows-11-arm" ]]; then
+            cmake -A ARM64 -D SHERPA_ONNX_ENABLE_BINARY=OFF \
+              -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
+              -D SHERPA_ONNX_USE_STATIC_CRT=ON \
+              -D SHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+              -D CMAKE_INSTALL_PREFIX=./install ..
+          else
+            cmake -D SHERPA_ONNX_ENABLE_BINARY=OFF \
+              -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
+              -D CMAKE_INSTALL_PREFIX=./install ..
+          fi
+
+      - name: Build sherpa-onnx
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" != "macos-15-intel" ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
+          cd build
+          if [[ "${{ inputs.os }}" == windows-* ]]; then
+            cmake --build . --config Release -- -m:2
+            cmake --build . --config Release --target install -- -m:2
+          else
+            make -j2
+            make install
+          fi
+          ls -lh install/lib
+
+          if [[ "${{ inputs.os }}" == windows-* && "${{ inputs.link_mode }}" == "shared" ]]; then
+            cp -v install/bin/*.dll install/lib/ 2>/dev/null || true
+          fi
+
+      - name: Create prebuilt library archive
+        shell: bash
+        run: |
+          SHERPA_ONNX_VERSION=$(grep "SHERPA_ONNX_VERSION" ./CMakeLists.txt | cut -d " " -f 2 | cut -d "\"" -f 2)
+          mkdir -p build/archive
+          if [[ "${{ inputs.os }}" == "ubuntu-latest" ]]; then
+            suffix=linux-x64
+          elif [[ "${{ inputs.os }}" == "ubuntu-22.04-arm" ]]; then
+            suffix=linux-aarch64
+          elif [[ "${{ inputs.os }}" == "macos-latest" ]]; then
+            suffix=osx-arm64
+          elif [[ "${{ inputs.os }}" == "macos-15-intel" ]]; then
+            suffix=osx-x64
+          elif [[ "${{ inputs.os }}" == "windows-latest" ]]; then
+            suffix=win-x64
+          elif [[ "${{ inputs.os }}" == "windows-11-arm" ]]; then
+            suffix=win-arm64
+          fi
+
+          if [[ "${{ inputs.os }}" == windows-* ]]; then
+            archive_name="sherpa-onnx-v${SHERPA_ONNX_VERSION}-${suffix}-${{ inputs.link_mode }}-MT-Release-lib"
+          elif [[ "${{ inputs.os }}" == ubuntu-22.04-arm && "${{ inputs.link_mode }}" == shared ]]; then
+            archive_name="sherpa-onnx-v${SHERPA_ONNX_VERSION}-${suffix}-shared-cpu-lib"
+          else
+            archive_name="sherpa-onnx-v${SHERPA_ONNX_VERSION}-${suffix}-${{ inputs.link_mode }}-lib"
+          fi
+
+          mkdir -p "build/archive/$archive_name"
+          cp -r build/install/lib "build/archive/$archive_name/"
+          tar cjf "build/archive/${archive_name}.tar.bz2" -C build/archive "$archive_name"
+          rm -rf "build/archive/$archive_name"
+          ls -lh build/archive
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
+          path: |
+            build/install
+            build/archive
+          if-no-files-found: error
+
+  test:
+    name: Test ${{ matrix.group }} (${{ inputs.os }}, ${{ inputs.link_mode }}, ${{ matrix.lib_setup }})
+    needs: build
+    runs-on: ${{ inputs.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [unit, basic, alignment, enhancement, tts, asr, features, vad-streaming, translation]
+        lib_setup: [lib_dir, archive_dir]
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - uses: actions/checkout@v7
+
+      - name: Set up MSVC
+        if: startsWith(inputs.os, 'windows')
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ inputs.os == 'windows-11-arm' && 'amd64_arm64' || 'x64' }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
+          path: build
+
+      - name: Set library paths
+        shell: bash
+        run: |
+          if [[ "${{ matrix.lib_setup }}" == "lib_dir" ]]; then
+            echo "SHERPA_ONNX_LIB_DIR=$PWD/build/install/lib" >> "$GITHUB_ENV"
+          else
+            echo "SHERPA_ONNX_ARCHIVE_DIR=$PWD/build/archive" >> "$GITHUB_ENV"
+          fi
+          if [[ "${{ inputs.link_mode }}" == "shared" ]]; then
+            if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+              echo "LD_LIBRARY_PATH=$PWD/build/install/lib:\$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+            elif [[ "${{ inputs.os }}" == macos-* ]]; then
+              echo "DYLD_LIBRARY_PATH=$PWD/build/install/lib:\$DYLD_LIBRARY_PATH" >> "$GITHUB_ENV"
+            elif [[ "${{ inputs.os }}" == windows-* ]]; then
+              echo "$PWD/build/install/lib" >> "$GITHUB_PATH"
+            fi
+          fi
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          target: ${{ inputs.os == 'windows-11-arm' && 'aarch64-pc-windows-msvc' || '' }}
+
+      - name: Select MSVC linker
+        if: startsWith(inputs.os, 'windows')
+        shell: pwsh
+        run: |
+          if ("${{ inputs.os }}" -eq "windows-11-arm") {
+            $linker = Join-Path $env:VCToolsInstallDir 'bin\HostX64\ARM64\link.exe'
+            $env_var = "CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER"
+          } else {
+            $linker = Join-Path $env:VCToolsInstallDir 'bin\HostX64\x64\link.exe'
+            $env_var = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER"
+          }
+          if (-not (Test-Path $linker)) {
+            throw "MSVC linker not found: $linker"
+          }
+          "$env_var=$linker" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & where.exe link
+
+      - name: Set up Python for forced alignment output
+        if: matrix.group == 'alignment'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        if: matrix.group == 'alignment'
+        shell: bash
+        run: python3 -m pip install --upgrade soundfile
+
+      - name: Use local sherpa-onnx crates
+        shell: bash
+        run: |
+          mkdir -p rust-api-examples/.cargo
+          cat > rust-api-examples/.cargo/config.toml <<'PATCH'
+          [patch.crates-io]
+          sherpa-onnx = { path = "../sherpa-onnx/rust/sherpa-onnx" }
+          sherpa-onnx-sys = { path = "../sherpa-onnx/rust/sherpa-onnx-sys" }
+          PATCH
+
+      - name: Run Rust test group
+        shell: bash
+        env:
+          RUST_LINK_MODE: ${{ inputs.link_mode }}
+          RUST_RUNNER_OS: ${{ runner.os }}
+        run: bash .github/scripts/rust/test-group.sh "${{ matrix.group }}"
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-english-mfa-v3.1.0-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
+          path: rust-api-examples/test-forced-alignment-english
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-zh-aishell3-pinyin-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
+          path: rust-api-examples/test-forced-alignment-chinese
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'tts'
+        with:
+          name: tts-waves-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
+          path: rust-api-examples/generated-*-rust.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement'
+        with:
+          name: speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
+          path: |
+            rust-api-examples/offline_speech_enhancement_voxlock
+            rust-api-examples/offline_speech_enhancement_voxlock_with_voice_sample
+            rust-api-examples/streaming_speech_enhancement_voxlock
+            rust-api-examples/streaming_speech_enhancement_voxlock_with_voice_sample
+          if-no-files-found: warn

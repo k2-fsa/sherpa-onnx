@@ -21,7 +21,7 @@ jobs:
     name: Build Flutter WebAssembly module
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -49,7 +49,7 @@ jobs:
         run: ./build-wasm-simd-web.sh
 
       - name: Upload Flutter WebAssembly module
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-wasm-web-module
           path: build-wasm-simd-web/install/bin/wasm/web
@@ -59,7 +59,7 @@ jobs:
     name: macOS (CocoaPods)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -150,7 +150,7 @@ jobs:
           ls -lh flutter-hello-world-macos-cocoapods.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-hello-world-macos-cocoapods
           path: flutter-examples/hello_world/build/macos/Build/Products/Release/flutter-hello-world-macos-cocoapods.zip
@@ -159,7 +159,7 @@ jobs:
     name: macOS (SPM)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -252,7 +252,7 @@ jobs:
           ls -lh flutter-hello-world-macos-spm.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-hello-world-macos-spm
           path: flutter-examples/hello_world/build/macos/Build/Products/Release/flutter-hello-world-macos-spm.zip
@@ -261,7 +261,7 @@ jobs:
     name: iOS (CocoaPods)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -336,7 +336,7 @@ jobs:
           ls -lh build/ios/iphoneos/
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hello-world-ios-cocoapods
           path: flutter-examples/hello_world/build/ios/iphoneos/Runner.app
@@ -345,7 +345,7 @@ jobs:
     name: iOS (SPM)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -422,7 +422,7 @@ jobs:
           ls -lh build/ios/iphoneos/
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hello-world-ios-spm
           path: flutter-examples/hello_world/build/ios/iphoneos/Runner.app
@@ -436,7 +436,7 @@ jobs:
         # os: [ubuntu-latest, ubuntu-24.04-arm]
         os: [ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -529,7 +529,7 @@ jobs:
           ls -lh build/linux/*/release/bundle/
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-hello-world-linux-x64
           path: flutter-examples/hello_world/build/linux/*/release/bundle/
@@ -538,7 +538,7 @@ jobs:
     name: Windows
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -617,7 +617,7 @@ jobs:
           ls -lh build/windows/x64/runner/Release/
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-hello-world-win-x64
           path: flutter-examples/hello_world/build/windows/x64/runner/Release/
@@ -648,7 +648,7 @@ jobs:
             plugin: sherpa_onnx_android_x86_64
             plugin_key: sherpa_onnx_android_x86_64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -737,7 +737,7 @@ jobs:
           ls -lh *.apk
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-hello-world-android-${{ matrix.abi }}
           path: flutter-examples/hello_world/build/app/outputs/flutter-apk/flutter-hello-world-${{ matrix.abi }}.apk
@@ -747,11 +747,11 @@ jobs:
     needs: [build_wasm]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: flutter-wasm-web-module
           path: build-wasm-simd-web/install/bin/wasm/web
@@ -814,7 +814,7 @@ jobs:
           ls -lh flutter-hello-world-web.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-hello-world-web
           path: flutter-examples/hello_world/build/flutter-hello-world-web.zip

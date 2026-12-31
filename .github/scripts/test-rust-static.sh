@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-
-set -ex
+set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/common.sh"
-./.github/scripts/test-rust.sh
+bash "$SCRIPT_DIR/rust/test-static.sh"
