@@ -4,6 +4,7 @@
 
 #include <stdio.h>
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include <utility>
@@ -126,7 +127,10 @@ See https://github.com/FunAudioLLM/Fun-ASR-Nano-2512
     --funasr-nano-embedding=/path/to/embedding.onnx \
     /path/to/foo.wav [bar.wav foobar.wav ...]
 
-Note: It supports decoding multiple files in batches
+Note: Each file is decoded on its own. --batch-size=N passes up to N files at
+a time to the recognizer. Some models still decode them one by one. The others
+pad them to the longest, which costs memory that grows with N and can change a
+quantized model's output.
 
 foo.wav should be of single channel, 16-bit PCM encoded wave file; its
 sampling rate can be arbitrary and does not need to be 16kHz.
@@ -156,9 +160,23 @@ for a list of pre-trained models to download.
               "Per-stream mode for mode-aware NeMo decoders, such as "
               "Haas-ja-v1.5. Use verbatim (default) or intended.");
 
+  // One file per model call unless asked: a padded batch of every file given
+  // needs memory quadratic in the longest one times the file count (a few
+  // hundred clips asked for 234 GB), and padding changes what a dynamically
+  // quantized model computes for the shorter files.
+  int32_t batch_size = 1;
+  po.Register("batch-size", &batch_size,
+              "Maximum number of files passed to the recognizer at a time. "
+              "Models that support batching pad them to the longest. 1 (the "
+              "default) decodes each file on its own.");
+
   po.Read(argc, argv);
   if (num_run < 1) {
     fprintf(stderr, "--num-run must be positive\n");
+    return -1;
+  }
+  if (batch_size < 1) {
+    fprintf(stderr, "--batch-size must be positive\n");
     return -1;
   }
   if (po.NumArgs() < 1) {
@@ -223,7 +241,11 @@ for a list of pre-trained models to download.
       ss_pointers.push_back(ss.back().get());
     }
 
-    recognizer.DecodeStreams(ss_pointers.data(), ss_pointers.size());
+    const int32_t num_streams = static_cast<int32_t>(ss_pointers.size());
+    for (int32_t first = 0; first < num_streams; first += batch_size) {
+      recognizer.DecodeStreams(ss_pointers.data() + first,
+                               std::min(batch_size, num_streams - first));
+    }
 
     const auto end = std::chrono::steady_clock::now();
 
