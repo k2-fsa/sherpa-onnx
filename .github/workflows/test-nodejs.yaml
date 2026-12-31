@@ -36,7 +36,7 @@ jobs:
   build-nodejs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -89,7 +89,7 @@ jobs:
           cp *.js ../scripts/nodejs/
 
       - name: Upload Node.js WASM package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nodejs-wasm-package
           path: scripts/nodejs
@@ -104,11 +104,11 @@ jobs:
         shard: [version-vosk, forced-alignment, speech-enhancement, tts, asr, speech-enhancement-asr, speaker-diarization, sense-voice-offline, vad-moonshine-silero, vad-moonshine-ten, vad-moonshine-fire-red, vad-whisper-silero, vad-whisper-ten, vad-whisper-fire-red, vad-sense-voice-silero, vad-sense-voice-ten, vad-sense-voice-fire-red]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: nodejs-wasm-package
           path: scripts/nodejs
@@ -135,43 +135,43 @@ jobs:
           export d=scripts/nodejs
           ./.github/scripts/nodejs-wasm/test-nodejs-npm-${{ matrix.shard }}.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-waves-${{ matrix.shard }}
           path: scripts/nodejs/test-*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-offline-speech-enhancement-voxlock-${{ matrix.shard }}
           path: scripts/nodejs/test-offline-speech-enhancement-voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-offline-speech-enhancement-voxlock-with-voice-sample-${{ matrix.shard }}
           path: scripts/nodejs/test-offline-speech-enhancement-voxlock-with-voice-sample
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-online-speech-enhancement-voxlock-${{ matrix.shard }}
           path: scripts/nodejs/test-online-speech-enhancement-voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-online-speech-enhancement-voxlock-with-voice-sample-${{ matrix.shard }}
           path: scripts/nodejs/test-online-speech-enhancement-voxlock-with-voice-sample
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-english-mfa-v3.1.0-nodejs-${{ matrix.shard }}
           path: scripts/nodejs/test-forced-alignment-english
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-zh-aishell3-pinyin-nodejs-${{ matrix.shard }}
           path: scripts/nodejs/test-forced-alignment-chinese

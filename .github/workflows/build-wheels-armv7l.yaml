@@ -35,7 +35,7 @@ jobs:
         with:
           platforms: arm
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -149,7 +149,7 @@ jobs:
           cp -v ./scripts/wheel/sherpa-onnx-core/dist/*.whl ./wheelhouse
           cp -v ./scripts/wheel/sherpa-onnx-bin/dist/*.whl ./wheelhouse
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheels-core-linux-armv7l
           path: ./wheelhouse/*.whl
@@ -181,7 +181,7 @@ jobs:
           rm -rf ./wheelhouse
           mv ./wheels ./wheelhouse
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheels-core-linux-armv7l-patched
           path: ./wheelhouse/*.whl
@@ -202,12 +202,12 @@ jobs:
         with:
           platforms: arm
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Retrieve artifact from Linux armv7l
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: wheels-core-linux-armv7l-patched
           path: /tmp/wheels
@@ -356,7 +356,7 @@ jobs:
         with:
           platforms: arm
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -447,7 +447,7 @@ jobs:
             --exclude libonnxruntime.so
             {wheel}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel-${{ matrix.python-version }}-${{ matrix.manylinux }}-linux-armv7l
           path: ./wheelhouse/*.whl

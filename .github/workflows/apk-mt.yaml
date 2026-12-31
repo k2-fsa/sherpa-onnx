@@ -26,7 +26,7 @@ jobs:
         abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -112,7 +112,7 @@ jobs:
           cd ..
           ls -lh ./apks/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-machine-translation-${{ matrix.abi }}
           path: ./apks/*.apk
@@ -124,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download APK artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: sherpa-onnx-machine-translation-*
           path: ./apks

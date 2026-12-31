@@ -59,6 +59,9 @@ def text2token(
     with open(tokens, "r", encoding="utf-8") as f:
         for line in f:
             toks = line.strip().split()
+            # As in SymbolTable, splitting a literal space leaves only its ID.
+            if len(toks) == 1 and toks[0].isdigit():
+                toks.insert(0, " ")
             assert len(toks) == 2, len(toks)
             assert toks[0] not in tokens_table, f"Duplicate token: {toks} "
             tokens_table[toks[0]] = int(toks[1])

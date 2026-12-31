@@ -44,7 +44,7 @@ jobs:
             index: 5
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # https://github.com/mymindstorm/setup-emsdk
       - name: Setup emsdk

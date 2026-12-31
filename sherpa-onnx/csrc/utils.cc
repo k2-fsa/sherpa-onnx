@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <sstream>
@@ -101,7 +102,7 @@ static bool EncodeBase(const std::vector<std::string> &lines,
   bool has_scores = false;
   bool has_thresholds = false;
   bool has_phrases = false;
-  bool has_oov = false;
+  bool has_error = false;
 
   for (const auto &line : lines) {
     float score = 0;
@@ -115,14 +116,47 @@ static bool EncodeBase(const std::vector<std::string> &lines,
         tmp_ids.push_back(id);
       } else {
         switch (word[0]) {
-          case ':':  // boosting score for current keyword
-            score = std::stof(word.substr(1));
+          case ':': {  // boosting score for current keyword
+            // std::stof throws std::invalid_argument or std::out_of_range
+            // when the remainder is not a usable number, e.g. ":x" or
+            // ":1e999". Report it like any other token that cannot be used
+            // instead of letting the exception reach a C caller.
+            bool is_number = true;
+            try {
+              score = std::stof(word.substr(1));
+            } catch (const std::exception &) {
+              is_number = false;
+            }
+            if (!is_number) {
+              SHERPA_ONNX_LOGE(
+                  "Invalid boosting score %s at line: %s. (Hint: a boosting "
+                  "score is ':' followed by a number, e.g. :1.5)",
+                  word.c_str(), line.c_str());
+              has_error = true;
+              break;
+            }
             has_scores = true;
             break;
-          case '#':  // triggering threshold (probability) for current keyword
-            threshold = std::stof(word.substr(1));
+          }
+          case '#': {  // triggering threshold for current keyword
+            bool is_number = true;
+            try {
+              threshold = std::stof(word.substr(1));
+            } catch (const std::exception &) {
+              is_number = false;
+            }
+            if (!is_number) {
+              SHERPA_ONNX_LOGE(
+                  "Invalid triggering threshold %s at line: %s. (Hint: a "
+                  "triggering threshold is '#' followed by a number, e.g. "
+                  "#0.5)",
+                  word.c_str(), line.c_str());
+              has_error = true;
+              break;
+            }
             has_thresholds = true;
             break;
+          }
           case '@':  // the original keyword string
             phrase = word.substr(1);
             has_phrases = true;
@@ -132,7 +166,7 @@ static bool EncodeBase(const std::vector<std::string> &lines,
                 "Cannot find ID for token %s at line: %s. (Hint: Check the "
                 "tokens.txt see if %s in it)",
                 word.c_str(), line.c_str(), word.c_str());
-            has_oov = true;
+            has_error = true;
             break;
         }
       }
@@ -144,10 +178,11 @@ static bool EncodeBase(const std::vector<std::string> &lines,
     tmp_thresholds.push_back(threshold);
   }
 
-  if (has_oov) {
-    // All or nothing: a line with a token missing from tokens.txt must not
-    // be kept with that token dropped, e.g., "A <oov> C" would become "A C"
-    // and boost or trigger on a different token sequence.
+  if (has_error) {
+    // All or nothing: a line with a token missing from tokens.txt, or with a
+    // score or threshold that cannot be read, must not be kept with that token
+    // dropped, e.g., "A <oov> C" would become "A C" and boost or trigger on a
+    // different token sequence.
     ids->clear();
     if (scores != nullptr) {
       scores->clear();

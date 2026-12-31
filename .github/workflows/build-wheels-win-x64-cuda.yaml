@@ -30,7 +30,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -73,7 +73,7 @@ jobs:
           ls -lh ./wheelhouse/
           unzip -l ./wheelhouse/*.whl
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel-${{ matrix.python-version }}-${{ matrix.onnxruntime_version }}
           path: ./wheelhouse/*.whl

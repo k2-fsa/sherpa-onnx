@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install tree
         shell: bash
@@ -95,7 +95,7 @@ jobs:
           ./version-c-api
 
       - name: Upload xcframework.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-macos-shared-onnxruntime-static-xcframework
           path: ./build-macos-shared-sherpa-with-static-onnxruntime/*.xcframework.zip
@@ -105,7 +105,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install tree
         shell: bash
@@ -172,7 +172,7 @@ jobs:
           echo "iOS shared (onnxruntime static) xcframework structure verified"
 
       - name: Upload xcframework.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-ios-shared-onnxruntime-static-xcframework
           path: ./build-ios-shared-sherpa-with-static-onnxruntime/*.xcframework.zip
@@ -186,7 +186,7 @@ jobs:
 
     steps:
       - name: Download all xcframework artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: ./artifacts
 

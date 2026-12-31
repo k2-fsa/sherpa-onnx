@@ -23,7 +23,7 @@ jobs:
         python-version: ["3.10"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -48,7 +48,7 @@ jobs:
           cp -v scripts/vocos/vocos-22khz-univ.onnx .
           cp -v scripts/vocos/*.wav .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: generated-waves
           path: ./*.wav

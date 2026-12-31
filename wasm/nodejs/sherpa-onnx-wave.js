@@ -6,11 +6,19 @@
 function readWave(filename, Module) {
   const filenameLen = Module.lengthBytesUTF8(filename) + 1;
   const pFilename = Module._malloc(filenameLen);
-  Module.stringToUTF8(filename, pFilename, filenameLen);
 
-  const w = Module._SherpaOnnxReadWave(pFilename);
-  Module._free(pFilename);
+  let w = 0;
+  try {
+    Module.stringToUTF8(filename, pFilename, filenameLen);
+    w = Module._SherpaOnnxReadWave(pFilename);
+  } finally {
+    Module._free(pFilename);
+  }
 
+  if (w == 0) {
+    console.log(`Failed to read wave from ${filename}`);
+    return null;
+  }
 
   const samplesPtr = Module.HEAP32[w / 4] / 4;
   const sampleRate = Module.HEAP32[w / 4 + 1];
@@ -30,17 +38,21 @@ function readWaveFromBinaryData(uint8Array, Module) {
   const numBytes = uint8Array.length * uint8Array.BYTES_PER_ELEMENT;
   const pointer = Module._malloc(numBytes);
 
-  const dataOnHeap = new Uint8Array(Module.HEAPU8.buffer, pointer, numBytes);
-  dataOnHeap.set(uint8Array);
+  let w = 0;
+  try {
+    const dataOnHeap = new Uint8Array(Module.HEAPU8.buffer, pointer, numBytes);
+    dataOnHeap.set(uint8Array);
 
-  const w =
-      Module._SherpaOnnxReadWaveFromBinaryData(dataOnHeap.byteOffset, numBytes);
+    w = Module._SherpaOnnxReadWaveFromBinaryData(
+        dataOnHeap.byteOffset, numBytes);
+  } finally {
+    Module._free(pointer);
+  }
+
   if (w == 0) {
     console.log('Failed to read wave from binary data');
     return null;
   }
-
-  Module._free(pointer);
 
   const samplesPtr = Module.HEAP32[w / 4] / 4;
   const sampleRate = Module.HEAP32[w / 4 + 1];

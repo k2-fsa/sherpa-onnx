@@ -101,7 +101,7 @@ public class VadFromMicWithNonStreamingParaformer {
         continue;
       }
       for (int i = 0; i != windowSize; ++i) {
-        short low = buffer[2 * i];
+        int low = buffer[2 * i] & 0xff;
         short high = buffer[2 * i + 1];
         int s = (high << 8) + low;
         samples[i] = (float) s / 32768;

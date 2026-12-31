@@ -25,7 +25,7 @@ jobs:
         index: ["0", "1", "2", "3", "4", "5", "6", "7"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -71,7 +71,7 @@ jobs:
         run: |
           cat ./run-tts.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: run-tts-${{ matrix.index }}
           path: ./run-tts.sh
@@ -96,7 +96,7 @@ jobs:
           # tag: ${{ env.SHERPA_ONNX_VERSION }}
 
       - name: Upload wasm files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-wasm-simd-tts-${{ matrix.index }}
           path: ./sherpa-onnx-wasm-simd-*.tar.bz2

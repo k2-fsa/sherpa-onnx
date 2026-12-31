@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Buildx is required for cache + multi-platform correctness
       - name: Set up Docker Buildx

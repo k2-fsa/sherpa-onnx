@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 300
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Clone icefall
         shell: bash
@@ -110,7 +110,7 @@ jobs:
           sha256sum output_encoder/encoder.axmodel
 
       - name: Upload the axmodel
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: x-asr-encoder-ax650-axmodel
           path: |
@@ -124,7 +124,7 @@ jobs:
     timeout-minutes: 300
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Clone icefall
         shell: bash
@@ -209,7 +209,7 @@ jobs:
           grep -E "Maximum resident|Elapsed|cosine" build.log verify.log || true
 
       - name: Upload the streaming axmodel
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: x-asr-encoder-streaming-ax650-axmodel
           path: |

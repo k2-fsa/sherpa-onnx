@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Clone icefall
         shell: bash
@@ -155,7 +155,7 @@ jobs:
         chunk_size_ms: [160, 480, 960, 1920]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Clone icefall
         shell: bash

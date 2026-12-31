@@ -24,7 +24,7 @@ jobs:
         precision: [fp32, int8, int4, int2]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Show disk space
         run: df -h
@@ -74,7 +74,7 @@ jobs:
           ls -lh "$d.tar.bz2"
 
       - name: Upload ${{ matrix.precision }} package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: redux-${{ matrix.precision }}
           path: sherpa-onnx-nemo-parakeet-tdt-0.6b-redux*.tar.bz2
@@ -89,10 +89,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download Redux packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: redux-*
           path: .

@@ -79,6 +79,34 @@ option(SHERPA_ONNX_ENABLE_BINARY "Whether to build binaries" ${SUGGEST_BUILD_BIN
 option(SHERPA_ONNX_ENABLE_TTS "Whether to build TTS related code" ON)
 option(SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION "Whether to build speaker diarization related code" ON)
 option(SHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY "True to link libstdc++ statically. Used only when BUILD_SHARED_LIBS is OFF on Linux" ON)
+
+# Test the library, not just whether the compiler accepts the macro definition.
+# Older libstdc++ versions may ignore _GLIBCXX_USE_CXX11_ABI entirely.
+set(SHERPA_ONNX_USE_CXX11_ABI_DEFAULT OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+  include(CheckCXXSourceCompiles)
+  set(_sherpa_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
+  string(APPEND CMAKE_REQUIRED_FLAGS " -D_GLIBCXX_USE_CXX11_ABI=1")
+  check_cxx_source_compiles(
+    "#include <string>
+#if !defined(__GLIBCXX__) || !defined(_GLIBCXX_USE_CXX11_ABI) || _GLIBCXX_USE_CXX11_ABI != 1
+#error libstdc++ did not enable the C++11 ABI
+#endif
+int main() {
+  std::__cxx11::basic_string<char> value(1, 'x');
+  std::string copy = value;
+  return static_cast<int>(copy.size());
+}"
+    SHERPA_ONNX_CXX11_ABI_SUPPORTED
+  )
+  set(CMAKE_REQUIRED_FLAGS "${_sherpa_saved_required_flags}")
+  unset(_sherpa_saved_required_flags)
+  if(SHERPA_ONNX_CXX11_ABI_SUPPORTED)
+    set(SHERPA_ONNX_USE_CXX11_ABI_DEFAULT ON)
+  endif()
+endif()
+option(SHERPA_ONNX_USE_CXX11_ABI "Use the GNU C++11 ABI when building with libstdc++ on Linux" ${SHERPA_ONNX_USE_CXX11_ABI_DEFAULT})
+
 option(SHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE "True to use pre-installed onnxruntime if available" ON)
 option(SHERPA_ONNX_ENABLE_SANITIZER "Whether to enable ubsan and asan" OFF)
 option(SHERPA_ONNX_BUILD_C_API_EXAMPLES "Whether to enable C API examples" ${SUGGEST_BUILD_BINARIES})
@@ -95,6 +123,14 @@ set(SHERPA_ONNX_LINUX_ARM64_GPU_ONNXRUNTIME_VERSION "1.11.0" CACHE STRING "Used 
 #   - Static CRT:   /MT  (Release), /MTd (Debug)
 #   - Dynamic CRT:  /MD  (Release), /MDd (Debug)
 option(SHERPA_ONNX_USE_STATIC_CRT "For Windows only. ON to use static CRT (/MT /MTd); OFF to use dynamic (/MD /MDd)" ON)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+  if(SHERPA_ONNX_USE_CXX11_ABI)
+    add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=1)
+  else()
+    add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0)
+  endif()
+endif()
 
 
 if(MSVC)
@@ -259,6 +295,7 @@ message(STATUS "SHERPA_ONNX_ENABLE_BINARY ${SHERPA_ONNX_ENABLE_BINARY}")
 message(STATUS "SHERPA_ONNX_ENABLE_TTS ${SHERPA_ONNX_ENABLE_TTS}")
 message(STATUS "SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION ${SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION}")
 message(STATUS "SHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY ${SHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY}")
+message(STATUS "SHERPA_ONNX_USE_CXX11_ABI ${SHERPA_ONNX_USE_CXX11_ABI}")
 message(STATUS "SHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE ${SHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE}")
 message(STATUS "SHERPA_ONNX_ENABLE_SANITIZER: ${SHERPA_ONNX_ENABLE_SANITIZER}")
 message(STATUS "SHERPA_ONNX_BUILD_C_API_EXAMPLES: ${SHERPA_ONNX_BUILD_C_API_EXAMPLES}")

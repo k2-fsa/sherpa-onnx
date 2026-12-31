@@ -21,7 +21,7 @@ jobs:
         input_in_seconds: ["5", "8", "10", "13", "15", "18", "20", "23", "25", "28", "30"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Clone icefall
         shell: bash
@@ -68,7 +68,7 @@ jobs:
           tar cjvf $dst.tar.bz2 $dst
           ls -lh *.tar.bz2
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: zipformer-onnx-${{ matrix.input_in_seconds }}
           path: ./*.tar.bz2
@@ -80,7 +80,7 @@ jobs:
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -106,10 +106,10 @@ jobs:
         ${{ fromJson(needs.generate_build_matrix.outputs.matrix) }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Retrieve artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: zipformer-onnx-${{ matrix.input_in_seconds }}
           path: /tmp/
@@ -432,7 +432,7 @@ jobs:
         if: failure()
         uses: mxschmitt/action-tmate@v3
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.model_name }}-${{ matrix.soc }}-${{ matrix.input_in_seconds }}-json
           path: ./non_quant/*.json
