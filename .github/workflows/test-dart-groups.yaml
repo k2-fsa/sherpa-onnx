@@ -1,0 +1,197 @@
+name: test-dart-groups
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: Runner for Dart tests
+        required: true
+        type: string
+      source:
+        description: Test locally built libraries instead of pub.dev packages
+        default: false
+        type: boolean
+
+jobs:
+  test:
+    name: Test ${{ matrix.group }} (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - basic
+          - alignment
+          - enhancement-voxlock
+          - tts-pocket-kitten-supertonic
+          - tts-kokoro
+          - tts-matcha-zipvoice
+          - tts-vits
+          - asr-ctc
+          - asr-large
+          - asr-multilingual
+          - asr-transducer
+          - enhancement
+          - streaming-asr
+          - features
+          - vad-basic
+          - vad-ctc
+          - vad-transducer
+          - vad-sensevoice
+
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: Enable symlinks on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.symlinks true
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Clean stale onnxruntime (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "Searching for stale onnxruntime.dll..."
+          search_dirs=(
+            "/c/Windows/System32"
+            "/c/Program Files"
+            "/c/Program Files (x86)"
+            "/c/Users"
+            "/c/hostedtoolcache"
+          )
+          count=0
+          for dir in "${search_dirs[@]}"; do
+            if [ -d "$dir" ]; then
+              while IFS= read -r f; do
+                [ -z "$f" ] && continue
+                echo "Deleting: $f"
+                rm -f "$f" || true
+                count=$((count + 1))
+              done < <(find "$dir" -name "onnxruntime.dll" -type f 2>/dev/null || true)
+            fi
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "No stale onnxruntime.dll found"
+          else
+            echo "Deleted $count onnxruntime.dll file(s)"
+          fi
+
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: 3.24.0
+
+      - name: Display info
+        shell: bash
+        run: |
+          which dart
+          dart --version
+          if command -v flutter &> /dev/null; then
+            which flutter
+            flutter --version
+            flutter doctor
+          fi
+
+
+      - name: Download native libraries
+        if: inputs.source
+        uses: actions/download-artifact@v8
+        with:
+          name: dart-libs-${{ inputs.os }}
+
+      - name: Set up source packages
+        if: inputs.source
+        shell: bash
+        run: |
+          tar -xzf dart-libs.tar.gz
+          bash .github/scripts/dart/setup-source.sh
+
+      - name: Setup Python
+        if: matrix.group == 'alignment'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        if: matrix.group == 'alignment'
+        shell: bash
+        run: python3 -m pip install --upgrade soundfile
+
+      - name: Run Dart test group
+        shell: bash
+        env:
+          DART_TEST_SOURCE: ${{ inputs.source }}
+        run: |
+          if [[ "$RUNNER_OS" == Windows && "$DART_TEST_SOURCE" == true ]]; then
+            export PATH="$PWD/flutter/sherpa_onnx_windows/windows/x64:$PATH"
+          fi
+          bash .github/scripts/dart/test-group.sh "${{ matrix.group }}"
+
+      - uses: actions/upload-artifact@v7
+        if: startsWith(matrix.group, 'tts-')
+        with:
+          name: tts-waves-${{ inputs.source && 'source' || 'package' }}-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/tts/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: speech-enhancement-voxlock-${{ inputs.source && 'source' || 'package' }}-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: speech-enhancement-voxlock-with-voice-sample-${{ inputs.source && 'source' || 'package' }}-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: streaming-speech-enhancement-voxlock-${{ inputs.source && 'source' || 'package' }}-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/streaming-speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ inputs.source && 'source' || 'package' }}-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-english-mfa-v3.1.0-dart-${{ inputs.source && 'source' || 'package' }}-${{ inputs.os }}-${{ matrix.group }}
+          # the dir holds the test wav, the TextGrid and the word clips
+          path: dart-api-examples/test-forced-alignment-english
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-zh-aishell3-pinyin-dart-${{ inputs.source && 'source' || 'package' }}-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/test-forced-alignment-chinese
+          if-no-files-found: warn
+
