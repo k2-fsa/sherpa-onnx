@@ -118,9 +118,10 @@ struct ForcedAlignerConfig {
   ///            phones of the lexicon are IPA.
   std::string model_type;
 
-  /// Number of threads and the execution provider of onnxruntime. Used only by
-  /// model_type "ciada".
+  /// Number of threads of onnxruntime. Used only by model_type "ciada".
   int32_t num_threads = 1;
+
+  /// Execution provider of onnxruntime. Used only by model_type "ciada".
   std::string provider = "cpu";
 
   void Register(ParseOptions *po);
@@ -153,12 +154,18 @@ class ForcedAligner {
 
   // text is the full utterance transcript. Hanzi text is tokenized per
   // character (multi-character dictionary keys give pronunciation context);
-  // anything else is split on whitespace. Alignment options are read from
-  // the stream via GetOptionFloat().
+  // anything else is split on whitespace. With model_type "ciada", text in
+  // Chinese or Japanese may also be split into words of the lexicon with
+  // spaces. Alignment options are read from the stream via GetOptionFloat().
   // The stream is passed by pointer (house style).
   // Returns an empty result (no tiers) with a warning when the stream is
   // null, the text is empty, the stream has no features, or word boundaries
-  // cannot be recovered from the alignment.
+  // cannot be recovered from the alignment. With model_type "ciada", it is
+  // also empty when the recording is shorter than 0.1 s or silent.
+  //
+  // It throws std::runtime_error if there is no alignment. With model_type
+  // "ciada", that is when the recording is longer than 12 minutes or too short
+  // for the text.
   ForcedAlignmentResult Compute(const OfflineStream *stream,
                                 const std::string &text) const;
 

@@ -19,8 +19,12 @@ namespace sherpa_onnx {
 // What the speech model gives for a recording, one row per 20 ms.
 struct FaCiadaSpeech {
   int32_t num_rows = 0;
-  std::vector<float> log_probs;  // (num_rows, vocab_size). 0 is the blank
-  std::vector<int8_t> layers;    // (num_rows, layer_dim), in units of 1/32
+
+  // (num_rows, vocab_size). Column 0 is the blank.
+  std::vector<float> log_probs;
+
+  // (num_rows, layer_dim), in units of 1/32.
+  std::vector<int8_t> layers;
 };
 
 // The networks of the neural forced aligner https://github.com/moglearn/ciada

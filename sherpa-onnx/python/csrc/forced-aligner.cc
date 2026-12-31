@@ -312,14 +312,21 @@ Args:
   text:
     The transcript of the whole utterance. Hanzi text is tokenized per
     character (multi-character dictionary keys give pronunciation
-    context); anything else is split on whitespace. Punctuation is
-    ignored.
+    context); anything else is split on whitespace. With
+    ``model_type="ciada"``, text in Chinese or Japanese may also be split
+    into words of the lexicon with spaces. Punctuation is ignored.
 
 Returns:
   The :class:`ForcedAlignmentResult` of this utterance. It is empty (no
   tiers) with a warning on stderr when the stream is null, the text is
   empty, the stream has no features, or word boundaries cannot be
-  recovered from the alignment.
+  recovered from the alignment. With ``model_type="ciada"``, it is also
+  empty when the recording is shorter than 0.1 s or silent.
+
+Raises:
+  RuntimeError: If there is no alignment. With ``model_type="ciada"``, that
+    is when the recording is longer than 12 minutes or too short for the
+    text.
 )doc";
 
 static void PybindAlignmentInterval(py::module *m) {

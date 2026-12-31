@@ -14,6 +14,7 @@
 
 #include "Eigen/Dense"
 #include "sherpa-onnx/csrc/fa-ciada-features.h"
+#include "sherpa-onnx/csrc/math.h"
 
 namespace sherpa_onnx {
 
@@ -55,11 +56,6 @@ constexpr int32_t kMaxLength = 300;
 double Exp(double x) { return std::exp(std::min(x, 700.0)); }
 
 double Log(double x) { return x > 0 ? std::log(x) : -kInf; }
-
-double LogAdd(double a, double b) {
-  double m = std::max(a, b);
-  return m == -kInf ? m : m + std::log1p(std::exp(std::min(a, b) - m));
-}
 
 // The weights of one state at all steps. The true weight is x[t] * exp(log).
 struct Row {
@@ -451,9 +447,9 @@ class Lattice {
   // enters the second at the next step. The entries [from, from + size) of the
   // row of the first state go with the entries [to, to + size) of the second.
   struct Change {
-    int32_t from;
-    int32_t to;
-    int32_t size;
+    int32_t from = 0;
+    int32_t to = 0;
+    int32_t size = 0;
   };
 
   Change GetChange(int32_t i, int32_t j) const {
@@ -495,15 +491,24 @@ class Lattice {
   }
 
   struct State {
-    int32_t phone;   // -1 for a pause
-    int32_t first;   // the first step at which it can be entered
-    int32_t width;   // number of steps at which it can be entered
-    RowArray enter;  // weight of entering it from the previous state
-    RowArray skip;   // weight of entering it over a pause that is not there
+    // -1 for a pause
+    int32_t phone = -1;
+
+    // The first step at which it can be entered
+    int32_t first = 0;
+
+    // Number of steps at which it can be entered
+    int32_t width = 0;
+
+    // Weight of entering it from the previous state
+    RowArray enter;
+
+    // Weight of entering it over a pause that is not there
+    RowArray skip;
   };
 
-  int32_t num_phones_;
-  int32_t num_steps_;
+  int32_t num_phones_ = 0;
+  int32_t num_steps_ = 0;
   std::vector<State> states_;
 };
 
@@ -663,7 +668,7 @@ void SearchWithLengths(const FaCiadaScores &scores,
       int32_t n = std::min(2 * kMaxLength, W - begin);
       for (int32_t i = 0; i != n; ++i) {
         double &o = out[index(begin + 1 + i)];
-        o = LogAdd(o, Log(sum[i]) + top);
+        o = LogAdd<double>()(o, Log(sum[i]) + top);
       }
     }
     return out;
@@ -689,8 +694,9 @@ void SearchWithLengths(const FaCiadaScores &scores,
       double sum = -kInf;
       for (int32_t i = 1; i < W; ++i) {
         int32_t t = f + i;
-        sum = LogAdd(sum, pause_in[i - 1] - silent[t - 1]);
-        in[i] = LogAdd(in[i], sum + silent[t] + at(scores.from_pause, k, t));
+        sum = LogAdd<double>()(sum, pause_in[i - 1] - silent[t - 1]);
+        in[i] = LogAdd<double>()(in[i],
+                                 sum + silent[t] + at(scores.from_pause, k, t));
       }
     }
     phone_out[k] = last(in, length_weights[k], 1);
@@ -708,7 +714,7 @@ void SearchWithLengths(const FaCiadaScores &scores,
   std::vector<double> pause_on(band.Width(K) + 1, -kInf);  // from a pause at t
   for (int32_t i = 0; i != band.Width(K); ++i) {
     pause_on[i] = silent[T] - silent[band.begin[K] + i];
-    total = LogAdd(total, pause_in[i] + pause_on[i]);
+    total = LogAdd<double>()(total, pause_in[i] + pause_on[i]);
   }
   if (!(total > -5e8)) {
     return;
@@ -730,8 +736,8 @@ void SearchWithLengths(const FaCiadaScores &scores,
     }
     if (is_first(k + 1)) {
       for (int32_t t = g; t < std::min(T, f + W + 1); ++t) {
-        out[t - f] =
-            LogAdd(out[t - f], at(scores.to_pause, k + 1, t) + pause_on[t - g]);
+        out[t - f] = LogAdd<double>()(
+            out[t - f], at(scores.to_pause, k + 1, t) + pause_on[t - g]);
       }
     }
     next = last(out, length_weights[k], -1);
@@ -740,7 +746,7 @@ void SearchWithLengths(const FaCiadaScores &scores,
       pause_on.assign(W + 1, -kInf);
       for (int32_t i = W - 1; i >= 0; --i) {
         int32_t t = f + i;
-        sum = LogAdd(
+        sum = LogAdd<double>()(
             sum, at(scores.from_pause, k, t + 1) + next[i + 1] + silent[t + 1]);
         pause_on[i] = sum - silent[t];
       }
@@ -763,7 +769,7 @@ void SearchWithLengths(const FaCiadaScores &scores,
 bool SearchCiadaPath(const FaCiadaScores &scores,
                      const std::vector<int32_t> &word_ids,
                      const std::vector<FaCiadaPhoneLength> &lengths,
-                     FaCiadaPath *path, int32_t num_threads) {
+                     FaCiadaPath *path, int32_t num_threads /*= 1*/) {
   if (scores.num_phones == 0 || scores.num_steps < 2) {
     return false;
   }
@@ -814,16 +820,21 @@ std::vector<FaCiadaChoice> ChooseCiadaPronunciations(
   constexpr int32_t kUnknown = -1;
 
   struct Arc {
-    int32_t from;
-    float score;
+    int32_t from = 0;
+    float score = 0;
   };
+
   struct Node {
-    int32_t unit;
-    int32_t word;  // -1 for the blank between two words
-    int32_t pronunciation;
+    int32_t unit = 0;
+
+    // -1 for the blank between two words
+    int32_t word = -1;
+
+    int32_t pronunciation = -1;
     std::vector<Arc> arcs;
-    bool is_start;
+    bool is_start = false;
   };
+
   std::vector<Node> nodes;
   std::vector<int32_t> ends;  // the last nodes of the previous word
 

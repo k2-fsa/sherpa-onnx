@@ -177,7 +177,7 @@ class FaCiadaModel::Impl {
       inputs.push_back(ToTensor(&descriptions, phones_shape));
       inputs.push_back(ToTensor(&is_word_start, start_shape));
 
-      std::vector<Ort::Value> out = Run(pairs_, &inputs);
+      std::vector<Ort::Value> out = Run(pairs_, &inputs, Ort::RunOptions{});
       for (size_t i = 0; i != scores.size(); ++i) {
         const float *src = out[i].GetTensorData<float>();
         // Only to_pause has a row after the last phone
@@ -288,22 +288,33 @@ class FaCiadaModel::Impl {
     if (debug) {
       std::ostringstream os;
       PrintModelMetadata(os, meta_data);
+#if __OHOS__
+      SHERPA_ONNX_LOGE("%{public}s", os.str().c_str());
+#else
       SHERPA_ONNX_LOGE("%s", os.str().c_str());
+#endif
     }
 
     Ort::AllocatorWithDefaultOptions allocator;  // used in the macros below
-    std::string model_type;
-    SHERPA_ONNX_READ_META_DATA_STR(model_type, "model_type");
+    // The files in the Python package ciada have the same names, but there is
+    // nothing in the metadata of its pairs.onnx
+    std::string model_type =
+        LookupCustomModelMetaData(meta_data, "model_type", allocator);
     if (model_type != "ciada") {
-      SHERPA_ONNX_LOGE("Expect model_type ciada. Given: '%s'",
-                       model_type.c_str());
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error(
+          "ForcedAligner: expect model_type 'ciada' in the metadata of "
+          "pairs.onnx. Given: '" +
+          model_type + "'. Please use scripts/ciada/export.py to make it");
     }
 
     SHERPA_ONNX_READ_META_DATA_VEC_STRING(units_, "units");
     SHERPA_ONNX_READ_META_DATA_VEC_FLOAT(features_, "unit_features");
     vocab_size_ = static_cast<int32_t>(units_.size());
     feature_dim_ = static_cast<int32_t>(features_.size()) / vocab_size_;
+    if (feature_dim_ < 2 || features_.size() % units_.size() != 0) {
+      throw std::runtime_error("ForcedAligner: incorrect unit_features");
+    }
+
     for (int32_t i = 0; i != vocab_size_; ++i) {
       std::u32string s = Utf8ToUtf32(units_[i]);
       if (s.size() == 1) {
@@ -334,8 +345,8 @@ class FaCiadaModel::Impl {
     SHERPA_ONNX_READ_META_DATA_VEC_FLOAT(length_stddev, "length_stddev");
     if (length_mean.size() != length_phones.size() ||
         length_stddev.size() != length_phones.size()) {
-      SHERPA_ONNX_LOGE("Incorrect length_mean or length_stddev");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::runtime_error(
+          "ForcedAligner: incorrect length_mean or length_stddev");
     }
     for (size_t i = 0; i != length_phones.size(); ++i) {
       lengths_[length_phones[i]] = {length_mean[i], length_stddev[i]};
@@ -343,10 +354,19 @@ class FaCiadaModel::Impl {
     // The entry <unk> is for all phones that are not in the list
     other_length_ = lengths_["<unk>"];
 
-    auto shape = speech_.sess->GetOutputTypeInfo(1)
-                     .GetTensorTypeAndShapeInfo()
-                     .GetShape();
-    layer_dim_ = static_cast<int32_t>(shape.back());
+    layer_dim_ = GetLastDim(speech_, 1);
+    if (GetLastDim(speech_, 0) != vocab_size_ || layer_dim_ < 1) {
+      throw std::runtime_error(
+          "ForcedAligner: speech.onnx and pairs.onnx are not from the same "
+          "model");
+    }
+  }
+
+  // Returns the number of columns of an output.
+  static int32_t GetLastDim(const Network &net, size_t i) {
+    auto shape =
+        net.sess->GetOutputTypeInfo(i).GetTensorTypeAndShapeInfo().GetShape();
+    return shape.empty() ? 0 : static_cast<int32_t>(shape.back());
   }
 
   // Replaces characters by what they mean, e.g., ɚ by ə˞. The letter ç may be
@@ -414,20 +434,38 @@ class FaCiadaModel::Impl {
 
   static std::vector<Ort::Value> Run(const Network &net,
                                      std::vector<Ort::Value> *inputs,
-                                     const Ort::RunOptions &options = {}) {
+                                     const Ort::RunOptions &options) {
     return net.sess->Run(options, net.input_names_ptr.data(), inputs->data(),
                          inputs->size(), net.output_names_ptr.data(),
                          net.output_names_ptr.size());
   }
 
+  // Calls run(options).
+  //
   // @param release True to give back the memory of the network afterwards. The
   //                next run is a bit slower then.
-  static Ort::RunOptions GetRunOptions(bool release) {
-    Ort::RunOptions options;
+  template <typename F>
+  static void RunWithOptions(bool release, const F &run) {
     if (release) {
+      Ort::RunOptions options;
       options.AddConfigEntry("memory.enable_memory_arena_shrinkage", "cpu:0");
+
+      // onnxruntime has no arena on 32-bit systems, and one can turn it off. It
+      // keeps no memory then, but it does not accept this option. It says so
+      // before it runs anything.
+      bool is_accepted = true;
+      try {
+        run(options);
+      } catch (const Ort::Exception &) {
+        is_accepted = false;
+      }
+
+      if (is_accepted) {
+        return;
+      }
     }
-    return options;
+
+    run(Ort::RunOptions{});
   }
 
   FaCiadaSpeech RunSpeechOnce(const float *samples, int32_t n,
@@ -441,7 +479,11 @@ class FaCiadaModel::Impl {
     std::vector<Ort::Value> inputs;
     inputs.push_back(ToTensor(&features, shape));
     inputs.push_back(ToTensor(&num_frames, length_shape));
-    std::vector<Ort::Value> out = Run(speech_, &inputs, GetRunOptions(release));
+
+    std::vector<Ort::Value> out;
+    RunWithOptions(release, [&](const Ort::RunOptions &options) {
+      out = Run(speech_, &inputs, options);
+    });
 
     FaCiadaSpeech ans;
     ans.log_probs = ToVector<float>(out[0]);
@@ -524,16 +566,17 @@ class FaCiadaModel::Impl {
       }
     }
     constexpr int32_t kLongSteps = 15 * kCiadaSampleRate / kCiadaStepSamples;
-    listen_.sess->Run(GetRunOptions(num_steps > kLongSteps),
-                      listen_.input_names_ptr.data(), inputs.data(),
-                      inputs.size(), listen_.output_names_ptr.data(),
-                      outputs.data(), num_outputs);
+    RunWithOptions(num_steps > kLongSteps, [&](const Ort::RunOptions &options) {
+      listen_.sess->Run(options, listen_.input_names_ptr.data(), inputs.data(),
+                        inputs.size(), listen_.output_names_ptr.data(),
+                        outputs.data(), num_outputs);
+    });
     return ans;
   }
 
   Ort::Env env_;
   Ort::SessionOptions sess_opts_;
-  int32_t num_threads_;
+  int32_t num_threads_ = 1;
 
   Network speech_;
   Network listen_;

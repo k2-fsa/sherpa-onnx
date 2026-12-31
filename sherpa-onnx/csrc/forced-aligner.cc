@@ -96,6 +96,12 @@ static bool ValidateForcedAlignerConfig(const ForcedAlignerConfig &config,
   if (config.model_type.empty() || config.model_type == "mfa") {
     required = {"meta.json"};
   } else if (config.model_type == "ciada") {
+    if (config.num_threads < 1) {
+      SHERPA_ONNX_LOGE("num_threads should be > 0. Given %d",
+                       config.num_threads);
+      return false;
+    }
+
     required = {"speech.onnx", "listen.onnx", "pairs.onnx"};
   } else {
     SHERPA_ONNX_LOGE("Unsupported model-type: '%s'. Expect mfa or ciada",
@@ -140,13 +146,13 @@ template bool ForcedAlignerConfig::Validate(NativeResourceManager *mgr) const;
 std::string ForcedAlignerConfig::ToString() const {
   std::ostringstream os;
   os << "ForcedAlignerConfig(";
-  os << "model_type=\"" << model_type << "\", ";
   os << "model_dir=\"" << model_dir << "\", ";
   os << "lexicon=\"" << lexicon << "\", ";
-  os << "num_threads=" << num_threads << ", ";
-  os << "provider=\"" << provider << "\", ";
+  os << options.ToString() << ", ";
   os << "debug=" << (debug ? "True" : "False") << ", ";
-  os << options.ToString() << ")";
+  os << "model_type=\"" << model_type << "\", ";
+  os << "num_threads=" << num_threads << ", ";
+  os << "provider=\"" << provider << "\")";
   return os.str();
 }
 

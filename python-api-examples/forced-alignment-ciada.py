@@ -10,8 +10,8 @@ and writes a Praat TextGrid. The paths are hard-coded below.
 
 How to get the model, the lexicon and the test wav:
 
-  pip install ciada onnx
-  python3 ./scripts/ciada/export.py --out-dir ./ciada-v0.3.1
+  wget https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
+  tar xvf ciada-v0.3.1.tar.bz2
 
   wget https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
   tar xf english-mfa-v3.1.0.tar.bz2

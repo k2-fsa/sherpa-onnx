@@ -101,11 +101,39 @@ for model in english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0; do
   rm -rf $model
 done
 
+# Repeat a wave file. It must have a header of 44 bytes.
+repeat_wave() {
+  local in=$1
+  local num_repeats=$2
+  local num_bytes=$(($(wc -c < $in) - 44))
+
+  print_int32() {
+    printf "$(printf '\\x%02x' $(($1 & 255)) $(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24 & 255)))"
+  }
+
+  head -c 4 $in
+  print_int32 $((num_repeats * num_bytes + 36))
+  tail -c +9 $in | head -c 32
+  print_int32 $((num_repeats * num_bytes))
+  for ((i = 0; i != num_repeats; ++i)); do
+    tail -c +45 $in
+  done
+}
+
 test_ciada en
 check_word_start ciada-en.TextGrid ask 0.06
 check_word_start ciada-en.TextGrid country 0.85
 check_word_start ciada-en.TextGrid ask 2.07
 check_word_start ciada-en.TextGrid country 3.21
+
+# A recording of 31 s is processed in several parts
+repeat_wave en.wav 8 > en-long.wav
+for i in 1 2 3 4 5 6 7 8; do cat en-text.txt; echo; done > en-long-text.txt
+cp en-lexicon.txt en-long-lexicon.txt
+test_ciada en-long
+check_word_start ciada-en-long.TextGrid country 0.85
+check_word_start ciada-en-long.TextGrid country 16.23
+check_word_start ciada-en-long.TextGrid country 30.13
 fi
 
 if [[ "$fa_language" == all || "$fa_language" == chinese ]]; then
@@ -138,7 +166,7 @@ check_word_start ciada-zh.TextGrid 而 2.49
 check_word_start ciada-zh.TextGrid 国 3.61
 fi
 
-rm -rf $ciada en-lexicon.txt zh-lexicon.txt
+rm -rf $ciada en-lexicon.txt en-long-lexicon.txt zh-lexicon.txt en-long.wav
 
 log "generated TextGrid files:"
 ls -lh *.TextGrid

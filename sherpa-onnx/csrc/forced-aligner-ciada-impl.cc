@@ -27,6 +27,7 @@
 #include "sherpa-onnx/csrc/fa-ciada-search.h"
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/math.h"
 
 namespace sherpa_onnx {
 
@@ -108,7 +109,7 @@ static int32_t ArgMax(const FaCiadaSpeech &speech, int32_t row,
                       int32_t vocab_size) {
   const float *p =
       speech.log_probs.data() + static_cast<size_t>(row) * vocab_size;
-  return static_cast<int32_t>(std::max_element(p, p + vocab_size) - p);
+  return MaxElementIndex(p, vocab_size);
 }
 
 // Many seconds of silence at the ends make the words less exact.

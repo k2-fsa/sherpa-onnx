@@ -12,9 +12,11 @@ fixed phone set, and a lexicon for a new language needs no training.
 ## Get the model
 
 ```bash
-pip install ciada onnx
-python3 ./export.py --out-dir ./ciada
+wget https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
+tar xvf ciada-v0.3.1.tar.bz2
 ```
+
+[run.sh](./run.sh) makes this file from the Python package `ciada`.
 
 | File | What it does | Size |
 |---|---|---|
@@ -31,7 +33,7 @@ also has the recording that is used here:
 ```bash
 sherpa-onnx-fa \
   --model-type=ciada \
-  --model-dir=./ciada \
+  --model-dir=./ciada-v0.3.1 \
   --lexicon=./english-mfa-v3.1.0/lexicon.txt \
   --wav=./english-mfa-v3.1.0/en.wav \
   --text="ask not what your country can do for you, ask what you can do for your country." \

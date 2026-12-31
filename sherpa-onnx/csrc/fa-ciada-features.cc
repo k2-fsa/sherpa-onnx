@@ -154,7 +154,7 @@ static knf::FbankOptions GetFbankOptions(int32_t num_bins, float low_freq,
 }
 
 std::vector<float> ComputeCiadaFbank(const float *samples, int32_t n,
-                                     int32_t num_threads) {
+                                     int32_t num_threads /*= 1*/) {
   std::vector<float> ans =
       ComputeLogMel(GetFbankOptions(kCiadaFbankDim, 20, 25, 10, "povey"),
                     samples, n, 0, num_threads);

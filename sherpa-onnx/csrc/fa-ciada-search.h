@@ -13,10 +13,12 @@
 namespace sherpa_onnx {
 
 // The steps [begin[k], end[k]) in which we look for phone k and for the pause
-// before it. The last entry is for the pause after the last phone. Neither
-// begin nor end ever decreases.
+// before it. The last entry is for the pause after the last phone.
 struct FaCiadaBand {
+  // The first step for each phone. It never decreases.
   std::vector<int32_t> begin;
+
+  // One past the last step for each phone. It never decreases.
   std::vector<int32_t> end;
 
   // Row k of the scores has the entries [offset[k], offset[k + 1])
@@ -30,7 +32,10 @@ FaCiadaBand MakeFullCiadaBand(int32_t num_phones, int32_t num_steps);
 
 // Scores of num_phones phones on num_steps steps of 5 ms.
 struct FaCiadaScores {
+  // Number of phones in the text
   int32_t num_phones = 0;
+
+  // Number of steps of 5 ms in the recording
   int32_t num_steps = 0;
 
   // The rows below have only the steps in the band
@@ -52,14 +57,20 @@ struct FaCiadaScores {
 // Mean and standard deviation of the logarithm of the length of a phone,
 // relative to the median phone length of the recording.
 struct FaCiadaPhoneLength {
+  // Mean of the logarithm
   float mean = 0;
+
+  // Standard deviation of the logarithm
   float stddev = 1;
 };
 
 // Times in steps. They have fractions.
 struct FaCiadaPath {
-  std::vector<float> start;  // one per phone
-  std::vector<float> end;    // one per phone
+  // Where each phone starts
+  std::vector<float> start;
+
+  // Where each phone ends
+  std::vector<float> end;
 };
 
 // Finds the start and the end of every phone.
@@ -87,8 +98,10 @@ struct FaCiadaChoice {
   // Index of the pronunciation, or -1 for a word without pronunciations
   int32_t pronunciation = -1;
 
-  // The rows [begin_row, end_row) in which the word is said
+  // The first row in which the word is said
   int32_t begin_row = 0;
+
+  // One past the last row in which the word is said
   int32_t end_row = 0;
 };
 
