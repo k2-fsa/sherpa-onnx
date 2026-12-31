@@ -33,6 +33,21 @@ def get_dict():
     }
 
 
+def get_rids():
+    all_rids = [
+        "linux-x64", "linux-arm64", "android-arm64", "android-x64",
+        "osx-x64", "osx-arm64", "win-x64", "win-x86", "win-arm64",
+    ]
+    selected = os.environ.get("DOTNET_RIDS")
+    if not selected:
+        return all_rids
+    rids = [rid.strip() for rid in selected.split(",") if rid.strip()]
+    unknown = sorted(set(rids) - set(all_rids))
+    if unknown:
+        raise ValueError(f"Unknown .NET runtime IDs: {unknown}")
+    return rids
+
+
 def process_android(s, rid):
     libs = [
         "libonnxruntime.so",
@@ -117,19 +132,27 @@ def process_windows(s, rid):
 
 def main():
     s = read_proj_file("./sherpa-onnx.csproj.runtime.in")
-    process_macos(s, "x64")
-    process_macos(s, "arm64")
-    process_linux(s, "x64")
-    process_linux(s, "arm64")
-    process_android(s, "arm64")
-    process_android(s, "x64")
-    process_windows(s, "x64")
-    process_windows(s, "x86")
-    process_windows(s, "arm64")
+    for rid in get_rids():
+        family, arch = rid.split("-", 1)
+        if family == "linux":
+            process_linux(s, arch)
+        elif family == "osx":
+            process_macos(s, arch)
+        elif family == "win":
+            process_windows(s, arch)
+        elif family == "android":
+            process_android(s, arch)
 
     s = read_proj_file("./sherpa-onnx.csproj.in")
     d = get_dict()
     d["packages_dir"] = str(SHERPA_ONNX_DIR / "scripts/dotnet/packages")
+    rids = get_rids()
+    d["runtime_identifiers"] = ";".join(rids)
+    d["runtime_package_references"] = "\n".join(
+        f'    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.{rid}" '
+        f'Version="{d["version"]}" />'
+        for rid in rids
+    )
 
     environment = jinja2.Environment()
     template = environment.from_string(s)
