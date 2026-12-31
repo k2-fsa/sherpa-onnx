@@ -65,6 +65,30 @@ static VadModelConfig GetVadModelConfig(JNIEnv *env, jobject config, bool *ok) {
   SHERPA_ONNX_JNI_READ_FLOAT(ans.ten_vad.max_speech_duration, maxSpeechDuration,
                              ten_vad_config_cls, ten_vad_config);
 
+  // fire_red_vad
+  fid = env->GetFieldID(cls, "fireRedVadModelConfig",
+                        "Lcom/k2fsa/sherpa/onnx/FireRedVadModelConfig;");
+  jobject fire_red_vad_config = env->GetObjectField(config, fid);
+  jclass fire_red_vad_config_cls = env->GetObjectClass(fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.fire_red_vad.model, model,
+                              fire_red_vad_config_cls, fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.threshold, threshold,
+                             fire_red_vad_config_cls, fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_silence_duration,
+                             minSilenceDuration, fire_red_vad_config_cls,
+                             fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_speech_duration,
+                             minSpeechDuration, fire_red_vad_config_cls,
+                             fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.max_speech_duration,
+                             maxSpeechDuration, fire_red_vad_config_cls,
+                             fire_red_vad_config);
+
   SHERPA_ONNX_JNI_READ_INT(ans.sample_rate, sampleRate, cls, config);
 
   SHERPA_ONNX_JNI_READ_INT(ans.num_threads, numThreads, cls, config);
