@@ -33,6 +33,12 @@ fun main(args: Array<String>) {
   val vad = Vad(config = config)
 
   val wave = WaveReader.readWaveFromFile(filename = waveFilename)
+
+  // The samples-only VAD API has no sample rate argument, so the detector
+  // assumes the model rate. Resample anything else before feeding it here.
+  require(wave.sampleRate == 16000) {
+    "Expected a 16 kHz wave file, got ${wave.sampleRate} Hz"
+  }
   println("wave: $waveFilename, sample rate: ${wave.sampleRate}, " +
       "samples: ${wave.samples.size}")
 
