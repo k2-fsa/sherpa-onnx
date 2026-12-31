@@ -21,9 +21,18 @@ data class TenVadModelConfig(
     var maxSpeechDuration: Float = 5.0F,
 )
 
+data class FireRedVadModelConfig(
+    var model: String = "",
+    var threshold: Float = 0.5F,
+    var minSilenceDuration: Float = 0.25F,
+    var minSpeechDuration: Float = 0.25F,
+    var maxSpeechDuration: Float = 20.0F,
+)
+
 data class VadModelConfig(
     var sileroVadModelConfig: SileroVadModelConfig = SileroVadModelConfig(),
     var tenVadModelConfig: TenVadModelConfig = TenVadModelConfig(),
+    var fireRedVadModelConfig: FireRedVadModelConfig = FireRedVadModelConfig(),
     var sampleRate: Int = 16000,
     var numThreads: Int = 1,
     var provider: String = "cpu",
@@ -141,6 +150,21 @@ fun getVadModelConfig(type: Int): VadModelConfig? {
                     minSilenceDuration = 0.25F,
                     minSpeechDuration = 0.25F,
                     windowSize = 256,
+                ),
+                sampleRate = 16000,
+                numThreads = 1,
+                provider = "cpu",
+            )
+        }
+
+        2 -> {
+            return VadModelConfig(
+                fireRedVadModelConfig = FireRedVadModelConfig(
+                    model = "fire_red_vad.onnx",
+                    threshold = 0.5F,
+                    minSilenceDuration = 0.25F,
+                    minSpeechDuration = 0.25F,
+                    maxSpeechDuration = 20.0F,
                 ),
                 sampleRate = 16000,
                 numThreads = 1,
