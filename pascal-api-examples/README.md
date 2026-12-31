@@ -25,4 +25,5 @@ https://k2-fsa.github.io/sherpa/onnx/pascal-api/index.html
 |[vad](./vad)| It shows how to use the voice activity detection API.|
 |[vad-with-non-streaming-asr](./vad-with-non-streaming-asr)| It shows how to use the voice activity detection API with non-streaming models for speech recognition.|
 |[portaudio-test](./portaudio-test)| It shows how to use PortAudio for recording and playing.|
+|[machine-translation](./machine-translation)| It shows how to use the offline machine translation API with the VoxNexus MT model.|
 |[tts](./tts)| It shows how to use the text-to-speech API.|

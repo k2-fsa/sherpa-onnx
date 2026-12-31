@@ -124,6 +124,7 @@ jobs:
             cp -v install/lib/*.dll ../pascal-api-examples/read-wav
             cp -v install/lib/*.dll ../pascal-api-examples/forced-alignment-english
             cp -v install/lib/*.dll ../pascal-api-examples/forced-alignment-chinese
+            cp -v install/lib/*.dll ../pascal-api-examples/machine-translation
             cp -v install/lib/*.dll ../pascal-api-examples/speaker-diarization
             cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-gtcrn
             cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-dpdfnet
@@ -143,6 +144,7 @@ jobs:
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/read-wav
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/forced-alignment-english
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/forced-alignment-chinese
+            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/machine-translation
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speaker-diarization
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-gtcrn
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-dpdfnet
@@ -579,6 +581,18 @@ jobs:
 
           pushd read-wav
           ./run.sh
+          echo "---"
+          ls -lh
+          popd
+
+      - name:  Run Pascal test (Machine translation)
+        shell: bash
+        run: |
+          cd ./pascal-api-examples
+
+          pushd machine-translation
+          time bash ./run-machine-translation.sh
+          rm -rf sherpa-onnx-voxnexus-mt-*
           echo "---"
           ls -lh
           popd
