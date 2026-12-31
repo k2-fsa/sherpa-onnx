@@ -364,6 +364,12 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [SacShark](https://sacshark.com)
+
+> A desktop AI assistant for Windows, macOS and Linux that you can talk to. It uses `sherpa-onnx-node` for
+> on-device speech recognition, with SenseVoice, X-ASR (Chinese), and NeMo Parakeet and FastConformer models
+> (English and Spanish). Free, source available.
+
 ### [Superscribe Lite](https://superscribe.io/lite)
 
 > Free dictation app for macOS (Apple silicon), Windows and Linux. It uses sherpa-onnx for on-device
