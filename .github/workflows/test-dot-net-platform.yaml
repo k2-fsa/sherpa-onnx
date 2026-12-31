@@ -133,6 +133,11 @@ jobs:
       matrix:
         group: [basic, alignment, enhancement, tts, asr, features, speaker, online]
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v7
 
       - name: Update version
@@ -169,6 +174,7 @@ jobs:
           cat > dotnet-examples/Directory.Build.props << 'EOF'
           <Project>
             <PropertyGroup>
+              <RuntimeIdentifier>${{ inputs.rid }}</RuntimeIdentifier>
               <RestoreSources>$(MSBuildThisFileDirectory)../local-nuget;$(RestoreSources);https://api.nuget.org/v3/index.json</RestoreSources>
             </PropertyGroup>
           </Project>
