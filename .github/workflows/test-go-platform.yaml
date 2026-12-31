@@ -341,7 +341,7 @@ jobs:
           GO_TEST_ARCH: ${{ inputs.arch }}
           CC: ${{ inputs.os == 'windows-11-arm' && 'clang' || '' }}
           CXX: ${{ inputs.os == 'windows-11-arm' && 'clang++' || '' }}
-        run: bash .github/scripts/go/test-group.sh "${{ matrix.group }}"
+        run: bash .github/scripts/test-go-group.sh "${{ matrix.group }}"
 
       - uses: actions/upload-artifact@v7
         if: matrix.group == 'tts'

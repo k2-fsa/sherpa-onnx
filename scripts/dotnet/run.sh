@@ -17,6 +17,11 @@ if [ $(hostname) == fangjuns-MacBook-Pro.local ]; then
   src_dir=/Users/fangjun/open-source/sherpa-onnx/scripts/dotnet/tmp
 else
   src_dir=/tmp
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      src_dir="$(cygpath -m "$src_dir")"
+      ;;
+  esac
   HF_MIRROR=hf.co
 fi
 export src_dir
@@ -24,7 +29,35 @@ export src_dir
 mkdir -p $src_dir
 pushd $src_dir
 
-RIDS=(linux-x64 linux-arm64 android-arm64 android-x64 macos-x64 macos-arm64 windows-x64 windows-x86 windows-arm64)
+ALL_RIDS=(linux-x64 linux-arm64 android-arm64 android-x64 macos-x64 macos-arm64 windows-x64 windows-x86 windows-arm64)
+if [ -n "${DOTNET_RIDS:-}" ]; then
+  IFS=, read -r -a PACKAGE_RIDS <<< "$DOTNET_RIDS"
+  RIDS=()
+  for package_rid in "${PACKAGE_RIDS[@]}"; do
+    case "$package_rid" in
+      linux-*) RIDS+=("$package_rid") ;;
+      osx-*) RIDS+=("macos-${package_rid#osx-}") ;;
+      win-*) RIDS+=("windows-${package_rid#win-}") ;;
+      android-*) RIDS+=("$package_rid") ;;
+      *)
+        echo "Unknown .NET runtime ID: $package_rid" >&2
+        exit 1
+        ;;
+    esac
+  done
+else
+  RIDS=("${ALL_RIDS[@]}")
+fi
+has_rid() {
+  local wanted="$1"
+  local rid
+  for rid in "${RIDS[@]}"; do
+    if [ "$rid" = "$wanted" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
 
 mkdir -p ${RIDS[@]}
 
@@ -52,7 +85,7 @@ windows_x86_wheel=$src_dir/$windows_x86_wheel_filename
 windows_arm64_wheel_filename=sherpa-onnx-${SHERPA_ONNX_VERSION}-win-arm64.tar.bz2
 windows_arm64_wheel=$src_dir/$windows_arm64_wheel_filename
 
-if [ ! -f $src_dir/linux-x64/libsherpa-onnx-c-api.so ]; then
+if has_rid linux-x64 && [ ! -f $src_dir/linux-x64/libsherpa-onnx-c-api.so ]; then
   echo "---linux x86_64---"
   cd linux-x64
   mkdir -p wheel
@@ -70,7 +103,7 @@ if [ ! -f $src_dir/linux-x64/libsherpa-onnx-c-api.so ]; then
   cd ..
 fi
 
-if [ ! -f $src_dir/linux-arm64/libsherpa-onnx-c-api.so ]; then
+if has_rid linux-arm64 && [ ! -f $src_dir/linux-arm64/libsherpa-onnx-c-api.so ]; then
   echo "---linux arm64---"
   cd linux-arm64
   mkdir -p wheel
@@ -88,7 +121,7 @@ if [ ! -f $src_dir/linux-arm64/libsherpa-onnx-c-api.so ]; then
   cd ..
 fi
 
-if [ ! -f $src_dir/android-arm64/libsherpa-onnx-c-api.so ] || [ ! -f $src_dir/android-x64/libsherpa-onnx-c-api.so ]; then
+if ( has_rid android-arm64 && [ ! -f $src_dir/android-arm64/libsherpa-onnx-c-api.so ] ) || ( has_rid android-x64 && [ ! -f $src_dir/android-x64/libsherpa-onnx-c-api.so ] ); then
   echo "---android---"
   mkdir -p tarball
   cd tarball
@@ -116,7 +149,7 @@ if [ ! -f $src_dir/android-arm64/libsherpa-onnx-c-api.so ] || [ ! -f $src_dir/an
   rm -rf tarball
 fi
 
-if [ ! -f $src_dir/macos-x64/libsherpa-onnx-c-api.dylib ]; then
+if has_rid macos-x64 && [ ! -f $src_dir/macos-x64/libsherpa-onnx-c-api.dylib ]; then
   echo "--- macOS x86_64---"
   cd macos-x64
   mkdir -p wheel
@@ -136,7 +169,7 @@ if [ ! -f $src_dir/macos-x64/libsherpa-onnx-c-api.dylib ]; then
   cd ..
 fi
 
-if [ ! -f $src_dir/macos-arm64/libsherpa-onnx-c-api.dylib ]; then
+if has_rid macos-arm64 && [ ! -f $src_dir/macos-arm64/libsherpa-onnx-c-api.dylib ]; then
   echo "--- macOS arm64---"
   cd macos-arm64
   mkdir -p wheel
@@ -156,7 +189,7 @@ if [ ! -f $src_dir/macos-arm64/libsherpa-onnx-c-api.dylib ]; then
   cd ..
 fi
 
-if [ ! -f $src_dir/windows-x64/sherpa-onnx-c-api.dll ]; then
+if has_rid windows-x64 && [ ! -f $src_dir/windows-x64/sherpa-onnx-c-api.dll ]; then
   echo "---windows x64---"
   cd windows-x64
   mkdir -p wheel
@@ -175,7 +208,7 @@ if [ ! -f $src_dir/windows-x64/sherpa-onnx-c-api.dll ]; then
   cd ..
 fi
 
-if [ ! -f $src_dir/windows-x86/sherpa-onnx-c-api.dll ]; then
+if has_rid windows-x86 && [ ! -f $src_dir/windows-x86/sherpa-onnx-c-api.dll ]; then
   echo "---windows x86---"
   cd windows-x86
   mkdir -p wheel
@@ -194,7 +227,7 @@ if [ ! -f $src_dir/windows-x86/sherpa-onnx-c-api.dll ]; then
   cd ..
 fi
 
-if [ ! -f $src_dir/windows-arm64/sherpa-onnx-c-api.dll ]; then
+if has_rid windows-arm64 && [ ! -f $src_dir/windows-arm64/sherpa-onnx-c-api.dll ]; then
   echo "---windows arm64---"
   cd windows-arm64
   mkdir -p wheel

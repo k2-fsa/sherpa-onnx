@@ -2,7 +2,7 @@
 
 set -ex
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
 
 run_example() {
@@ -27,13 +27,127 @@ run_example_run_sh() {
   )
 }
 
+run_forced_alignment() {
+  local language="$1"
+  local example
+  local model_dir
+  local textgrid
+  local wav
+  local output_dir
+  local clip_dir
+
+  if [[ "$language" == english ]]; then
+    example=forced-alignment-english
+    model_dir=english-mfa-v3.1.0
+    textgrid=en.TextGrid
+    wav=en.wav
+    output_dir=test-forced-alignment-english
+    clip_dir=word-clips-en
+  else
+    example=forced-alignment-chinese
+    model_dir=zh-aishell3-pinyin
+    textgrid=zh.TextGrid
+    wav=zh.wav
+    output_dir=test-forced-alignment-chinese
+    clip_dir=word-clips-zh
+  fi
+
+  (
+    cd "go-api-examples/$example"
+    go mod tidy
+    go build
+    bash ./run.sh
+    grep -q 'name = "phones"' "$textgrid"
+    grep -q 'name = "words"' "$textgrid"
+    cat "$textgrid"
+  )
+
+  mkdir -p "$output_dir"
+  cp "go-api-examples/$example/$model_dir/$wav" "$output_dir/"
+  mv "go-api-examples/$example/$textgrid" "$output_dir/"
+
+  local py=""
+  if command -v python3 >/dev/null 2>&1; then
+    py=python3
+  elif command -v python >/dev/null 2>&1; then
+    py=python
+  fi
+
+  if [[ -n "$py" ]]; then
+    "$py" python-api-examples/textgrid-to-word-wavs.py \
+      --wav "$output_dir/$wav" \
+      --textgrid "$output_dir/$textgrid" \
+      --out-dir "$output_dir/$clip_dir"
+  else
+    echo "Python is not available; skipping the word clips"
+  fi
+
+  rm -rf "go-api-examples/$example/$model_dir"
+}
+
+run_non_streaming_tts_phonemize() {
+  (
+    cd go-api-examples/non-streaming-tts-phonemize
+    go mod tidy
+
+    if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* || "$OSTYPE" == win32 ]]; then
+      case "$(go env GOARCH)" in
+        amd64) triple=x86_64-pc-windows-gnu ;;
+        386) triple=i686-pc-windows-gnu ;;
+        arm64) triple=aarch64-pc-windows-gnu ;;
+      esac
+      pp_dir=$(go list -m -f '{{.Dir}}' github.com/csukuangfj/piper-phonemize-go-windows)
+      cp -v "$pp_dir/lib/$triple"/*.dll .
+    fi
+
+    go build
+    ./run-vits-piper-phonemize.sh
+    ./run-kitten-en-phonemize.sh
+    ./run-kokoro-en-phonemize.sh
+    ./run-matcha-en-phonemize.sh
+  )
+}
+
+run_vad_model() (
+  set -euxo pipefail
+  local model="$1"
+  local vad_file
+
+  case "$model" in
+    silero) vad_file=silero_vad.onnx ;;
+    ten) vad_file=ten-vad.onnx ;;
+    fire-red) vad_file=fire_red_vad.onnx ;;
+    *) echo "Unknown VAD model: $model" >&2; return 1 ;;
+  esac
+
+  cd go-api-examples
+  if [[ ! -f lei-jun-test.wav ]]; then
+    curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/lei-jun-test.wav
+  fi
+
+  local example
+  for example in vad vad-asr-sense-voice; do
+    (
+      cd "$example"
+      rm -f silero_vad.onnx ten-vad.onnx fire_red_vad.onnx seg-*.wav
+      curl -fSL -O "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$vad_file"
+      bash ./run.sh ../lei-jun-test.wav | tee vad-output.txt
+      if [[ "$example" == vad-asr-sense-voice ]]; then
+        grep -Eq '^[0-9]+\.[0-9]+ -- [0-9]+\.[0-9]+: .+' vad-output.txt
+      else
+        ls -lh seg-*.wav
+      fi
+    )
+  done
+)
+
 case "${1:-}" in
   basic)
     run_example_run_sh hello-world
     ;;
   alignment)
-    bash .github/scripts/go/forced-alignment-english.sh
-    bash .github/scripts/go/forced-alignment-chinese.sh
+    run_forced_alignment english
+    run_forced_alignment chinese
     ;;
   enhancement)
     run_example speech-enhancement-voxlock run.sh
@@ -60,7 +174,7 @@ case "${1:-}" in
       run-vits-piper-vi_VN-vais1000-medium.sh \
       run-vits-vctk.sh \
       run-vits-zh-aishell3.sh
-    bash .github/scripts/go/non-streaming-tts-phonemize.sh
+    run_non_streaming_tts_phonemize
     ;;
   asr)
     run_example_run_sh non-streaming-vosk-decode-files
@@ -103,9 +217,9 @@ case "${1:-}" in
     run_example add-punctuation-online run.sh
     ;;
   vad-streaming)
-    VAD_MODEL=silero bash .github/scripts/go/vad.sh
-    VAD_MODEL=ten bash .github/scripts/go/vad.sh
-    VAD_MODEL=fire-red bash .github/scripts/go/vad.sh
+    run_vad_model silero
+    run_vad_model ten
+    run_vad_model fire-red
     run_example_run_sh streaming-vosk-decode-files
     run_example streaming-decode-files \
       run-paraformer.sh \

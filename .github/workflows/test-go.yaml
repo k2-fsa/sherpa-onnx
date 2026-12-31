@@ -9,7 +9,7 @@ on:
       - '.github/workflows/test-go.yaml'
       - '.github/workflows/test-go-platform.yaml'
       - 'go-api-examples/**'
-      - '.github/scripts/go/**'
+      - '.github/scripts/test-go-group.sh'
       - 'scripts/go/**'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
