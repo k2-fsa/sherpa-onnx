@@ -18,7 +18,7 @@ python3 ./export.py --out-dir ./ciada
 
 | File | What it does | Size |
 |---|---|---|
-| `speech.onnx` | zipformer CTC model with IPA units | 10.2 MB |
+| `speech.onnx` | zipformer CTC model with IPA units | 9.8 MB |
 | `listen.onnx` | describes every step of 5 ms | 2.4 MB |
 | `pairs.onnx` | scores the changes between the phones of the lexicon. Its metadata contains the phone features | 1.1 MB |
 
@@ -37,6 +37,9 @@ sherpa-onnx-fa \
   --text="ask not what your country can do for you, ask what you can do for your country." \
   --out=./en.TextGrid
 ```
+
+[forced-alignment-ciada.py](../../python-api-examples/forced-alignment-ciada.py)
+does the same with the Python API.
 
 For other languages, use any lexicon in the same format, e.g.,
 

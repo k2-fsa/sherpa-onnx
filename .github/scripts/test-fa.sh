@@ -22,6 +22,56 @@ log "------------------------------------------------------------"
 printf '%s' "不要问你的国家能为你做什么，而要问你能为你的国家做什么。" > zh-text.txt
 printf '%s' "ask not what your country can do for you, ask what you can do for your country." > en-text.txt
 
+# Ciada is one model for all languages. Test it with the test wavs and the
+# lexicons of the MFA packages.
+# TODO: use the URL of fa-models once the model is there. See
+# .github/workflows/export-ciada.yaml
+ciada=ciada-v0.3.1
+ciada_url=https://github.com/moglearn/ciada/releases/download/v0.3.1/${ciada}.tar.bz2
+
+# Check that a word starts at the given time (in seconds), +/- 50 ms
+check_word_start() {
+  local textgrid=$1
+  local word=$2
+  local expected=$3
+
+  awk -v word="\"$word\"" -v expected="$expected" '
+    /name = "words"/ { in_words = 1 }
+    /xmin = / { start = $3 }
+    in_words && /text = / && index($0, word) {
+      d = start - expected
+      if (d > -0.05 && d < 0.05) found = 1
+    }
+    END { exit !found }
+  ' $textgrid || {
+    log "$textgrid: no $word that starts at $expected s"
+    exit 1
+  }
+}
+
+test_ciada() {
+  local language=$1
+  local textgrid=ciada-${language}.TextGrid
+
+  log "Test $ciada ($language)"
+  if [ ! -d $ciada ]; then
+    download_and_extract $ciada_url
+    ls -lh $ciada
+  fi
+
+  sherpa-onnx-fa \
+    --model-type=ciada \
+    --model-dir=$ciada \
+    --lexicon=${language}-lexicon.txt \
+    --wav=${language}.wav \
+    --text-file=${language}-text.txt \
+    --out=$textgrid
+
+  cat $textgrid
+  grep -q 'name = "phones"' $textgrid
+  grep -q 'name = "words"' $textgrid
+}
+
 fa_language=${1:-all}
 if [[ "$fa_language" != all && "$fa_language" != english && "$fa_language" != chinese ]]; then
   echo "Usage: $0 [all|english|chinese]"
@@ -47,8 +97,15 @@ for model in english-mfa-v2.2.1 english-mfa-v3.0.0 english-mfa-v3.1.0; do
   grep -q 'name = "words"' ${model}.TextGrid
 
   cp $model/en.wav ./en.wav  # keep the wav for the artifact upload
+  cp $model/lexicon.txt ./en-lexicon.txt  # used by test_ciada
   rm -rf $model
 done
+
+test_ciada en
+check_word_start ciada-en.TextGrid ask 0.06
+check_word_start ciada-en.TextGrid country 0.85
+check_word_start ciada-en.TextGrid ask 2.07
+check_word_start ciada-en.TextGrid country 3.21
 fi
 
 if [[ "$fa_language" == all || "$fa_language" == chinese ]]; then
@@ -70,9 +127,18 @@ for model in zh-aishell3-pinyin zh-biaobei-pinyin zh-large-pinyin; do
   grep -q 'name = "words"' ${model}.TextGrid
 
   cp $model/zh.wav ./zh.wav  # keep the wav for the artifact upload
+  cp $model/lexicon.txt ./zh-lexicon.txt  # used by test_ciada
   rm -rf $model
 done
+
+test_ciada zh
+check_word_start ciada-zh.TextGrid 不 0.07
+check_word_start ciada-zh.TextGrid 国 0.77
+check_word_start ciada-zh.TextGrid 而 2.49
+check_word_start ciada-zh.TextGrid 国 3.61
 fi
+
+rm -rf $ciada en-lexicon.txt zh-lexicon.txt
 
 log "generated TextGrid files:"
 ls -lh *.TextGrid

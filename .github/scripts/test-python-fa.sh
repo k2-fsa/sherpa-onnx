@@ -18,6 +18,14 @@ python3 ./python-api-examples/forced-alignment-english.py
 grep -q 'name = "phones"' en.TextGrid
 grep -q 'name = "words"' en.TextGrid
 
+log "test forced alignment (Ciada)"
+# TODO: use the URL of fa-models once the model is there. See
+# .github/workflows/export-ciada.yaml
+download_and_extract https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
+python3 ./python-api-examples/forced-alignment-ciada.py
+grep -q 'name = "phones"' ciada.TextGrid
+grep -q 'name = "words"' ciada.TextGrid
+
 log "test forced alignment (Chinese)"
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-aishell3-pinyin.tar.bz2
 python3 ./python-api-examples/forced-alignment-chinese.py
@@ -38,4 +46,4 @@ test -f word-clips-en/manifest.json
 test -f word-clips-zh/w01.wav
 test -f word-clips-zh/manifest.json
 
-rm -rf english-mfa-v3.1.0 zh-aishell3-pinyin
+rm -rf english-mfa-v3.1.0 zh-aishell3-pinyin ciada-v0.3.1
