@@ -166,7 +166,6 @@ jobs:
       - name: Configure local NuGet source
         shell: bash
         run: |
-          cp -v scripts/dotnet/examples/Common.csproj dotnet-examples/Common/
           cat > dotnet-examples/Directory.Build.props << 'EOF'
           <Project>
             <PropertyGroup>
