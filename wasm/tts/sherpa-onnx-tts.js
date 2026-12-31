@@ -88,8 +88,8 @@ function initSherpaOnnxOfflineTtsVitsModelConfig(config, Module) {
   Module.setValue(ptr + 12, buffer + offset, 'i8*');
   offset += dataDirLen;
 
-  Module.setValue(ptr + 16, config.noiseScale || 0.667, 'float');
-  Module.setValue(ptr + 20, config.noiseScaleW || 0.8, 'float');
+  Module.setValue(ptr + 16, config.noiseScale ?? 0.667, 'float');
+  Module.setValue(ptr + 20, config.noiseScaleW ?? 0.8, 'float');
   Module.setValue(ptr + 24, config.lengthScale || 1.0, 'float');
   Module.setValue(ptr + 28, buffer + offset, 'i8*');
   offset += dictDirLen;
@@ -102,8 +102,9 @@ function initSherpaOnnxOfflineTtsVitsModelConfig(config, Module) {
 }
 
 function initSherpaOnnxOfflineTtsMatchaModelConfig(config, Module) {
-  const acousticModelLen = Module.lengthBytesUTF8(config.acousticModel) + 1;
-  const vocoderLen = Module.lengthBytesUTF8(config.vocoder) + 1;
+  const acousticModelLen =
+      Module.lengthBytesUTF8(config.acousticModel || '') + 1;
+  const vocoderLen = Module.lengthBytesUTF8(config.vocoder || '') + 1;
   const lexiconLen = Module.lengthBytesUTF8(config.lexicon || '') + 1;
   const tokensLen = Module.lengthBytesUTF8(config.tokens || '') + 1;
   const dataDirLen = Module.lengthBytesUTF8(config.dataDir || '') + 1;
@@ -155,7 +156,7 @@ function initSherpaOnnxOfflineTtsMatchaModelConfig(config, Module) {
   Module.setValue(ptr + 16, buffer + offset, 'i8*');
   offset += dataDirLen;
 
-  Module.setValue(ptr + 20, config.noiseScale || 0.667, 'float');
+  Module.setValue(ptr + 20, config.noiseScale ?? 0.667, 'float');
   Module.setValue(ptr + 24, config.lengthScale || 1.0, 'float');
   Module.setValue(ptr + 28, buffer + offset, 'i8*');
   offset += dictDirLen;
@@ -168,8 +169,8 @@ function initSherpaOnnxOfflineTtsMatchaModelConfig(config, Module) {
 }
 
 function initSherpaOnnxOfflineTtsKokoroModelConfig(config, Module) {
-  const modelLen = Module.lengthBytesUTF8(config.model) + 1;
-  const voicesLen = Module.lengthBytesUTF8(config.voices) + 1;
+  const modelLen = Module.lengthBytesUTF8(config.model || '') + 1;
+  const voicesLen = Module.lengthBytesUTF8(config.voices || '') + 1;
   const tokensLen = Module.lengthBytesUTF8(config.tokens || '') + 1;
   const dataDirLen = Module.lengthBytesUTF8(config.dataDir || '') + 1;
   const dictDir = '';
@@ -239,8 +240,8 @@ function initSherpaOnnxOfflineTtsKokoroModelConfig(config, Module) {
 }
 
 function initSherpaOnnxOfflineTtsKittenModelConfig(config, Module) {
-  const modelLen = Module.lengthBytesUTF8(config.model) + 1;
-  const voicesLen = Module.lengthBytesUTF8(config.voices) + 1;
+  const modelLen = Module.lengthBytesUTF8(config.model || '') + 1;
+  const voicesLen = Module.lengthBytesUTF8(config.voices || '') + 1;
   const tokensLen = Module.lengthBytesUTF8(config.tokens || '') + 1;
   const dataDirLen = Module.lengthBytesUTF8(config.dataDir || '') + 1;
   const lexiconLen = Module.lengthBytesUTF8(config.lexicon || '') + 1;
