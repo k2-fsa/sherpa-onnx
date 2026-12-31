@@ -24,6 +24,15 @@ for f in files("ciada"):
         shutil.copyfile(f.locate(), f"{sys.argv[1]}/{f.name}")
 PYTHON
 
+# The English lexicon and the test wav
+mfa=english-mfa-v3.1.0
+curl -SL --fail --retry 5 -o $mfa.tar.bz2 \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/$mfa.tar.bz2
+tar xf $mfa.tar.bz2
+cp -v $mfa/lexicon.txt $d/lexicon-en.txt
+cp -v $mfa/en.wav $d/
+rm -rf $mfa $mfa.tar.bz2
+
 ls -lh $d
 test -s $d/LICENSE
 test -s $d/NOTICE

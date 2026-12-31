@@ -48,14 +48,11 @@ Usage (Ciada. One model for all languages, see scripts/ciada/README.md):
   wget https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
   tar xvf ciada-v0.3.1.tar.bz2
 
-  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
-  tar xvf english-mfa-v3.1.0.tar.bz2
-
   sherpa-onnx-fa \
     --model-type=ciada \
     --model-dir=ciada-v0.3.1 \
-    --lexicon=english-mfa-v3.1.0/lexicon.txt \
-    --wav=english-mfa-v3.1.0/en.wav \
+    --lexicon=ciada-v0.3.1/lexicon-en.txt \
+    --wav=ciada-v0.3.1/en.wav \
     --text="ask not what your country can do for you, ask what you can do for your country." \
     --out=en.TextGrid
 )usage";

@@ -4,17 +4,14 @@
 
 """Forced alignment with Ciada and the sherpa-onnx Python API.
 
-Ciada is one model for all languages. The phones in the lexicon are IPA. This
-file uses the lexicon and the test wav of the english-mfa-v3.1.0 model package
-and writes a Praat TextGrid. The paths are hard-coded below.
+Ciada is one model for all languages. This file aligns the English test wav of
+the model package with its transcript and writes a Praat TextGrid. The paths
+are hard-coded below.
 
-How to get the model, the lexicon and the test wav:
+How to download the model:
 
   wget https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
   tar xvf ciada-v0.3.1.tar.bz2
-
-  wget https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
-  tar xf english-mfa-v3.1.0.tar.bz2
 
 How to run:
 
@@ -43,8 +40,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
 
     model_dir = "./ciada-v0.3.1"
-    lexicon = "./english-mfa-v3.1.0/lexicon.txt"
-    wav = "./english-mfa-v3.1.0/en.wav"
+    lexicon = "./ciada-v0.3.1/lexicon-en.txt"
+    wav = "./ciada-v0.3.1/en.wav"
     text = (
         "ask not what your country can do for you, "
         "ask what you can do for your country."

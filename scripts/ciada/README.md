@@ -9,33 +9,17 @@ There is one model for all languages. The phones in the lexicon are IPA. The
 model reads them by their features (place, manner, voicing, ...), so there is no
 fixed phone set, and a lexicon for a new language needs no training.
 
-## Get the model
+## Usage
 
 ```bash
 wget https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
 tar xvf ciada-v0.3.1.tar.bz2
-```
 
-[run.sh](./run.sh) makes this file from the Python package `ciada`.
-
-| File | What it does | Size |
-|---|---|---|
-| `speech.onnx` | zipformer CTC model with IPA units | 9.8 MB |
-| `listen.onnx` | describes every step of 5 ms | 2.4 MB |
-| `pairs.onnx` | scores the changes between the phones of the lexicon. Its metadata contains the phone features | 1.1 MB |
-
-## Usage
-
-The phones in the lexicon are IPA. The English lexicons in the MFA packages work
-as they are. [english-mfa-v3.1.0](https://github.com/k2-fsa/sherpa-onnx/releases/tag/fa-models)
-also has the recording that is used here:
-
-```bash
 sherpa-onnx-fa \
   --model-type=ciada \
   --model-dir=./ciada-v0.3.1 \
-  --lexicon=./english-mfa-v3.1.0/lexicon.txt \
-  --wav=./english-mfa-v3.1.0/en.wav \
+  --lexicon=./ciada-v0.3.1/lexicon-en.txt \
+  --wav=./ciada-v0.3.1/en.wav \
   --text="ask not what your country can do for you, ask what you can do for your country." \
   --out=./en.TextGrid
 ```
@@ -43,13 +27,18 @@ sherpa-onnx-fa \
 [forced-alignment-ciada.py](../../python-api-examples/forced-alignment-ciada.py)
 does the same with the Python API.
 
-For other languages, use any lexicon in the same format, e.g.,
+## Other languages
+
+The package has a lexicon only for English. For other languages, use any lexicon
+in the same format with IPA phones, e.g.,
 
 ```
 petit p ə t i
 déjeuner d e ʒ œ n e
 déjeuner d e ʒ œ n e ʁ
 ```
+
+The lexicons of the Chinese [MFA models](../mfa/README.md) work as they are.
 
 A word may have several lines. The aligner picks the one that is said in the
 recording. The first line is the usual pronunciation, and another one must fit
@@ -74,3 +63,8 @@ The Python package can do these things, and the C++ code cannot yet:
   - Removing the echo of a room before the alignment.
   - Languages whose script leaves vowels out, e.g., Arabic and Hebrew. A lexicon
     with the vowels in it works.
+
+## How the package is built
+
+[run.sh](./run.sh) exports the networks from the Python package `ciada` and adds
+the lexicon and the test wav of `english-mfa-v3.1.0`.
