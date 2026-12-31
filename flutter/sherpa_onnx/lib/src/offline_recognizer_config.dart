@@ -840,8 +840,13 @@ class OfflineModelConfig {
   final String bpeVocab;
   final String telespeechCtc;
 
-  /// Optional in-memory tokens.txt content; used instead of [tokens] when
-  /// non-empty. [tokensBufSize] is the buffer length in bytes.
+  /// Optional in-memory tokens.txt content.
+  ///
+  /// Clear [tokens] when setting a non-empty [tokensBuf]; validation rejects
+  /// a non-empty buffer together with a [tokens] path that names an existing
+  /// file. An empty buffer selects loading from [tokens].
+  /// [tokensBufSize] is the UTF-8 byte count of [tokensBuf], excluding any
+  /// trailing NUL.
   final String tokensBuf;
   final int tokensBufSize;
 }

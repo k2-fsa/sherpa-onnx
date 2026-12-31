@@ -202,7 +202,8 @@ export class OfflineModelConfig {
   public modelingUnit: string = "cjkchar";
   public bpeVocab: string = '';
   public telespeechCtc: string = '';
-  // Raw string data mirrored from the native OHOS binding; size is the string length.
+  // Raw tokens.txt content. tokensBufSize must be the UTF-8 byte count of
+  // tokensBuf, excluding any trailing NUL.
   public tokensBuf: string = '';
   public tokensBufSize: number = 0;
   public senseVoice: OfflineSenseVoiceModelConfig = new OfflineSenseVoiceModelConfig();

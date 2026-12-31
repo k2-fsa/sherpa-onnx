@@ -85,6 +85,12 @@ namespace SherpaOnnx
         public OfflineW2vBertCtcModelConfig W2vBertCtc;
         public KaldiModelConfig Kaldi;
 
+        /// Optional in-memory tokens.txt content.
+        ///
+        /// Clear Tokens when setting TokensBuf. OfflineRecognizer sends
+        /// TokensBuf to the native library as UTF-8 bytes and fills
+        /// TokensBufSize with their byte count; setting TokensBufSize
+        /// manually is not needed.
         [MarshalAs(UnmanagedType.LPStr)]
         public string TokensBuf;
 

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace SherpaOnnx
 {
@@ -10,13 +11,20 @@ namespace SherpaOnnx
     {
         public OfflineRecognizer(OfflineRecognizerConfig config)
         {
-            IntPtr h = SherpaOnnxCreateOfflineRecognizer(ref config);
+            IntPtr h;
+            using (NativeConfig native = new NativeConfig(config))
+            {
+                h = SherpaOnnxCreateOfflineRecognizer(native.Ptr);
+            }
             _handle = new HandleRef(this, h);
         }
 
         public void SetConfig(OfflineRecognizerConfig config)
         {
-            SherpaOnnxOfflineRecognizerSetConfig(_handle.Handle, ref config);
+            using (NativeConfig native = new NativeConfig(config))
+            {
+                SherpaOnnxOfflineRecognizerSetConfig(_handle.Handle, native.Ptr);
+            }
         }
 
         public OfflineStream CreateStream()
@@ -67,11 +75,94 @@ namespace SherpaOnnx
 
         private HandleRef _handle;
 
-        [DllImport(Dll.Filename)]
-        private static extern IntPtr SherpaOnnxCreateOfflineRecognizer(ref OfflineRecognizerConfig config);
+        // Marshals OfflineRecognizerConfig to native memory, sending
+        // ModelConfig.TokensBuf as UTF-8 bytes. The LPStr marshaling of the
+        // struct would otherwise encode non-ASCII tokens with the system ANSI
+        // code page on Windows.
+        private sealed class NativeConfig : IDisposable
+        {
+            private IntPtr _config;
+            private IntPtr _tokensBuf;
+
+            public NativeConfig(OfflineRecognizerConfig config)
+            {
+                string tokensBuf = config.ModelConfig.TokensBuf;
+                bool hasTokensBuf = !string.IsNullOrEmpty(tokensBuf);
+
+                OfflineRecognizerConfig managed = config;
+                if (hasTokensBuf)
+                {
+                    // Keep the string marshaler from allocating an ANSI copy.
+                    managed.ModelConfig.TokensBuf = null;
+                    managed.ModelConfig.TokensBufSize = 0;
+                }
+
+                int size = Marshal.SizeOf(typeof(OfflineRecognizerConfig));
+                _config = Marshal.AllocHGlobal(size);
+                try
+                {
+                    Marshal.StructureToPtr(managed, _config, false);
+                }
+                catch
+                {
+                    Marshal.FreeHGlobal(_config);
+                    _config = IntPtr.Zero;
+                    throw;
+                }
+
+                if (hasTokensBuf)
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes(tokensBuf);
+                    _tokensBuf = Marshal.AllocHGlobal(bytes.Length + 1);
+                    Marshal.Copy(bytes, 0, _tokensBuf, bytes.Length);
+                    Marshal.WriteByte(_tokensBuf, bytes.Length, 0);
+
+                    int modelOffset = (int)Marshal.OffsetOf(
+                        typeof(OfflineRecognizerConfig), "ModelConfig");
+                    int bufOffset = (int)Marshal.OffsetOf(
+                        typeof(OfflineModelConfig), "TokensBuf");
+                    int sizeOffset = (int)Marshal.OffsetOf(
+                        typeof(OfflineModelConfig), "TokensBufSize");
+                    Marshal.WriteIntPtr(_config, modelOffset + bufOffset, _tokensBuf);
+                    Marshal.WriteInt32(_config, modelOffset + sizeOffset, bytes.Length);
+                }
+            }
+
+            public IntPtr Ptr
+            {
+                get { return _config; }
+            }
+
+            public void Dispose()
+            {
+                if (_config != IntPtr.Zero)
+                {
+                    if (_tokensBuf != IntPtr.Zero)
+                    {
+                        int modelOffset = (int)Marshal.OffsetOf(
+                            typeof(OfflineRecognizerConfig), "ModelConfig");
+                        int bufOffset = (int)Marshal.OffsetOf(
+                            typeof(OfflineModelConfig), "TokensBuf");
+                        Marshal.WriteIntPtr(_config, modelOffset + bufOffset, IntPtr.Zero);
+                    }
+                    Marshal.DestroyStructure(_config, typeof(OfflineRecognizerConfig));
+                    Marshal.FreeHGlobal(_config);
+                    _config = IntPtr.Zero;
+                }
+
+                if (_tokensBuf != IntPtr.Zero)
+                {
+                    Marshal.FreeHGlobal(_tokensBuf);
+                    _tokensBuf = IntPtr.Zero;
+                }
+            }
+        }
 
         [DllImport(Dll.Filename)]
-        private static extern void SherpaOnnxOfflineRecognizerSetConfig(IntPtr handle, ref OfflineRecognizerConfig config);
+        private static extern IntPtr SherpaOnnxCreateOfflineRecognizer(IntPtr config);
+
+        [DllImport(Dll.Filename)]
+        private static extern void SherpaOnnxOfflineRecognizerSetConfig(IntPtr handle, IntPtr config);
 
         [DllImport(Dll.Filename)]
         private static extern void SherpaOnnxDestroyOfflineRecognizer(IntPtr handle);

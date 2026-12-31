@@ -11,7 +11,9 @@ for details.
 
 - [offline-tdnn-buffered-tokens-c-api.c](./offline-tdnn-buffered-tokens-c-api.c)
   shows how to load `tokens.txt` from an in-memory buffer for a non-streaming
-  recognizer by setting `tokens_buf` and `tokens_buf_size` instead of `tokens`.
+  recognizer by setting `tokens_buf` and `tokens_buf_size` and leaving `tokens`
+  unset. Setting both a non-empty buffer and a `tokens` path that exists fails
+  validation.
 
 - [zipformer-c-api.c](./zipformer-c-api.c) also shows the transducer settings
   for [TinyASR Zapformer](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/tiny_asr/run.sh)

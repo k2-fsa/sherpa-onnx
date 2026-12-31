@@ -3008,6 +3008,7 @@ begin
   Dest.NumThreads := 1;
   Dest.Debug := False;
   Dest.Provider := 'cpu';
+  Dest.TokensBufSize := 0;
 end;
 
 class operator TSherpaOnnxOfflineRecognizerConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOfflineRecognizerConfig);

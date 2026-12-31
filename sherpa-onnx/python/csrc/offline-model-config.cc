@@ -97,8 +97,10 @@ Args:
   bpe_vocab:
     Path to the BPE vocabulary file.
   tokens_buf:
-    Optional in-memory tokens.txt content. If non-empty, it is used
-    instead of ``tokens``.
+    Optional in-memory tokens.txt content. Clear ``tokens`` when setting
+    a non-empty ``tokens_buf``: validation rejects a non-empty buffer
+    together with a ``tokens`` path that names an existing file. An empty
+    buffer selects loading from ``tokens``.
 )doc";
 
 void PybindOfflineModelConfig(py::module *m) {
@@ -146,7 +148,8 @@ void PybindOfflineModelConfig(py::module *m) {
                     const KaldiModelConfig &,
                     const std::string &, const std::string &, int32_t, bool,
                     const std::string &, const std::string &,
-                    const std::string &, const std::string &>(),
+                    const std::string &, const std::string &,
+                    const std::string &>(),
            py::arg("transducer") = OfflineTransducerModelConfig(),
            py::arg("paraformer") = OfflineParaformerModelConfig(),
            py::arg("nemo_ctc") = OfflineNemoEncDecCtcModelConfig(),
@@ -172,7 +175,7 @@ void PybindOfflineModelConfig(py::module *m) {
            py::arg("num_threads") = 1, py::arg("debug") = false,
            py::arg("provider") = "cpu", py::arg("model_type") = "",
            py::arg("modeling_unit") = "cjkchar", py::arg("bpe_vocab") = "",
-           kOfflineModelConfigInitDoc)
+           py::arg("tokens_buf") = "", kOfflineModelConfigInitDoc)
       .def_readwrite("transducer", &PyClass::transducer)
       .def_readwrite("paraformer", &PyClass::paraformer)
       .def_readwrite("nemo_ctc", &PyClass::nemo_ctc)

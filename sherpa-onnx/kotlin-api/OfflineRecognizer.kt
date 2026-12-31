@@ -175,7 +175,6 @@ data class OfflineModelConfig(
     var modelingUnit: String = "",
     var bpeVocab: String = "",
     var tokensBuf: String = "",
-    var tokensBufSize: Int = 0,
 )
 
 data class OfflineCtcFstDecoderConfig(

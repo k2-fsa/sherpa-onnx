@@ -53,6 +53,7 @@ struct OfflineModelConfig {
   KaldiModelConfig kaldi;
   std::string telespeech_ctc;
 
+  /// Path to tokens.txt. Used when `tokens_buf` is empty.
   std::string tokens;
   int32_t num_threads = 2;
   bool debug = false;
@@ -72,9 +73,12 @@ struct OfflineModelConfig {
   std::string modeling_unit = "cjkchar";
   std::string bpe_vocab;
 
-  /// if tokens_buf is non-empty,
-  /// the tokens will be loaded from the buffer instead of from the
-  /// "tokens" file
+  /// Optional in-memory content of tokens.txt.
+  ///
+  /// If non-empty, symbols are loaded from this buffer and `tokens` must be
+  /// empty or name a path that does not exist. Validate() rejects a config
+  /// that sets both a non-empty `tokens_buf` and an existing `tokens` file.
+  /// If empty, symbols are loaded from the file named by `tokens`.
   std::string tokens_buf;
 
   // Used only when provider is litert
@@ -107,6 +111,7 @@ struct OfflineModelConfig {
                      const std::string &provider, const std::string &model_type,
                      const std::string &modeling_unit,
                      const std::string &bpe_vocab,
+                     const std::string &tokens_buf = "",
                      const LiteRtConfig &litert_config = {})
       : transducer(transducer),
         paraformer(paraformer),
@@ -136,6 +141,7 @@ struct OfflineModelConfig {
         model_type(model_type),
         modeling_unit(modeling_unit),
         bpe_vocab(bpe_vocab),
+        tokens_buf(tokens_buf),
         litert_config(litert_config) {}
 
   void Register(ParseOptions *po);

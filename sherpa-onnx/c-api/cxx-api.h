@@ -673,8 +673,12 @@ struct OfflineModelConfig {
   std::string modeling_unit = "cjkchar";
   /** Optional BPE vocabulary. */
   std::string bpe_vocab;
-  /** Optional in-memory token content. If non-empty, it is used instead of a
-   * file. */
+  /** Optional in-memory tokens.txt content.
+   *
+   * If non-empty, symbols are loaded from this buffer, so @c tokens must be
+   * cleared; providing both a non-empty buffer and a @c tokens path that
+   * names an existing file fails validation. If empty, symbols are loaded
+   * from @c tokens. */
   std::string tokens_buf;
   /** Telespeech CTC model file. */
   std::string telespeech_ctc;

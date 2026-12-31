@@ -520,7 +520,13 @@ pub struct OfflineModelConfig {
     pub modeling_unit: Option<String>,
     pub bpe_vocab: Option<String>,
     pub telespeech_ctc: Option<String>,
-    /// Optional in-memory tokens; used instead of `tokens` when set.
+    /// Optional in-memory `tokens.txt` content.
+    ///
+    /// To use it, leave `tokens` cleared (`None` or an empty path) and set a
+    /// non-empty buffer. Native validation rejects a non-empty buffer
+    /// together with a `tokens` path that names an existing file, so
+    /// `OfflineRecognizer::create` returns `None` in that case. An empty
+    /// buffer (including `Some(Vec::new())`) selects file loading.
     pub tokens_buf: Option<Vec<u8>>,
 }
 

@@ -1180,14 +1180,23 @@ typedef struct SherpaOnnxOfflineModelConfig {
    * Optional in-memory content of tokens.txt.
    *
    * When non-NULL and @c tokens_buf_size is greater than 0, the symbols are
-   * loaded from this buffer and @c tokens must be NULL or an empty string.
-   * The buffer does not need to be NUL-terminated and does not have to outlive
-   * @ref SherpaOnnxCreateOfflineRecognizer; the recognizer copies it during
-   * creation.
+   * loaded from this buffer. Callers must leave @c tokens NULL or an empty
+   * string: providing both a non-empty @c tokens_buf and a @c tokens path
+   * that exists makes @ref SherpaOnnxCreateOfflineRecognizer() return NULL.
+   * When @c tokens_buf is NULL or @c tokens_buf_size is 0, symbols are
+   * loaded from the file named by @c tokens.
+   *
+   * The buffer does not need to be NUL-terminated and does not have to
+   * outlive @ref SherpaOnnxCreateOfflineRecognizer; the recognizer copies it
+   * during creation. Symbols are parsed as UTF-8.
    */
   const char *tokens_buf;
 
-  /** Size in bytes of @c tokens_buf, excluding any trailing '\0'. */
+  /**
+   * Size in bytes of @c tokens_buf, excluding any trailing '\0'.
+   *
+   * Values less than or equal to 0 disable buffer loading.
+   */
   int32_t tokens_buf_size;
 } SherpaOnnxOfflineModelConfig;
 

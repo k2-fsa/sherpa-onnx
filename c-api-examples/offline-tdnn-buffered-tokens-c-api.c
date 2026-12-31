@@ -24,24 +24,33 @@ static size_t ReadFile(const char *filename, const char **buffer_out) {
   FILE *file = fopen(filename, "rb");
   if (file == NULL) {
     fprintf(stderr, "Failed to open %s\n", filename);
-    return -1;
+    return 0;
   }
-  fseek(file, 0L, SEEK_END);
-  long size = ftell(file);
+  if (fseek(file, 0L, SEEK_END) != 0) {
+    fprintf(stderr, "Failed to seek in %s\n", filename);
+    fclose(file);
+    return 0;
+  }
+  int64_t size = ftell(file);
+  if (size <= 0) {
+    fprintf(stderr, "File %s is empty or its size cannot be read\n", filename);
+    fclose(file);
+    return 0;
+  }
   rewind(file);
-  *buffer_out = malloc(size);
+  *buffer_out = malloc((size_t)size);
   if (*buffer_out == NULL) {
     fclose(file);
     fprintf(stderr, "Memory error\n");
-    return -1;
+    return 0;
   }
-  size_t read_bytes = fread((void *)*buffer_out, 1, size, file);
-  if (read_bytes != size) {
+  size_t read_bytes = fread((void *)*buffer_out, 1, (size_t)size, file);
+  if (read_bytes != (size_t)size) {
     fprintf(stderr, "Errors occurred in reading the file %s\n", filename);
     free((void *)*buffer_out);
     *buffer_out = NULL;
     fclose(file);
-    return -1;
+    return 0;
   }
   fclose(file);
   return read_bytes;
