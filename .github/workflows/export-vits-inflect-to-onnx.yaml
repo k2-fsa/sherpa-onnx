@@ -24,7 +24,7 @@ jobs:
         model: ['nano_v2', 'micro_v2']
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         shell: bash
@@ -73,22 +73,22 @@ jobs:
 
           tar cjfv ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-wav-${{ matrix.model }}
           path: scripts/vits/inflect/*/generated.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-onnx-${{ matrix.model }}
           path: scripts/vits/inflect/*/model.onnx
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-tokens-${{ matrix.model }}
           path: scripts/vits/inflect/*/tokens.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.model }}
           path: vits-*.tar.bz2

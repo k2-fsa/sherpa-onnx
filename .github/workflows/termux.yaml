@@ -38,7 +38,7 @@ jobs:
           docker system prune -af
           df -h
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -208,7 +208,7 @@ jobs:
 
           tar cjvf ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-termux-aarch64-shared
           path: sherpa-onnx-*-termux-shared.tar.bz2
@@ -284,7 +284,7 @@ jobs:
           docker system prune -af
           df -h
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -421,7 +421,7 @@ jobs:
 
           tar cjvf ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-termux-aarch64-static
           path: sherpa-onnx-*-termux-static.tar.bz2
@@ -496,7 +496,7 @@ jobs:
           sudo rm -rf /opt/hostedtoolcache
           df -h
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -666,7 +666,7 @@ jobs:
 
           tar cjvf ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-termux-x86_64-shared
           path: sherpa-onnx-*-termux-shared.tar.bz2
@@ -741,7 +741,7 @@ jobs:
           sudo rm -rf /opt/hostedtoolcache
           df -h
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -878,7 +878,7 @@ jobs:
 
           tar cjvf ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-termux-x86_64-static
           path: sherpa-onnx-*-termux-static.tar.bz2
@@ -959,7 +959,7 @@ jobs:
           docker system prune -af
           df -h
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -1128,7 +1128,7 @@ jobs:
 
           tar cjvf ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-termux-armeabi-v7a-shared
           path: sherpa-onnx-*-termux-shared.tar.bz2
@@ -1209,7 +1209,7 @@ jobs:
           docker system prune -af
           df -h
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -1345,7 +1345,7 @@ jobs:
 
           tar cjvf ${dst}.tar.bz2 $dst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-termux-armeabi-v7a-static
           path: sherpa-onnx-*-termux-static.tar.bz2

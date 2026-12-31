@@ -29,7 +29,7 @@ jobs:
     name: Build macOS native library
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Cache macOS native library
@@ -46,7 +46,7 @@ jobs:
         if: steps.cache-native-macos.outputs.cache-hit != 'true'
         run: ./build-macos-shared-sherpa-with-static-onnxruntime.sh
       - name: Upload native artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: native-macos-xcframework
           path: build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
@@ -56,7 +56,7 @@ jobs:
     name: Build Linux native library
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Cache Linux native library
@@ -81,7 +81,7 @@ jobs:
           cmake -DBUILD_SHARED_LIBS=ON -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF -DSHERPA_ONNX_ENABLE_BINARY=OFF -DCMAKE_INSTALL_PREFIX=./install ..
           cmake --build . --target install --config Release
       - name: Upload native artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: native-linux
           path: build/install
@@ -91,7 +91,7 @@ jobs:
     name: Build Windows native library
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Cache Windows native library
@@ -114,7 +114,7 @@ jobs:
           cmake -DBUILD_SHARED_LIBS=ON -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF -DSHERPA_ONNX_ENABLE_BINARY=OFF -DCMAKE_INSTALL_PREFIX=./install ..
           cmake --build . --target install --config Release
       - name: Upload native artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: native-windows
           path: build/install
@@ -137,7 +137,7 @@ jobs:
             build_script: build-android-x86-64.sh
             build_dir: build-android-x86-64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Cache Android native library
@@ -159,7 +159,7 @@ jobs:
           export SHERPA_ONNX_ENABLE_BINARY=OFF
           ./${{ matrix.build_script }}
       - name: Upload native artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: native-android-${{ matrix.abi }}
           path: ${{ matrix.build_dir }}/install
@@ -168,7 +168,7 @@ jobs:
     name: Build Flutter WebAssembly module
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -196,7 +196,7 @@ jobs:
         run: ./build-wasm-simd-web.sh
 
       - name: Upload Flutter WebAssembly module
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wasm-web-module
           path: build-wasm-simd-web/install/bin/wasm/web
@@ -221,11 +221,11 @@ jobs:
             index: 2
             file: fire_red_vad.onnx
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: native-macos-xcframework
           path: build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
@@ -332,7 +332,7 @@ jobs:
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos
           path: flutter-examples/${{ matrix.demo }}/build/macos/Build/Products/Release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-macos.zip
@@ -356,11 +356,11 @@ jobs:
             index: 2
             file: fire_red_vad.onnx
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: native-linux
           path: build/install
@@ -459,7 +459,7 @@ jobs:
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64
           path: flutter-examples/${{ matrix.demo }}/build/linux/*/release/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-linux-x64.zip
@@ -483,11 +483,11 @@ jobs:
             index: 2
             file: fire_red_vad.onnx
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: native-windows
           path: build/install
@@ -573,7 +573,7 @@ jobs:
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64
           path: flutter-examples/${{ matrix.demo }}/build/windows/x64/runner/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-win-x64.zip
@@ -617,11 +617,11 @@ jobs:
             plugin: sherpa_onnx_android_x86_64
             plugin_key: sherpa_onnx_android_x86_64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: native-android-${{ matrix.abi }}
           path: ${{ matrix.build_dir }}/install
@@ -701,7 +701,7 @@ jobs:
           ls -lh *.apk
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}
           path: flutter-examples/${{ matrix.demo }}/build/app/outputs/flutter-apk/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-android-${{ matrix.abi }}.apk
@@ -725,11 +725,11 @@ jobs:
             index: 2
             file: fire_red_vad.onnx
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wasm-web-module
           path: build-wasm-simd-web/install/bin/wasm/web
@@ -801,7 +801,7 @@ jobs:
           ls -lh flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web
           path: flutter-examples/${{ matrix.demo }}/build/flutter-${{ matrix.demo }}-${{ matrix.vad.name }}-web.zip
@@ -812,7 +812,7 @@ jobs:
     needs: [web]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: flutter-*-web
           path: release-files
@@ -854,7 +854,7 @@ jobs:
     needs: [android]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: flutter-*-android-*
           path: release-files
@@ -896,7 +896,7 @@ jobs:
     needs: [windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: flutter-*-win-x64
           path: release-files
@@ -938,7 +938,7 @@ jobs:
     needs: [linux]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: flutter-*-linux-x64
           path: release-files
@@ -980,7 +980,7 @@ jobs:
     needs: [macos]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: flutter-*-macos
           path: release-files

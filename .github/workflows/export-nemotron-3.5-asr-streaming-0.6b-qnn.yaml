@@ -22,7 +22,7 @@ jobs:
         model_id: ["nemotron-3.5-asr-streaming-0.6b"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache ONNX models
         id: cache-onnx
@@ -105,7 +105,7 @@ jobs:
           ls -lh *.tar.bz2
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.model_id }}-${{ matrix.chunk_size_ms }}
           path: ./*.tar.bz2
@@ -116,7 +116,7 @@ jobs:
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -144,10 +144,10 @@ jobs:
         ${{ fromJson(needs.generate_build_matrix.outputs.matrix) }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Retrieve artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.model_name }}-${{ matrix.chunk_size_ms }}
           path: /tmp/
@@ -373,7 +373,7 @@ jobs:
           echo "---binary---"
           ls -lh binary
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.model_name }}-${{ matrix.soc }}-${{ matrix.chunk_size_ms }}-${{ matrix.model_type }}-json
           path: ./quant/*.json

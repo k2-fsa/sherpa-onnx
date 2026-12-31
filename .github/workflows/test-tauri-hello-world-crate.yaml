@@ -35,7 +35,7 @@ jobs:
             os: macos-15-intel
             link_mode: shared
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -99,7 +99,7 @@ jobs:
           fi
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tauri-hello-world-crate-macos-${{ matrix.arch }}-${{ matrix.link_mode }}
           path: tauri-examples/hello_world/src-tauri/target/release/bundle/macos/tauri-hello-world-macos-${{ matrix.arch }}-${{ matrix.link_mode }}.zip
@@ -128,7 +128,7 @@ jobs:
     name: iOS
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -195,14 +195,14 @@ jobs:
           ls -lh tauri-hello-world-ios-device.ipa tauri-examples/hello_world/src-tauri/tauri-hello-world-crate-ios-simulator.zip 2>/dev/null
 
       - name: Upload device IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tauri-hello-world-crate-ios-device
           path: tauri-hello-world-ios-device.ipa
           if-no-files-found: ignore
 
       - name: Upload simulator app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tauri-hello-world-crate-ios-simulator
           path: tauri-examples/hello_world/src-tauri/tauri-hello-world-crate-ios-simulator.zip
@@ -266,7 +266,7 @@ jobs:
             os: ubuntu-24.04-arm
             link_mode: shared
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -324,7 +324,7 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE/$zip_name"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tauri-hello-world-crate-linux-${{ matrix.arch }}-${{ matrix.link_mode }}
           path: tauri-hello-world-linux-${{ matrix.arch }}-${{ matrix.link_mode }}.zip
@@ -369,7 +369,7 @@ jobs:
             os: windows-11-arm
             link_mode: shared
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -445,7 +445,7 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE/$zip_name"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tauri-hello-world-crate-win-${{ matrix.arch }}-${{ matrix.link_mode }}
           path: tauri-hello-world-win-${{ matrix.arch }}-${{ matrix.link_mode }}.zip
@@ -487,7 +487,7 @@ jobs:
             rust_target: x86_64-linux-android
             tauri_target: x86_64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -538,7 +538,7 @@ jobs:
           fi
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tauri-hello-world-crate-android-${{ matrix.abi }}
           path: tauri-hello-world-${{ matrix.abi }}.apk

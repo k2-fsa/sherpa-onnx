@@ -15,7 +15,7 @@ jobs:
     name: Build Termux ${{ inputs.arch }}
     runs-on: ${{ inputs.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -91,7 +91,7 @@ jobs:
           cp -v build/install/lib/*.so "build/install/jniLibs/$android_abi/"
           tar cjf "build/archive/sherpa-onnx-v${SHERPA_ONNX_VERSION}-android.tar.bz2" -C build/install jniLibs
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rust-termux-libs-${{ inputs.arch }}
           path: |
@@ -109,9 +109,9 @@ jobs:
         group: [unit, basic, alignment, enhancement, tts, asr, features, vad-streaming, translation]
         lib_setup: [lib_dir, archive_dir]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rust-termux-libs-${{ inputs.arch }}
           path: build
@@ -151,28 +151,28 @@ jobs:
             bash .github/scripts/rust/test-group.sh "$2"
           ' -- "${{ matrix.lib_setup }}" "${{ matrix.group }}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'alignment'
         with:
           name: fa-english-mfa-v3.1.0-rust-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-english
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'alignment'
         with:
           name: fa-zh-aishell3-pinyin-rust-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-chinese
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'tts'
         with:
           name: tts-waves-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/generated-*-rust.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'enhancement'
         with:
           name: speech-enhancement-voxlock-termux-${{ inputs.arch }}-${{ matrix.lib_setup }}

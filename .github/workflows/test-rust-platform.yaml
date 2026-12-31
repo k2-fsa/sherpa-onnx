@@ -20,7 +20,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: ccache
         if: inputs.os != 'macos-15-intel'
@@ -57,21 +57,30 @@ jobs:
             build_shared_libs=OFF
           fi
 
+          cxx11_abi=ON
+          if [[ "${{ inputs.os }}" == "ubuntu-latest" ]]; then
+            cxx11_abi=OFF
+          fi
+          echo "Using SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi for ${{ inputs.os }} (${{ inputs.link_mode }})"
+
           if [[ "${{ inputs.os }}" == "windows-latest" ]]; then
             cmake -A x64 -D SHERPA_ONNX_ENABLE_BINARY=OFF \
               -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
               -D SHERPA_ONNX_USE_STATIC_CRT=ON \
               -D SHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
               -D CMAKE_INSTALL_PREFIX=./install ..
           elif [[ "${{ inputs.os }}" == "windows-11-arm" ]]; then
             cmake -A ARM64 -D SHERPA_ONNX_ENABLE_BINARY=OFF \
               -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
               -D SHERPA_ONNX_USE_STATIC_CRT=ON \
               -D SHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
               -D CMAKE_INSTALL_PREFIX=./install ..
           else
             cmake -D SHERPA_ONNX_ENABLE_BINARY=OFF \
               -D BUILD_SHARED_LIBS=$build_shared_libs \
+              -D SHERPA_ONNX_USE_CXX11_ABI=$cxx11_abi \
               -D CMAKE_INSTALL_PREFIX=./install ..
           fi
 
@@ -129,7 +138,7 @@ jobs:
           rm -rf "build/archive/$archive_name"
           ls -lh build/archive
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
           path: |
@@ -152,7 +161,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up MSVC
         if: startsWith(inputs.os, 'windows')
@@ -160,7 +169,7 @@ jobs:
         with:
           arch: ${{ inputs.os == 'windows-11-arm' && 'amd64_arm64' || 'x64' }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rust-libs-${{ inputs.os }}-${{ inputs.link_mode }}
           path: build
@@ -233,28 +242,28 @@ jobs:
           RUST_RUNNER_OS: ${{ runner.os }}
         run: bash .github/scripts/rust/test-group.sh "${{ matrix.group }}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'alignment'
         with:
           name: fa-english-mfa-v3.1.0-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-english
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'alignment'
         with:
           name: fa-zh-aishell3-pinyin-rust-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/test-forced-alignment-chinese
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'tts'
         with:
           name: tts-waves-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}
           path: rust-api-examples/generated-*-rust.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.group == 'enhancement'
         with:
           name: speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.link_mode }}-${{ matrix.lib_setup }}

@@ -26,7 +26,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
@@ -161,28 +161,28 @@ jobs:
         run: |
           ./.github/scripts/test-rust-shared.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-waves-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/generated-*-rust.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offline_speech_enhancement_voxlock-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/offline_speech_enhancement_voxlock
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offline_speech_enhancement_voxlock_with_voice_sample-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/offline_speech_enhancement_voxlock_with_voice_sample
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming_speech_enhancement_voxlock-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/streaming_speech_enhancement_voxlock
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming_speech_enhancement_voxlock_with_voice_sample-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/streaming_speech_enhancement_voxlock_with_voice_sample
@@ -224,7 +224,7 @@ jobs:
             lib_setup: auto
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -361,28 +361,28 @@ jobs:
             bash .github/scripts/test-rust-shared.sh
           '
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-waves-termux-${{ matrix.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/generated-*-rust.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offline_speech_enhancement_voxlock-termux-${{ matrix.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/offline_speech_enhancement_voxlock
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offline_speech_enhancement_voxlock_with_voice_sample-termux-${{ matrix.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/offline_speech_enhancement_voxlock_with_voice_sample
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming_speech_enhancement_voxlock-termux-${{ matrix.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/streaming_speech_enhancement_voxlock
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming_speech_enhancement_voxlock_with_voice_sample-termux-${{ matrix.arch }}-${{ matrix.lib_setup }}
           path: rust-api-examples/streaming_speech_enhancement_voxlock_with_voice_sample

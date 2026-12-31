@@ -33,7 +33,7 @@ jobs:
         arch: [arm64-v8a, armeabi-v7a, x86_64]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -156,7 +156,7 @@ jobs:
 
           mv $d.tar.bz2 ../
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-ohos-${{ matrix.arch }}
           path: ./*.tar.bz2

@@ -25,7 +25,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -131,55 +131,55 @@ jobs:
             --textgrid dotnet-examples/forced-alignment-chinese/zh.TextGrid \
             --out-dir word-clips-zh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-english-mfa-v3.1.0-${{ matrix.os }}
           path: dotnet-examples/forced-alignment-english/en.TextGrid
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-zh-aishell3-pinyin-${{ matrix.os }}
           path: dotnet-examples/forced-alignment-chinese/zh.TextGrid
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-english-mfa-v3.1.0-${{ matrix.os }}
           path: ./word-clips-en
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-zh-aishell3-pinyin-${{ matrix.os }}
           path: ./word-clips-zh
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dot-net-tts-generated-test-files-${{ matrix.os }}
           path: tts
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-${{ matrix.os }}
           # each example dir keeps its input and output wavs
           path: dotnet-examples/speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
           path: dotnet-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming-speech-enhancement-voxlock-${{ matrix.os }}
           path: dotnet-examples/streaming-speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
           path: dotnet-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav

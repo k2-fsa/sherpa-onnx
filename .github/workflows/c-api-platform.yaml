@@ -13,7 +13,7 @@ jobs:
     name: Build ${{ inputs.os }}
     runs-on: ${{ inputs.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -50,7 +50,7 @@ jobs:
           ls -lh install/lib
           ls -lh install/include
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -60,9 +60,9 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -100,9 +100,9 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -181,14 +181,14 @@ jobs:
             --textgrid en.TextGrid \
             --out-dir word-clips-en
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-english-mfa-v3.1.0-c-api-${{ inputs.os }}
           path: |
             english-mfa-v3.1.0/en.wav
             en.TextGrid
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-english-mfa-v3.1.0-c-api-${{ inputs.os }}
           path: ./word-clips-en
@@ -233,14 +233,14 @@ jobs:
             --textgrid zh.TextGrid \
             --out-dir word-clips-zh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-zh-aishell3-pinyin-c-api-${{ inputs.os }}
           path: |
             zh-aishell3-pinyin/zh.wav
             zh.TextGrid
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-zh-aishell3-pinyin-c-api-${{ inputs.os }}
           path: ./word-clips-zh
@@ -804,9 +804,9 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -1118,9 +1118,9 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -1155,7 +1155,7 @@ jobs:
           rm $name
           rm -rf sherpa-onnx-pocket-tts-int8-2026-01-26
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pocket-tts-wavs-${{ inputs.os }}
           path: ./generated-pocket-en.wav
@@ -1186,7 +1186,7 @@ jobs:
 
           ls -lh ./generated-supertonic-en-c.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: supertonic-tts-wavs-${{ inputs.os }}
           path: ./generated-supertonic-en-c.wav
@@ -1223,7 +1223,7 @@ jobs:
 
           ls -lh ./generated-zipvoice-zh-en-c.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: zipvoice-tts-wavs-${{ inputs.os }}
           path: ./generated-zipvoice-zh-en-c.wav
@@ -1255,7 +1255,7 @@ jobs:
           rm -rf kitten-nano-en-v0_1-fp16
           rm -f lexicon-en-us.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kitten-tts-wavs-${{ inputs.os }}
           path: ./generated-kitten-en.wav
@@ -1305,7 +1305,7 @@ jobs:
           rm -rf kokoro-en-*
           rm -f lexicon-en-us.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kokoro-tts-${{ inputs.os }}
           path: ./generated-kokoro-*.wav
@@ -1361,7 +1361,7 @@ jobs:
           rm vocos-22khz-univ.onnx
           rm -f lexicon-en-us.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: matcha-tts-${{ inputs.os }}
           path: ./generated-matcha-*.wav
@@ -1399,7 +1399,7 @@ jobs:
 
           ls -lh ./generated-piper-vi-c.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: piper-vi-tts-${{ inputs.os }}
           path: ./generated-piper-vi-c.wav
@@ -1409,9 +1409,9 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -1703,9 +1703,9 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -1772,7 +1772,7 @@ jobs:
           rm UVR-MDX-NET-Voc_FT.onnx qi-feng-le-zh.wav
           rm $name
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: source-separation-wavs-${{ inputs.os }}
           path: ./source-separation-wavs/*.wav
@@ -1880,7 +1880,7 @@ jobs:
 
           rm $name
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: denoised-wavs-${{ inputs.os }}
           path: ./denoised-wavs/*.wav
@@ -2014,9 +2014,9 @@ jobs:
     runs-on: ${{ inputs.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -2061,9 +2061,9 @@ jobs:
     needs: build
     runs-on: ${{ inputs.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-${{ inputs.os }}
           path: build/install
@@ -2200,22 +2200,22 @@ jobs:
 
           rm -rf sherpa-onnx-voxlock-int8
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-c-api-${{ inputs.os }}
           path: speech-enhancement-voxlock-c-api
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-with-voice-sample-c-api-${{ inputs.os }}
           path: speech-enhancement-voxlock-with-voice-sample-c-api
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: online-speech-enhancement-voxlock-c-api-${{ inputs.os }}
           path: online-speech-enhancement-voxlock-c-api
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: online-speech-enhancement-voxlock-with-voice-sample-c-api-${{ inputs.os }}
           path: online-speech-enhancement-voxlock-with-voice-sample-c-api

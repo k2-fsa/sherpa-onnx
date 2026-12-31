@@ -30,7 +30,7 @@ jobs:
         # index: ["0"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # built by csukuangfj/test-github-actions/.github/workflows/build-kaldi.yaml
       # (a thin wrapper around kaldiasr/kaldi: KALDI_ROOT=/opt/kaldi and
@@ -92,7 +92,7 @@ jobs:
       # still leave its debug files behind.
       - name: Upload debug files (no decoding graphs)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debug-${{ matrix.index }}
           path: scripts/vosk/upload-onnx/debug/*.tar.gz
@@ -113,7 +113,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Python 3.10
         uses: actions/setup-python@v5

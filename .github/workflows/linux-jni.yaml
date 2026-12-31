@@ -23,7 +23,7 @@ jobs:
         java-version: ['24']
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -56,7 +56,7 @@ jobs:
           cd ../..
           ls -lh *.jar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-jni-linux-jar-${{ matrix.java-version }}
           path: ./*.jar
@@ -171,7 +171,7 @@ jobs:
           ls -lh build/bin/sherpa-onnx
           readelf -d build/bin/sherpa-onnx
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-jni-linux-${{ matrix.java-version }}
           path: build/install/*

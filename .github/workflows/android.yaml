@@ -44,7 +44,7 @@ jobs:
             script: build-android-x86.sh
             build_dir: build-android-x86
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -80,7 +80,7 @@ jobs:
           cp -v ./${{ matrix.build_dir }}/install/lib/README.md "jniLibs/${{ matrix.abi }}"
           ls -lh "jniLibs/${{ matrix.abi }}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-android-libs-${{ matrix.abi }}
           path: ./jniLibs
@@ -90,7 +90,7 @@ jobs:
     name: Collect Android libraries
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -99,7 +99,7 @@ jobs:
         run: ./new-release.sh
 
       - name: Retrieve ABI artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: sherpa-onnx-android-libs-*
           path: ./jniLibs
@@ -114,7 +114,7 @@ jobs:
           tar cjvf "$filename" ./jniLibs
           ls -lh "$filename" ./jniLibs/*
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-android-libs
           path: ./jniLibs
@@ -181,7 +181,7 @@ jobs:
         os: [ubuntu-latest]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -204,7 +204,7 @@ jobs:
           ls -lh ${ANDROID_NDK_LATEST_HOME}
 
       - name: Retrieve artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: sherpa-onnx-android-libs
           path: /tmp/jniLibs
@@ -255,7 +255,7 @@ jobs:
 
           mv sherpa_onnx-release.aar sherpa-onnx-${SHERPA_ONNX_VERSION}.aar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-android-aar
           path: ./*.aar
