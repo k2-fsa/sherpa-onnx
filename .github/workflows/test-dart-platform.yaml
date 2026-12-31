@@ -175,6 +175,7 @@ jobs:
       matrix:
         group:
           - basic
+          - machine-translation
           - alignment
           - enhancement-voxlock
           - tts-pocket-kitten-supertonic

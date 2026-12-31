@@ -4,6 +4,7 @@ set -ex
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/../../.."
 
+cp scripts/dart/machine-translation-pubspec.yaml dart-api-examples/machine-translation/pubspec.yaml
 cp scripts/dart/vad-pubspec.yaml dart-api-examples/vad/pubspec.yaml
 cp scripts/dart/non-streaming-asr-pubspec.yaml dart-api-examples/non-streaming-asr/pubspec.yaml
 cp scripts/dart/streaming-asr-pubspec.yaml dart-api-examples/streaming-asr/pubspec.yaml

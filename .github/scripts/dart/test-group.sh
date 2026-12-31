@@ -7,6 +7,7 @@ cd "$SCRIPT_DIR/../../../dart-api-examples"
 
 groups=(
   basic
+  machine-translation
   alignment
   enhancement-voxlock
   tts-pocket-kitten-supertonic
@@ -54,6 +55,20 @@ case "$group" in
     pushd streaming-asr
     ./run-vosk.sh
     cleanup_model_files
+    popd
+    ;;
+  machine-translation)
+    echo '----------Machine translation----------'
+    pushd machine-translation
+    if ! ./run.sh > machine-translation.log 2>&1; then
+      cat machine-translation.log
+      exit 1
+    fi
+    cat machine-translation.log
+    # The example translates into two languages.
+    [ "$(grep -c '^Complete: true' machine-translation.log)" -eq 2 ]
+    [ "$(grep -c '^Translation: .' machine-translation.log)" -eq 2 ]
+    rm -rf machine-translation.log sherpa-onnx-voxnexus-mt-0.6b-int4
     popd
     ;;
   alignment)
