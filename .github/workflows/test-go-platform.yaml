@@ -11,6 +11,11 @@ on:
         description: Architecture for the build and test jobs
         required: true
         type: string
+      use_nightly:
+        description: Download native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-libs:
@@ -22,6 +27,7 @@ jobs:
           fetch-depth: 0
 
       - name: Cache built libraries
+        if: inputs.use_nightly != true
         id: cache-libs
         uses: actions/cache@v4
         with:
@@ -37,7 +43,7 @@ jobs:
           git diff .
 
       - name: ccache
-        if: inputs.os != 'macos-15-intel'
+        if: inputs.use_nightly != true && inputs.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-${{ inputs.arch }}-go
@@ -78,7 +84,7 @@ jobs:
           go env -w CGO_ENABLED=1
 
       - name: Build sherpa-onnx
-        if: steps.cache-libs.outputs.cache-hit != 'true'
+        if: inputs.use_nightly != true && steps.cache-libs.outputs.cache-hit != 'true'
         shell: bash
         run: |
           upload_dir=$PWD/to-upload
@@ -147,7 +153,59 @@ jobs:
             rm -f ./lib/*.a
           fi
 
-          cd ../scripts/go/_internal/
+      - name: Download nightly libraries
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          case "${{ inputs.os }}-${{ inputs.arch }}" in
+            macos-latest-arm64) target=macos-arm64 ;;
+            macos-15-intel-amd64) target=macos-x64 ;;
+            ubuntu-latest-amd64) target=linux-x64 ;;
+            ubuntu-22.04-arm-arm64) target=linux-arm64 ;;
+            windows-2022-x64) target=windows-x64 ;;
+            windows-2022-x86) target=windows-x86 ;;
+            windows-11-arm-arm64) target=windows-arm64 ;;
+            *)
+              echo "Unsupported nightly Go platform: ${{ inputs.os }} ${{ inputs.arch }}" >&2
+              exit 1
+              ;;
+          esac
+          archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir nightly-package
+          tar xjf "$archive" --directory nightly-package
+          package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+          test -d "$package_dir/lib"
+          echo "NIGHTLY_PACKAGE_DIR=$package_dir" >> "$GITHUB_ENV"
+
+      - name: Copy nightly libraries into the Go package
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" == macos-latest ]]; then
+            go_lib_dir=scripts/go/_internal/lib/aarch64-apple-darwin
+          elif [[ "${{ inputs.os }}" == macos-15-intel ]]; then
+            go_lib_dir=scripts/go/_internal/lib/x86_64-apple-darwin
+          elif [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
+            go_lib_dir=scripts/go/_internal/lib/x86_64-unknown-linux-gnu
+          elif [[ "${{ inputs.os }}" == ubuntu-22.04-arm ]]; then
+            go_lib_dir=scripts/go/_internal/lib/aarch64-unknown-linux-gnu
+          elif [[ "${{ inputs.os }}" == windows-2022 && "${{ inputs.arch }}" == x86 ]]; then
+            go_lib_dir=scripts/go/_internal/lib/i686-pc-windows-gnu
+          elif [[ "${{ inputs.os }}" == windows-11-arm ]]; then
+            go_lib_dir=scripts/go/_internal/lib/aarch64-pc-windows-gnu
+          else
+            go_lib_dir=scripts/go/_internal/lib/x86_64-pc-windows-gnu
+          fi
+          mkdir -p "$go_lib_dir"
+          cp -av "$NIGHTLY_PACKAGE_DIR/lib/." "$go_lib_dir/"
+          ls -lh "$go_lib_dir"
+
+      - name: Build Go bindings
+        shell: bash
+        run: |
+          cd scripts/go/_internal
           go mod tidy
           if [[ "${{ inputs.os }}" == "windows-11-arm" ]]; then
             CC=clang CXX=clang++ CGO_ENABLED=1 go build
