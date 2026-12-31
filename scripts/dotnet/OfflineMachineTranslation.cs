@@ -22,36 +22,11 @@ namespace SherpaOnnx
     {
         public OfflineMachineTranslation(OfflineMachineTranslationConfig config)
         {
-            // The C API copies the configuration during construction. Pin UTF-8
-            // buffers until it returns; LPStr uses the ANSI code page on Windows.
-            // Explicit buffers also support the older .NET Framework targets.
-            var handles = new GCHandle[6];
             IntPtr h;
-            try
+            using (var resources = new OfflineMachineTranslationConfig.NativeResources())
             {
-                var native = new NativeConfig();
-                native.Model.VoxNexus.Encoder = PinUtf8(config.Model.VoxNexus.Encoder, ref handles[0]);
-                native.Model.VoxNexus.Decoder = PinUtf8(config.Model.VoxNexus.Decoder, ref handles[1]);
-                native.Model.VoxNexus.Tokenizer = PinUtf8(config.Model.VoxNexus.Tokenizer, ref handles[2]);
-                native.Model.NumThreads = config.Model.NumThreads;
-                native.Model.Provider = PinUtf8(config.Model.Provider, ref handles[3]);
-                native.Model.Debug = config.Model.Debug;
-                native.SourceLanguage = PinUtf8(config.SourceLanguage, ref handles[4]);
-                native.TargetLanguage = PinUtf8(config.TargetLanguage, ref handles[5]);
-                native.MaxSourceTokens = config.MaxSourceTokens;
-                native.MaxNewTokens = config.MaxNewTokens;
-                native.SplitText = config.SplitText;
-                h = SherpaOnnxCreateOfflineMachineTranslation(ref native);
-            }
-            finally
-            {
-                foreach (var handle in handles)
-                {
-                    if (handle.IsAllocated)
-                    {
-                        handle.Free();
-                    }
-                }
+                var nativeConfig = config.ToNative(resources);
+                h = SherpaOnnxCreateOfflineMachineTranslation(ref nativeConfig);
             }
             if (h == IntPtr.Zero)
             {
@@ -194,50 +169,12 @@ namespace SherpaOnnx
         private bool _disposed;
         private bool _translating;
 
-        private static IntPtr PinUtf8(string value, ref GCHandle handle)
-        {
-            if (value == null)
-            {
-                return IntPtr.Zero;
-            }
-            handle = GCHandle.Alloc(TranslationUtf8.Encode(value), GCHandleType.Pinned);
-            return handle.AddrOfPinnedObject();
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NativeVoxNexusModelConfig
-        {
-            public IntPtr Encoder;
-            public IntPtr Decoder;
-            public IntPtr Tokenizer;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NativeModelConfig
-        {
-            public NativeVoxNexusModelConfig VoxNexus;
-            public int NumThreads;
-            public IntPtr Provider;
-            public int Debug;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NativeConfig
-        {
-            public NativeModelConfig Model;
-            public IntPtr SourceLanguage;
-            public IntPtr TargetLanguage;
-            public int MaxSourceTokens;
-            public int MaxNewTokens;
-            public int SplitText;
-        }
-
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int NativeCallback(IntPtr chunk, float progress, IntPtr userData);
 
         [DllImport(Dll.Filename, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr SherpaOnnxCreateOfflineMachineTranslation(
-            ref NativeConfig config);
+            ref OfflineMachineTranslationConfig.NativeStruct config);
 
         [DllImport(Dll.Filename, CallingConvention = CallingConvention.Cdecl)]
         private static extern void SherpaOnnxDestroyOfflineMachineTranslation(IntPtr handle);
