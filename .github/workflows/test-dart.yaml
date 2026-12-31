@@ -12,7 +12,6 @@ on:
       - '.github/scripts/dart/**'
       - 'dart-api-examples/**'
       - 'flutter/**'
-      - 'scripts/dart/**'
       - '.github/scripts/test-dart.sh'
       - '.github/scripts/test-dart-vad.sh'
       - 'sherpa-onnx/c-api/c-api.h'
