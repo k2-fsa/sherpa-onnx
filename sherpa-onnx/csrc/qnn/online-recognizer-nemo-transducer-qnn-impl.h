@@ -128,8 +128,9 @@ class OnlineRecognizerNemoTransducerQnnImpl : public OnlineRecognizerImpl {
   std::unique_ptr<OnlineStream> CreateStream(
       const std::string &hotwords) const override {
     if (!hotwords.empty()) {
-      SHERPA_ONNX_LOGE("hotwords are not supported with qnn nemo transducer");
-      SHERPA_ONNX_EXIT(-1);
+      SHERPA_ONNX_LOGE(
+          "Warning: per-stream hotwords are not supported with the QNN Nemo "
+          "transducer; ignoring them.");
     }
     return CreateStream();
   }
