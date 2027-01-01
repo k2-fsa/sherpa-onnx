@@ -18,25 +18,25 @@ namespace SherpaOnnx
             VoiceStyle = "";
         }
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string DurationPredictor;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string TextEncoder;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string VectorEstimator;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Vocoder;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string TtsJson;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string UnicodeIndexer;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string VoiceStyle;
     }
 }

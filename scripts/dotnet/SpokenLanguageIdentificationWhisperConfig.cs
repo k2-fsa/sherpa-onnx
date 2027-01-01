@@ -14,10 +14,10 @@ namespace SherpaOnnx
             TailPaddings = -1;
         }
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Encoder;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Decoder;
 
         public int TailPaddings;

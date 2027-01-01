@@ -17,12 +17,12 @@ namespace SherpaOnnx
         }
         public OfflineTtsModelConfig Model;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string RuleFsts;
 
         public int MaxNumSentences;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string RuleFars;
 
         public float SilenceScale;

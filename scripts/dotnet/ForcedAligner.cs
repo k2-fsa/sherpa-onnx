@@ -15,6 +15,7 @@ namespace SherpaOnnx
     {
         public ForcedAligner(ForcedAlignerConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateForcedAligner(ref config);
             if (h == IntPtr.Zero)
             {

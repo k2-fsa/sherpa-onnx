@@ -10,12 +10,14 @@ namespace SherpaOnnx
     {
         public OfflineRecognizer(OfflineRecognizerConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflineRecognizer(ref config);
             _handle = new HandleRef(this, h);
         }
 
         public void SetConfig(OfflineRecognizerConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             SherpaOnnxOfflineRecognizerSetConfig(_handle.Handle, ref config);
         }
 

@@ -9,6 +9,7 @@ namespace SherpaOnnx
     {
         public OnlinePunctuation(OnlinePunctuationConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOnlinePunctuation(ref config);
             _handle = new HandleRef(this, h);
         }

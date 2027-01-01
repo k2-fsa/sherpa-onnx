@@ -13,6 +13,7 @@ namespace SherpaOnnx
     {
         public KeywordSpotter(KeywordSpotterConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateKeywordSpotter(ref config);
             _handle = new HandleRef(this, h);
         }

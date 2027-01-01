@@ -22,7 +22,7 @@ namespace SherpaOnnx
         public int NumThreads;
 
         /// <summary>Execution provider, e.g. cpu.</summary>
-        [MarshalAs(OfflineMachineTranslationConfig.StringMarshalling)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Provider;
 
         /// <summary>Nonzero enables model diagnostics.</summary>

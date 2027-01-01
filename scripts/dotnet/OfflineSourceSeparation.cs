@@ -9,6 +9,7 @@ namespace SherpaOnnx
     {
         public OfflineSourceSeparation(OfflineSourceSeparationConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflineSourceSeparation(ref config);
             _handle = new HandleRef(this, h);
         }

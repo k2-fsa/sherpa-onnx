@@ -24,7 +24,7 @@ namespace SherpaOnnx
 
         public int Debug;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Provider;
     }
 }
