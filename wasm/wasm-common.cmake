@@ -18,6 +18,7 @@ set(exported_functions
   # streaming asr
   SherpaOnnxCreateOnlineRecognizer
   SherpaOnnxCreateOnlineStream
+  SherpaOnnxCreateOnlineStreamWithHotwords
   SherpaOnnxDecodeOnlineStream
   SherpaOnnxDestroyOnlineRecognizer
   SherpaOnnxDestroyOnlineRecognizerResult

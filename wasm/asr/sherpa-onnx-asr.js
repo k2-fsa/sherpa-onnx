@@ -2031,8 +2031,34 @@ class OnlineRecognizer {
     this.handle = 0
   }
 
-  createStream() {
-    const handle = this.Module._SherpaOnnxCreateOnlineStream(this.handle);
+  /**
+   * @param hotwords {String} Optional. Hotwords for this stream only, separated
+   *     by "/". They are used in addition to the hotwords given when creating
+   *     the recognizer. Only transducer models with
+   *     decodingMethod 'modified_beam_search' support it.
+   * @returns {OnlineStream} The user has to invoke free() on it to avoid
+   *     memory leak
+   */
+  createStream(hotwords = '') {
+    if (!hotwords) {
+      const handle = this.Module._SherpaOnnxCreateOnlineStream(this.handle);
+      return new OnlineStreamClass(handle, this.Module);
+    }
+
+    const hotwordsLen = this.Module.lengthBytesUTF8(hotwords) + 1;
+    const pHotwords = this.Module._malloc(hotwordsLen);
+    this.Module.stringToUTF8(hotwords, pHotwords, hotwordsLen);
+
+    const handle = this.Module._SherpaOnnxCreateOnlineStreamWithHotwords(
+        this.handle, pHotwords);
+
+    this.Module._free(pHotwords);
+
+    if (!handle) {
+      throw new Error(
+          `Failed to create an online stream with hotwords: '${hotwords}'`);
+    }
+
     return new OnlineStreamClass(handle, this.Module);
   }
 
