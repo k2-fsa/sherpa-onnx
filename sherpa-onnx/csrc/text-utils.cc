@@ -1663,9 +1663,8 @@ bool EndsWithSupertonicAbbreviation(const std::u32string &s) {
          (n == 2 || !IsPythonWordChar(s[n - 3]));
 }
 
-// Return true if the last character of s, a chunk boundary, is part of a
-// number, an abbreviation or a domain name, e.g., "3.14", "10:30", "1,000",
-// "U.S.", "Dr. Smith" or "example.com". next is the character after s, or 0.
+}  // namespace
+
 bool EndsInsideNumberOrAbbreviation(const std::u32string &s, char32_t next) {
   char32_t c = s.back();
   char32_t prev = s.size() > 1 ? s[s.size() - 2] : 0;
@@ -1681,6 +1680,8 @@ bool EndsInsideNumberOrAbbreviation(const std::u32string &s, char32_t next) {
          (EndsWithSupertonicAbbreviation(s) ||
           (IsPythonWordChar(prev) && next >= U'a' && next <= U'z'));
 }
+
+namespace {
 
 struct SupertonicSentence {
   std::string text;

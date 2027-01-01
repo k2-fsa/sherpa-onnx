@@ -312,6 +312,10 @@ std::vector<std::string> SplitByBlankLines(const std::string &text);
 // whitespace follows them, and not after abbreviations such as "Dr." and
 // "U.S.". So "3.14" and "www.example.com" are kept whole.
 std::vector<std::string> SplitByPunctuation(const std::string &text);
+// Return true if the last character of s, a chunk boundary, is part of a
+// number, an abbreviation or a domain name, e.g., "3.14", "10:30", "1,000",
+// "U.S.", "Dr. Smith" or "example.com". next is the character after s, or 0.
+bool EndsInsideNumberOrAbbreviation(const std::u32string &s, char32_t next);
 // Split text at all punctuation boundaries: sentence-ending (.!?) and
 // mid-sentence (,;: and their Chinese equivalents).
 std::vector<std::string> SplitByAllPunctuation(const std::string &text);

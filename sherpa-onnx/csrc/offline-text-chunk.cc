@@ -11,6 +11,8 @@
 #include <string>
 #include <string_view>
 
+#include "sherpa-onnx/csrc/text-utils.h"
+
 namespace sherpa_onnx {
 namespace {
 
@@ -23,6 +25,34 @@ size_t Utf8Boundary(const std::string &text, size_t end) {
   }
 
   return end;
+}
+
+// Return the end of the last boundary in text[begin, end) that is not part of
+// a number, an abbreviation or a domain name, e.g., "3.14", "Dr. Smith" or
+// "example.com". Return 0 if there is none.
+size_t FindLastBoundaryEnd(const std::string &text, size_t begin, size_t end,
+                           std::string_view boundary) {
+  const std::string_view candidate(text.data() + begin, end - begin);
+
+  size_t pos = candidate.rfind(boundary);
+  while (pos != std::string_view::npos) {
+    const size_t boundary_end = pos + boundary.size();
+    const char next =
+        begin + boundary_end < text.size() ? text[begin + boundary_end] : 0;
+
+    if (!EndsInsideNumberOrAbbreviation(
+            Utf8ToUtf32(candidate.substr(0, boundary_end)),
+            static_cast<uint8_t>(next))) {
+      return begin + boundary_end;
+    }
+
+    if (pos == 0) {
+      break;
+    }
+    pos = candidate.rfind(boundary, pos - 1);
+  }
+
+  return 0;
 }
 
 }  // namespace
@@ -69,21 +99,14 @@ OfflineTextChunk FindNextOfflineTextChunk(
   // keeps complete sentences together even when the punctuation is before the
   // candidate's latter half.
   if (end < text.size()) {
-    const std::string_view candidate(text.data() + begin, end - begin);
     // The danda and the Urdu full stop come before ".", since "." is mostly
     // used for abbreviations and decimals in such text.
     const char *punctuation_boundaries[] = {"\n", "।", "۔", ".", "!",
                                             "?",  "。", "！", "？", "؟"};
     bool selected_punctuation = false;
     for (const auto *boundary : punctuation_boundaries) {
-      size_t relative_pos = candidate.rfind(boundary);
-      if (relative_pos == std::string_view::npos) {
-        continue;
-      }
-
-      size_t pos = begin + relative_pos;
-      size_t preferred = pos + std::char_traits<char>::length(boundary);
-      if (preferred <= end && fits(source.substr(begin, preferred - begin))) {
+      size_t preferred = FindLastBoundaryEnd(text, begin, end, boundary);
+      if (preferred != 0 && fits(source.substr(begin, preferred - begin))) {
         end = preferred;
         selected_punctuation = true;
         break;
