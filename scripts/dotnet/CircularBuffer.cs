@@ -22,12 +22,24 @@ namespace SherpaOnnx
         {
             IntPtr p = SherpaOnnxCircularBufferGet(_handle.Handle, startIndex, n);
 
-            float[] ans = new float[n];
-            Marshal.Copy(p, ans, 0, n);
-
-            SherpaOnnxCircularBufferFree(p);
-
-            return ans;
+            try
+            {
+                float[] ans = new float[n];
+                if (n > 0)
+                {
+                    if (p == IntPtr.Zero)
+                    {
+                        throw new InvalidOperationException(
+                            "Failed to get samples from the circular buffer.");
+                    }
+                    Marshal.Copy(p, ans, 0, n);
+                }
+                return ans;
+            }
+            finally
+            {
+                SherpaOnnxCircularBufferFree(p);
+            }
         }
 
         public void Pop(int n)

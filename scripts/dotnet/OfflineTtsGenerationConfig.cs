@@ -57,6 +57,20 @@ namespace SherpaOnnx
         internal NativeStruct ToNative(out NativeResources resources)
         {
             NativeStringMarshalling.CheckConfigString(ReferenceText);
+            if (Tokens != null)
+            {
+                foreach (string[] sentence in Tokens)
+                {
+                    if (sentence == null)
+                    {
+                        continue;
+                    }
+                    foreach (string token in sentence)
+                    {
+                        NativeUtf8.Validate(token ?? "");
+                    }
+                }
+            }
 
             resources = new NativeResources();
             NativeStruct native = new NativeStruct();
@@ -170,7 +184,7 @@ namespace SherpaOnnx
                         lens[i] = sentence.Length;
                         for (int j = 0; j < sentence.Length; j++)
                         {
-                            IntPtr p = Marshal.StringToHGlobalAnsi(sentence[j] ?? "");
+                            IntPtr p = NativeUtf8.Alloc(sentence[j] ?? "");
                             resources.TokenStrings.Add(p);
                             flat[k++] = p;
                         }

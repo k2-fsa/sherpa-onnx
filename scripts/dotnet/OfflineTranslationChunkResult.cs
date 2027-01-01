@@ -1,8 +1,7 @@
-// SPDX-License-Identifier: Apache-2.0
+﻿// SPDX-License-Identifier: Apache-2.0
 
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -14,8 +13,8 @@ namespace SherpaOnnx
             Impl impl = (Impl)Marshal.PtrToStructure(handle, typeof(Impl));
             SourceBegin = impl.SourceBegin;
             SourceEnd = impl.SourceEnd;
-            SourceText = TranslationUtf8.Read(impl.SourceText);
-            Text = TranslationUtf8.Read(impl.Text);
+            SourceText = NativeUtf8.Read(impl.SourceText);
+            Text = NativeUtf8.Read(impl.Text);
             TokenIds = new long[impl.NumTokenIds];
             if (TokenIds.Length > 0)
             {
@@ -23,7 +22,7 @@ namespace SherpaOnnx
             }
             InputTokens = impl.InputTokens;
             GeneratedTokens = impl.GeneratedTokens;
-            FinishReason = TranslationUtf8.Read(impl.FinishReason);
+            FinishReason = NativeUtf8.Read(impl.FinishReason);
         }
 
         internal static OfflineTranslationChunkResult[] FromArray(IntPtr p, int n)
@@ -77,41 +76,4 @@ namespace SherpaOnnx
         public string FinishReason { get; private set; }
     }
 
-    // Marshal UTF-8 without PtrToStringUTF8, which requires .NET Standard 2.1.
-    internal static class TranslationUtf8
-    {
-        internal static byte[] Encode(string text)
-        {
-            if (text == null)
-            {
-                throw new ArgumentNullException("text");
-            }
-            if (text.IndexOf('\0') >= 0)
-            {
-                throw new ArgumentException("Text cannot contain a NUL character.", "text");
-            }
-            return Encoding.UTF8.GetBytes(text + "\0");
-        }
-
-        internal static string Read(IntPtr p)
-        {
-            if (p == IntPtr.Zero)
-            {
-                return "";
-            }
-            int length = 0;
-            unsafe
-            {
-                byte* b = (byte*)p;
-                while (*b != 0)
-                {
-                    ++length;
-                    ++b;
-                }
-            }
-            byte[] buffer = new byte[length];
-            Marshal.Copy(p, buffer, 0, length);
-            return Encoding.UTF8.GetString(buffer);
-        }
-    }
 }

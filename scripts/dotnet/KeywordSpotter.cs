@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -26,10 +25,7 @@ namespace SherpaOnnx
 
         public OnlineStream CreateStream(string keywords)
         {
-            byte[] utf8Bytes = Encoding.UTF8.GetBytes(keywords);
-            byte[] utf8BytesWithNull = new byte[utf8Bytes.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Bytes, utf8BytesWithNull, utf8Bytes.Length);
-            utf8BytesWithNull[utf8Bytes.Length] = 0; // Null terminator
+            byte[] utf8BytesWithNull = NativeUtf8.Encode(keywords);
             IntPtr p = SherpaOnnxCreateKeywordStreamWithKeywords(_handle.Handle, utf8BytesWithNull);
             return new OnlineStream(p);
         }
