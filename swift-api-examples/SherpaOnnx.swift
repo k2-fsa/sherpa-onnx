@@ -2845,3 +2845,334 @@ public class ForcedAligner {
     return ForcedAlignmentResult(result: r)
   }
 }
+
+// ============================================================================
+// Offline machine translation
+// ============================================================================
+
+/// Model files of one VoxNexus MT package. The three files must come from the
+/// same package, because the encoder and decoder read `shared_weights.data`
+/// from the directory that holds them.
+public struct MachineTranslationVoxNexusModelConfig {
+  /// Create the configuration with empty paths. Set the properties you want
+  /// to use afterwards.
+  public init() {}
+
+  /// Path to the encoder ONNX graph.
+  public var encoder: String = ""
+
+  /// Path to the decoder ONNX graph.
+  public var decoder: String = ""
+
+  /// Path to the matching tokenizer.json.
+  public var tokenizer: String = ""
+}
+
+/// Model and ONNX Runtime settings of an OfflineMachineTranslation.
+public struct MachineTranslationModelConfig {
+  /// Create the configuration with the documented defaults. Set the
+  /// properties you want to override afterwards.
+  public init() {}
+
+  /// The VoxNexus model files.
+  public var voxnexus = MachineTranslationVoxNexusModelConfig()
+
+  /// Number of ONNX Runtime threads. Default: 1.
+  public var numThreads: Int = 1
+
+  /// Execution provider, for example "cpu".
+  public var provider: String = "cpu"
+
+  /// true to print diagnostic information.
+  public var debug: Bool = false
+}
+
+/// Configuration of an OfflineMachineTranslation.
+public struct MachineTranslationConfig {
+  /// Create the configuration with the documented defaults. Set the
+  /// properties you want to override afterwards.
+  public init() {}
+
+  /// The model files and the ONNX Runtime settings.
+  public var model = MachineTranslationModelConfig()
+
+  /// Source language alias or model tag, for example "en".
+  public var sourceLanguage: String = ""
+
+  /// Target language alias or model tag, for example "zh". A stream can
+  /// override it with setOption(key: "target_language", value: ...).
+  public var targetLanguage: String = ""
+
+  /// Maximum source tokens per chunk. Default: 64.
+  public var maxSourceTokens: Int = 64
+
+  /// Maximum generated tokens per chunk. Default: 128.
+  public var maxNewTokens: Int = 128
+
+  /// true to split long source text into chunks. false rejects source text
+  /// longer than maxSourceTokens instead of splitting it.
+  public var splitText: Bool = true
+
+  public func withCConfig<R>(
+    _ body: (UnsafePointer<SherpaOnnxOfflineMachineTranslationConfig>) -> R
+  ) -> R {
+    var cConfig = SherpaOnnxOfflineMachineTranslationConfig()
+    cConfig.model.num_threads = Int32(self.model.numThreads)
+    cConfig.model.debug = self.model.debug ? 1 : 0
+    cConfig.max_source_tokens = Int32(self.maxSourceTokens)
+    cConfig.max_new_tokens = Int32(self.maxNewTokens)
+    // The C API splits the source text when split_text is zero or positive
+    // and rejects source text that exceeds the limit when it is negative.
+    cConfig.split_text = self.splitText ? 1 : -1
+
+    var s: [String: [Int8]] = [:]
+    func b(_ k: String, _ v: String) -> UnsafePointer<Int8>? {
+      s[k] = Array(v.utf8CString)
+      return s[k]!.withUnsafeBufferPointer { $0.baseAddress }
+    }
+
+    cConfig.model.voxnexus.encoder = b("encoder", self.model.voxnexus.encoder)
+    cConfig.model.voxnexus.decoder = b("decoder", self.model.voxnexus.decoder)
+    cConfig.model.voxnexus.tokenizer = b("tokenizer", self.model.voxnexus.tokenizer)
+    cConfig.model.provider = b("provider", self.model.provider)
+    cConfig.source_language = b("source_language", self.sourceLanguage)
+    cConfig.target_language = b("target_language", self.targetLanguage)
+
+    return body(&cConfig)
+  }
+}
+
+/// One decoded source chunk of a machine translation request.
+public struct MachineTranslationChunk {
+  /// Inclusive UTF-8 byte offset of this chunk in the source text.
+  public let sourceBegin: Int
+
+  /// Exclusive UTF-8 byte offset of this chunk in the source text.
+  public let sourceEnd: Int
+
+  /// The source text this chunk covers.
+  public let sourceText: String
+
+  /// The translated text of this chunk.
+  public let text: String
+
+  /// Generated decoder token IDs.
+  public let tokenIds: [Int64]
+
+  /// Number of encoder input tokens.
+  public let inputTokens: Int
+
+  /// Number of generated decoder tokens.
+  public let generatedTokens: Int
+
+  /// "eos" when the chunk ended with an end-of-sequence token, and
+  /// "max_new_tokens" when it reached the output limit first. A chunk that
+  /// reached max_new_tokens is decoded but may be an incomplete translation.
+  public let finishReason: String
+
+  /// Copy a chunk out of the C memory. The C pointers are valid only during
+  /// the callback that reports the chunk, so every value is copied here.
+  init(chunk: SherpaOnnxOfflineTranslationChunkResult) {
+    self.sourceBegin = Int(chunk.source_begin)
+    self.sourceEnd = Int(chunk.source_end)
+    self.sourceText = chunk.source_text.map { String(cString: $0) } ?? ""
+    self.text = chunk.text.map { String(cString: $0) } ?? ""
+    self.inputTokens = Int(chunk.input_tokens)
+    self.generatedTokens = Int(chunk.generated_tokens)
+    self.finishReason = chunk.finish_reason.map { String(cString: $0) } ?? ""
+
+    let n = Int(chunk.num_token_ids)
+    if n > 0, let p = chunk.token_ids {
+      self.tokenIds = Array(UnsafeBufferPointer(start: p, count: n))
+    } else {
+      self.tokenIds = []
+    }
+  }
+}
+
+/// Result of one machine translation request.
+public struct MachineTranslationResult {
+  /// The combined translated text.
+  public let text: String
+
+  /// The resolved source language tag.
+  public let sourceLanguage: String
+
+  /// The resolved target language tag.
+  public let targetLanguage: String
+
+  /// One entry for each decoded source chunk.
+  public let chunks: [MachineTranslationChunk]
+
+  /// Sum of encoder input tokens.
+  public let inputTokens: Int
+
+  /// Sum of generated decoder tokens.
+  public let generatedTokens: Int
+
+  /// true when the complete source text was translated.
+  public let complete: Bool
+
+  /// true when the callback stopped the translation.
+  public let cancelled: Bool
+
+  /// Error description, empty when there was no error.
+  public let error: String
+
+  /// Build the result from its C counterpart: everything is copied into
+  /// Swift values and the C result is freed before returning, so no pointer
+  /// is kept.
+  init(result: UnsafePointer<SherpaOnnxOfflineTranslationResult>) {
+    self.text = result.pointee.text.map { String(cString: $0) } ?? ""
+    self.sourceLanguage = result.pointee.source_language.map { String(cString: $0) } ?? ""
+    self.targetLanguage = result.pointee.target_language.map { String(cString: $0) } ?? ""
+    self.inputTokens = Int(result.pointee.input_tokens)
+    self.generatedTokens = Int(result.pointee.generated_tokens)
+    self.complete = result.pointee.complete != 0
+    self.cancelled = result.pointee.cancelled != 0
+    self.error = result.pointee.error.map { String(cString: $0) } ?? ""
+
+    let n = Int(result.pointee.num_chunks)
+    if n > 0, let p = result.pointee.chunks {
+      self.chunks = (0..<n).map { MachineTranslationChunk(chunk: p[$0]) }
+    } else {
+      self.chunks = []
+    }
+
+    SherpaOnnxOfflineMachineTranslationDestroyResult(result)
+  }
+}
+
+/// The C callback that OfflineMachineTranslation.translate() installs. Each
+/// chunk is copied into Swift values before the Swift closure sees it,
+/// because the C pointers are valid only during the call.
+public typealias MachineTranslationChunkCallback = @convention(c) (
+  UnsafePointer<SherpaOnnxOfflineTranslationChunkResult>?,
+  Float,
+  UnsafeMutableRawPointer?
+) -> Int32
+
+/// Holds the Swift closure that translate() passes to the C callback as user
+/// data, so that the C callback itself captures nothing.
+public class MachineTranslationChunkHandler {
+  public let onChunk: (MachineTranslationChunk, Float) -> Bool
+
+  public init(onChunk: @escaping (MachineTranslationChunk, Float) -> Bool) {
+    self.onChunk = onChunk
+  }
+}
+
+/// One machine translation request. Set the source text, translate it, then
+/// read the result. Reusing a stream for another request needs only another
+/// setSourceText(), which clears the previous result.
+public class MachineTranslationStream {
+  public let stream: OpaquePointer
+
+  public init(stream: OpaquePointer) {
+    self.stream = stream
+  }
+
+  deinit {
+    SherpaOnnxOfflineMachineTranslationDestroyStream(stream)
+  }
+
+  /// Set the UTF-8 source text of this request and clear the previous result.
+  public func setSourceText(_ text: String) {
+    SherpaOnnxOfflineTextStreamSetSourceText(stream, toCPointer(text))
+  }
+
+  /// Set a per-request option. VoxNexus recognizes the string options
+  /// "source_language" and "target_language" and the integer options
+  /// "max_source_tokens", "max_new_tokens" and "split_text".
+  public func setOption(key: String, value: String) {
+    SherpaOnnxOfflineTextStreamSetOption(stream, toCPointer(key), toCPointer(value))
+  }
+
+  /// Return true when a per-request option has been assigned.
+  public func hasOption(key: String) -> Bool {
+    return SherpaOnnxOfflineTextStreamHasOption(stream, toCPointer(key)) != 0
+  }
+}
+
+/// Offline machine translation with VoxNexus MT. Create one translator, create
+/// a stream for each request, set the source text, translate it, then read the
+/// result.
+public class OfflineMachineTranslation {
+  private var ptr: OpaquePointer?
+
+  /// Create a translator. Returns nil on failure, e.g. an invalid
+  /// configuration or a missing model file; see stderr for the reason.
+  public init?(config: MachineTranslationConfig) {
+    self.ptr = config.withCConfig { SherpaOnnxCreateOfflineMachineTranslation($0) }
+
+    if self.ptr == nil { return nil }
+  }
+
+  deinit {
+    if let ptr {
+      SherpaOnnxDestroyOfflineMachineTranslation(ptr)
+    }
+  }
+
+  /// Create a stream for one translation request. Returns nil on failure.
+  public func createStream() -> MachineTranslationStream? {
+    guard let ptr = ptr,
+      let stream = SherpaOnnxOfflineMachineTranslationCreateStream(ptr)
+    else {
+      return nil
+    }
+
+    return MachineTranslationStream(stream: stream)
+  }
+
+  /// Translate the source text of a stream.
+  ///
+  /// onChunk is called after each decoded source chunk with the chunk and its
+  /// progress between 0 and 1. Return false to stop before the next chunk;
+  /// the result then reports cancelled.
+  public func translate(
+    stream: MachineTranslationStream,
+    onChunk: ((MachineTranslationChunk, Float) -> Bool)? = nil
+  ) {
+    guard let ptr = ptr else { return }
+
+    guard let onChunk = onChunk else {
+      SherpaOnnxOfflineMachineTranslationTranslateStream(ptr, stream.stream, nil, nil)
+      return
+    }
+
+    let handler = Unmanaged.passRetained(MachineTranslationChunkHandler(onChunk: onChunk))
+    let callback: MachineTranslationChunkCallback = { chunk, progress, arg in
+      guard let chunk, let arg else { return 0 }
+
+      let handler =
+        Unmanaged<MachineTranslationChunkHandler>.fromOpaque(arg).takeUnretainedValue()
+      return handler.onChunk(MachineTranslationChunk(chunk: chunk.pointee), progress) ? 1 : 0
+    }
+
+    SherpaOnnxOfflineMachineTranslationTranslateStream(
+      ptr, stream.stream, callback, handler.toOpaque())
+    handler.release()
+  }
+
+  /// Read the result of the last translation of a stream. Returns nil when
+  /// the C API cannot return a result.
+  public func getResult(stream: MachineTranslationStream) -> MachineTranslationResult? {
+    guard let r = SherpaOnnxOfflineMachineTranslationGetResult(stream.stream) else {
+      return nil
+    }
+
+    return MachineTranslationResult(result: r)
+  }
+
+  /// Return the result of the last translation as an indented JSON string.
+  public func getResultAsJson(stream: MachineTranslationStream) -> String? {
+    guard let p = SherpaOnnxOfflineMachineTranslationGetResultAsJson(stream.stream) else {
+      return nil
+    }
+
+    let ans = String(cString: p)
+    SherpaOnnxOfflineMachineTranslationFreeText(p)
+    return ans
+  }
+}
