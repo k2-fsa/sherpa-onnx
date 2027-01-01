@@ -57,7 +57,16 @@ def number_rules(sigma):
     ).optimize()
     # Direct tagger/verbalizer composition misses whole-currency and .00 forms.
     digits = pynini.closure(byte.DIGIT | ",", 1)
-    whole_money = None
+    # Short amounts only, up to "$1,500 million": longer ones make the FST much larger.
+    whole_amount = byte.DIGIT ** (1, 3) | (byte.DIGIT + "," + byte.DIGIT**3)
+    amount = whole_amount | (whole_amount.ques + "." + byte.DIGIT.plus)
+    scale = pynini.union(
+        *(
+            " " + (pynini.accep(word) | pynini.cross(word.capitalize(), word))
+            for word in ("thousand", "million", "billion", "trillion")
+        )
+    )
+    whole_money = scaled_money = None
     for sym, singular, plural in [
         ("$", "dollar", "dollars"),
         ("US$", "us dollar", "us dollars"),
@@ -70,6 +79,18 @@ def number_rules(sigma):
             + pynutil.insert(" " + plural)
         )
         whole_money = whole if whole_money is None else whole_money | whole
+        # Move the currency after the scale: "$1.5 million" -> "1.5 million dollars".
+        # Keep a currency that is already there: "$1.5 million dollars".
+        scaled = (
+            pynutil.delete(sym)
+            + amount
+            + scale
+            + (
+                pynutil.insert(" " + plural)
+                | pynutil.add_weight(pynini.union(" " + singular, " " + plural), -1)
+            )
+        )
+        scaled_money = scaled if scaled_money is None else scaled_money | scaled
     whole_money = whole_money.optimize()
     zero_cents = (
         pynini.union("$", "US$", "£", "€") + digits + pynutil.delete(".00")
@@ -119,6 +140,13 @@ def number_rules(sigma):
         pynini.union(boundary, "[EOS]"),
         sigma,
     ).optimize()
+    # The other passes read the amount once its currency has moved.
+    scaled_monetary = pynini.cdrewrite(
+        scaled_money.optimize(),
+        pynini.union(left_boundary, "[BOS]"),
+        pynini.union(boundary, "[EOS]"),
+        sigma,
+    ).optimize()
     monetary = pynini.cdrewrite(
         money,
         pynini.union(left_boundary, "[BOS]"),
@@ -149,7 +177,9 @@ def number_rules(sigma):
         clock_with_suffix, time_left, time_right, sigma
     ).optimize()
     timed = pynini.cdrewrite(clock, time_left, time_right, sigma).optimize()
-    return (contextual_year @ monetary @ timed_suffix @ timed @ numeric).optimize()
+    rules = (contextual_year @ monetary @ timed_suffix @ timed @ numeric).optimize()
+    # Composing this pass last keeps the build small.
+    return (scaled_monetary @ rules).optimize()
 
 
 def symbol_rules(sigma):
