@@ -48,7 +48,7 @@ function decode(waveFilename, language) {
   const wave = sherpa_onnx.readWave(waveFilename);
   stream.acceptWaveform({sampleRate: wave.sampleRate, samples: wave.samples});
 
-  const tailPadding = new Float32Array(wave.sampleRate * 0.4);
+  const tailPadding = new Float32Array(wave.sampleRate * 1.2);
   stream.acceptWaveform({samples: tailPadding, sampleRate: wave.sampleRate});
   stream.inputFinished();
 

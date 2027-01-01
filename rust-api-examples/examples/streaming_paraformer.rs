@@ -96,10 +96,9 @@ fn main() {
         }
     }
 
-    // Paraformer looks ahead a few frames, so add some tail padding (~0.3s)
+    // Paraformer looks ahead a few frames, so add some tail padding (1s)
     // to flush out the last words
-    let tail_padding_len = (wave.sample_rate() as f32 * 0.3).round() as usize;
-    let tail_padding = vec![0.0f32; tail_padding_len];
+    let tail_padding = vec![0.0f32; wave.sample_rate() as usize];
     stream.accept_waveform(wave.sample_rate(), &tail_padding);
 
     stream.input_finished();

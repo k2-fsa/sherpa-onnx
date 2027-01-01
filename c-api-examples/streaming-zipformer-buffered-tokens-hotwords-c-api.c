@@ -164,9 +164,9 @@ int32_t main() {
   }
 
   // add some tail padding
-  float tail_paddings[4800] = {0};  // 0.3 seconds at 16 kHz sample rate
+  float tail_paddings[10560] = {0};  // 0.66 seconds at 16 kHz sample rate
   SherpaOnnxOnlineStreamAcceptWaveform(stream, wave->sample_rate, tail_paddings,
-                                       4800);
+                                       10560);
 
   SherpaOnnxFreeWave(wave);
 

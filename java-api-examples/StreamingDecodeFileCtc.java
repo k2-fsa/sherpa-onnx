@@ -37,7 +37,7 @@ public class StreamingDecodeFileCtc {
     OnlineStream stream = recognizer.createStream();
     stream.acceptWaveform(reader.getSamples(), reader.getSampleRate());
 
-    float[] tailPaddings = new float[(int) (0.3 * reader.getSampleRate())];
+    float[] tailPaddings = new float[(int) (0.66 * reader.getSampleRate())];
     stream.acceptWaveform(tailPaddings, reader.getSampleRate());
 
     while (recognizer.isReady(stream)) {
