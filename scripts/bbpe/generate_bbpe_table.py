@@ -7,8 +7,6 @@
 #
 # Caution: The PRINTABLE_LATIN from fairseq is different from PRINTABLE_BASE_CHARS from icefall
 
-import re
-
 BPE_UNK = chr(8263)
 PRINTABLE_BASE_CHARS = (
     list(range(256, 287 + 1))
@@ -66,7 +64,7 @@ def main():
     s += "  static const std::unordered_map<uint8_t, std::string> table = {\n"
 
     s += "      "
-    for i, (k, v) in enumerate(BCHAR_TO_BYTE.items()):
+    for i, (k, v) in enumerate((token, byte) for byte, token in BYTE_TO_BCHAR.items()):
         s += "{"
         if k == "\\":
             s += f'{v}, "\\\\"'
