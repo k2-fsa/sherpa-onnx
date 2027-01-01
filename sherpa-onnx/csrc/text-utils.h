@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <vector>
 
 #ifdef _MSC_VER
@@ -140,9 +141,10 @@ std::vector<std::string> SplitUtf8(const std::string &text);
 std::string ToLowerCase(const std::string &s);
 
 // The single transform applied to both lexicon keys and lookup queries:
-// Unicode NFC first, then lowercase. Every consumer of ParseLexiconFile --
-// VITS, Kokoro, Kitten, Matcha, ZipVoice -- must use this for queries too,
-// otherwise a normalized stored key will not match a decomposed query.
+// Unicode NFC first, then lowercase, then U+2019 to the ASCII apostrophe. Every
+// consumer of ParseLexiconFile -- VITS, Kokoro, Kitten, Matcha, ZipVoice --
+// must use this for queries too, otherwise a normalized stored key will not
+// match a decomposed query.
 // Unicode handling is delegated to utf8proc so we do not maintain case or
 // composition tables ourselves.
 
@@ -182,8 +184,10 @@ struct LexiconPiece {
 };
 
 // Split |core| into lookup pieces for the OOV fallback. |core| is assumed to
-// already have its leading/trailing non-word characters stripped.
-std::vector<LexiconPiece> SplitLexiconPieces(const std::u32string &core);
+// already have its leading/trailing non-word characters stripped. An apostrophe
+// separates pieces only if |split_at_apostrophe| is true.
+std::vector<LexiconPiece> SplitLexiconPieces(const std::u32string &core,
+                                             bool split_at_apostrophe = true);
 
 // Decide which lookup pieces get a word boundary in front. |needs_boundary|
 // and |found| are parallel to the piece list; |found[i]| is false when the
@@ -192,6 +196,22 @@ std::vector<LexiconPiece> SplitLexiconPieces(const std::u32string &core);
 // the words around it together.
 std::vector<bool> AssignLexiconPieceBoundaries(
     const std::vector<bool> &needs_boundary, const std::vector<bool> &found);
+
+// Return the phonemes of |word|, a token that has no entry of its own in
+// |lexicon|. Kokoro and Kitten split text only on spaces and on , . ! ? ; : so
+// their tokens keep other punctuation. This function looks up
+//
+//  - the word inside the punctuation: "Come, week), 'river', parents'
+//  - the word before an English ending: John's, that'll, who'd, what're
+//  - the parts around other punctuation: two-thirds, happy + EM DASH + very
+//
+// A " " separates the phonemes of parts that are different words. The result is
+// empty if nothing is found.
+std::vector<std::string> LookupWordParts(
+    const std::string &word,
+    const std::unordered_map<std::string, std::vector<std::string>> &lexicon,
+    bool debug);
+
 void ToLowerCase(std::string *in_out);
 
 std::string RemoveInvalidUtf8Sequences(const std::string &text,

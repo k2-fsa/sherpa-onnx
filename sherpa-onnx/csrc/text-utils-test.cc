@@ -10,6 +10,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -834,6 +835,10 @@ TEST(NormalizeLexiconKey, MatchesAcrossDecompositionAndCase) {
   EXPECT_EQ(NormalizeLexiconKey(std::string("J\xcc\x8c")), std::string("\xc7\xb0"));
 }
 
+TEST(NormalizeLexiconKey, CurlyApostrophe) {
+  EXPECT_EQ(NormalizeLexiconKey("Don’t"), "don't");
+}
+
 TEST(SplitLexiconPieces, HyphenJoinsPieces) {
   // "two-thirds" is one spoken word: only the first piece takes a boundary.
   auto pieces = SplitLexiconPieces(Utf8ToUtf32("two-thirds"));
@@ -889,6 +894,117 @@ TEST(SplitLexiconPieces, LeadingTrailingSeparatorsProduceNoEmptyPieces) {
   ASSERT_EQ(pieces.size(), 1u);
   EXPECT_EQ(pieces[0].text, "word");
   EXPECT_TRUE(pieces[0].needs_boundary);
+}
+
+TEST(SplitLexiconPieces, ApostropheSplitsPiecesUnlessDisabled) {
+  auto pieces = SplitLexiconPieces(Utf8ToUtf32("don't-care"));
+  ASSERT_EQ(pieces.size(), 3u);
+  EXPECT_EQ(pieces[1].text, "t");
+
+  pieces = SplitLexiconPieces(Utf8ToUtf32("don't-care"), false);
+  ASSERT_EQ(pieces.size(), 2u);
+  EXPECT_EQ(pieces[0].text, "don't");
+  EXPECT_EQ(pieces[1].text, "care");
+}
+
+// Join the phonemes of |word| for easy comparison. '_' is a word boundary.
+static std::string LookupForTest(const std::string &word) {
+  static const std::unordered_map<std::string, std::vector<std::string>>
+      lexicon = {
+          {"bach", {"b", "ɑː", "x"}},
+          {"boss", {"b", "ɔ", "s"}},
+          {"brien", {"b", "ɹ", "aɪ", "ə", "n"}},
+          {"care", {"k", "ɛ", "ɹ"}},
+          {"church", {"ʧ", "ɜː", "ʧ"}},
+          {"could", {"k", "ʊ", "d"}},
+          {"d", {"d", "iː"}},
+          {"don't", {"d", "oʊ", "n", "t"}},
+          {"george", {"d", "ʒ", "ɔː", "ɹ", "d", "ʒ"}},
+          {"happy", {"h", "æ", "p", "i"}},
+          {"in", {"ɪ", "n"}},
+          {"john", {"d", "ʒ", "ɑː", "n"}},
+          {"judge", {"ʤ", "ʌ", "ʤ"}},
+          {"kate", {"k", "eɪ", "t"}},
+          {"law", {"l", "ɔː"}},
+          {"mother", {"m", "ʌ", "ð", "ɚ"}},
+          {"n", {"ɛ", "n"}},
+          {"o", {"oʊ"}},
+          {"parents", {"p", "ɛ", "ɹ", "s"}},
+          {"river", {"ɹ", "ɪ", "v", "ɚ"}},
+          {"rock", {"ɹ", "ɑː", "k"}},
+          {"roll", {"ɹ", "oʊ", "l"}},
+          {"s", {"ɛ", "s"}},
+          {"that", {"ð", "æ", "t"}},
+          {"thirds", {"θ", "ɜː", "d", "z"}},
+          {"two", {"t", "uː"}},
+          {"very", {"v", "ɛ", "ɹ", "i"}},
+          {"what", {"w", "ʌ", "t"}},
+          {"who", {"h", "uː"}},
+          {"x-ray", {"ɛ", "k", "s"}},
+      };
+  std::string ans;
+  for (const auto &p : LookupWordParts(word, lexicon, false)) {
+    ans += p == " " ? "_" : p;
+  }
+  return ans;
+}
+
+TEST(LookupWordParts, PunctuationAroundWord) {
+  for (const char *word :
+       {"\"River", "river\"", "“River", "river”", "'river'", "‘river’",
+        "(river", "river)", "[river]", "—river", "«river»"}) {
+    EXPECT_EQ(LookupForTest(word), "ɹɪvɚ") << word;
+  }
+  EXPECT_EQ(LookupForTest("parents'"), "pɛɹs");
+  EXPECT_EQ(LookupForTest("“Don’t"), "doʊnt");
+  // The entry is preferred over its parts.
+  EXPECT_EQ(LookupForTest("(X-ray)"), "ɛks");
+}
+
+TEST(LookupWordParts, EnglishEndings) {
+  EXPECT_EQ(LookupForTest("John's"), "dʒɑːnz");
+  EXPECT_EQ(LookupForTest("“John’s”"), "dʒɑːnz");
+  EXPECT_EQ(LookupForTest("Kate's"), "keɪts");
+  EXPECT_EQ(LookupForTest("Bach's"), "bɑːxs");
+  EXPECT_EQ(LookupForTest("boss's"), "bɔsɪz");
+  // Some lexicons write these sounds as one symbol, others as two.
+  EXPECT_EQ(LookupForTest("church's"), "ʧɜːʧɪz");
+  EXPECT_EQ(LookupForTest("judge's"), "ʤʌʤɪz");
+  EXPECT_EQ(LookupForTest("George's"), "dʒɔːɹdʒɪz");
+  EXPECT_EQ(LookupForTest("mother-in-law's"), "mʌðɚɪnlɔːz");
+  EXPECT_EQ(LookupForTest("who'd"), "huːd");
+  EXPECT_EQ(LookupForTest("that'd"), "ðætɪd");
+  EXPECT_EQ(LookupForTest("that'll"), "ðætəl");
+  EXPECT_EQ(LookupForTest("what're"), "wʌtəɹ");
+  EXPECT_EQ(LookupForTest("could've"), "kʊdəv");
+  EXPECT_EQ(LookupForTest("who'd've"), "huːdəv");
+}
+
+TEST(LookupWordParts, SeveralWords) {
+  EXPECT_EQ(LookupForTest("two-thirds"), "tuːθɜːdz");
+  EXPECT_EQ(LookupForTest("happy—very"), "hæpi_vɛɹi");
+  EXPECT_EQ(LookupForTest("don't-care"), "doʊntkɛɹ");
+  EXPECT_EQ(LookupForTest("rock'n'roll"), "ɹɑːk_ɛn_ɹoʊl");
+  EXPECT_EQ(LookupForTest("rock-'n'-roll"), "ɹɑːkɛnɹoʊl");
+  EXPECT_EQ(LookupForTest("O'Brien's"), "oʊ_bɹaɪənz");
+}
+
+TEST(LookupWordParts, UnknownWords) {
+  EXPECT_EQ(LookupForTest("zzz"), "");
+  EXPECT_EQ(LookupForTest("“"), "");
+  // Speak neither the s nor the d alone.
+  EXPECT_EQ(LookupForTest("zzz's"), "");
+  EXPECT_EQ(LookupForTest("d'zzz"), "");
+  EXPECT_EQ(LookupForTest("two-zzz"), "tuː");
+  EXPECT_EQ(LookupForTest("two-zzz's"), "tuː");
+}
+
+TEST(LookupWordParts, ManyEndings) {
+  std::string word = "river";
+  for (int32_t i = 0; i < 20000; ++i) {
+    word += "'s";
+  }
+  EXPECT_EQ(LookupForTest(word), "");
 }
 
 // ---------------------------------------------------------------------
