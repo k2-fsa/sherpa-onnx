@@ -35,6 +35,11 @@ def main():
             "It costs one thousand two hundred and fifty dollars fifty cents, "
             "not twenty thousand dollars.",
         ),
+        (
+            "It raised $1.5 million, not $2 million.",
+            "It raised one point five million dollars, not two million dollars.",
+        ),
+        ("It is a $3 million dollar home.", "It is a three million dollar home."),
         ("2 + 2 = 4.", "two plus two equals four."),
         ("I am calm.", "I am calm."),
     ]:
