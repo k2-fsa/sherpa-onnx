@@ -1,7 +1,6 @@
 ﻿/// Copyright (c)  2024.5 by 东风破
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -19,10 +18,7 @@ namespace SherpaOnnx
             // IntPtr.Zero below.
             if (Handle == IntPtr.Zero) return false;
             Impl impl = (Impl)Marshal.PtrToStructure(Handle, typeof(Impl));
-            byte[] utf8Filename = Encoding.UTF8.GetBytes(filename);
-            byte[] utf8FilenameWithNull = new byte[utf8Filename.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Filename, utf8FilenameWithNull, utf8Filename.Length);
-            utf8FilenameWithNull[utf8Filename.Length] = 0; // Null terminator
+            byte[] utf8FilenameWithNull = NativeUtf8.Encode(filename);
             int status = SherpaOnnxWriteWave(impl.Samples, impl.NumSamples, impl.SampleRate, utf8FilenameWithNull);
             return status == 1;
         }

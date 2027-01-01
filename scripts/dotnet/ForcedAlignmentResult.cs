@@ -2,7 +2,6 @@
 
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -28,24 +27,7 @@ namespace SherpaOnnx
 
             Impl impl = (Impl)Marshal.PtrToStructure(handle, typeof(Impl));
 
-            // PtrToStringUTF8() requires .net standard 2.1
-            // _textGrid = Marshal.PtrToStringUTF8(impl.Textgrid);
-
-            int length = 0;
-
-            unsafe
-            {
-                byte* buffer = (byte*)impl.Textgrid;
-                while (*buffer != 0)
-                {
-                    ++buffer;
-                    length += 1;
-                }
-            }
-
-            byte[] stringBuffer = new byte[length];
-            Marshal.Copy(impl.Textgrid, stringBuffer, 0, length);
-            _textGrid = Encoding.UTF8.GetString(stringBuffer);
+            _textGrid = NativeUtf8.Read(impl.Textgrid);
 
             _duration = impl.Duration;
             _tiers = AlignmentTier.FromArray(impl.Tiers, impl.NumTiers);

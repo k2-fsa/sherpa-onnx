@@ -2,7 +2,6 @@
 
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -13,84 +12,29 @@ namespace SherpaOnnx
         {
             Impl impl = (Impl)Marshal.PtrToStructure(handle, typeof(Impl));
 
-            // PtrToStringUTF8() requires .net standard 2.1
-            // _text = Marshal.PtrToStringUTF8(impl.Text);
+            _text = NativeUtf8.Read(impl.Text);
+            _tokens = NativeUtf8.ReadArray(impl.TokensArr, impl.Count);
+            _segmentTexts = NativeUtf8.ReadArray(impl.SegmentTextsArr, impl.SegmentCount);
 
-            int length = 0;
+            // Marshal.Copy transfers these contiguous native float arrays in
+            // one operation instead of copying each value in a managed loop.
 
-            unsafe
+            if (impl.Timestamps != IntPtr.Zero)
             {
-                byte* buffer = (byte*)impl.Text;
-                while (*buffer != 0)
-                {
-                    ++buffer;
-                    length += 1;
-                }
-            }
-
-            byte[] stringBuffer = new byte[length];
-            Marshal.Copy(impl.Text, stringBuffer, 0, length);
-            _text = Encoding.UTF8.GetString(stringBuffer);
-
-            _tokens = new String[impl.Count];
-
-            unsafe
-            {
-                byte* buf = (byte*)impl.Tokens;
-                for (int i = 0; i < impl.Count; i++)
-                {
-                    length = 0;
-                    byte* start = buf;
-                    while (*buf != 0)
-                    {
-                        ++buf;
-                        length += 1;
-                    }
-                    ++buf;
-
-                    stringBuffer = new byte[length];
-                    fixed (byte* pTarget = stringBuffer)
-                    {
-                        for (int k = 0; k < length; k++)
-                        {
-                            pTarget[k] = start[k];
-                        }
-                    }
-
-                    _tokens[i] = Encoding.UTF8.GetString(stringBuffer);
-                }
-            }
-
-            unsafe
-            {
-              if (impl.Timestamps != IntPtr.Zero)
-              {
-                float *t = (float*)impl.Timestamps;
                 _timestamps = new float[impl.Count];
-                fixed (float* f = _timestamps)
+                if (impl.Count > 0)
                 {
-                  for (int k = 0; k < impl.Count; k++)
-                  {
-                    f[k] = t[k];
-                  }
+                    Marshal.Copy(impl.Timestamps, _timestamps, 0, impl.Count);
                 }
-              }
             }
 
-            unsafe
+            if (impl.Durations != IntPtr.Zero)
             {
-              if (impl.Durations != IntPtr.Zero)
-              {
-                float *d = (float*)impl.Durations;
                 _durations = new float[impl.Count];
-                fixed (float* f = _durations)
+                if (impl.Count > 0)
                 {
-                  for (int k = 0; k < impl.Count; k++)
-                  {
-                    f[k] = d[k];
-                  }
+                    Marshal.Copy(impl.Durations, _durations, 0, impl.Count);
                 }
-              }
             }
         }
 
@@ -132,5 +76,10 @@ namespace SherpaOnnx
 
         private float[] _durations;
         public float[] Durations => _durations;
+
+        private string[] _segmentTexts;
+
+        /// <summary>Text for each recognized segment when segment timestamps are available.</summary>
+        public string[] SegmentTexts => _segmentTexts;
     }
 }

@@ -14,15 +14,15 @@ namespace SherpaOnnx
         internal OfflineTranslationResult(IntPtr handle)
         {
             Impl impl = (Impl)Marshal.PtrToStructure(handle, typeof(Impl));
-            Text = TranslationUtf8.Read(impl.Text);
-            SourceLanguage = TranslationUtf8.Read(impl.SourceLanguage);
-            TargetLanguage = TranslationUtf8.Read(impl.TargetLanguage);
+            Text = NativeUtf8.Read(impl.Text);
+            SourceLanguage = NativeUtf8.Read(impl.SourceLanguage);
+            TargetLanguage = NativeUtf8.Read(impl.TargetLanguage);
             Chunks = OfflineTranslationChunkResult.FromArray(impl.Chunks, impl.NumChunks);
             InputTokens = impl.InputTokens;
             GeneratedTokens = impl.GeneratedTokens;
             Complete = impl.Complete != 0;
             Cancelled = impl.Cancelled != 0;
-            Error = TranslationUtf8.Read(impl.Error);
+            Error = NativeUtf8.Read(impl.Error);
         }
 
         [StructLayout(LayoutKind.Sequential)]

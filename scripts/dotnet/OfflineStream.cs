@@ -20,18 +20,18 @@ namespace SherpaOnnx
 
         public void SetOption(string key, string value)
         {
-            SherpaOnnxOfflineStreamSetOption(Handle, key, value);
+            SherpaOnnxOfflineStreamSetOption(Handle, NativeUtf8.Encode(key), NativeUtf8.Encode(value));
         }
 
         public string GetOption(string key)
         {
-            IntPtr p = SherpaOnnxOfflineStreamGetOption(Handle, key);
-            return Marshal.PtrToStringAnsi(p) ?? "";
+            IntPtr p = SherpaOnnxOfflineStreamGetOption(Handle, NativeUtf8.Encode(key));
+            return NativeUtf8.Read(p);
         }
 
         public bool HasOption(string key)
         {
-            return SherpaOnnxOfflineStreamHasOption(Handle, key) == 1;
+            return SherpaOnnxOfflineStreamHasOption(Handle, NativeUtf8.Encode(key)) == 1;
         }
 
         public OfflineRecognizerResult Result
@@ -76,13 +76,13 @@ namespace SherpaOnnx
         private static extern void AcceptWaveform(IntPtr handle, int sampleRate, float[] samples, int n);
 
         [DllImport(Dll.Filename)]
-        private static extern void SherpaOnnxOfflineStreamSetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string key, [MarshalAs(UnmanagedType.LPStr)] string value);
+        private static extern void SherpaOnnxOfflineStreamSetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] key, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] value);
 
         [DllImport(Dll.Filename)]
-        private static extern IntPtr SherpaOnnxOfflineStreamGetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string key);
+        private static extern IntPtr SherpaOnnxOfflineStreamGetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] key);
 
         [DllImport(Dll.Filename)]
-        private static extern int SherpaOnnxOfflineStreamHasOption(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string key);
+        private static extern int SherpaOnnxOfflineStreamHasOption(IntPtr handle, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] key);
 
         [DllImport(Dll.Filename, EntryPoint = "SherpaOnnxGetOfflineStreamResult")]
         private static extern IntPtr GetResult(IntPtr handle);

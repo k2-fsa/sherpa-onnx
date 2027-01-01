@@ -21,7 +21,7 @@ namespace SherpaOnnx
 
         public void SetSourceText(string text)
         {
-            SherpaOnnxOfflineTextStreamSetSourceText(GetHandle(), TranslationUtf8.Encode(text));
+            SherpaOnnxOfflineTextStreamSetSourceText(GetHandle(), NativeUtf8.Encode(text));
         }
 
         /// <summary>
@@ -31,19 +31,19 @@ namespace SherpaOnnx
         public void SetOption(string key, string value)
         {
             SherpaOnnxOfflineTextStreamSetOption(GetHandle(),
-                TranslationUtf8.Encode(key), TranslationUtf8.Encode(value));
+                NativeUtf8.Encode(key), NativeUtf8.Encode(value));
         }
 
         public bool HasOption(string key)
         {
-            return SherpaOnnxOfflineTextStreamHasOption(GetHandle(), TranslationUtf8.Encode(key)) != 0;
+            return SherpaOnnxOfflineTextStreamHasOption(GetHandle(), NativeUtf8.Encode(key)) != 0;
         }
 
         /// <summary>Returns the assigned option or an empty string when absent.</summary>
         public string GetOption(string key)
         {
-            IntPtr p = SherpaOnnxOfflineTextStreamGetOption(GetHandle(), TranslationUtf8.Encode(key));
-            string value = TranslationUtf8.Read(p);
+            IntPtr p = SherpaOnnxOfflineTextStreamGetOption(GetHandle(), NativeUtf8.Encode(key));
+            string value = NativeUtf8.Read(p);
             GC.KeepAlive(this);
             return value;
         }
@@ -79,7 +79,7 @@ namespace SherpaOnnx
             }
             try
             {
-                return TranslationUtf8.Read(p);
+                return NativeUtf8.Read(p);
             }
             finally
             {

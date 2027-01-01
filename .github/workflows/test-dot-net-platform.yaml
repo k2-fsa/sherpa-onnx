@@ -128,7 +128,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [basic, alignment, enhancement, tts, asr, features, speaker, online]
+        group:
+          - version
+          - translation
+          - alignment
+          - enhancement
+          - tts-kitten-kokoro
+          - tts-matcha-lexicon
+          - tts-vits-lexicon
+          - tts-phonemize
+          - tts-pocket-supertonic
+          - tts-zipvoice
+          - asr-vosk
+          - asr-qwen3
+          - asr-cohere-moonshine-canary
+          - asr-offline-ctc-a
+          - asr-offline-ctc-b
+          - asr-fire-red-moonshine-paraformer-zipformer
+          - asr-hotwords-whisper-tdnn
+          - asr-funasr-nano
+          - asr-paraformer-vad
+          - asr-vad
+          - asr-vad-sense-voice
+          - features
+          - speaker
+          - online
     steps:
       - name: Install unzip
         if: runner.os == 'Windows'
@@ -205,7 +229,7 @@ jobs:
             --out-dir word-clips-zh
 
       - name: Prepare TTS audio artifacts
-        if: matrix.group == 'tts'
+        if: startsWith(matrix.group, 'tts-')
         shell: bash
         run: |
           mkdir tts
@@ -230,9 +254,9 @@ jobs:
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: matrix.group == 'tts'
+        if: startsWith(matrix.group, 'tts-')
         with:
-          name: dotnet-tts-audio-${{ inputs.rid }}
+          name: dotnet-tts-audio-${{ inputs.rid }}-${{ matrix.group }}
           path: tts/
           if-no-files-found: warn
 

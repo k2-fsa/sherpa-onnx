@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -17,10 +16,7 @@ namespace SherpaOnnx
 
         public bool Add(string name, float[] v)
         {
-            byte[] utf8Name = Encoding.UTF8.GetBytes(name);
-            byte[] utf8NameWithNull = new byte[utf8Name.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Name, utf8NameWithNull, utf8Name.Length);
-            utf8NameWithNull[utf8Name.Length] = 0; // Null terminator
+            byte[] utf8NameWithNull = NativeUtf8.Encode(name);
             return SherpaOnnxSpeakerEmbeddingManagerAdd(_handle.Handle, utf8NameWithNull, v) == 1;
         }
 
@@ -35,104 +31,58 @@ namespace SherpaOnnx
                 i += _dim;
             }
 
-            byte[] utf8Name = Encoding.UTF8.GetBytes(name);
-            byte[] utf8NameWithNull = new byte[utf8Name.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Name, utf8NameWithNull, utf8Name.Length);
-            utf8NameWithNull[utf8Name.Length] = 0; // Null terminator
+            byte[] utf8NameWithNull = NativeUtf8.Encode(name);
             return SherpaOnnxSpeakerEmbeddingManagerAddListFlattened(_handle.Handle, utf8NameWithNull, v, n) == 1;
         }
 
         public bool Remove(string name)
         {
-            byte[] utf8Name = Encoding.UTF8.GetBytes(name);
-            byte[] utf8NameWithNull = new byte[utf8Name.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Name, utf8NameWithNull, utf8Name.Length);
-            utf8NameWithNull[utf8Name.Length] = 0; // Null terminator
+            byte[] utf8NameWithNull = NativeUtf8.Encode(name);
             return SherpaOnnxSpeakerEmbeddingManagerRemove(_handle.Handle, utf8NameWithNull) == 1;
         }
 
         public string Search(float[] v, float threshold)
         {
             IntPtr p = SherpaOnnxSpeakerEmbeddingManagerSearch(_handle.Handle, v, threshold);
-
-            string s = "";
-            int length = 0;
-
-            unsafe
+            try
             {
-                byte* b = (byte*)p;
-                if (b != null)
-                {
-                    while (*b != 0)
-                    {
-                        ++b;
-                        length += 1;
-                    }
-                }
+                return NativeUtf8.Read(p);
             }
-
-            if (length > 0)
+            finally
             {
-                byte[] stringBuffer = new byte[length];
-                Marshal.Copy(p, stringBuffer, 0, length);
-                s = Encoding.UTF8.GetString(stringBuffer);
+                SherpaOnnxSpeakerEmbeddingManagerFreeSearch(p);
             }
-
-            SherpaOnnxSpeakerEmbeddingManagerFreeSearch(p);
-
-            return s;
         }
 
         public bool Verify(string name, float[] v, float threshold)
         {
-            byte[] utf8Name = Encoding.UTF8.GetBytes(name);
-            byte[] utf8NameWithNull = new byte[utf8Name.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Name, utf8NameWithNull, utf8Name.Length);
-            utf8NameWithNull[utf8Name.Length] = 0; // Null terminator
+            byte[] utf8NameWithNull = NativeUtf8.Encode(name);
             return SherpaOnnxSpeakerEmbeddingManagerVerify(_handle.Handle, utf8NameWithNull, v, threshold) == 1;
         }
 
         public bool Contains(string name)
         {
-            byte[] utf8Name = Encoding.UTF8.GetBytes(name);
-            byte[] utf8NameWithNull = new byte[utf8Name.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Name, utf8NameWithNull, utf8Name.Length);
-            utf8NameWithNull[utf8Name.Length] = 0; // Null terminator
+            byte[] utf8NameWithNull = NativeUtf8.Encode(name);
             return SherpaOnnxSpeakerEmbeddingManagerContains(_handle.Handle, utf8NameWithNull) == 1;
         }
 
         public string[] GetAllSpeakers()
         {
-            if (NumSpeakers == 0)
+            int count = NumSpeakers;
+            if (count == 0)
             {
                 return new string[] { };
             }
 
             IntPtr names = SherpaOnnxSpeakerEmbeddingManagerGetAllSpeakers(_handle.Handle);
-
-            string[] ans = new string[NumSpeakers];
-
-            unsafe
+            try
             {
-                byte** p = (byte**)names;
-                for (int i = 0; i != NumSpeakers; i++)
-                {
-                    int length = 0;
-                    byte* s = p[i];
-                    while (*s != 0)
-                    {
-                        ++s;
-                        length += 1;
-                    }
-                    byte[] stringBuffer = new byte[length];
-                    Marshal.Copy((IntPtr)p[i], stringBuffer, 0, length);
-                    ans[i] = Encoding.UTF8.GetString(stringBuffer);
-                }
+                return NativeUtf8.ReadArray(names, count);
             }
-
-            SherpaOnnxSpeakerEmbeddingManagerFreeAllSpeakers(names);
-
-            return ans;
+            finally
+            {
+                SherpaOnnxSpeakerEmbeddingManagerFreeAllSpeakers(names);
+            }
         }
 
         public void Dispose()
