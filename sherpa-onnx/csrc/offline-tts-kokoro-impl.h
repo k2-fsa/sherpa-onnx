@@ -744,6 +744,14 @@ class OfflineTtsKokoroImpl : public OfflineTtsImpl {
         }
 
         if (!found) {
+          auto in_lexicon = [this](const std::string &key) {
+            return lexicon_str_.count(key) > 0;
+          };
+          if (SplitOovWord(i, in_lexicon, &words)) {
+            n = static_cast<int32_t>(words.size());
+            continue;
+          }
+
           if (ContainsCJK(words[i])) {
             std::vector<std::string> chars = SplitUtf8(words[i]);
             for (const auto &ch : chars) {
