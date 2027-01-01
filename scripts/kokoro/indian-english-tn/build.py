@@ -78,21 +78,13 @@ def build_rules():
         + insert(" paise")
     )
     amount = pynini.union(
-        whole_rupees + delete(pynini.union(".00", ".0").ques),
+        (whole_rupees | ("0" + rupees)) + delete(pynini.union(".00", ".0").ques),
         whole_rupees + pynini.cross(".", " ") + paise,
         delete("0.") + paise,
         whole + "." + DIGIT ** (3, 6) + rupees,
     )
 
-    words = (
-        "thousand",
-        "lakh",
-        "crore",
-        "lakh crore",
-        "million",
-        "billion",
-        "trillion",
-    )
+    words = ("thousand", "lakh", "crore", "million", "billion", "trillion")
     scale = pynini.accep(" ") + pynini.union(
         *words, *(pynini.cross(w + "s", w) for w in ("lakh", "crore"))
     )
@@ -104,17 +96,20 @@ def build_rules():
         "Cr": "crore",
     }
     scale |= space + pynini.union(*(pynini.cross(k, " " + v) for k, v in short.items()))
-    scaled = scale + delete(pynini.accep(" rupees").ques) + rupees
+    # A lower cost prefers the longest match, e.g., "₹5 lakh" over "₹5".
+    lakh_crore = " lakh crore" + delete(pynini.accep("s").ques)
+    scaled = (cost(scale, 0.25) | lakh_crore) + rupees
 
     to = pynini.union(*(pynini.cross(d, " to ") for d in ("-", " - ", "–", " – ")))
     to += symbol.ques
-    # A lower cost prefers the longest match, e.g., "₹5 lakh" over "₹5".
     money = symbol + pynini.union(
         cost(amount, 3),
         cost(amount + delete("/-"), 2),
         cost(number + to + number + rupees, 1),
         number + (to + number).ques + scaled,
     )
+    # "₹500 rupees" already has the word
+    money += cost("", 0.5) | delete(" rupee" + pynini.accep("s").ques)
 
     # "1,50,000.50" without a currency
     decimal = pynini.cross(".", " point") + (insert(" ") + DIGIT).plus
