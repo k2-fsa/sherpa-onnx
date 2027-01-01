@@ -12,12 +12,14 @@ namespace SherpaOnnx
     {
         public OfflineSpeakerDiarization(OfflineSpeakerDiarizationConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflineSpeakerDiarization(ref config);
             _handle = new HandleRef(this, h);
         }
 
         public void SetConfig(OfflineSpeakerDiarizationConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             SherpaOnnxOfflineSpeakerDiarizationSetConfig(_handle.Handle, ref config);
         }
 

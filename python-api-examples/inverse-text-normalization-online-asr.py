@@ -77,7 +77,7 @@ def main():
     stream = recognizer.create_stream()
     stream.accept_waveform(sample_rate, audio)
 
-    tail_padding = [0] * int(0.3 * sample_rate)
+    tail_padding = [0] * int(0.66 * sample_rate)
     stream.accept_waveform(sample_rate, tail_padding)
 
     while recognizer.is_ready(stream):

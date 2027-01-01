@@ -11,6 +11,8 @@
 #include <charconv>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
+#include <iterator>
 #include <limits>
 #include <sstream>
 #include <string>
@@ -651,6 +653,103 @@ std::vector<bool> AssignLexiconPieceBoundaries(
     pending = false;
   }
   return out;
+}
+
+// Like SplitLexiconPieces(), but a piece with an apostrophe inside, e.g.,
+// don't, is kept whole if it is in the lexicon.
+static std::vector<LexiconPiece> SplitKeepingContractions(
+    const std::u32string &core,
+    const std::function<bool(const std::string &)> &in_lexicon) {
+  std::vector<LexiconPiece> ans;
+  bool needs_boundary = true;
+  size_t k = 0;
+  while (k < core.size()) {
+    if (!IsLexiconWordChar(core[k])) {
+      if (core[k] != U'-') {
+        needs_boundary = true;
+      }
+      ++k;
+      continue;
+    }
+
+    size_t begin = k;
+    while (k < core.size() && (IsLexiconWordChar(core[k]) ||
+                               (core[k] == U'\'' && k + 1 < core.size() &&
+                                IsLexiconWordChar(core[k + 1])))) {
+      ++k;
+    }
+
+    std::u32string part = core.substr(begin, k - begin);
+    std::string s = Utf32ToUtf8(part);
+    if (in_lexicon(NormalizeLexiconKey(s))) {
+      ans.push_back({std::move(s), needs_boundary});
+    } else {
+      auto pieces = SplitLexiconPieces(part);
+      pieces[0].needs_boundary = needs_boundary;
+      ans.insert(ans.end(), std::make_move_iterator(pieces.begin()),
+                 std::make_move_iterator(pieces.end()));
+    }
+    needs_boundary = false;
+  }
+  return ans;
+}
+
+bool SplitOovWord(int32_t i,
+                  const std::function<bool(const std::string &)> &in_lexicon,
+                  std::vector<std::string> *words) {
+  const std::string word = (*words)[i];
+  if (ContainsCJK(word) || in_lexicon(NormalizeLexiconKey(word))) {
+    return false;
+  }
+
+  std::u32string u32 = Utf8ToUtf32(word);
+  size_t begin = 0;
+  size_t end = u32.size();
+  while (begin < end && !IsLexiconWordChar(u32[begin])) {
+    ++begin;
+  }
+
+  while (end > begin && !IsLexiconWordChar(u32[end - 1])) {
+    --end;
+  }
+
+  std::u32string core = u32.substr(begin, end - begin);
+  if (core.empty()) {
+    return false;
+  }
+
+  // Lexicons use a plain apostrophe, e.g., don't
+  std::u32string plain = core;
+  std::replace(plain.begin(), plain.end(), U'\u2019', U'\'');
+
+  std::vector<std::string> pieces;
+  if (std::string s = Utf32ToUtf8(core); in_lexicon(NormalizeLexiconKey(s))) {
+    pieces.push_back(std::move(s));
+  } else if (s = Utf32ToUtf8(plain); in_lexicon(NormalizeLexiconKey(s))) {
+    pieces.push_back(std::move(s));
+  } else {
+    for (auto &piece : SplitKeepingContractions(plain, in_lexicon)) {
+      if (pieces.empty()) {
+        pieces.push_back(std::move(piece.text));
+      } else if (piece.needs_boundary) {
+        pieces.emplace_back(" ");
+        pieces.push_back(std::move(piece.text));
+      } else {
+        // The caller splits it at '-' if it is not in the lexicon
+        pieces.back() += '-' + piece.text;
+      }
+    }
+  }
+
+  if (pieces.size() == 1 && pieces[0] == word) {
+    return false;
+  }
+
+  (*words)[i] = std::move(pieces[0]);
+  words->insert(words->begin() + i + 1,
+                std::make_move_iterator(pieces.begin() + 1),
+                std::make_move_iterator(pieces.end()));
+  return true;
 }
 
 static inline bool InRange(uint8_t x, uint8_t low, uint8_t high) {
@@ -1507,6 +1606,8 @@ bool IsChunkBoundary(char32_t c) {
          c == U'，' || c == U'；' || c == U'：';
 }
 
+bool IsAsciiDigit(char32_t c) { return c >= U'0' && c <= U'9'; }
+
 bool IsSpace(char32_t c) {
   return c == U' ' || c == U'\t' || c == U'\n' || c == U'\r' || c == U'\f' ||
          c == U'\v';
@@ -1560,6 +1661,25 @@ bool EndsWithSupertonicAbbreviation(const std::u32string &s) {
   size_t n = s.size();
   return n >= 2 && s[n - 1] == U'.' && s[n - 2] >= U'A' && s[n - 2] <= U'Z' &&
          (n == 2 || !IsPythonWordChar(s[n - 3]));
+}
+
+// Return true if the last character of s, a chunk boundary, is part of a
+// number, an abbreviation or a domain name, e.g., "3.14", "10:30", "1,000",
+// "U.S.", "Dr. Smith" or "example.com". next is the character after s, or 0.
+bool EndsInsideNumberOrAbbreviation(const std::u32string &s, char32_t next) {
+  char32_t c = s.back();
+  char32_t prev = s.size() > 1 ? s[s.size() - 2] : 0;
+  auto is_digit = [](char32_t d) { return d >= U'0' && d <= U'9'; };
+
+  if (c == U'.' || c == U',' || c == U':') {
+    if (is_digit(prev) && is_digit(next)) return true;
+  }
+
+  // A capital letter after the period is more likely a missing space, e.g.,
+  // "It works.Try it".
+  return c == U'.' &&
+         (EndsWithSupertonicAbbreviation(s) ||
+          (IsPythonWordChar(prev) && next >= U'a' && next <= U'z'));
 }
 
 struct SupertonicSentence {
@@ -1643,19 +1763,9 @@ bool NeedSpaceBetween(const std::string &left, const std::string &right) {
 
 std::vector<std::string> SplitByPunctuation(const std::string &text) {
   std::vector<std::string> sentences;
-  std::u32string cur;
-  auto flush = [&]() {
-    std::string s = Trim(Utf32ToUtf8(cur));
-    if (!s.empty()) sentences.emplace_back(std::move(s));
-    cur.clear();
-  };
-  for (char32_t c : Utf8ToUtf32(text)) {
-    cur.push_back(c);
-    if (IsSentenceBoundary(c)) {
-      flush();
-    }
+  for (auto &sentence : SplitSentencesLikeSupertonic(text)) {
+    sentences.push_back(std::move(sentence.text));
   }
-  flush();
   return sentences;
 }
 
@@ -1667,9 +1777,11 @@ std::vector<std::string> SplitByAllPunctuation(const std::string &text) {
     if (!s.empty()) sentences.emplace_back(std::move(s));
     cur.clear();
   };
-  for (char32_t c : Utf8ToUtf32(text)) {
-    cur.push_back(c);
-    if (IsChunkBoundary(c)) {
+  std::u32string u32 = Utf8ToUtf32(text);
+  for (size_t i = 0; i < u32.size(); ++i) {
+    cur.push_back(u32[i]);
+    char32_t next = i + 1 < u32.size() ? u32[i + 1] : 0;
+    if (IsChunkBoundary(u32[i]) && !EndsInsideNumberOrAbbreviation(cur, next)) {
       flush();
     }
   }
@@ -1736,7 +1848,10 @@ std::vector<std::string> SplitLongSentence(const std::string &sentence,
         break;
       }
 
-      if (IsChunkBoundary(c)) {
+      // Do not split inside a number, e.g., "1,000", "3.14" or "10:30"
+      bool in_number =
+          i - 1 > start && IsAsciiDigit(u32[i - 2]) && IsAsciiDigit(u32[i]);
+      if (IsChunkBoundary(c) && !in_number) {
         split_pos = i;
         found = true;
         break;
@@ -1887,9 +2002,15 @@ std::vector<std::string> MergeShortSentencesByWords(
     std::string piece = Trim(s);
     if (piece.empty()) continue;
 
-    // Don't add space between pieces — preserve original spacing.
-    // SplitByAllPunctuation strips trailing space from each piece,
-    // so punctuation runs directly into the next text (correct for CJK).
+    // SplitByAllPunctuation strips the space after the punctuation. Add it
+    // back, e.g., "Well, yes", but not before CJK text or more punctuation.
+    if (!buffer.empty() &&
+        IsChunkBoundary(static_cast<unsigned char>(buffer.back()))) {
+      char32_t first = Utf8ToUtf32(piece).front();
+      if (!IsCJK(first) && !IsChunkBoundary(first)) {
+        buffer += ' ';
+      }
+    }
     buffer += piece;
 
     if (static_cast<size_t>(CountWords(buffer)) >= min_words) {

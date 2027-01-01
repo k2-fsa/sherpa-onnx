@@ -20,6 +20,7 @@ namespace SherpaOnnx
     {
         public OfflineTts(OfflineTtsConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflineTts(ref config);
             _handle = new HandleRef(this, h);
         }

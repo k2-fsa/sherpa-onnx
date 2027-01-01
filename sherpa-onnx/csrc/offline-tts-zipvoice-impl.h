@@ -822,6 +822,14 @@ class OfflineTtsZipvoiceImpl : public OfflineTtsImpl {
         }
       }
       if (!found) {
+        auto in_lexicon = [this](const std::string &key) {
+          return lexicon_str_.count(key) > 0;
+        };
+        if (SplitOovWord(i, in_lexicon, &words)) {
+          n = static_cast<int32_t>(words.size());
+          continue;
+        }
+
         if (ContainsCJK(words[i])) {
           for (const auto &ch : SplitUtf8(words[i])) {
             std::string ch_lower = NormalizeLexiconKey(ch);

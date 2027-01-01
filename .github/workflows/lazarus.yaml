@@ -35,7 +35,7 @@ jobs:
         os: [ubuntu-22.04, macos-latest, macos-15-intel, windows-2022]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -222,25 +222,25 @@ jobs:
           echo "---"
           ls -lh /tmp/macos-*
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-22.04'
         with:
           name: linux-x64
           path: /tmp/linux-x64
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'macos-latest'
         with:
           name: macos-arm64
           path: /tmp/macos-arm64
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'macos-15-intel'
         with:
           name: macos-x64
           path: /tmp/macos-x64
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'windows-2022'
         with:
           name: windows-x64
@@ -257,7 +257,7 @@ jobs:
         index: ["0", "1"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -268,25 +268,25 @@ jobs:
           git diff .
 
       - name: Retrieve artifact from windows x64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-x64
           path: /tmp/windows-x64
 
       - name: Retrieve artifact from linux x64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: linux-x64
           path: /tmp/linux-x64
 
       - name: Retrieve artifact from macos x64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: macos-x64
           path: /tmp/macos-x64
 
       - name: Retrieve artifact from macos arm64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: macos-arm64
           path: /tmp/macos-arm64

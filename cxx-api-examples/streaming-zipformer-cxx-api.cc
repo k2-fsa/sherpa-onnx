@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "sherpa-onnx/c-api/cxx-api.h"
 
@@ -67,6 +68,13 @@ int32_t main() {
   OnlineStream stream = recognizer.CreateStream();
   stream.AcceptWaveform(wave.sample_rate, wave.samples.data(),
                         wave.samples.size());
+
+  // Silence at the end, so that the last word is decoded
+  std::vector<float> tail_paddings(
+      static_cast<int32_t>(wave.sample_rate * 0.66));
+  stream.AcceptWaveform(wave.sample_rate, tail_paddings.data(),
+                        tail_paddings.size());
+
   stream.InputFinished();
 
   while (recognizer.IsReady(&stream)) {

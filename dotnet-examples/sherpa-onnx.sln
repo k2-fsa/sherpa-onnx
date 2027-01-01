@@ -107,6 +107,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "vad", "vad\vad.csproj", "{2
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "vad-with-sense-voice", "vad-with-sense-voice\vad-with-sense-voice.csproj", "{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "offline-machine-translation", "offline-machine-translation\offline-machine-translation.csproj", "{B7D57837-20CF-409C-913D-462D646E939E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -321,6 +323,10 @@ Global
 		{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2F3C15B8-BFD2-49E2-A15A-FB2925DC03C5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B7D57837-20CF-409C-913D-462D646E939E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7D57837-20CF-409C-913D-462D646E939E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7D57837-20CF-409C-913D-462D646E939E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7D57837-20CF-409C-913D-462D646E939E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -8,6 +8,7 @@ namespace SherpaOnnx
     {
         public VoiceActivityDetector(VadModelConfig config, float bufferSizeInSeconds)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateVoiceActivityDetector(ref config, bufferSizeInSeconds);
             _handle = new HandleRef(this, h);
             _defaultStream = CreateStream();

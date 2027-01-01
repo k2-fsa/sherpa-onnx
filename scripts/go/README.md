@@ -33,3 +33,23 @@ another recording. The default stream is destroyed with its detector.
 Model sample rate and window size can be left at
 their defaults; examples feed short chunks based on audio duration instead of
 model window sizes.
+
+## Offline machine translation
+
+The [VoxNexus example](../../go-api-examples/offline-machine-translation)
+uses the INT4 model. See the [Go examples](../../go-api-examples/README.md)
+for download, license and build instructions.
+
+Create an engine with `NewOfflineMachineTranslation`, then call `CreateStream`.
+Use `SetSourceText` to replace the input and clear the previous result. Options
+set with `SetOption` persist on the stream. Supported keys are `source_language`,
+`target_language`, `max_source_tokens`, `max_new_tokens` and `split_text`.
+Use `HasOption` and `GetOption` to inspect overrides.
+
+`TranslateStream` runs synchronously. Pass `nil` to translate without progress
+notifications. To stop before the next chunk, return `false` from the callback.
+`GetResult` and callback chunks are Go-owned copies. Check `Complete`,
+`Cancelled` and `Error` before using the translation.
+A chunk with `FinishReason == "max_new_tokens"` is incomplete.
+Release each stream with `DeleteOfflineTextStream` before calling
+`DeleteOfflineMachineTranslation`.

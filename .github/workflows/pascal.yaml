@@ -40,7 +40,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -124,6 +124,7 @@ jobs:
             cp -v install/lib/*.dll ../pascal-api-examples/read-wav
             cp -v install/lib/*.dll ../pascal-api-examples/forced-alignment-english
             cp -v install/lib/*.dll ../pascal-api-examples/forced-alignment-chinese
+            cp -v install/lib/*.dll ../pascal-api-examples/machine-translation
             cp -v install/lib/*.dll ../pascal-api-examples/speaker-diarization
             cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-gtcrn
             cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-dpdfnet
@@ -143,6 +144,7 @@ jobs:
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/read-wav
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/forced-alignment-english
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/forced-alignment-chinese
+            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/machine-translation
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speaker-diarization
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-gtcrn
             cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-dpdfnet
@@ -223,25 +225,25 @@ jobs:
             --textgrid pascal-api-examples/forced-alignment-chinese/zh.TextGrid \
             --out-dir word-clips-zh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-english-mfa-v3.1.0-${{ matrix.os }}
           path: pascal-api-examples/forced-alignment-english/en.TextGrid
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-zh-aishell3-pinyin-${{ matrix.os }}
           path: pascal-api-examples/forced-alignment-chinese/zh.TextGrid
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-english-mfa-v3.1.0-${{ matrix.os }}
           path: ./word-clips-en
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-zh-aishell3-pinyin-${{ matrix.os }}
           path: ./word-clips-zh
@@ -369,7 +371,7 @@ jobs:
 
           popd
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-${{ matrix.os }}
           path: ./pascal-api-examples/tts/*.wav
@@ -517,6 +519,9 @@ jobs:
           time ./run-remove-silence.sh
           echo "---"
 
+          time bash ./run-remove-silence-fire-red-vad.sh
+          echo "---"
+
           ls -lh
 
           popd
@@ -561,6 +566,10 @@ jobs:
           rm -rf sherpa-onnx-*
           echo "---"
 
+          time bash ./run-vad-asr.sh
+          rm -rf sherpa-onnx-*
+          echo "---"
+
           ls -lh
 
           popd
@@ -576,25 +585,37 @@ jobs:
           ls -lh
           popd
 
-      - uses: actions/upload-artifact@v4
+      - name:  Run Pascal test (Machine translation)
+        shell: bash
+        run: |
+          cd ./pascal-api-examples
+
+          pushd machine-translation
+          time bash ./run-machine-translation.sh
+          rm -rf sherpa-onnx-voxnexus-mt-*
+          echo "---"
+          ls -lh
+          popd
+
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-${{ matrix.os }}
           path: pascal-api-examples/speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
           path: pascal-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming-speech-enhancement-voxlock-${{ matrix.os }}
           path: pascal-api-examples/streaming-speech-enhancement-voxlock/*.wav
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
           path: pascal-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav

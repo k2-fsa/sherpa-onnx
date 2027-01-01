@@ -23,14 +23,14 @@ namespace SherpaOnnx
         /// Path to the VoxLock enroll model, e.g., enroll.onnx. It runs once on
         /// a voice sample of the speaker to keep.
         /// </summary>
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string EnrollModel;
 
         /// <summary>
         /// Path to the VoxLock chunk model, e.g., chunk.onnx or
         /// chunk_int8.onnx. It runs on each chunk of the audio.
         /// </summary>
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string ChunkModel;
 
         /// <summary>
@@ -44,7 +44,7 @@ namespace SherpaOnnx
         /// denoiser passes the audio through unchanged until 3 seconds of
         /// speech have been heard, then uses that speech.
         /// </summary>
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string VoiceSample;
     }
 }

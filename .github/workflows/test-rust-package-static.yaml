@@ -26,7 +26,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
@@ -120,22 +120,22 @@ jobs:
         run: |
           ./.github/scripts/test-rust-static.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offline_speech_enhancement_voxlock-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/offline_speech_enhancement_voxlock
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offline_speech_enhancement_voxlock_with_voice_sample-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/offline_speech_enhancement_voxlock_with_voice_sample
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming_speech_enhancement_voxlock-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/streaming_speech_enhancement_voxlock
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: streaming_speech_enhancement_voxlock_with_voice_sample-${{ matrix.os }}-${{ matrix.lib_setup }}
           path: rust-api-examples/streaming_speech_enhancement_voxlock_with_voice_sample

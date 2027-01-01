@@ -34,7 +34,7 @@ jobs:
         version: ["1.17.1", "1.24.4", "1.27.1", "1.28.0", "1.28.2", "1.32.0"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 

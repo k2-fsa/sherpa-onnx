@@ -59,13 +59,7 @@ void main(List<String> arguments) async {
   final vadStream = vad.createStream();
   final sampleRate = vad.sampleRate;
 
-  bool speechActive = false;
   void drainSegments() {
-    final detected = vad.isDetected(vadStream);
-    if (detected != speechActive) {
-      print(detected ? 'Speech started' : 'Speech ended');
-      speechActive = detected;
-    }
     while (!vad.isEmpty(vadStream)) {
       final segment = vad.front(vadStream);
       final stream = recognizer.createStream();

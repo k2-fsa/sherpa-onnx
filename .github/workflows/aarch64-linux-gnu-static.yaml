@@ -15,6 +15,7 @@ on:
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
       - '.github/scripts/test-offline-machine-translation.sh'
+      - 'CMakeLists.txt'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
       - 'toolchains/aarch64-linux-gnu.toolchain.cmake'
@@ -35,7 +36,7 @@ jobs:
         os: [ubuntu-22.04-arm]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -155,7 +156,7 @@ jobs:
           tree ${lib_dst}
           tar cjvf ${lib_dst}.tar.bz2 ${lib_dst}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-linux-aarch64-static
           path: sherpa-onnx-*.tar.bz2

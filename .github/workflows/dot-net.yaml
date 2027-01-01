@@ -25,7 +25,7 @@ jobs:
         arch: [x64, x86, arm64]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -90,7 +90,7 @@ jobs:
           ls -lh *.tar.bz2
           mv *.tar.bz2 ../
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
           path: ./*.tar.bz2
@@ -153,7 +153,7 @@ jobs:
         os: [ubuntu-latest]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -168,19 +168,19 @@ jobs:
           python3 -m pip install --upgrade pip Jinja2
 
       - name: Retrieve artifact from windows x64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-x64
           path: /tmp/windows-x64
 
       - name: Retrieve artifact from windows x86
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-x86
           path: /tmp/windows-x86
 
       - name: Retrieve artifact from windows arm64
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-arm64
           path: /tmp/windows-arm64

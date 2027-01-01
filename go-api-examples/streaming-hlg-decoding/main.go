@@ -41,7 +41,7 @@ func main() {
 
 	stream.AcceptWaveform(wave.SampleRate, wave.Samples)
 
-	tailPadding := make([]float32, int(float32(wave.SampleRate)*0.3))
+	tailPadding := make([]float32, int(float32(wave.SampleRate)*0.66))
 	stream.AcceptWaveform(wave.SampleRate, tailPadding)
 
 	for recognizer.IsReady(stream) {

@@ -1,0 +1,358 @@
+name: test-dart-platform
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: Runner for native library builds and Dart tests
+        required: true
+        type: string
+      use_nightly:
+        description: Download native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build-libs:
+    name: Build ${{ inputs.os }}
+    runs-on: ${{ inputs.os }}
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: Enable symlinks on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.symlinks true
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        shell: bash
+        run: |
+          ./new-release.sh
+          git diff .
+
+      - name: ccache
+        if: inputs.use_nightly != true && !startsWith(inputs.os, 'windows')
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ inputs.os }}-dart
+
+      - name: Build sherpa-onnx
+        if: inputs.use_nightly != true
+        shell: bash
+        run: |
+          if [[ "${{ inputs.os }}" != windows* ]]; then
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          fi
+          cmake --version
+
+          if [[ "${{ inputs.os }}" == macos-latest ]]; then
+            ./build-macos-shared-sherpa-with-static-onnxruntime.sh
+          else
+            mkdir build
+            cd build
+
+            cmake \
+              -DBUILD_SHARED_LIBS=ON \
+              -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+              -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
+              -DSHERPA_ONNX_ENABLE_BINARY=OFF \
+              -DCMAKE_INSTALL_PREFIX=./install \
+              ..
+
+            cmake --build . --target install --config Release
+          fi
+
+      - name: Download nightly libraries
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          case "${{ inputs.os }}" in
+            ubuntu-latest)
+              target=linux-x64
+              ;;
+            ubuntu-24.04-arm)
+              target=linux-arm64
+              ;;
+            macos-latest)
+              target=macos-universal2
+              ;;
+            windows-2022)
+              target=windows-x64
+              ;;
+            *)
+              echo "Unsupported nightly Dart platform: ${{ inputs.os }}" >&2
+              exit 1
+              ;;
+          esac
+          if [[ "$target" == macos-universal2 ]]; then
+            archive="sherpa-onnx-nightly-macos-shared-onnxruntime-static.xcframework.zip"
+          else
+            archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          fi
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir nightly-package
+          if [[ "$target" == macos-universal2 ]]; then
+            unzip -q "$archive" -d nightly-package
+            xcframework_dir="nightly-package/sherpa-onnx.xcframework"
+            test -d "$xcframework_dir"
+            echo "NIGHTLY_XCFRAMEWORK_DIR=$xcframework_dir" >> "$GITHUB_ENV"
+          else
+            tar xjf "$archive" --directory nightly-package
+            package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+            test -d "$package_dir/lib"
+            echo "NIGHTLY_PACKAGE_DIR=$package_dir" >> "$GITHUB_ENV"
+          fi
+
+      - name: Copy libs
+        shell: bash
+        run: |
+          if [[ "${{ inputs.use_nightly }}" == true ]]; then
+            if [[ "${{ inputs.os }}" == macos-latest ]]; then
+              mkdir -p flutter/sherpa_onnx_macos/macos/sherpa_onnx_macos
+              cp -a "$NIGHTLY_XCFRAMEWORK_DIR" \
+                flutter/sherpa_onnx_macos/macos/sherpa_onnx_macos/
+            elif [[ "${{ inputs.os }}" == windows* ]]; then
+              mkdir -p flutter/sherpa_onnx_windows/windows/x64
+              cp -fv "$NIGHTLY_PACKAGE_DIR/lib/"*.dll flutter/sherpa_onnx_windows/windows/x64/
+            elif [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
+              mkdir -p flutter/sherpa_onnx_linux/linux/x64
+              cp -fv "$NIGHTLY_PACKAGE_DIR/lib/"* flutter/sherpa_onnx_linux/linux/x64/
+            else
+              mkdir -p flutter/sherpa_onnx_linux/linux/aarch64
+              cp -fv "$NIGHTLY_PACKAGE_DIR/lib/"* flutter/sherpa_onnx_linux/linux/aarch64/
+            fi
+          elif [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
+            cp -fv build/install/lib/lib* ./flutter/sherpa_onnx_linux/linux/x64
+            ls -lh ./flutter/sherpa_onnx_linux/linux/x64
+          elif [[ "${{ inputs.os }}" == ubuntu-24.04-arm ]]; then
+            cp -fv build/install/lib/lib* ./flutter/sherpa_onnx_linux/linux/aarch64
+            ls -lh ./flutter/sherpa_onnx_linux/linux/aarch64
+          elif [[ "${{ inputs.os }}" == macos-latest ]]; then
+            cp -av build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework flutter/sherpa_onnx_macos/macos/sherpa_onnx_macos/sherpa-onnx.xcframework
+            ls -lh ./flutter/sherpa_onnx_macos/macos/sherpa_onnx_macos/sherpa-onnx.xcframework/
+          elif [[ "${{ inputs.os }}" == windows* ]]; then
+            cp -fv build/install/lib/*.dll ./flutter/sherpa_onnx_windows/windows/x64
+            echo "Contents of flutter/sherpa_onnx_windows/windows/x64/:"
+            ls -lh ./flutter/sherpa_onnx_windows/windows/x64/
+            echo "Checking DLL dependencies with objdump:"
+            objdump -p ./flutter/sherpa_onnx_windows/windows/x64/sherpa-onnx-c-api.dll | grep -i "DLL Name" || true
+          fi
+
+      - name: Archive native libraries
+        shell: bash
+        run: |
+          if [[ "${{ runner.os }}" == Linux ]]; then
+            lib_dir=flutter/sherpa_onnx_linux/linux
+          elif [[ "${{ runner.os }}" == macOS ]]; then
+            lib_dir=flutter/sherpa_onnx_macos/macos/sherpa_onnx_macos/sherpa-onnx.xcframework
+          else
+            lib_dir=flutter/sherpa_onnx_windows/windows/x64
+          fi
+          tar -czf dart-libs.tar.gz "$lib_dir"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dart-libs-${{ inputs.os }}
+          path: dart-libs.tar.gz
+          if-no-files-found: error
+
+  test:
+    needs: build-libs
+    name: Test ${{ matrix.group }} (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - basic
+          - machine-translation
+          - alignment
+          - enhancement-voxlock
+          - tts-pocket-kitten-supertonic
+          - tts-kokoro
+          - tts-matcha-zipvoice
+          - tts-vits
+          - asr-ctc
+          - asr-large
+          - asr-multilingual
+          - asr-transducer
+          - enhancement
+          - streaming-asr
+          - features
+          - vad-basic
+          - vad-ctc
+          - vad-transducer
+          - vad-sensevoice
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: Enable symlinks on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.symlinks true
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Clean stale onnxruntime (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "Searching for stale onnxruntime.dll..."
+          search_dirs=(
+            "/c/Windows/System32"
+            "/c/Program Files"
+            "/c/Program Files (x86)"
+            "/c/Users"
+            "/c/hostedtoolcache"
+          )
+          count=0
+          for dir in "${search_dirs[@]}"; do
+            if [ -d "$dir" ]; then
+              while IFS= read -r f; do
+                [ -z "$f" ] && continue
+                echo "Deleting: $f"
+                rm -f "$f" || true
+                count=$((count + 1))
+              done < <(find "$dir" -name "onnxruntime.dll" -type f 2>/dev/null || true)
+            fi
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "No stale onnxruntime.dll found"
+          else
+            echo "Deleted $count onnxruntime.dll file(s)"
+          fi
+
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: 3.24.0
+
+      - name: Display info
+        shell: bash
+        run: |
+          which dart
+          dart --version
+          if command -v flutter &> /dev/null; then
+            which flutter
+            flutter --version
+            flutter doctor
+          fi
+
+
+      - name: Download native libraries
+        uses: actions/download-artifact@v8
+        with:
+          name: dart-libs-${{ inputs.os }}
+
+      - name: Set up local package
+        shell: bash
+        run: |
+          tar -xzf dart-libs.tar.gz
+          bash .github/scripts/dart/setup-source.sh
+          # Every example must resolve sherpa_onnx from this checkout.  A
+          # hosted 2.0.4 package has an older Dart API and older native symbols.
+          grep -q '^    path: ../../flutter/sherpa_onnx$' \
+            dart-api-examples/vad/pubspec.yaml
+          grep -q '^    path: ../sherpa_onnx_linux$' \
+            flutter/sherpa_onnx/pubspec.yaml
+
+      - name: Setup Python
+        if: matrix.group == 'alignment'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        if: matrix.group == 'alignment'
+        shell: bash
+        run: python3 -m pip install --upgrade soundfile
+
+      - name: Run Dart test group
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export PATH="$PWD/flutter/sherpa_onnx_windows/windows/x64:$PATH"
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            if [[ "${{ inputs.os }}" == ubuntu-latest ]]; then
+              export LD_LIBRARY_PATH="$PWD/flutter/sherpa_onnx_linux/linux/x64:${LD_LIBRARY_PATH:-}"
+            else
+              export LD_LIBRARY_PATH="$PWD/flutter/sherpa_onnx_linux/linux/aarch64:${LD_LIBRARY_PATH:-}"
+            fi
+          fi
+          bash .github/scripts/dart/test-group.sh "${{ matrix.group }}"
+      - uses: actions/upload-artifact@v7
+        if: startsWith(matrix.group, 'tts-')
+        with:
+          name: tts-waves-source-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/tts/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: speech-enhancement-voxlock-source-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: speech-enhancement-voxlock-with-voice-sample-source-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: streaming-speech-enhancement-voxlock-source-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/streaming-speech-enhancement-voxlock/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement-voxlock'
+        with:
+          name: streaming-speech-enhancement-voxlock-with-voice-sample-source-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-english-mfa-v3.1.0-dart-source-${{ inputs.os }}-${{ matrix.group }}
+          # the dir holds the test wav, the TextGrid and the word clips
+          path: dart-api-examples/test-forced-alignment-english
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: fa-zh-aishell3-pinyin-dart-source-${{ inputs.os }}-${{ matrix.group }}
+          path: dart-api-examples/test-forced-alignment-chinese
+          if-no-files-found: warn
+

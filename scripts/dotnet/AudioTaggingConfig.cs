@@ -17,7 +17,7 @@ namespace SherpaOnnx
 
         public AudioTaggingModelConfig Model;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Labels;
 
         public int TopK;

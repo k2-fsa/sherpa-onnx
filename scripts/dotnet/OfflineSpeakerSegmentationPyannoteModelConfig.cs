@@ -14,7 +14,7 @@ namespace SherpaOnnx
             WindowShiftRatio = 0.1f;
         }
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Model;
         public float WindowShiftRatio;
     }

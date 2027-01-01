@@ -110,8 +110,8 @@ fn main() {
         }
     }
 
-    // Tail padding (~0.3s)
-    let tail_padding_len = (wave.sample_rate() as f32 * 0.3).round() as usize;
+    // Tail padding (~0.66s)
+    let tail_padding_len = (wave.sample_rate() as f32 * 0.66).round() as usize;
     let tail_padding = vec![0.0f32; tail_padding_len];
     stream.accept_waveform(wave.sample_rate(), &tail_padding);
 

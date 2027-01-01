@@ -56,6 +56,8 @@ namespace SherpaOnnx
         /// </summary>
         internal NativeStruct ToNative(out NativeResources resources)
         {
+            NativeStringMarshalling.CheckConfigString(ReferenceText);
+
             resources = new NativeResources();
             NativeStruct native = new NativeStruct();
             native.SilenceScale = SilenceScale;
@@ -228,12 +230,12 @@ namespace SherpaOnnx
             public int ReferenceAudioLen;
             public int ReferenceSampleRate;
 
-            [MarshalAs(UnmanagedType.LPStr)]
+            [MarshalAs(NativeStringMarshalling.LPStr)]
             public string ReferenceText;
 
             public int NumSteps;
 
-            [MarshalAs(UnmanagedType.LPStr)]
+            [MarshalAs(NativeStringMarshalling.LPStr)]
             public string Extra;
 
             public IntPtr PhonemeCodepoints;

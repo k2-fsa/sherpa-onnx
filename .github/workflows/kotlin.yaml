@@ -35,7 +35,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, macos-15-intel]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -106,22 +106,22 @@ jobs:
             --textgrid kotlin-api-examples/test_forced_alignment_chinese/zh.TextGrid \
             --out-dir word-clips-zh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-english-mfa-v3.1.0-${{ matrix.os }}
           path: kotlin-api-examples/test_forced_alignment_english/en.TextGrid
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-textgrids-zh-aishell3-pinyin-${{ matrix.os }}
           path: kotlin-api-examples/test_forced_alignment_chinese/zh.TextGrid
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-english-mfa-v3.1.0-${{ matrix.os }}
           path: ./word-clips-en
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fa-word-clips-zh-aishell3-pinyin-${{ matrix.os }}
           path: ./word-clips-zh
@@ -134,12 +134,12 @@ jobs:
           rm -rf kotlin-api-examples/test_forced_alignment_chinese
           rm -rf word-clips-en word-clips-zh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tts-files-${{ matrix.os }}
           path: kotlin-api-examples/test-*.wav
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-offline-speech-denoiser-voxlock-${{ matrix.os }}
           # run.sh keeps the input and output wavs of each test in a folder
@@ -147,19 +147,19 @@ jobs:
           path: kotlin-api-examples/test_offline_speech_denoiser_voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-offline-speech-denoiser-voxlock-with-voice-sample-${{ matrix.os }}
           path: kotlin-api-examples/test_offline_speech_denoiser_voxlock_with_voice_sample
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-online-speech-denoiser-voxlock-${{ matrix.os }}
           path: kotlin-api-examples/test_online_speech_denoiser_voxlock
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-online-speech-denoiser-voxlock-with-voice-sample-${{ matrix.os }}
           path: kotlin-api-examples/test_online_speech_denoiser_voxlock_with_voice_sample

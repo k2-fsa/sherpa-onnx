@@ -24,6 +24,9 @@ public class OnlineStream {
     }
 
     public void acceptWaveform(float[] samples, int sampleRate) {
+        if (ptr == 0) {
+            throw new IllegalStateException("OnlineStream has no native stream");
+        }
         acceptWaveform(this.ptr, samples, sampleRate);
     }
 

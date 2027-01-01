@@ -1,0 +1,248 @@
+name: test-dot-net-platform
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      rid:
+        required: true
+        type: string
+      nightly_target:
+        required: true
+        type: string
+      use_nightly:
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ inputs.rid }}${{ inputs.use_nightly && ' (nightly)' || '' }}
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+          architecture: ${{ inputs.rid == 'win-x86' && 'x86' || inputs.rid == 'linux-arm64' && 'arm64' || inputs.rid == 'osx-arm64' && 'arm64' || inputs.rid == 'win-arm64' && 'arm64' || 'x64' }}
+
+      - name: Install Python dependencies
+        shell: bash
+        run: python3 -m pip install --upgrade pip Jinja2
+
+      - name: Enable ccache
+        if: inputs.use_nightly != true && runner.os != 'Windows'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ inputs.rid }}-dotnet
+
+      - name: Build sherpa-onnx
+        if: inputs.use_nightly != true
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            export CMAKE_C_COMPILER_LAUNCHER=ccache
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:/opt/homebrew/opt/ccache/libexec:$PATH"
+          fi
+          cmake_args=(
+            -DBUILD_SHARED_LIBS=ON
+            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
+            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF
+          )
+          if [[ "${{ inputs.rid }}" == win-x86 ]]; then
+            cmake_args+=(-A Win32)
+          elif [[ "${{ inputs.rid }}" == win-arm64 ]]; then
+            cmake_args+=(-A ARM64)
+          fi
+          cmake -S . -B build "${cmake_args[@]}"
+          # Let CMake select the parallel-build flag; Git Bash can rewrite /m:2.
+          cmake --build build --target install --config Release --parallel 2
+          source_rid="${{ inputs.rid }}"
+          case "$source_rid" in
+            osx-*) source_rid="macos-${source_rid#osx-}" ;;
+            win-*) source_rid="windows-${source_rid#win-}" ;;
+          esac
+          mkdir -p "/tmp/$source_rid"
+          cp -av build/install/lib/. "/tmp/$source_rid/"
+
+      - name: Download nightly native libraries
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          archive="sherpa-onnx-nightly-${{ inputs.nightly_target }}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          tar xjf "$archive"
+          package_dir="sherpa-onnx-nightly-${{ inputs.nightly_target }}-shared"
+          test -d "$package_dir/lib"
+          source_rid="${{ inputs.rid }}"
+          case "$source_rid" in
+            osx-*) source_rid="macos-${source_rid#osx-}" ;;
+            win-*) source_rid="windows-${source_rid#win-}" ;;
+          esac
+          mkdir -p "/tmp/$source_rid"
+          cp -av "$package_dir/lib/." "/tmp/$source_rid/"
+
+      - name: Create local .NET packages
+        shell: bash
+        env:
+          DOTNET_RIDS: ${{ inputs.rid }}
+        run: |
+          cd scripts/dotnet
+          ./run.sh
+          test -n "$(find /tmp/packages -maxdepth 1 -name '*.nupkg' -print -quit)"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-packages-${{ inputs.rid }}
+          path: scripts/dotnet/packages/*.nupkg
+          if-no-files-found: error
+
+  test:
+    needs: build
+    name: Test ${{ matrix.group }} (${{ inputs.rid }})
+    runs-on: ${{ inputs.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [basic, alignment, enhancement, tts, asr, features, speaker, online]
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - uses: actions/checkout@v7
+
+      - name: Update version
+        shell: bash
+        run: ./new-release.sh
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+          architecture: ${{ inputs.rid == 'win-x86' && 'x86' || inputs.rid == 'linux-arm64' && 'arm64' || inputs.rid == 'osx-arm64' && 'arm64' || inputs.rid == 'win-arm64' && 'arm64' || 'x64' }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dotnet-packages-${{ inputs.rid }}
+          path: local-nuget
+
+      - name: Setup Python for alignment artifacts
+        if: matrix.group == 'alignment'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install alignment artifact dependencies
+        if: matrix.group == 'alignment'
+        shell: bash
+        run: python3 -m pip install --upgrade soundfile
+
+      - name: Configure local NuGet source
+        shell: bash
+        run: |
+          cat > dotnet-examples/Directory.Build.props << 'EOF'
+          <Project>
+            <PropertyGroup>
+              <RuntimeIdentifier>${{ inputs.rid }}</RuntimeIdentifier>
+              <RestoreSources>$(MSBuildThisFileDirectory)../local-nuget;$(RestoreSources);https://api.nuget.org/v3/index.json</RestoreSources>
+            </PropertyGroup>
+          </Project>
+          EOF
+
+      - name: Run .NET test group
+        shell: bash
+        run: bash .github/scripts/test-dot-net-group.sh "${{ matrix.group }}"
+
+      - name: Prepare alignment artifacts
+        if: matrix.group == 'alignment'
+        shell: bash
+        run: |
+          curl -SL --fail -o english-mfa-v3.1.0.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
+          tar xjf english-mfa-v3.1.0.tar.bz2 english-mfa-v3.1.0/en.wav
+          mv english-mfa-v3.1.0/en.wav dotnet-examples/forced-alignment-english/en.wav
+          rm -rf english-mfa-v3.1.0 english-mfa-v3.1.0.tar.bz2
+          curl -SL --fail -o zh-aishell3-pinyin.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-aishell3-pinyin.tar.bz2
+          tar xjf zh-aishell3-pinyin.tar.bz2 zh-aishell3-pinyin/zh.wav
+          mv zh-aishell3-pinyin/zh.wav dotnet-examples/forced-alignment-chinese/zh.wav
+          rm -rf zh-aishell3-pinyin zh-aishell3-pinyin.tar.bz2
+          python3 ./python-api-examples/textgrid-to-word-wavs.py \
+            --wav dotnet-examples/forced-alignment-english/en.wav \
+            --textgrid dotnet-examples/forced-alignment-english/en.TextGrid \
+            --out-dir word-clips-en
+          python3 ./python-api-examples/textgrid-to-word-wavs.py \
+            --wav dotnet-examples/forced-alignment-chinese/zh.wav \
+            --textgrid dotnet-examples/forced-alignment-chinese/zh.TextGrid \
+            --out-dir word-clips-zh
+
+      - name: Prepare TTS audio artifacts
+        if: matrix.group == 'tts'
+        shell: bash
+        run: |
+          mkdir tts
+          cp -v dotnet-examples/kokoro-tts-lexicon/*.wav tts/ || true
+          cp -v dotnet-examples/kokoro-tts-phonemize/*.wav tts/ || true
+          cp -v dotnet-examples/kitten-tts-lexicon/*.wav tts/ || true
+          cp -v dotnet-examples/kitten-tts-phonemize/*.wav tts/ || true
+          cp -v dotnet-examples/offline-tts-lexicon/*.wav tts/ || true
+          cp -v dotnet-examples/offline-tts-phonemize/*.wav tts/ || true
+          cp -v dotnet-examples/supertonic-tts/*.wav tts/ || true
+          cp -v dotnet-examples/zipvoice-tts-lexicon/*.wav tts/ || true
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: dotnet-forced-alignment-${{ inputs.rid }}
+          path: |
+            dotnet-examples/forced-alignment-english/en.TextGrid
+            dotnet-examples/forced-alignment-chinese/zh.TextGrid
+            word-clips-en/
+            word-clips-zh/
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'tts'
+        with:
+          name: dotnet-tts-audio-${{ inputs.rid }}
+          path: tts/
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement'
+        with:
+          name: dotnet-speech-enhancement-${{ inputs.rid }}
+          path: |
+            dotnet-examples/speech-enhancement-voxlock/*.wav
+            dotnet-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
+            dotnet-examples/streaming-speech-enhancement-voxlock/*.wav
+            dotnet-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
+          if-no-files-found: warn

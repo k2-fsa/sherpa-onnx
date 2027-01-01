@@ -19,7 +19,7 @@ jobs:
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Generating build matrix
         id: set-matrix
         run: |
@@ -36,7 +36,7 @@ jobs:
         ${{ fromJson(needs.generate_matrix.outputs.matrix) }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Update version
         shell: bash
@@ -122,7 +122,7 @@ jobs:
           mv ./wheels ./wheelhouse
 
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel-cuda-${{ matrix.python-version }}-${{ matrix.onnxruntime_version }}-cuda${{ matrix.cuda_version }}
           path: ./wheelhouse/*.whl
