@@ -33,6 +33,7 @@ out_filename=test_vad_asr.jar
 kotlinc-jvm -include-runtime -d $out_filename \
   test_vad_asr.kt \
   Vad.kt \
+  OnlineStream.kt \
   OfflineRecognizer.kt \
   OfflineStream.kt \
   FeatureConfig.kt \
