@@ -54,6 +54,9 @@ case "${1:-}" in
   forced-alignment-english) bash ./run-forced-alignment-english.sh ;;
   forced-alignment-chinese) bash ./run-forced-alignment-chinese.sh ;;
   vad-fire-red) bash ./run-vad-fire-red.sh ;;
+  vad-stream-silero) bash ./run-vad-stream.sh 0 ;;
+  vad-stream-ten) bash ./run-vad-stream.sh 1 ;;
+  vad-stream-fire-red) bash ./run-vad-stream.sh 2 ;;
   vad-silero-whisper) bash ./run-vad-asr.sh 0 whisper ;;
   vad-silero-sensevoice) bash ./run-vad-asr.sh 0 sensevoice ;;
   vad-ten-whisper) bash ./run-vad-asr.sh 1 whisper ;;
