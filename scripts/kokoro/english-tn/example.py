@@ -25,6 +25,10 @@ def main():
             "In 1969, people watched the moon landing.",
             "In nineteen sixty nine, people watched the moon landing.",
         ),
+        (
+            "The 1990s, 2010s and '80s, not 1000s or 30s.",
+            "The nineteen nineties, twenty tens and eighties, not 1000s or 30s.",
+        ),
         ("This is the 21st item.", "This is the twenty first item."),
         (
             "The city has 1,250,000 residents.",
