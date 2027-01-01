@@ -98,8 +98,13 @@ class OfflineRecognizerParakeetTdtQnnImpl : public OfflineRecognizerImpl {
   }
 
   std::unique_ptr<OfflineStream> CreateStream(
-      const std::string & /*hotwords*/) const override {
-    return std::make_unique<OfflineStream>(config_.feat_config);
+      const std::string &hotwords) const override {
+    if (!hotwords.empty()) {
+      SHERPA_ONNX_LOGE(
+          "Warning: per-stream hotwords are not supported with the QNN "
+          "Parakeet TDT model; ignoring them.");
+    }
+    return CreateStream();
   }
 
   std::unique_ptr<OfflineStream> CreateStream() const override {

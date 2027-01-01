@@ -151,7 +151,11 @@ class OnlineRecognizerTransducerRknnImpl : public OnlineRecognizerImpl {
 
   std::unique_ptr<OnlineStream> CreateStream(
       const std::string &hotwords) const override {
-    SHERPA_ONNX_LOGE("Hotwords for RKNN is not supported now.");
+    if (!hotwords.empty()) {
+      SHERPA_ONNX_LOGE(
+          "Warning: per-stream hotwords are not supported with RKNN; "
+          "ignoring them.");
+    }
     return CreateStream();
   }
 

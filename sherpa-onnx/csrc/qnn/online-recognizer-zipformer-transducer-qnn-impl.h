@@ -278,8 +278,9 @@ class OnlineRecognizerZipformerTransducerQnnImpl
   std::unique_ptr<OnlineStream> CreateStream(
       const std::string &hotwords) const override {
     if (!hotwords.empty()) {
-      SHERPA_ONNX_LOGE("hotwords are not supported with qnn transducers");
-      SHERPA_ONNX_EXIT(-1);
+      SHERPA_ONNX_LOGE(
+          "Warning: per-stream hotwords are not supported with the QNN "
+          "transducer; ignoring them.");
     }
     return CreateStream();
   }
