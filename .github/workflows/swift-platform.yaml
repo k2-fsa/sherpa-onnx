@@ -73,16 +73,21 @@ jobs:
             Windows-X64) platform=windows-x64; build_dir=build-windows-swift ;;
             *) echo "Unsupported Swift platform: $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
           esac
+          nightly_dir="$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # GNU tar treats a drive-letter colon as a remote archive address.
+            nightly_dir=$(cygpath -u "$nightly_dir")
+          fi
           package="sherpa-onnx-nightly-$platform-shared"
-          curl --fail --location --retry 4 --output "$RUNNER_TEMP/$package.tar.bz2" \
+          curl --fail --location --retry 4 --output "$nightly_dir/$package.tar.bz2" \
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$package.tar.bz2"
-          tar xjf "$RUNNER_TEMP/$package.tar.bz2" -C "$RUNNER_TEMP"
+          tar xjf "$nightly_dir/$package.tar.bz2" -C "$nightly_dir"
           mkdir -p "$build_dir/install"
-          cp -a "$RUNNER_TEMP/$package/include" "$build_dir/install/"
-          cp -a "$RUNNER_TEMP/$package/lib" "$build_dir/install/"
+          cp -a "$nightly_dir/$package/include" "$build_dir/install/"
+          cp -a "$nightly_dir/$package/lib" "$build_dir/install/"
           if [[ "$RUNNER_OS" == Windows ]]; then
             # setup.sh places these DLLs beside the Swift executables.
-            cp -v "$RUNNER_TEMP/$package/bin/"*.dll "$build_dir/install/lib/"
+            cp -v "$nightly_dir/$package/bin/"*.dll "$build_dir/install/lib/"
             test -f "$build_dir/install/lib/sherpa-onnx-c-api.lib"
             test -f "$build_dir/install/lib/sherpa-onnx-c-api.dll"
             test -f "$build_dir/install/lib/onnxruntime.dll"
