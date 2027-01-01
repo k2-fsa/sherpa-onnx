@@ -622,6 +622,8 @@ type OfflineModelConfig struct {
 	CohereTranscribe OfflineCohereTranscribeModelConfig
 	W2vBertCtc       OfflineW2vBertCtcModelConfig
 	Tokens           string // Path to tokens.txt
+	TokensBuf        string // Optional. In-memory content of tokens.txt
+	TokensBufSize    int    // Optional. Size of TokensBuf in bytes
 
 	// Number of threads to use for neural network computation
 	NumThreads int
@@ -769,6 +771,10 @@ func newCOfflineRecognizerConfig(config *OfflineRecognizerConfig) *C.struct_Sher
 
 	c.model_config.tokens = C.CString(config.ModelConfig.Tokens)
 
+	c.model_config.tokens_buf = C.CString(config.ModelConfig.TokensBuf)
+
+	c.model_config.tokens_buf_size = C.int(config.ModelConfig.TokensBufSize)
+
 	c.model_config.num_threads = C.int(config.ModelConfig.NumThreads)
 
 	c.model_config.debug = C.int(config.ModelConfig.Debug)
@@ -855,6 +861,7 @@ func freeCOfflineRecognizerConfig(c *C.struct_SherpaOnnxOfflineRecognizerConfig)
 		&c.model_config.w2v_bert_ctc.model,
 		&c.model_config.omnilingual.model,
 		&c.model_config.tokens,
+		&c.model_config.tokens_buf,
 		&c.model_config.provider,
 		&c.model_config.model_type,
 		&c.model_config.modeling_unit,

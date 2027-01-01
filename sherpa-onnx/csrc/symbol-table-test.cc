@@ -3,10 +3,12 @@
 #include "sherpa-onnx/csrc/symbol-table.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/bbpe.h"
+#include "sherpa-onnx/csrc/file-utils.h"
 
 namespace sherpa_onnx {
 
@@ -23,11 +25,35 @@ static std::string ByteEncode(const std::string &text) {
 // A tiny tokens.txt that SymbolTable recognizes as byte-level BPE.
 static SymbolTable MakeByteBpeTable() {
   SymbolTable table(
-      "▁ 0\n"
-      "a 1\n"
-      "Ɛ 2\n",
+      std::string(
+          "▁ 0\n"
+          "a 1\n"
+          "Ɛ 2\n"),
       /*is_file*/ false);
   return table;
+}
+
+TEST(SymbolTable, LoadSymbolTable) {
+  // A buffer is used when it is non-empty; the file path is then ignored.
+  std::string missing = "/does/not/exist";
+  std::string buf = "<eps> 0\nN 1\n";
+  SymbolTable from_buf = LoadSymbolTable(missing, buf);
+  EXPECT_EQ(from_buf.NumSymbols(), 2);
+  EXPECT_EQ(from_buf["<eps>"], 0);
+  EXPECT_EQ(from_buf["N"], 1);
+
+  // Without a buffer, the path is read as a file.
+  std::string filename = ::testing::TempDir() + "load-symbol-table-test.txt";
+  {
+    auto os = OpenOutputFile(filename);
+    os << buf;
+  }
+  std::string empty;
+  SymbolTable from_file = LoadSymbolTable(filename, empty);
+  EXPECT_EQ(from_file.NumSymbols(), 2);
+  EXPECT_EQ(from_file["<eps>"], 0);
+  EXPECT_EQ(from_file["N"], 1);
+  std::remove(filename.c_str());
 }
 
 TEST(SymbolTable, DecodeByteBpeAscii) {

@@ -394,6 +394,8 @@ static SherpaOnnxOfflineModelConfig GetOfflineModelConfig(Napi::Object obj) {
   SHERPA_ONNX_ASSIGN_ATTR_STR(modeling_unit, modelingUnit);
   SHERPA_ONNX_ASSIGN_ATTR_STR(bpe_vocab, bpeVocab);
   SHERPA_ONNX_ASSIGN_ATTR_STR(telespeech_ctc, teleSpeechCtc);
+  SHERPA_ONNX_ASSIGN_ATTR_STR(tokens_buf, tokensBuf);
+  SHERPA_ONNX_ASSIGN_ATTR_INT32(tokens_buf_size, tokensBufSize);
 
   c.sense_voice = GetOfflineSenseVoiceModelConfig(o);
   c.moonshine = GetOfflineMoonshineModelConfig(o);
@@ -538,6 +540,7 @@ static void FreeConfig(const SherpaOnnxOfflineRecognizerConfig &c) {
   SHERPA_ONNX_DELETE_C_STR(c.model_config.modeling_unit);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.bpe_vocab);
   SHERPA_ONNX_DELETE_C_STR(c.model_config.telespeech_ctc);
+  SHERPA_ONNX_DELETE_C_STR(c.model_config.tokens_buf);
 
   SHERPA_ONNX_DELETE_C_STR(c.lm_config.model);
 

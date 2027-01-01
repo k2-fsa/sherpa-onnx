@@ -203,6 +203,9 @@ pub struct OfflineModelConfig {
     pub cohere_transcribe: OfflineCohereTranscribeModelConfig,
     pub w2v_bert_ctc: OfflineW2vBertCtcModelConfig,
     pub kaldi: KaldiModelConfig,
+
+    pub tokens_buf: *const u8,
+    pub tokens_buf_size: i32,
 }
 
 #[repr(C)]

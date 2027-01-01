@@ -92,6 +92,29 @@ class SymbolTable {
   bool is_bpe_ = false;
 };
 
+/// Create a symbol table from a tokens file or from an in-memory buffer.
+/// If tokens_buf is non-empty, the symbols are loaded from tokens_buf and
+/// tokens is ignored. Otherwise, tokens is treated as a file path.
+inline SymbolTable LoadSymbolTable(const std::string &tokens,
+                                   const std::string &tokens_buf) {
+  if (!tokens_buf.empty()) {
+    return SymbolTable(tokens_buf, /*is_file=*/false);
+  }
+  return SymbolTable(tokens, /*is_file=*/true);
+}
+
+/// Like LoadSymbolTable(), but reads the tokens file through a resource
+/// manager (Android asset manager / OHOS native resource manager) when
+/// tokens_buf is empty.
+template <typename Manager>
+SymbolTable LoadSymbolTable(Manager *mgr, const std::string &tokens,
+                            const std::string &tokens_buf) {
+  if (!tokens_buf.empty()) {
+    return SymbolTable(tokens_buf, /*is_file=*/false);
+  }
+  return SymbolTable(mgr, tokens);
+}
+
 std::ostream &operator<<(std::ostream &os, const SymbolTable &symbol_table);
 
 }  // namespace sherpa_onnx

@@ -73,6 +73,36 @@
     }                                                                         \
   } while (0)
 
+// Like SHERPA_ONNX_JNI_READ_STRING, but converts the Java string to standard
+// UTF-8 with JStringToUtf8 instead of modified UTF-8.
+#define SHERPA_ONNX_JNI_READ_STRING_UTF8(cpp_field, kotlin_field, cls,        \
+                                         config)                              \
+  do {                                                                        \
+    jfieldID fid = env->GetFieldID(cls, #kotlin_field, "Ljava/lang/String;"); \
+    if (fid == nullptr || env->ExceptionCheck()) {                            \
+      SHERPA_ONNX_LOGE("Failed to get field ID for '%s'", #kotlin_field);     \
+      SHERPA_ONNX_LOGE(                                                       \
+          "Please check that your kotlin code matches the library file "      \
+          "libsherpa-onnx-jni.so . If you are not sure, always use the "      \
+          "LATEST code and the latest library");                              \
+      if (env->ExceptionCheck()) {                                            \
+        env->ExceptionDescribe();                                             \
+        env->ExceptionClear();                                                \
+      }                                                                       \
+      jclass exClass = env->FindClass("java/lang/RuntimeException");          \
+      if (exClass) {                                                          \
+        env->ThrowNew(exClass, "Failed to get field ID for " #kotlin_field);  \
+        env->DeleteLocalRef(exClass);                                         \
+      }                                                                       \
+      return ans;                                                             \
+    }                                                                         \
+    jstring s = (jstring)env->GetObjectField(config, fid);                    \
+    if (s != nullptr) {                                                       \
+      cpp_field = JStringToUtf8(env, s);                                      \
+      env->DeleteLocalRef(s);                                                 \
+    }                                                                         \
+  } while (0)
+
 #define SHERPA_ONNX_JNI_READ_FLOAT(cpp_field, kotlin_field, cls, config)     \
   do {                                                                       \
     jfieldID fid = env->GetFieldID(cls, #kotlin_field, "F");                 \

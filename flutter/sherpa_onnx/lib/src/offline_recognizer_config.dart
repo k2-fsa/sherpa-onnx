@@ -655,6 +655,8 @@ class OfflineModelConfig {
     this.modelingUnit = '',
     this.bpeVocab = '',
     this.telespeechCtc = '',
+    this.tokensBuf = '',
+    this.tokensBufSize = 0,
   });
 
   factory OfflineModelConfig.fromJson(Map<String, dynamic> json) {
@@ -765,12 +767,14 @@ class OfflineModelConfig {
       modelingUnit: json['modelingUnit'] as String? ?? '',
       bpeVocab: json['bpeVocab'] as String? ?? '',
       telespeechCtc: json['telespeechCtc'] as String? ?? '',
+      tokensBuf: json['tokensBuf'] as String? ?? '',
+      tokensBufSize: json['tokensBufSize'] as int? ?? 0,
     );
   }
 
   @override
   String toString() {
-    return 'OfflineModelConfig(transducer: $transducer, paraformer: $paraformer, nemoCtc: $nemoCtc, whisper: $whisper, tdnn: $tdnn, senseVoice: $senseVoice, moonshine: $moonshine, fireRedAsr: $fireRedAsr, dolphin: $dolphin, zipformerCtc: $zipformerCtc, canary: $canary, wenetCtc: $wenetCtc, omnilingual: $omnilingual, medasr: $medasr, funasrNano: $funasrNano, fireRedAsrCtc: $fireRedAsrCtc, qwen3Asr: $qwen3Asr, cohereTranscribe: $cohereTranscribe, w2vBertCtc: $w2vBertCtc, kaldi: $kaldi, tokens: $tokens, numThreads: $numThreads, debug: $debug, provider: $provider, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab, telespeechCtc: $telespeechCtc)';
+    return 'OfflineModelConfig(transducer: $transducer, paraformer: $paraformer, nemoCtc: $nemoCtc, whisper: $whisper, tdnn: $tdnn, senseVoice: $senseVoice, moonshine: $moonshine, fireRedAsr: $fireRedAsr, dolphin: $dolphin, zipformerCtc: $zipformerCtc, canary: $canary, wenetCtc: $wenetCtc, omnilingual: $omnilingual, medasr: $medasr, funasrNano: $funasrNano, fireRedAsrCtc: $fireRedAsrCtc, qwen3Asr: $qwen3Asr, cohereTranscribe: $cohereTranscribe, w2vBertCtc: $w2vBertCtc, kaldi: $kaldi, tokens: $tokens, numThreads: $numThreads, debug: $debug, provider: $provider, modelType: $modelType, modelingUnit: $modelingUnit, bpeVocab: $bpeVocab, telespeechCtc: $telespeechCtc, tokensBuf: $tokensBuf, tokensBufSize: $tokensBufSize)';
   }
 
   Map<String, dynamic> toJson() => {
@@ -802,6 +806,8 @@ class OfflineModelConfig {
     'modelingUnit': modelingUnit,
     'bpeVocab': bpeVocab,
     'telespeechCtc': telespeechCtc,
+    'tokensBuf': tokensBuf,
+    'tokensBufSize': tokensBufSize,
   };
 
   final OfflineTransducerModelConfig transducer;
@@ -833,6 +839,16 @@ class OfflineModelConfig {
   final String modelingUnit;
   final String bpeVocab;
   final String telespeechCtc;
+
+  /// Optional in-memory tokens.txt content.
+  ///
+  /// Clear [tokens] when setting a non-empty [tokensBuf]; validation rejects
+  /// a non-empty buffer together with a [tokens] path that names an existing
+  /// file. An empty buffer selects loading from [tokens].
+  /// [tokensBufSize] is the UTF-8 byte count of [tokensBuf], excluding any
+  /// trailing NUL.
+  final String tokensBuf;
+  final int tokensBufSize;
 }
 
 /// Top-level configuration for [OfflineRecognizer].

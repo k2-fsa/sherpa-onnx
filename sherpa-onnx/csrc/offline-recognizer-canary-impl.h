@@ -153,7 +153,8 @@ class OfflineRecognizerCanaryImpl : public OfflineRecognizerImpl {
   explicit OfflineRecognizerCanaryImpl(const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(config),
         config_(config),
-        symbol_table_(config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<OfflineCanaryModel>(config_.model_config)) {
     PostInit();
   }
@@ -163,7 +164,8 @@ class OfflineRecognizerCanaryImpl : public OfflineRecognizerImpl {
                                        const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(mgr, config),
         config_(config),
-        symbol_table_(mgr, config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(mgr, config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(
             std::make_unique<OfflineCanaryModel>(mgr, config_.model_config)) {
     PostInit();

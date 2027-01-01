@@ -313,6 +313,10 @@ static SherpaOnnxOfflineRecognizerConfig Convert(
 
   c.model_config.bpe_vocab = config.model_config.bpe_vocab.c_str();
 
+  c.model_config.tokens_buf = config.model_config.tokens_buf.c_str();
+
+  c.model_config.tokens_buf_size = config.model_config.tokens_buf.size();
+
   c.model_config.telespeech_ctc = config.model_config.telespeech_ctc.c_str();
 
   c.model_config.sense_voice.model =

@@ -11,6 +11,42 @@ family by filling in the corresponding sub-struct of
 
 @tableofcontents
 
+@section offline_asr_tokens_buf Loading tokens from a buffer
+
+By default the recognizer reads symbols from the file named by
+@ref SherpaOnnxOfflineModelConfig::tokens. If the tokens are already in memory
+(for example embedded in the application binary or decrypted at runtime), set
+@ref SherpaOnnxOfflineModelConfig::tokens_buf and
+@ref SherpaOnnxOfflineModelConfig::tokens_buf_size, leaving @c tokens unset.
+The buffer contains UTF-8 token text and does not need to be NUL-terminated.
+The recognizer copies it while it is created, so the caller may free it
+immediately afterwards.
+
+@code
+SherpaOnnxOfflineRecognizerConfig config;
+memset(&config, 0, sizeof(config));
+config.model_config.tdnn.model =
+    "./sherpa-onnx-tdnn-yesno/model-epoch-14-avg-2.onnx";
+config.model_config.tokens_buf = tokens_buf;
+config.model_config.tokens_buf_size = (int32_t)tokens_buf_size;
+config.feat_config.sample_rate = 8000;
+config.feat_config.feature_dim = 23;
+config.model_config.num_threads = 1;
+
+const SherpaOnnxOfflineRecognizer *recognizer =
+    SherpaOnnxCreateOfflineRecognizer(&config);
+@endcode
+
+Do not set both @c tokens and @c tokens_buf at the same time. Providing a
+non-empty @c tokens_buf together with a @c tokens path that exists makes
+@ref SherpaOnnxCreateOfflineRecognizer() return NULL. An empty @c tokens_buf
+selects loading from @c tokens. For models that require a separate token table,
+providing neither source makes @ref SherpaOnnxCreateOfflineRecognizer() return
+NULL; FunASR Nano, Qwen3-ASR, and Kaldi configurations may omit both because
+they load their vocabulary elsewhere.
+
+Example source: [offline-tdnn-buffered-tokens-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-tdnn-buffered-tokens-c-api.c)
+
 @section offline_asr_zipformer_transducer Zipformer Transducer
 
 Zipformer transducer is a general-purpose offline ASR model using the

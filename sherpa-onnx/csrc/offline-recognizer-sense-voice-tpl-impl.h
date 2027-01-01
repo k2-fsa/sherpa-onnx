@@ -31,7 +31,8 @@ class OfflineRecognizerSenseVoiceTplImpl : public OfflineRecognizerImpl {
       const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(config),
         config_(config),
-        symbol_table_(config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<SenseVoiceModel>(config.model_config)) {
     const auto &meta_data = model_->GetModelMetadata();
     if (config.decoding_method == "greedy_search") {
@@ -51,7 +52,8 @@ class OfflineRecognizerSenseVoiceTplImpl : public OfflineRecognizerImpl {
                                      const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(mgr, config),
         config_(config),
-        symbol_table_(mgr, config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(mgr, config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<SenseVoiceModel>(mgr, config.model_config)) {
     const auto &meta_data = model_->GetModelMetadata();
     if (config.decoding_method == "greedy_search") {

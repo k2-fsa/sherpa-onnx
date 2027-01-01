@@ -202,6 +202,10 @@ export class OfflineModelConfig {
   public modelingUnit: string = "cjkchar";
   public bpeVocab: string = '';
   public telespeechCtc: string = '';
+  // Raw tokens.txt content. tokensBufSize must be the UTF-8 byte count of
+  // tokensBuf, excluding any trailing NUL.
+  public tokensBuf: string = '';
+  public tokensBufSize: number = 0;
   public senseVoice: OfflineSenseVoiceModelConfig = new OfflineSenseVoiceModelConfig();
   public moonshine: OfflineMoonshineModelConfig = new OfflineMoonshineModelConfig();
   public fireRedAsr: OfflineFireRedAsrModelConfig = new OfflineFireRedAsrModelConfig();

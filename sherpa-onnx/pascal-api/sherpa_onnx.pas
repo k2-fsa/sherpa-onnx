@@ -557,6 +557,8 @@ type
     CohereTranscribe: TSherpaOnnxOfflineCohereTranscribeModelConfig;
     W2vBertCtc: TSherpaOnnxOfflineW2vBertCtcModelConfig;
     Kaldi: TSherpaOnnxKaldiModelConfig;
+    TokensBuf: AnsiString;
+    TokensBufSize: Integer;
     class operator Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOfflineModelConfig);
     function ToString: AnsiString;
   end;
@@ -1315,6 +1317,8 @@ type
     CohereTranscribe: SherpaOnnxOfflineCohereTranscribeModelConfig;
     W2vBertCtc: SherpaOnnxOfflineW2vBertCtcModelConfig;
     Kaldi: SherpaOnnxKaldiModelConfig;
+    TokensBuf: PAnsiChar;
+    TokensBufSize: cint32;
   end;
 
   SherpaOnnxOfflineCtcFstDecoderConfig = record
@@ -2623,6 +2627,8 @@ begin
      ', CohereTranscribe := %s' +
      ', W2vBertCtc := %s' +
      ', Kaldi := %s' +
+     ', TokensBuf := %s' +
+     ', TokensBufSize := %d' +
      ')',
     [Self.Transducer.ToString, Self.Paraformer.ToString,
      Self.NeMoCtc.ToString, Self.Whisper.ToString, Self.Tdnn.ToString,
@@ -2634,7 +2640,8 @@ begin
      Self.Omnilingual.ToString, Self.MedAsr.ToString,
      Self.FunAsrNano.ToString, Self.FireRedAsrCtc.ToString,
      Self.Qwen3Asr.ToString, Self.CohereTranscribe.ToString,
-     Self.W2vBertCtc.ToString, Self.Kaldi.ToString
+     Self.W2vBertCtc.ToString, Self.Kaldi.ToString,
+     Self.TokensBuf, Self.TokensBufSize
       ]);
 end;
 
@@ -2687,6 +2694,8 @@ begin
   C.ModelConfig.Tdnn.Model := PAnsiChar(Config.ModelConfig.Tdnn.Model);
 
   C.ModelConfig.Tokens := PAnsiChar(Config.ModelConfig.Tokens);
+  C.ModelConfig.TokensBuf := PAnsiChar(Config.ModelConfig.TokensBuf);
+  C.ModelConfig.TokensBufSize := Config.ModelConfig.TokensBufSize;
   C.ModelConfig.NumThreads := Config.ModelConfig.NumThreads;
   C.ModelConfig.Debug := Ord(Config.ModelConfig.Debug);
   C.ModelConfig.Provider := PAnsiChar(Config.ModelConfig.Provider);
@@ -3199,6 +3208,7 @@ begin
   Dest.NumThreads := 1;
   Dest.Debug := False;
   Dest.Provider := 'cpu';
+  Dest.TokensBufSize := 0;
 end;
 
 class operator TSherpaOnnxOfflineRecognizerConfig.Initialize({$IFDEF FPC}var{$ELSE}out{$ENDIF} Dest: TSherpaOnnxOfflineRecognizerConfig);

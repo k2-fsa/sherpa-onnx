@@ -80,7 +80,8 @@ class OfflineRecognizerParakeetTdtQnnImpl : public OfflineRecognizerImpl {
       const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(config),
         config_(config),
-        symbol_table_(config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<OfflineParakeetTdtModelQnn>(
             config_.model_config)) {
     Init();
@@ -91,7 +92,8 @@ class OfflineRecognizerParakeetTdtQnnImpl : public OfflineRecognizerImpl {
       Manager *mgr, const OfflineRecognizerConfig &config)
       : OfflineRecognizerImpl(mgr, config),
         config_(config),
-        symbol_table_(mgr, config_.model_config.tokens),
+        symbol_table_(LoadSymbolTable(mgr, config_.model_config.tokens,
+                                      config_.model_config.tokens_buf)),
         model_(std::make_unique<OfflineParakeetTdtModelQnn>(
             mgr, config_.model_config)) {
     Init();

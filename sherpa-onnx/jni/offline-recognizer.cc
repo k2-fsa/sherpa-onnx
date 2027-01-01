@@ -70,6 +70,9 @@ static OfflineRecognizerConfig GetOfflineConfig(JNIEnv *env, jobject config,
   SHERPA_ONNX_JNI_READ_STRING(ans.model_config.tokens, tokens, model_config_cls,
                               model_config);
 
+  SHERPA_ONNX_JNI_READ_STRING_UTF8(ans.model_config.tokens_buf, tokensBuf,
+                                   model_config_cls, model_config);
+
   SHERPA_ONNX_JNI_READ_INT(ans.model_config.num_threads, numThreads,
                            model_config_cls, model_config);
 
