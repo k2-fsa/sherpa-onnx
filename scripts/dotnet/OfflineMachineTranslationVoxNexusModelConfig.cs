@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-using System;
 using System.Runtime.InteropServices;
 
 namespace SherpaOnnx
 {
+    [StructLayout(LayoutKind.Sequential)]
     public struct OfflineMachineTranslationVoxNexusModelConfig
     {
         public OfflineMachineTranslationVoxNexusModelConfig()
@@ -15,30 +15,15 @@ namespace SherpaOnnx
         }
 
         /// <summary>Encoder ONNX graph; keep the corresponding external weights adjacent.</summary>
+        [MarshalAs(OfflineMachineTranslationConfig.StringMarshalling)]
         public string Encoder;
 
         /// <summary>Decoder ONNX graph from the same model package.</summary>
+        [MarshalAs(OfflineMachineTranslationConfig.StringMarshalling)]
         public string Decoder;
 
         /// <summary>Matching tokenizer.json file.</summary>
+        [MarshalAs(OfflineMachineTranslationConfig.StringMarshalling)]
         public string Tokenizer;
-
-        internal NativeStruct ToNative(OfflineMachineTranslationConfig.NativeResources resources)
-        {
-            return new NativeStruct
-            {
-                Encoder = resources.PinUtf8(Encoder),
-                Decoder = resources.PinUtf8(Decoder),
-                Tokenizer = resources.PinUtf8(Tokenizer),
-            };
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct NativeStruct
-        {
-            public IntPtr Encoder;
-            public IntPtr Decoder;
-            public IntPtr Tokenizer;
-        }
     }
 }
