@@ -87,6 +87,35 @@ class Vad(
 
     fun flush() = flush(ptr)
 
+    // Stream-based API. One detector owns the streams; each stream carries its
+    // own audio and its own VAD state, so several recordings can be processed
+    // with a single detector.
+    fun getSampleRate(): Int = sampleRate(ptr)
+
+    fun createStream(): OnlineStream = OnlineStream(createStream(ptr))
+
+    fun isReady(stream: OnlineStream): Boolean = isReadyWithStream(ptr, stream.ptr)
+
+    fun process(stream: OnlineStream) = processWithStream(ptr, stream.ptr)
+
+    fun empty(stream: OnlineStream): Boolean = emptyWithStream(ptr, stream.ptr)
+
+    fun isSpeechDetected(stream: OnlineStream): Boolean =
+        isSpeechDetectedWithStream(ptr, stream.ptr)
+
+    fun front(stream: OnlineStream): SpeechSegment? = frontWithStream(ptr, stream.ptr)
+
+    fun currentSegment(stream: OnlineStream): SpeechSegment? =
+        currentSegmentWithStream(ptr, stream.ptr)
+
+    fun pop(stream: OnlineStream) = popWithStream(ptr, stream.ptr)
+
+    fun clear(stream: OnlineStream) = clearWithStream(ptr, stream.ptr)
+
+    fun reset(stream: OnlineStream) = resetWithStream(ptr, stream.ptr)
+
+    fun flush(stream: OnlineStream) = flushWithStream(ptr, stream.ptr)
+
     private external fun delete(ptr: Long)
 
     private external fun newFromAsset(
@@ -108,6 +137,33 @@ class Vad(
     private external fun isSpeechDetected(ptr: Long): Boolean
     private external fun reset(ptr: Long)
     private external fun flush(ptr: Long)
+
+    private external fun sampleRate(ptr: Long): Int
+
+    private external fun createStream(ptr: Long): Long
+
+    private external fun isReadyWithStream(ptr: Long, streamPtr: Long): Boolean
+
+    private external fun processWithStream(ptr: Long, streamPtr: Long)
+
+    private external fun emptyWithStream(ptr: Long, streamPtr: Long): Boolean
+
+    private external fun isSpeechDetectedWithStream(ptr: Long, streamPtr: Long): Boolean
+
+    private external fun frontWithStream(ptr: Long, streamPtr: Long): SpeechSegment?
+
+    private external fun currentSegmentWithStream(
+        ptr: Long,
+        streamPtr: Long,
+    ): SpeechSegment?
+
+    private external fun popWithStream(ptr: Long, streamPtr: Long)
+
+    private external fun clearWithStream(ptr: Long, streamPtr: Long)
+
+    private external fun resetWithStream(ptr: Long, streamPtr: Long)
+
+    private external fun flushWithStream(ptr: Long, streamPtr: Long)
 
     companion object {
         init {
