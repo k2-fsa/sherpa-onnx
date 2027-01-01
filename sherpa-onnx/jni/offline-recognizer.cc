@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/text-utils.h"
@@ -806,8 +807,10 @@ Java_com_k2fsa_sherpa_onnx_OfflineRecognizer_getResult(JNIEnv *env,
 
   jintArray jwords = env->NewIntArray(result.words.size());
   if (!result.words.empty()) {
+    // MSVC gives jint and int32_t distinct types, so JNI needs a jint buffer.
+    std::vector<jint> words(result.words.begin(), result.words.end());
     env->SetIntArrayRegion(jwords, 0, result.words.size(),
-                           result.words.data());
+                           words.data());
   }
 
   jobject jresult = env->NewObject(cls, ctor, jtext, jtokens, jtimestamps,

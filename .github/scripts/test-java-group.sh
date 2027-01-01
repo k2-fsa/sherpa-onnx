@@ -2,7 +2,7 @@
 
 set -euxo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 examples="$repo_root/java-api-examples"
 source "$repo_root/.github/scripts/common.sh"
 cd "$examples"
