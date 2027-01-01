@@ -34,6 +34,7 @@ jobs:
           key: swift-install-${{ inputs.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**', 'build-macos.sh', 'build-linux-swift.sh', 'build-windows-swift.sh') }}
 
       - name: Update version
+        if: inputs.use_nightly != true
         shell: bash
         run: ./new-release.sh
 

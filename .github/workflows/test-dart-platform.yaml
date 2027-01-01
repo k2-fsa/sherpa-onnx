@@ -33,6 +33,7 @@ jobs:
           fetch-depth: 0
 
       - name: Update version
+        if: inputs.use_nightly != true
         shell: bash
         run: |
           ./new-release.sh
@@ -238,6 +239,7 @@ jobs:
           fi
 
       - name: Update version
+        if: inputs.use_nightly != true
         shell: bash
         run: ./new-release.sh
 
