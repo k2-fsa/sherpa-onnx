@@ -13,10 +13,10 @@ namespace SherpaOnnx
             Language = "";
             UseInverseTextNormalization = 0;
         }
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Model;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Language;
 
         public int UseInverseTextNormalization;

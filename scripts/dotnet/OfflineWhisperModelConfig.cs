@@ -17,16 +17,16 @@ namespace SherpaOnnx
             EnableTokenTimestamps = 0;
             EnableSegmentTimestamps = 0;
         }
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Encoder;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Decoder;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Language;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Task;
 
         public int TailPaddings;

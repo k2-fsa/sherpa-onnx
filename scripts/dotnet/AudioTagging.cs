@@ -10,6 +10,7 @@ namespace SherpaOnnx
     {
         public AudioTagging(AudioTaggingConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateAudioTagging(ref config);
             _handle = new HandleRef(this, h);
         }

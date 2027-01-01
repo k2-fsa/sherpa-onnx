@@ -13,7 +13,7 @@ namespace SherpaOnnx
             AttenuationLimitDb = 0.0f;
         }
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Model;
         public float AttenuationLimitDb;
     }

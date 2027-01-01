@@ -13,10 +13,10 @@ namespace SherpaOnnx
             Accompaniment = "";
         }
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Vocals;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Accompaniment;
     }
 }

@@ -9,6 +9,7 @@ namespace SherpaOnnx
     {
         public OnlineSpeechDenoiser(OnlineSpeechDenoiserConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOnlineSpeechDenoiser(ref config);
             _handle = new HandleRef(this, h);
         }

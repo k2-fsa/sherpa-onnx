@@ -33,7 +33,7 @@ namespace SherpaOnnx
         public FeatureConfig FeatConfig;
         public OnlineModelConfig ModelConfig;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string DecodingMethod;
 
         /// Used only when decoding_method is modified_beam_search
@@ -60,7 +60,7 @@ namespace SherpaOnnx
         public float Rule3MinUtteranceLength;
 
         /// Path to the hotwords.
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string HotwordsFile;
 
         /// Bonus score for each token in hotwords.
@@ -68,15 +68,15 @@ namespace SherpaOnnx
 
         public OnlineCtcFstDecoderConfig CtcFstDecoderConfig;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string RuleFsts;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string RuleFars;
 
         public float BlankPenalty;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string HotwordsBuf;
 
         public int HotwordsBufSize;

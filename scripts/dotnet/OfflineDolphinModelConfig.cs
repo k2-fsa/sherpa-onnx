@@ -11,7 +11,7 @@ namespace SherpaOnnx
         {
             Model = "";
         }
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Model;
     }
 }

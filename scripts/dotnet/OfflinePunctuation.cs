@@ -10,6 +10,7 @@ namespace SherpaOnnx
     {
         public OfflinePunctuation(OfflinePunctuationConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflinePunctuation(ref config);
             _handle = new HandleRef(this, h);
         }

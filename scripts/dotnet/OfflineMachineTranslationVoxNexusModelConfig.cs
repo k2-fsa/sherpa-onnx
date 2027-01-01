@@ -15,15 +15,15 @@ namespace SherpaOnnx
         }
 
         /// <summary>Encoder ONNX graph; keep the corresponding external weights adjacent.</summary>
-        [MarshalAs(OfflineMachineTranslationConfig.StringMarshalling)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Encoder;
 
         /// <summary>Decoder ONNX graph from the same model package.</summary>
-        [MarshalAs(OfflineMachineTranslationConfig.StringMarshalling)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Decoder;
 
         /// <summary>Matching tokenizer.json file.</summary>
-        [MarshalAs(OfflineMachineTranslationConfig.StringMarshalling)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Tokenizer;
     }
 }

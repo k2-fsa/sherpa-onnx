@@ -8,6 +8,7 @@ namespace SherpaOnnx
     {
         public SpeakerEmbeddingExtractor(SpeakerEmbeddingExtractorConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateSpeakerEmbeddingExtractor(ref config);
             _handle = new HandleRef(this, h);
         }

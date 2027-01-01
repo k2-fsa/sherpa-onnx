@@ -8,6 +8,7 @@ namespace SherpaOnnx
 {
     public SpokenLanguageIdentification(SpokenLanguageIdentificationConfig config)
     {
+        NativeStringMarshalling.CheckConfigStrings(config);
         IntPtr h = SherpaOnnxCreateSpokenLanguageIdentification(ref config);
         _handle = new HandleRef(this, h);
     }

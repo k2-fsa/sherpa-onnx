@@ -28,10 +28,10 @@ namespace SherpaOnnx
         public float KeywordsScore;
         public float KeywordsThreshold;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string KeywordsFile;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string KeywordsBuf;
 
         public int KeywordsBufSize;

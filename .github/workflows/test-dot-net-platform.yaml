@@ -78,11 +78,8 @@ jobs:
             cmake_args+=(-A ARM64)
           fi
           cmake -S . -B build "${cmake_args[@]}"
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            cmake --build build --target install --config Release -- /m:2
-          else
-            cmake --build build --target install --parallel 2
-          fi
+          # Let CMake select the parallel-build flag; Git Bash can rewrite /m:2.
+          cmake --build build --target install --config Release --parallel 2
           source_rid="${{ inputs.rid }}"
           case "$source_rid" in
             osx-*) source_rid="macos-${source_rid#osx-}" ;;

@@ -20,19 +20,9 @@ namespace SherpaOnnx
     /// </summary>
     public class OfflineMachineTranslation : IDisposable
     {
-        /// <remarks>
-        /// On Windows with the .NET Framework or .NET Standard 2.0 builds,
-        /// configure ASCII-only paths. These use ANSI string field marshalling.
-        /// The .NET 6 and later builds pass config strings as UTF-8.
-        /// </remarks>
         public OfflineMachineTranslation(OfflineMachineTranslationConfig config)
         {
-            CheckConfigString(config.Model.VoxNexus.Encoder);
-            CheckConfigString(config.Model.VoxNexus.Decoder);
-            CheckConfigString(config.Model.VoxNexus.Tokenizer);
-            CheckConfigString(config.Model.Provider);
-            CheckConfigString(config.SourceLanguage);
-            CheckConfigString(config.TargetLanguage);
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflineMachineTranslation(ref config);
             if (h == IntPtr.Zero)
             {
@@ -40,32 +30,6 @@ namespace SherpaOnnx
                     "Failed to create the offline translator. See stderr for details.");
             }
             _handle = new HandleRef(this, h);
-        }
-
-        private static void CheckConfigString(string value)
-        {
-            if (value == null)
-            {
-                return;
-            }
-            if (value.IndexOf('\0') >= 0)
-            {
-                throw new ArgumentException("Config strings cannot contain a NUL character.");
-            }
-#if NETFRAMEWORK || NETSTANDARD2_0
-            // Avoid silently supplying Windows ANSI bytes to the UTF-8 C API.
-            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
-            {
-                foreach (char c in value)
-                {
-                    if (c > 127)
-                    {
-                        throw new ArgumentException(
-                            "Use ASCII-only config strings with this compatibility build on Windows.");
-                    }
-                }
-            }
-#endif
         }
 
         public OfflineTextStream CreateStream()
