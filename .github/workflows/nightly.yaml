@@ -14,6 +14,7 @@ on:
       - "cmake/**"
       - "sherpa-onnx/csrc/**"
       - "sherpa-onnx/c-api/**"
+      - "sherpa-onnx/jni/**"
       - "toolchains/**"
       - "build-macos*.sh"
   workflow_dispatch:
@@ -48,6 +49,12 @@ jobs:
         with:
           fetch-depth: 1
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.target == 'windows-x86' && '17' || '21' }}
+          architecture: ${{ matrix.target == 'windows-x86' && 'x86' || contains(matrix.target, 'arm64') && 'aarch64' || 'x64' }}
+
       - name: Set up ccache
         if: runner.os == 'Linux' || runner.os == 'macOS'
         uses: hendrikmuhs/ccache-action@v1.2
@@ -80,6 +87,7 @@ jobs:
             -DSHERPA_ONNX_ENABLE_PORTAUDIO=ON
             -DSHERPA_ONNX_ENABLE_TESTS=OFF
             -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
+            -DSHERPA_ONNX_ENABLE_JNI=ON
             -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
           )
 
@@ -124,6 +132,8 @@ jobs:
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/workspace" \
             --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
+            --volume "$JAVA_HOME:/java:ro" \
+            --env JAVA_HOME=/java \
             "${{ matrix.image }}" \
             bash -e -c '
               cd /workspace
@@ -142,6 +152,7 @@ jobs:
                 -DSHERPA_ONNX_ENABLE_PORTAUDIO=ON
                 -DSHERPA_ONNX_ENABLE_TESTS=OFF
                 -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
+                -DSHERPA_ONNX_ENABLE_JNI=ON
                 -DCMAKE_INSTALL_PREFIX=/workspace/build/install
                 -DCMAKE_C_COMPILER_LAUNCHER=ccache
                 -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -189,6 +200,8 @@ jobs:
             docker run --rm \
               --volume "$GITHUB_WORKSPACE:/workspace" \
               --volume "${{ runner.temp }}/sherpa-onnx-ccache:/ccache" \
+              --volume "$JAVA_HOME:/java:ro" \
+              --env JAVA_HOME=/java \
               "${{ matrix.image }}" \
               bash -e -c '
                 cd /workspace

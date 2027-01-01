@@ -13,6 +13,10 @@ on:
         required: false
         type: string
         default: ''
+      use_nightly:
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -39,16 +43,17 @@ jobs:
           architecture: ${{ inputs.platform == 'windows-x86' && 'x86' || endsWith(inputs.platform, '-arm64') && 'aarch64' || 'x64' }}
 
       - name: Enable ccache
-        if: runner.os != 'Windows' && inputs.runner != 'macos-15-intel'
+        if: inputs.use_nightly != true && runner.os != 'Windows' && inputs.runner != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.platform }}-java
 
       - name: Enable sccache
-        if: runner.os == 'Windows' && inputs.runner != 'windows-11-arm'
+        if: inputs.use_nightly != true && runner.os == 'Windows' && inputs.runner != 'windows-11-arm'
         uses: mozilla-actions/sccache-action@v0.0.7
 
-      - name: Configure and build JNI libraries
+      - name: Build JNI libraries from source
+        if: inputs.use_nightly != true
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
@@ -92,6 +97,29 @@ jobs:
           cp -fv build/install/lib/*.dylib build/lib/ 2>/dev/null || true
           cp -fv build/install/bin/*.dll build/lib/ 2>/dev/null || true
           test -n "$(find build/lib -type f -print -quit)"
+
+      - name: Download JNI libraries from nightly
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          archive="sherpa-onnx-nightly-${{ inputs.platform }}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          tar xjf "$archive"
+          package="sherpa-onnx-nightly-${{ inputs.platform }}-shared"
+          test -d "$package/lib"
+          mkdir -p build/lib
+          cp -av "$package/lib/." build/lib/
+          if [[ -d "$package/bin" ]]; then
+            cp -av "$package/bin/"*.dll build/lib/ 2>/dev/null || true
+          fi
+          if ! find build/lib -maxdepth 1 -type f \
+            \( -name 'sherpa-onnx-jni.dll' -o -name 'libsherpa-onnx-jni.so' -o -name 'libsherpa-onnx-jni.dylib' \) \
+            -print -quit | grep -q .; then
+            echo "The nightly archive does not contain the JNI library for ${{ inputs.platform }}."
+            echo "Run the updated nightly workflow before selecting use_nightly."
+            exit 1
+          fi
 
       - name: Build Java API jar
         shell: bash
