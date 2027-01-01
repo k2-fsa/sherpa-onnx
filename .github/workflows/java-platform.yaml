@@ -173,11 +173,28 @@ jobs:
         with:
           name: java-runtime-${{ inputs.platform }}
 
+      - name: Use bundled ONNX Runtime on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # java.library.path locates JNI, but PATH does not take precedence over
+          # System32 for its dependencies. Put the matching ONNX Runtime beside
+          # java.exe so Windows loads it before the system's older runtime.
+          Copy-Item build/lib/onnxruntime*.dll "$env:JAVA_HOME/bin/" -Force -ErrorAction Stop
+
       - name: Run Java test group
         shell: bash
         env:
           JAVA_PLATFORM: ${{ inputs.platform }}
         run: bash .github/scripts/test-java-group.sh "${{ matrix.group }}"
+
+      - name: Upload JVM crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-jvm-crash-${{ inputs.platform }}-${{ matrix.group }}
+          path: java-api-examples/**/hs_err_pid*.log
+          if-no-files-found: ignore
 
       - name: Setup Python for alignment artifact
         if: matrix.group == 'alignment'
