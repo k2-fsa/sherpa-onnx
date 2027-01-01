@@ -7,6 +7,11 @@ on:
         description: Runner label for the build and test jobs
         required: true
         type: string
+      use_nightly:
+        description: Download prebuilt native libraries from nightly
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -18,6 +23,7 @@ jobs:
           fetch-depth: 0
 
       - name: Cache installed libraries
+        if: inputs.use_nightly != true
         id: swift-build-cache
         uses: actions/cache@v4
         with:
@@ -32,12 +38,12 @@ jobs:
         run: ./new-release.sh
 
       - uses: hendrikmuhs/ccache-action@v1.2
-        if: runner.os != 'Windows'
+        if: inputs.use_nightly != true && runner.os != 'Windows'
         with:
           key: ${{ inputs.os }}-swift
 
       - name: Build on macOS
-        if: startsWith(inputs.os, 'macos-') && steps.swift-build-cache.outputs.cache-hit != 'true'
+        if: inputs.use_nightly != true && startsWith(inputs.os, 'macos-') && steps.swift-build-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -45,16 +51,49 @@ jobs:
           ./build-macos.sh
 
       - name: Build on Ubuntu
-        if: startsWith(inputs.os, 'ubuntu-') && steps.swift-build-cache.outputs.cache-hit != 'true'
+        if: inputs.use_nightly != true && startsWith(inputs.os, 'ubuntu-') && steps.swift-build-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           ./build-linux-swift.sh
 
       - name: Build on Windows
-        if: runner.os == 'Windows' && steps.swift-build-cache.outputs.cache-hit != 'true'
+        if: inputs.use_nightly != true && runner.os == 'Windows' && steps.swift-build-cache.outputs.cache-hit != 'true'
         shell: bash
         run: bash ./build-windows-swift.sh
+
+      - name: Download nightly libraries
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) platform=linux-x64; build_dir=build-linux-swift ;;
+            Linux-ARM64) platform=linux-arm64; build_dir=build-linux-swift ;;
+            macOS-*) platform=macos-universal2; build_dir=build-macos ;;
+            Windows-X64) platform=windows-x64; build_dir=build-windows-swift ;;
+            *) echo "Unsupported Swift platform: $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          package="sherpa-onnx-nightly-$platform-shared"
+          curl --fail --location --retry 4 --output "$RUNNER_TEMP/$package.tar.bz2" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$package.tar.bz2"
+          tar xjf "$RUNNER_TEMP/$package.tar.bz2" -C "$RUNNER_TEMP"
+          mkdir -p "$build_dir/install"
+          cp -a "$RUNNER_TEMP/$package/include" "$build_dir/install/"
+          cp -a "$RUNNER_TEMP/$package/lib" "$build_dir/install/"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # setup.sh places these DLLs beside the Swift executables.
+            cp -v "$RUNNER_TEMP/$package/bin/"*.dll "$build_dir/install/lib/"
+            test -f "$build_dir/install/lib/sherpa-onnx-c-api.lib"
+            test -f "$build_dir/install/lib/sherpa-onnx-c-api.dll"
+            test -f "$build_dir/install/lib/onnxruntime.dll"
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            test -f "$build_dir/install/lib/libsherpa-onnx-c-api.dylib"
+            test -f "$build_dir/install/lib/libonnxruntime.dylib"
+          else
+            test -f "$build_dir/install/lib/libsherpa-onnx-c-api.so"
+            test -f "$build_dir/install/lib/libonnxruntime.so"
+          fi
+          test -f "$build_dir/install/include/sherpa-onnx/c-api/c-api.h"
 
       - name: Package installed libraries
         shell: bash
@@ -74,21 +113,26 @@ jobs:
           if-no-files-found: error
 
   test:
-    name: ${{ matrix.shard }} (${{ inputs.os }})
+    name: ${{ matrix.group }} (${{ inputs.os }})
     needs: build
     runs-on: ${{ inputs.os }}
     strategy:
       fail-fast: false
       matrix:
-        shard:
-          - basics
+        group:
+          - version
+          - vosk-offline
+          - vosk-online
           - forced-alignment-english
           - forced-alignment-chinese
           - speech-enhancement-voxlock
           - speech-enhancement-voxlock-voice
           - online-speech-enhancement-voxlock
           - online-speech-enhancement-voxlock-voice
-          - speech-enhancement
+          - speech-enhancement-gtcrn
+          - speech-enhancement-dpdfnet
+          - online-speech-enhancement-gtcrn
+          - online-speech-enhancement-dpdfnet
           - tts-pocket
           - tts-supertonic
           - tts-kitten
@@ -115,7 +159,8 @@ jobs:
           - asr-dolphin
           - asr-fire-red
           - speaker-diarization
-          - punctuation
+          - offline-punctuation
+          - online-punctuation
           - keyword-spotting
           - streaming-hlg
           - spoken-language-identification
@@ -182,68 +227,68 @@ jobs:
           }
 
       - uses: actions/setup-python@v7
-        if: startsWith(matrix.shard, 'forced-alignment-') || (runner.os == 'Windows' && matrix.shard == 'tts-kitten')
+        if: startsWith(matrix.group, 'forced-alignment-') || (runner.os == 'Windows' && matrix.group == 'tts-kitten')
         with:
           python-version: '3.12'
 
       - name: Install Kitten dependencies on Windows
-        if: runner.os == 'Windows' && matrix.shard == 'tts-kitten'
+        if: runner.os == 'Windows' && matrix.group == 'tts-kitten'
         run: python -m pip install numpy onnx
 
       - name: Install forced alignment dependencies
-        if: startsWith(matrix.shard, 'forced-alignment-')
+        if: startsWith(matrix.group, 'forced-alignment-')
         run: python3 -m pip install --upgrade soundfile
 
-      - name: Run ${{ matrix.shard }} tests
+      - name: Run ${{ matrix.group }} tests
         shell: bash
-        run: bash .github/scripts/swift/${{ matrix.shard }}.sh
+        run: bash .github/scripts/test-swift-group.sh "${{ matrix.group }}"
 
       - uses: actions/upload-artifact@v7
-        if: matrix.shard == 'forced-alignment-english'
+        if: matrix.group == 'forced-alignment-english'
         with:
           name: fa-english-mfa-v3.1.0-swift-${{ inputs.os }}
           path: swift-api-examples/test-forced-alignment-english
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: matrix.shard == 'forced-alignment-chinese'
+        if: matrix.group == 'forced-alignment-chinese'
         with:
           name: fa-zh-aishell3-pinyin-swift-${{ inputs.os }}
           path: swift-api-examples/test-forced-alignment-chinese
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: startsWith(matrix.shard, 'tts-')
+        if: startsWith(matrix.group, 'tts-')
         with:
-          name: tts-waves-${{ matrix.shard }}-${{ inputs.os }}
+          name: tts-waves-${{ matrix.group }}-${{ inputs.os }}
           path: |
             swift-api-examples/test-*-lexicon.wav
             swift-api-examples/generated-*.wav
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: matrix.shard == 'speech-enhancement-voxlock'
+        if: matrix.group == 'speech-enhancement-voxlock'
         with:
           name: speech-enhancement-voxlock-${{ inputs.os }}
           path: swift-api-examples/wav/speech-enhancement-voxlock
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: matrix.shard == 'speech-enhancement-voxlock-voice'
+        if: matrix.group == 'speech-enhancement-voxlock-voice'
         with:
           name: speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}
           path: swift-api-examples/wav/speech-enhancement-voxlock-with-voice-sample
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: matrix.shard == 'online-speech-enhancement-voxlock'
+        if: matrix.group == 'online-speech-enhancement-voxlock'
         with:
           name: online-speech-enhancement-voxlock-${{ inputs.os }}
           path: swift-api-examples/wav/online-speech-enhancement-voxlock
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: matrix.shard == 'online-speech-enhancement-voxlock-voice'
+        if: matrix.group == 'online-speech-enhancement-voxlock-voice'
         with:
           name: online-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}
           path: swift-api-examples/wav/online-speech-enhancement-voxlock-with-voice-sample
