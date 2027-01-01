@@ -37,6 +37,7 @@ jobs:
           key: go-libs-${{ inputs.os }}-${{ inputs.arch }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**') }}-v10
 
       - name: Update version
+        if: inputs.use_nightly != true
         shell: bash
         run: |
           ./new-release.sh

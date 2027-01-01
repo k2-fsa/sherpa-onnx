@@ -20,7 +20,8 @@ on:
       - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
-      - '.github/scripts/swift/**'
+      - '.github/scripts/test-swift-group.sh'
+      - '.github/scripts/common.sh'
 
   pull_request:
     branches:
@@ -38,9 +39,15 @@ on:
       - 'sherpa-onnx/csrc/*.cc'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
-      - '.github/scripts/swift/**'
+      - '.github/scripts/test-swift-group.sh'
+      - '.github/scripts/common.sh'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Download prebuilt native libraries from nightly instead of building from source
+        type: boolean
+        default: false
 
 concurrency:
   group: swift-${{ github.ref }}
@@ -56,3 +63,4 @@ jobs:
     uses: ./.github/workflows/swift-platform.yaml
     with:
       os: ${{ matrix.os }}
+      use_nightly: ${{ inputs.use_nightly == true }}
