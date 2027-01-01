@@ -1,4 +1,4 @@
-// Copyright (c)  2026  Xiaomi Corporation
+// Copyright (c)  2026  Nirbhay Sirsikar
 package com.k2fsa.sherpa.onnx
 
 // This example shows how to use a VAD model together with a non-streaming
