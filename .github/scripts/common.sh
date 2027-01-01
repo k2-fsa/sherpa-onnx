@@ -29,7 +29,7 @@ _sherpa_cleanup_on_exit() {
       rm -rf "$d"
     fi
   done
-  # Run any EXIT trap that was installed before ours (e.g. test-rust.sh's
+  # Run any EXIT trap that was installed before ours (e.g. Rust test script's
   # diagnostic trap) so we never clobber another script's cleanup.
   if [ -n "$_sherpa_cleanup_saved_exit_trap" ]; then
     eval "$_sherpa_cleanup_saved_exit_trap"

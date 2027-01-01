@@ -9,12 +9,18 @@ on:
       - '.github/workflows/test-go.yaml'
       - '.github/workflows/test-go-platform.yaml'
       - 'go-api-examples/**'
-      - '.github/scripts/go/**'
+      - '.github/scripts/test-go-group.sh'
       - 'scripts/go/**'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Download native libraries from the nightly release instead of building them
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: test-go-${{ github.ref }}
@@ -46,3 +52,4 @@ jobs:
     with:
       os: ${{ matrix.os }}
       arch: ${{ matrix.arch }}
+      use_nightly: ${{ inputs.use_nightly || false }}

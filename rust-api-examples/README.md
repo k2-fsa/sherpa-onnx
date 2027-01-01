@@ -28,8 +28,8 @@ The first build may download the matching sherpa-onnx native libraries for your
 platform automatically. This process is usually automatic and mostly invisible
 to the user.
 
-The VAD examples use Rust APIs and native symbols
-from the current repository checkout. Build and install the native library from
+The VAD and machine translation examples use Rust APIs and native
+symbols from the current repository checkout. Build and install the native library from
 this checkout first as described in
 [for-advanced-users.md](./for-advanced-users.md#build-from-source), then point
 Cargo at it before running the examples:
@@ -46,8 +46,8 @@ $env:SHERPA_ONNX_LIB_DIR = "$PWD\..\build\install\lib"
 
 Run the commands below from this checkout so the included `.cargo/config.toml`
 selects the matching local crates. The crates.io `2.0.4` package does not
-contain these newer Rust VAD APIs or native symbols when the examples are copied
-to a separate project.
+contain these newer Rust VAD and machine translation APIs or native symbols when
+the examples are copied to a separate project.
 
 If you want **shared** libraries instead of the default static behavior, use:
 
@@ -134,6 +134,7 @@ in your own Cargo project, see
 | 70 | [fire_red_asr](#example-70-asr-with-non-streaming-fireredasr-chinese--english) | Non-streaming ASR with FireRedASR encoder-decoder model (Chinese + English) |
 | 71 | [zipformer_ctc](#example-71-asr-with-non-streaming-zipformer-ctc-chinese) | Decode a WAV file with greedy CTC decoding (Chinese) |
 | 72 | [vad_asr](#example-72-vad-with-offline-asr) | Run Silero, TEN, or FireRed VAD with Whisper or SenseVoice |
+| 73 | [offline_machine_translation](#example-73-machine-translation-with-voxnexus-mt) | Translate text with the VoxNexus MT model |
 
 ## Run it
 
@@ -656,3 +657,28 @@ segment start and end in seconds at the VAD model rate.
 ```bash
 ./run-vad-asr.sh
 ```
+
+### Example 73: Machine translation with VoxNexus MT
+
+Translate one source text into several target languages with a single translator
+and a single reused stream. The example sets the language pair as per-request
+stream options, prints every decoded chunk from the progress callback, and then
+prints the combined translation, the completion status, and token and timing
+information.
+
+```bash
+./run-offline-machine-translation.sh
+```
+
+The script downloads the INT4 VoxNexus MT package (about 400 MB) from the
+[`mt-models` release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models).
+The other packages in that release use the same API. Keep the extracted files
+together, because the encoder and decoder read `shared_weights.data` from the
+same directory.
+
+The model weights are not covered by sherpa-onnx's Apache-2.0 license. They are
+governed by the
+[VoxNexus MT Community License 1.0](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/blob/main/LICENSE)
+and Google's [Gemma Terms of Use](https://ai.google.dev/gemma/terms). Read the
+`LICENSE`, `GEMMA_TERMS`, and `NOTICE` files included in the package before you
+use or redistribute the model.

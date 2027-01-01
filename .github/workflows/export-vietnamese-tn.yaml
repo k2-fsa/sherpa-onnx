@@ -28,7 +28,7 @@ jobs:
         python-version: ["3.12"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -73,7 +73,7 @@ jobs:
             test -s piper-vietnamese-tn.wav
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vietnamese-tn
           path: vietnamese-tn.tar.bz2

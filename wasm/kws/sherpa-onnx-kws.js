@@ -163,7 +163,8 @@ function initModelConfig(config, Module) {
 
 function initFeatureExtractorConfig(config, Module) {
   let ptr = Module._malloc(4 * 2);
-  Module.setValue(ptr, config.samplingRate || 16000, 'i32');
+  Module.setValue(
+      ptr, config.sampleRate ?? config.samplingRate ?? 16000, 'i32');
   Module.setValue(ptr + 4, config.featureDim || 80, 'i32');
   return {
     ptr: ptr,
@@ -203,7 +204,7 @@ function initKwsConfig(config, Module) {
   Module.setValue(ptr + offset, config.maxActivePaths || 4, 'i32');
   offset += 4;
 
-  Module.setValue(ptr + offset, config.numTrailingBlanks || 1, 'i32');
+  Module.setValue(ptr + offset, config.numTrailingBlanks ?? 1, 'i32');
   offset += 4;
 
   Module.setValue(ptr + offset, config.keywordsScore || 1.0, 'float');
@@ -346,7 +347,7 @@ function createKws(Module, myConfig) {
   };
 
   let featConfig = {
-    samplingRate: 16000,
+    sampleRate: 16000,
     featureDim: 80,
   };
 

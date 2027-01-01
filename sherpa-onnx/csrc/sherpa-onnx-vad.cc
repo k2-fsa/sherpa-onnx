@@ -109,11 +109,15 @@ stream resamples it to the rate required by the loaded model.
   DrainVadSegments(vad.get(), stream.get(), vad_sample_rate,
                    &samples_without_silence);
 
-  sherpa_onnx::WriteWave(po.GetArg(2), vad_sample_rate,
-                         samples_without_silence.data(),
-                         samples_without_silence.size());
+  std::string output_wave = po.GetArg(2);
+  if (!sherpa_onnx::WriteWave(output_wave, vad_sample_rate,
+                              samples_without_silence.data(),
+                              samples_without_silence.size())) {
+    fprintf(stderr, "Failed to save to '%s'\n", output_wave.c_str());
+    return -1;
+  }
 
-  fprintf(stderr, "Saved to %s\n", po.GetArg(2).c_str());
+  fprintf(stderr, "Saved to %s\n", output_wave.c_str());
 
   return 0;
 }

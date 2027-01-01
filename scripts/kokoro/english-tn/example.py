@@ -26,6 +26,15 @@ def main():
             "In nineteen sixty nine, people watched the moon landing.",
         ),
         ("This is the 21st item.", "This is the twenty first item."),
+        (
+            "The city has 1,250,000 residents.",
+            "The city has one million two hundred fifty thousand residents.",
+        ),
+        (
+            "It costs $1,250.50, not $20,000.",
+            "It costs one thousand two hundred and fifty dollars fifty cents, "
+            "not twenty thousand dollars.",
+        ),
         ("2 + 2 = 4.", "two plus two equals four."),
         ("I am calm.", "I am calm."),
     ]:
