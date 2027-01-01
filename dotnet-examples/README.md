@@ -6,6 +6,13 @@ Please refer to the documentation
 https://k2-fsa.github.io/sherpa/onnx/csharp-api/index.html
 for details.
 
+- [./offline-machine-translation](./offline-machine-translation) Offline VoxNexus
+  INT4 machine translation with per-chunk progress.
+  From the example directory, run `./run.sh` to download the released model and
+  translate.
+  The model is not Apache-2.0 licensed; read the [model license](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/blob/main/LICENSE),
+  [Gemma Terms](https://ai.google.dev/gemma/terms) and the archive's LICENSE,
+  GEMMA_TERMS and NOTICE before use or redistribution.
 - [./non-streaming-vosk-decode-files](./non-streaming-vosk-decode-files) Offline
   Vosk ONNX recognition with audio duration, elapsed seconds, and RTF.
 - [./streaming-vosk-decode-files](./streaming-vosk-decode-files) Streaming

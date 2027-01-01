@@ -26,6 +26,7 @@ run_vad_example() {
 case "${1:-}" in
   basic)
     run_example version-test run.sh
+    run_example offline-machine-translation run.sh
     run_example non-streaming-vosk-decode-files run.sh
     run_example streaming-vosk-decode-files run.sh
     ;;
