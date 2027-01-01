@@ -63,7 +63,31 @@ void ContextGraph::Build(const std::vector<std::vector<int32_t>> &token_ids,
       node = node->next[token].get();
     }
   }
+  UpdateNodeScores();
   FillFailOutput();
+}
+
+void ContextGraph::UpdateNodeScores() const {
+  // A later phrase can raise the token_score of a node that an earlier
+  // phrase created, e.g., "A B C" with score 1 followed by "A X" with
+  // score 5 raises the token_score of "A" to 5. The node_score of the
+  // descendants of that node, which were computed when they were created,
+  // are then stale. ForwardOneStep() and Finalize() assume that node_score
+  // is the score accumulated along the path from the root, so recompute
+  // node_score and output_score for all nodes once all phrases are added.
+  std::queue<ContextState *> node_queue;
+  node_queue.push(root_.get());
+  while (!node_queue.empty()) {
+    auto current_node = node_queue.front();
+    node_queue.pop();
+
+    for (auto &kv : current_node->next) {
+      auto child = kv.second.get();
+      child->node_score = current_node->node_score + child->token_score;
+      child->output_score = child->is_end ? child->node_score : 0.0f;
+      node_queue.push(child);
+    }
+  }
 }
 
 std::tuple<float, const ContextState *, const ContextState *>
