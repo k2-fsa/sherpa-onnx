@@ -144,17 +144,16 @@ def main():
                     text.append(tok)
             texts.append(" ".join(text))
             extra_info.append(extra)
-    encoded_texts = text2token(
-        texts,
-        tokens=args.tokens,
-        tokens_type=args.tokens_type,
-        bpe_model=args.bpe_model,
-        lexicon=args.lexicon,
-    )
     with open(args.output, "w", encoding="utf8") as f:
-        for i, txt in enumerate(encoded_texts):
-            txt += extra_info[i]
-            f.write(" ".join(txt) + "\n")
+        for text, extra in zip(texts, extra_info):
+            for txt in text2token(
+                [text],
+                tokens=args.tokens,
+                tokens_type=args.tokens_type,
+                bpe_model=args.bpe_model,
+                lexicon=args.lexicon,
+            ):
+                f.write(" ".join(txt + extra) + "\n")
 
 
 if __name__ == "__main__":
