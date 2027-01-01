@@ -558,9 +558,13 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
           std::string punct(1, last);
           if (IsPunctuation(punct) && !ids.empty()) {
             auto it = token_str2id_.find(punct);
-            if (it != token_str2id_.end() && !ids.back().tokens.empty() &&
-                ids.back().tokens.back() != it->second) {
-              ids.back().tokens.push_back(it->second);
+            auto &tokens = ids.back().tokens;
+            // The punctuation may be followed by EOS
+            if (it != token_str2id_.end() && !tokens.empty() &&
+                tokens.back() != it->second &&
+                (tokens.size() < 2 ||
+                 tokens[tokens.size() - 2] != it->second)) {
+              tokens.push_back(it->second);
               if (debug) {
                 SHERPA_ONNX_LOGE("Trailing punctuation: '%s' -> %d",
                                  punct.c_str(), it->second);
@@ -1020,6 +1024,14 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
         }
 
         if (!found) {
+          auto in_lexicon = [this](const std::string &key) {
+            return lexicon_.count(key) > 0 || lexicon_str_.count(key) > 0;
+          };
+          if (SplitOovWord(i, in_lexicon, &words)) {
+            n = static_cast<int32_t>(words.size());
+            continue;
+          }
+
           // For CJK text, split into individual characters and look up each
           if (ContainsCJK(words[i])) {
             std::vector<std::string> chars = SplitUtf8(words[i]);
@@ -1188,25 +1200,15 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
       int32_t n = static_cast<int32_t>(words.size());
 
       while (i < n) {
-        // Space tokens: insert space token ID
         if (words[i] == " ") {
-          auto it_space = token_str2id_.find(" ");
-          if (it_space != token_str2id_.end()) {
-            sentence_codepoints.push_back(it_space->second);
-          }
+          sentence_codepoints.push_back(static_cast<int32_t>(' '));
           ++i;
           continue;
         }
 
-        // Punctuation: look up in token_str2id_ or add as codepoint
+        // Single ASCII punctuation: add as codepoint
         if (IsPunctuation(words[i])) {
-          auto it_punct = token_str2id_.find(words[i]);
-          if (it_punct != token_str2id_.end()) {
-            sentence_codepoints.push_back(it_punct->second);
-          } else {
-            // Single ASCII punctuation — add as codepoint
-            sentence_codepoints.push_back(static_cast<int32_t>(words[i][0]));
-          }
+          sentence_codepoints.push_back(static_cast<int32_t>(words[i][0]));
           ++i;
           continue;
         }
@@ -1232,8 +1234,7 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
             }
             if (!sentence_codepoints.empty()) {
               int32_t last = sentence_codepoints.back();
-              if (last != ',' && last != '.' && last != '!' && last != '?' &&
-                  last != ';' && last != ':' && last != ' ') {
+              if (last != ' ') {
                 sentence_codepoints.push_back(static_cast<int32_t>(' '));
               }
             }
@@ -1246,6 +1247,14 @@ class OfflineTtsMatchaImpl : public OfflineTtsImpl {
         }
 
         if (!found) {
+          auto in_lexicon = [this](const std::string &key) {
+            return lexicon_.count(key) > 0 || lexicon_str_.count(key) > 0;
+          };
+          if (SplitOovWord(i, in_lexicon, &words)) {
+            n = static_cast<int32_t>(words.size());
+            continue;
+          }
+
           // Fallback: check lexicon_str_ (old-format, token string entries)
           std::string key = NormalizeLexiconKey(words[i]);
           auto it_str = lexicon_str_.find(key);

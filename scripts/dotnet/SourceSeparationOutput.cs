@@ -2,7 +2,6 @@
 
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -92,10 +91,7 @@ namespace SherpaOnnx
             IntPtr stemPtr = new IntPtr(impl.Stems.ToInt64() + stemIndex * stemSize);
             StemImpl stem = (StemImpl)Marshal.PtrToStructure(stemPtr, typeof(StemImpl));
 
-            byte[] utf8Filename = Encoding.UTF8.GetBytes(filename);
-            byte[] utf8FilenameWithNull = new byte[utf8Filename.Length + 1];
-            Array.Copy(utf8Filename, utf8FilenameWithNull, utf8Filename.Length);
-            utf8FilenameWithNull[utf8Filename.Length] = 0;
+            byte[] utf8FilenameWithNull = NativeUtf8.Encode(filename);
 
             int status = SherpaOnnxWriteWaveMultiChannel(stem.Samples, stem.N, impl.SampleRate, stem.NumChannels, utf8FilenameWithNull);
             return status == 1;

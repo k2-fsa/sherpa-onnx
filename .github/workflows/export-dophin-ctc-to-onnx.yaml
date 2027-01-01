@@ -19,7 +19,7 @@ jobs:
         model_type: [small, base]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download ${{ matrix.model_type }}
         shell: bash

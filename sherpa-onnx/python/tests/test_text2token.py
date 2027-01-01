@@ -8,6 +8,7 @@
 
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 try:
     import sentencepiece  # noqa: F401
@@ -25,6 +26,26 @@ d = "/tmp/sherpa-test-data"
 
 @unittest.skipUnless(has_sentencepiece, "sentencepiece is not installed")
 class TestText2Token(unittest.TestCase):
+    def test_literal_space_in_token_table(self):
+        # GigaAM CTC writes a literal space followed by the separator and ID.
+        with TemporaryDirectory() as directory:
+            tokens = Path(directory) / "tokens.txt"
+            tokens.write_text("  0\nм 1\nи 2\nр 3\n<blk> 4\n", encoding="utf-8")
+            self.assertEqual(
+                sherpa_onnx.text2token(["мир"], str(tokens)), [["м", "и", "р"]]
+            )
+            self.assertEqual(
+                sherpa_onnx.text2token(["мир"], str(tokens), output_ids=True),
+                [[1, 2, 3]],
+            )
+
+    def test_invalid_single_field_token(self):
+        with TemporaryDirectory() as directory:
+            tokens = Path(directory) / "tokens.txt"
+            tokens.write_text("invalid\nм 1\n", encoding="utf-8")
+            with self.assertRaises(AssertionError):
+                sherpa_onnx.text2token(["м"], str(tokens))
+
     def test_bpe(self):
         tokens = f"{d}/text2token/tokens_en.txt"
         bpe_model = f"{d}/text2token/bpe_en.model"

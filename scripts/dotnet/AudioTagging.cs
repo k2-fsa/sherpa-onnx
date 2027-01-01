@@ -10,6 +10,7 @@ namespace SherpaOnnx
     {
         public AudioTagging(AudioTaggingConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateAudioTagging(ref config);
             _handle = new HandleRef(this, h);
         }
@@ -33,22 +34,25 @@ namespace SherpaOnnx
               return result.ToArray();
             }
 
-            int index = 0;
-            while (true)
+            try
             {
-              IntPtr e = Marshal.ReadIntPtr(p, index * IntPtr.Size);
-              if (e == IntPtr.Zero)
-              {
-                break;
-              }
+                int index = 0;
+                while (true)
+                {
+                    IntPtr e = Marshal.ReadIntPtr(p, index * IntPtr.Size);
+                    if (e == IntPtr.Zero)
+                    {
+                        break;
+                    }
 
-              AudioEvent ae = new AudioEvent(e);
-              result.Add(ae);
-
-              ++index;
+                    result.Add(new AudioEvent(e));
+                    ++index;
+                }
             }
-
-            SherpaOnnxAudioTaggingFreeResults(p);
+            finally
+            {
+                SherpaOnnxAudioTaggingFreeResults(p);
+            }
 
             return result.ToArray();
         }

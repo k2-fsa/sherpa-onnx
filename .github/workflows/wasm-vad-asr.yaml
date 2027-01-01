@@ -26,7 +26,7 @@ jobs:
         index: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -77,7 +77,7 @@ jobs:
           echo "name=wasm-vad-asr-${package_name#sherpa-onnx-wasm-}" >> "$GITHUB_OUTPUT"
           echo "path=$package" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.package.outputs.name }}
           path: ${{ steps.package.outputs.path }}
@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get release version
         shell: bash
@@ -97,7 +97,7 @@ jobs:
           echo "SHERPA_ONNX_VERSION=$SHERPA_ONNX_VERSION" >> "$GITHUB_ENV"
 
       - name: Download demo packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: wasm-vad-asr-*
           path: release-files

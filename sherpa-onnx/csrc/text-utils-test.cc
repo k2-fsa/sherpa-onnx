@@ -179,6 +179,23 @@ TEST(SplitByAllPunctuation, MixedPunctuation) {
   EXPECT_EQ(result[3], "d");
 }
 
+TEST(SplitByAllPunctuation, KeepsNumbersAndAbbreviationsTogether) {
+  for (const std::string text :
+       {"Pi is 3.14 today", "It opens at 10:30 today",
+        "We sold 1,250,000 units", "She lives in the U.S. now",
+        "Ask Dr. Smith or J. R. Jones", "Bring fruit e.g. apples",
+        "Visit www.example.com now"}) {
+    EXPECT_EQ(SplitByAllPunctuation(text), std::vector<std::string>{text});
+  }
+}
+
+TEST(SplitByAllPunctuation, SplitsWithoutSpaceAfterPunctuation) {
+  std::vector<std::string> expected = {"It works.", "Try it,", "in 2026,",
+                                       "or later:", "now"};
+  EXPECT_EQ(SplitByAllPunctuation("It works.Try it,in 2026, or later:now"),
+            expected);
+}
+
 TEST(SplitByAllPunctuation, NoPunctuation) {
   auto result = SplitByAllPunctuation("hello world");
   ASSERT_EQ(result.size(), 1u);
@@ -188,6 +205,33 @@ TEST(SplitByAllPunctuation, NoPunctuation) {
 TEST(SplitByAllPunctuation, Empty) {
   auto result = SplitByAllPunctuation("");
   EXPECT_EQ(result.size(), 0u);
+}
+
+TEST(SplitByPunctuation, KeepsPeriodsInsideWordsAndNumbers) {
+  for (const std::string text :
+       {"It costs 12.75 dollars today.", "Visit www.example.com for more.",
+        "She moved to the U.S. in May.", "Ask Dr. Smith.", "Really?!"}) {
+    EXPECT_EQ(SplitByPunctuation(text), std::vector<std::string>{text});
+  }
+}
+
+TEST(SplitByPunctuation, SplitsAtSentenceEnds) {
+  EXPECT_EQ(
+      SplitByPunctuation("Wait... Pi is 3.14.\nReally?! Yes"),
+      (std::vector<std::string>{"Wait...", "Pi is 3.14.", "Really?!", "Yes"}));
+  EXPECT_EQ(SplitByPunctuation("你好。世界！"),
+            (std::vector<std::string>{"你好。", "世界！"}));
+  EXPECT_TRUE(SplitByPunctuation(" ").empty());
+}
+
+TEST(SplitLongSentence, KeepsNumbersWhole) {
+  EXPECT_EQ(SplitLongSentence("It costs 1,000 dollars", 12),
+            (std::vector<std::string>{"It costs", "1,000", "dollars"}));
+  EXPECT_EQ(SplitLongSentence("It costs 12.75 dollars", 14),
+            (std::vector<std::string>{"It costs", "12.75 dollars"}));
+  // The period after a number is still a boundary
+  EXPECT_EQ(SplitLongSentence("Take 12, then stop", 10),
+            (std::vector<std::string>{"Take 12,", "then stop"}));
 }
 
 // The expected chunks below are what chunk_text() in the Supertonic reference
@@ -311,6 +355,15 @@ TEST(MergeShortSentencesByWords, PunctuationOnlyMerged) {
   // "." is all punctuation, merged into previous
   ASSERT_EQ(result.size(), 1u);
   EXPECT_EQ(result[0], "hello world.");
+}
+
+TEST(MergeShortSentencesByWords, KeepsSpaceAfterPunctuation) {
+  for (const std::string text :
+       {"Oh, Tom, come here", "Stop. Wait... It is 3.14", "你好,世界。你好",
+        "你好，世界！"}) {
+    EXPECT_EQ(MergeShortSentencesByWords(SplitByAllPunctuation(text), 20),
+              std::vector<std::string>{text});
+  }
 }
 
 TEST(SplitLongSentenceByWords, Short) {
@@ -806,6 +859,57 @@ TEST(NormalizeLexiconKey, MatchesAcrossDecompositionAndCase) {
   EXPECT_EQ(NormalizeLexiconKey(std::string("J\xcc\x8c")),  // J + caron
             NormalizeLexiconKey(std::string("\xc7\xb0")));  // ǰ
   EXPECT_EQ(NormalizeLexiconKey(std::string("J\xcc\x8c")), std::string("\xc7\xb0"));
+}
+
+static std::vector<std::string> SplitOov(const std::string &word) {
+  auto in_lexicon = [](const std::string &key) {
+    return key == "hello" || key == "don't" || key == "yes" || key == "no" ||
+           key == "well-known";
+  };
+  std::vector<std::string> words = {"a", word, "b"};
+  bool changed = SplitOovWord(1, in_lexicon, &words);
+  EXPECT_EQ(changed, words != (std::vector<std::string>{"a", word, "b"}));
+  EXPECT_EQ(words.front(), "a");
+  EXPECT_EQ(words.back(), "b");
+  return {words.begin() + 1, words.end() - 1};
+}
+
+TEST(SplitOovWord, StripsAttachedPunctuation) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("\"Hello\""), Words{"Hello"});
+  EXPECT_EQ(SplitOov("“Hello”"), Words{"Hello"});
+  EXPECT_EQ(SplitOov("(hello)"), Words{"hello"});
+  EXPECT_EQ(SplitOov("'don't'"), Words{"don't"});
+  EXPECT_EQ(SplitOov("“Don’t”"), Words{"Don't"});
+  EXPECT_EQ(SplitOov("(well-known)"), Words{"well-known"});
+}
+
+TEST(SplitOovWord, SplitsInsideWords) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("yes—no"), (Words{"yes", " ", "no"}));
+  EXPECT_EQ(SplitOov("\"yes/no\""), (Words{"yes", " ", "no"}));
+  EXPECT_EQ(SplitOov("(yes-no)"), Words{"yes-no"});
+}
+
+TEST(SplitOovWord, KeepsContractionsInsideWords) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("don't-no"), Words{"don't-no"});
+  EXPECT_EQ(SplitOov("don’t-no"), Words{"don't-no"});
+  EXPECT_EQ(SplitOov("yes—don't"), (Words{"yes", " ", "don't"}));
+  EXPECT_EQ(SplitOov("yes—don’t"), (Words{"yes", " ", "don't"}));
+  EXPECT_EQ(SplitOov("yes—'don't'"), (Words{"yes", " ", "don't"}));
+  // Not in the lexicon
+  EXPECT_EQ(SplitOov("yes'no"), (Words{"yes", " ", "no"}));
+  EXPECT_EQ(SplitOov("xyz's-no"), (Words{"xyz", " ", "s-no"}));
+}
+
+TEST(SplitOovWord, NothingToSplit) {
+  using Words = std::vector<std::string>;
+  EXPECT_EQ(SplitOov("xyz"), Words{"xyz"});
+  EXPECT_EQ(SplitOov("yes-xyz"), Words{"yes-xyz"});
+  EXPECT_EQ(SplitOov("-"), Words{"-"});
+  EXPECT_EQ(SplitOov("“"), Words{"“"});
+  EXPECT_EQ(SplitOov("你好"), Words{"你好"});
 }
 
 TEST(SplitLexiconPieces, HyphenJoinsPieces) {

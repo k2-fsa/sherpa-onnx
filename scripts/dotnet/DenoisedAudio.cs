@@ -1,7 +1,6 @@
 ﻿/// Copyright (c)  2025  Xiaomi Corporation (authors: Fangjun Kuang)
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -30,20 +29,23 @@ namespace SherpaOnnx
                 return false;
             }
 
-            IntPtr p = Marshal.AllocHGlobal(samples.Length * sizeof(float));
-            Marshal.Copy(samples, 0, p, samples.Length);
-            bool ok = WriteWave(p, samples.Length, sampleRate, filename);
-            Marshal.FreeHGlobal(p);
-            return ok;
+            return WriteWave(samples, sampleRate, filename);
         }
 
-        private static bool WriteWave(IntPtr samples, int numSamples, int sampleRate, String filename)
+        private static bool WriteWave(IntPtr samples, int n, int sampleRate, String filename)
         {
-            byte[] utf8Filename = Encoding.UTF8.GetBytes(filename);
-            byte[] utf8FilenameWithNull = new byte[utf8Filename.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Filename, utf8FilenameWithNull, utf8Filename.Length);
-            utf8FilenameWithNull[utf8Filename.Length] = 0; // Null terminator
-            int status = SherpaOnnxWriteWave(samples, numSamples, sampleRate, utf8FilenameWithNull);
+            byte[] utf8FilenameWithNull = NativeUtf8.Encode(filename);
+            int status = SherpaOnnxWriteWave(samples, n, sampleRate, utf8FilenameWithNull);
+            return status == 1;
+        }
+
+        // Pass the managed array directly through P/Invoke instead of
+        // allocating and copying through a separate unmanaged buffer.
+        private static bool WriteWave(float[] samples, int sampleRate, String filename)
+        {
+            byte[] utf8FilenameWithNull = NativeUtf8.Encode(filename);
+            int status = SherpaOnnxWriteWaveFromArray(
+                samples, samples.Length, sampleRate, utf8FilenameWithNull);
             return status == 1;
         }
 
@@ -135,5 +137,8 @@ namespace SherpaOnnx
 
         [DllImport(Dll.Filename)]
         private static extern int SherpaOnnxWriteWave(IntPtr samples, int n, int sample_rate, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] utf8Filename);
+
+        [DllImport(Dll.Filename, EntryPoint = "SherpaOnnxWriteWave")]
+        private static extern int SherpaOnnxWriteWaveFromArray(float[] samples, int n, int sample_rate, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] utf8Filename);
     }
 }

@@ -15,7 +15,7 @@ namespace SherpaOnnx
             MaxActive = 3000;
         }
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Graph;
 
         public int MaxActive;

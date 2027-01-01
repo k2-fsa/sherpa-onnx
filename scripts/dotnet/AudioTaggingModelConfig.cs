@@ -19,14 +19,14 @@ namespace SherpaOnnx
 
         public OfflineZipformerAudioTaggingModelConfig Zipformer;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string CED;
 
         public int NumThreads;
 
         public int Debug;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Provider;
     }
 }

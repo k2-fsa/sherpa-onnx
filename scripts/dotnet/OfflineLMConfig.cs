@@ -15,7 +15,7 @@ namespace SherpaOnnx
             Model = "";
             Scale = 0.5F;
         }
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Model;
 
         public float Scale;

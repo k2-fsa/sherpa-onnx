@@ -1,7 +1,7 @@
 package com.k2fsa.sherpa.onnx
 
-fun main() {
-  val types = arrayOf(0, 2, 5, 6, 15, 21, 24, 25, 31)
+fun main(args: Array<String>) {
+  val types = if (args.isEmpty()) arrayOf(0, 2, 5, 6, 15, 21, 24, 25, 31) else args.map { it.toInt() }.toTypedArray()
   for (type in types) {
     test(type)
   }

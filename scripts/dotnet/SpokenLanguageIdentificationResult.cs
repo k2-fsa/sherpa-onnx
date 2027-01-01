@@ -1,7 +1,6 @@
 ﻿/// Copyright (c)  2024.5 by 东风破
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -11,24 +10,7 @@ namespace SherpaOnnx
         {
             Impl impl = (Impl)Marshal.PtrToStructure(handle, typeof(Impl));
 
-            // PtrToStringUTF8() requires .net standard 2.1
-            // _text = Marshal.PtrToStringUTF8(impl.Text);
-
-            int length = 0;
-
-            unsafe
-            {
-                byte* buffer = (byte*)impl.Lang;
-                while (*buffer != 0)
-                {
-                    ++buffer;
-                    length += 1;
-                }
-            }
-
-            byte[] stringBuffer = new byte[length];
-            Marshal.Copy(impl.Lang, stringBuffer, 0, length);
-            _lang = Encoding.UTF8.GetString(stringBuffer);
+            _lang = NativeUtf8.Read(impl.Lang);
         }
 
         [StructLayout(LayoutKind.Sequential)]

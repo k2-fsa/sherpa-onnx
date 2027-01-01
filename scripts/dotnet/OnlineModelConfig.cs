@@ -33,28 +33,28 @@ namespace SherpaOnnx
         public OnlineParaformerModelConfig Paraformer;
         public OnlineZipformer2CtcModelConfig Zipformer2Ctc;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Tokens;
 
         /// Number of threads used to run the neural network model
         public int NumThreads;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Provider;
 
         /// true to print debug information of the model
         public int Debug;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string ModelType;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string ModelingUnit;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string BpeVocab;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string TokensBuf;
 
         public int TokensBufSize;

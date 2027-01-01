@@ -2,7 +2,6 @@
 
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -15,6 +14,7 @@ namespace SherpaOnnx
     {
         public ForcedAligner(ForcedAlignerConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateForcedAligner(ref config);
             if (h == IntPtr.Zero)
             {
@@ -47,10 +47,7 @@ namespace SherpaOnnx
         /// </summary>
         public ForcedAlignmentResult Compute(OfflineStream stream, string text)
         {
-            byte[] utf8Bytes = Encoding.UTF8.GetBytes(text);
-            byte[] utf8BytesWithNull = new byte[utf8Bytes.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Bytes, utf8BytesWithNull, utf8Bytes.Length);
-            utf8BytesWithNull[utf8Bytes.Length] = 0; // Null terminator
+            byte[] utf8BytesWithNull = NativeUtf8.Encode(text);
 
             IntPtr p = SherpaOnnxForcedAlignerCompute(
                 _handle.Handle, stream.Handle, utf8BytesWithNull);

@@ -6,15 +6,20 @@ on:
       - master
       - dot-net
     paths:
-      - '.github/workflows/test-dot-net.yaml'
-      - '.github/scripts/test-dot-net.sh'
+      - '.github/workflows/test-dot-net*.yaml'
+      - '.github/scripts/test-dot-net*.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
       - 'dotnet-examples/**'
       - 'scripts/dotnet/**'
-
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Use native libraries from the nightly GitHub release
+        required: true
+        default: false
+        type: boolean
 
 concurrency:
   group: test-dot-net-${{ github.ref }}
@@ -24,241 +29,58 @@ permissions:
   contents: read
 
 jobs:
-  build-libs:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-        python-version: ["3.12"]
+  linux-x64:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: ubuntu-latest
+      rid: linux-x64
+      nightly_target: linux-x64
+      use_nightly: ${{ inputs.use_nightly || false }}
 
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+  linux-arm64:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: ubuntu-22.04-arm
+      rid: linux-arm64
+      nightly_target: linux-arm64
+      use_nightly: ${{ inputs.use_nightly || false }}
 
-      - name: Update version
-        shell: bash
-        run: |
-          ./new-release.sh
-          git diff .
+  macos-x64:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: macos-15-intel
+      rid: osx-x64
+      nightly_target: macos-x64
+      use_nightly: ${{ inputs.use_nightly || false }}
 
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: ${{ matrix.os }}-dotnet-release-shared
+  macos-arm64:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: macos-latest
+      rid: osx-arm64
+      nightly_target: macos-arm64
+      use_nightly: ${{ inputs.use_nightly || false }}
 
-      - name: Build sherpa-onnx
-        shell: bash
-        run: |
-          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          cmake --version
+  windows-x64:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: windows-2022
+      rid: win-x64
+      nightly_target: windows-x64
+      use_nightly: ${{ inputs.use_nightly || false }}
 
-          mkdir build
-          cd build
-          cmake \
-            -DBUILD_SHARED_LIBS=ON \
-            -DCMAKE_INSTALL_PREFIX=./install \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
-            -DSHERPA_ONNX_ENABLE_BINARY=OFF \
-            ..
+  windows-x86:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: windows-2022
+      rid: win-x86
+      nightly_target: windows-x86
+      use_nightly: ${{ inputs.use_nightly || false }}
 
-          cmake --build . --target install --config Release
-
-          rm -rf install/share
-          rm -rf install/lib/pkg*
-
-          ls -lh ./install/lib
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.os }}
-          path: ./build/install/lib/
-
-  test-dot-net:
-    runs-on: ${{ matrix.os }}
-    needs: [build-libs]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-        python-version: ["3.12"]
-
-    steps:
-      - name: Check space
-        shell: bash
-        run: |
-          df -h
-
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Update version
-        shell: bash
-        run: |
-          ./new-release.sh
-          git diff .
-
-      - name: Setup Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install Python dependencies
-        shell: bash
-        run: |
-          python3 -m pip install --upgrade pip Jinja2
-
-      - name: Retrieve artifact from ubuntu-latest
-        uses: actions/download-artifact@v4
-        with:
-          name: ubuntu-latest
-          path: /tmp/linux-x64
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-
-      - name: Check dotnet
-        run: dotnet --info
-
-      - name: Display files
-        shell: bash
-        run: |
-          echo "----------/tmp----------"
-          ls -lh /tmp
-
-          echo "----------/tmp/linux-x64----------"
-          ls -lh /tmp/linux-x64
-          df -h
-
-      - name: Build
-        shell: bash
-        run: |
-          cd scripts/dotnet
-          ./run.sh
-          df -h
-
-          ls -lh /tmp/packages
-
-      - name: Copy files
-        shell: bash
-        run: |
-          cp -v scripts/dotnet/examples/Common.csproj dotnet-examples/Common/
-
-          # RestoreSources in Common.csproj doesn't propagate to parent
-          # projects. Add it via Directory.Build.props so every .csproj
-          # in dotnet-examples/ picks up /tmp/packages as a source.
-          cat > dotnet-examples/Directory.Build.props << 'EOF'
-          <Project>
-            <PropertyGroup>
-              <RestoreSources>/tmp/packages;$(RestoreSources);https://api.nuget.org/v3/index.json</RestoreSources>
-            </PropertyGroup>
-          </Project>
-          EOF
-
-          ls -lh /tmp
-
-          df -h
-
-      - name: Run tests
-        shell: bash
-        run: |
-          dotnet nuget locals all --clear
-          df -h
-
-          .github/scripts/test-dot-net.sh
-
-      - name: Show fa result english-mfa-v3.1.0
-        shell: bash
-        run: cat dotnet-examples/forced-alignment-english/en.TextGrid
-
-      - name: Show fa result zh-aishell3-pinyin
-        shell: bash
-        run: cat dotnet-examples/forced-alignment-chinese/zh.TextGrid
-
-      - name: Extract word wavs from the TextGrids
-        shell: bash
-        run: |
-          # the test wavs live inside the model packages; download them next
-          # to the TextGrids for the extraction below
-          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
-          tar xvf english-mfa-v3.1.0.tar.bz2 english-mfa-v3.1.0/en.wav
-          mv english-mfa-v3.1.0/en.wav dotnet-examples/forced-alignment-english/en.wav
-          rm -rf english-mfa-v3.1.0 english-mfa-v3.1.0.tar.bz2
-
-          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/zh-aishell3-pinyin.tar.bz2
-          tar xvf zh-aishell3-pinyin.tar.bz2 zh-aishell3-pinyin/zh.wav
-          mv zh-aishell3-pinyin/zh.wav dotnet-examples/forced-alignment-chinese/zh.wav
-          rm -rf zh-aishell3-pinyin zh-aishell3-pinyin.tar.bz2
-
-          python3 -m pip install soundfile
-          python3 ./python-api-examples/textgrid-to-word-wavs.py \
-            --wav dotnet-examples/forced-alignment-english/en.wav \
-            --textgrid dotnet-examples/forced-alignment-english/en.TextGrid \
-            --out-dir word-clips-en
-          python3 ./python-api-examples/textgrid-to-word-wavs.py \
-            --wav dotnet-examples/forced-alignment-chinese/zh.wav \
-            --textgrid dotnet-examples/forced-alignment-chinese/zh.TextGrid \
-            --out-dir word-clips-zh
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fa-textgrids-english-mfa-v3.1.0-${{ matrix.os }}
-          path: dotnet-examples/forced-alignment-english/en.TextGrid
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fa-textgrids-zh-aishell3-pinyin-${{ matrix.os }}
-          path: dotnet-examples/forced-alignment-chinese/zh.TextGrid
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fa-word-clips-english-mfa-v3.1.0-${{ matrix.os }}
-          path: ./word-clips-en
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fa-word-clips-zh-aishell3-pinyin-${{ matrix.os }}
-          path: ./word-clips-zh
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dot-net-tts-generated-test-files-${{ matrix.os }}
-          path: tts
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: speech-enhancement-voxlock-${{ matrix.os }}
-          # each example dir keeps its input and output wavs
-          path: dotnet-examples/speech-enhancement-voxlock/*.wav
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
-          path: dotnet-examples/speech-enhancement-voxlock-with-voice-sample/*.wav
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: streaming-speech-enhancement-voxlock-${{ matrix.os }}
-          path: dotnet-examples/streaming-speech-enhancement-voxlock/*.wav
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: streaming-speech-enhancement-voxlock-with-voice-sample-${{ matrix.os }}
-          path: dotnet-examples/streaming-speech-enhancement-voxlock-with-voice-sample/*.wav
-          if-no-files-found: warn
+  windows-arm64:
+    uses: ./.github/workflows/test-dot-net-platform.yaml
+    with:
+      runner: windows-11-arm
+      rid: win-arm64
+      nightly_target: windows-arm64
+      use_nightly: ${{ inputs.use_nightly || false }}

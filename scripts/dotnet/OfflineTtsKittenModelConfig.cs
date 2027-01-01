@@ -17,25 +17,25 @@ namespace SherpaOnnx
 
             LengthScale = 1.0F;
         }
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Model;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Voices;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Tokens;
 
         /// <summary>
         /// Deprecated. Ignored since v2.0.0. Use Lexicon or
         /// OfflineTtsGenerationConfig.PhonemeCodepoints instead.
         /// </summary>
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string DataDir;
 
         public float LengthScale;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Lexicon;
     }
 }

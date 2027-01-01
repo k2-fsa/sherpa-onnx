@@ -26,18 +26,18 @@ namespace SherpaOnnx
 
         public void SetOption(string key, string value)
         {
-            SherpaOnnxOnlineStreamSetOption(Handle, key, value);
+            SherpaOnnxOnlineStreamSetOption(Handle, NativeUtf8.Encode(key), NativeUtf8.Encode(value));
         }
 
         public string GetOption(string key)
         {
-            IntPtr p = SherpaOnnxOnlineStreamGetOption(Handle, key);
-            return Marshal.PtrToStringAnsi(p) ?? "";
+            IntPtr p = SherpaOnnxOnlineStreamGetOption(Handle, NativeUtf8.Encode(key));
+            return NativeUtf8.Read(p);
         }
 
         public bool HasOption(string key)
         {
-            return SherpaOnnxOnlineStreamHasOption(Handle, key) == 1;
+            return SherpaOnnxOnlineStreamHasOption(Handle, NativeUtf8.Encode(key)) == 1;
         }
 
         ~OnlineStream()
@@ -74,13 +74,13 @@ namespace SherpaOnnx
         private static extern void SherpaOnnxOnlineStreamInputFinished(IntPtr handle);
 
         [DllImport(Dll.Filename)]
-        private static extern void SherpaOnnxOnlineStreamSetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string key, [MarshalAs(UnmanagedType.LPStr)] string value);
+        private static extern void SherpaOnnxOnlineStreamSetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] key, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] value);
 
         [DllImport(Dll.Filename)]
-        private static extern IntPtr SherpaOnnxOnlineStreamGetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string key);
+        private static extern IntPtr SherpaOnnxOnlineStreamGetOption(IntPtr handle, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] key);
 
         [DllImport(Dll.Filename)]
-        private static extern int SherpaOnnxOnlineStreamHasOption(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string key);
+        private static extern int SherpaOnnxOnlineStreamHasOption(IntPtr handle, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] key);
     }
 
 }

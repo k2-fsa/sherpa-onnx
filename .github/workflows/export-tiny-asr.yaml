@@ -12,7 +12,7 @@ jobs:
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Generate build matrix
         id: set-matrix
@@ -28,7 +28,7 @@ jobs:
     env:
       MODEL: sherpa-onnx-tiny-asr-${{ matrix.arch }}-${{ matrix.language }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v5
         with:
@@ -53,13 +53,13 @@ jobs:
             cp "$MODEL/decoder.onnx" "$MODEL-int8/"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.MODEL }}
           path: ${{ runner.temp }}/${{ env.MODEL }}/
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.MODEL }}-int8
           path: ${{ runner.temp }}/${{ env.MODEL }}-int8/
@@ -74,7 +74,7 @@ jobs:
     env:
       MODEL: sherpa-onnx-tiny-asr-${{ matrix.arch }}-${{ matrix.language }}${{ matrix.suffix }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ env.MODEL }}
           path: ${{ env.MODEL }}

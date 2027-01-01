@@ -5,6 +5,10 @@ case "$(uname -s)" in
   Darwin)
     sherpa_onnx_install_dir="$PWD/../build-macos/install"
     sherpa_onnx_library="$sherpa_onnx_install_dir/lib/libsherpa-onnx-c-api.a"
+    # Nightly provides shared libraries; build-macos.sh provides a static archive.
+    if [ -f "$sherpa_onnx_install_dir/lib/libsherpa-onnx-c-api.dylib" ]; then
+      sherpa_onnx_library="$sherpa_onnx_install_dir/lib/libsherpa-onnx-c-api.dylib"
+    fi
     sherpa_onnx_link_flags=(-l c++)
     sherpa_onnx_build_script=build-macos.sh
     export DYLD_LIBRARY_PATH="$sherpa_onnx_install_dir/lib:${DYLD_LIBRARY_PATH:-}"

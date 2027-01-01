@@ -92,8 +92,8 @@ int32_t main() {
   }
 
   // add some tail padding
-  float tail_paddings[4800] = {0};  // 0.3 seconds at 16 kHz sample rate
-  stream.AcceptWaveform(wave.sample_rate, tail_paddings, 4800);
+  float tail_paddings[16000] = {0};  // 1 second at 16 kHz sample rate
+  stream.AcceptWaveform(wave.sample_rate, tail_paddings, 16000);
 
   stream.InputFinished();
   while (recognizer.IsReady(&stream)) {

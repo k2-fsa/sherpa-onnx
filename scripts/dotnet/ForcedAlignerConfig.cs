@@ -24,13 +24,13 @@ namespace SherpaOnnx
         /// files: meta.json, final.alimdl, tree, lda.mat; optional:
         /// phones.txt.
         /// </summary>
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string ModelDir;
 
         /// <summary>
         /// Pronunciation dictionary, one pronunciation per line.
         /// </summary>
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Lexicon;
 
         public ForcedAlignmentOptions Options;

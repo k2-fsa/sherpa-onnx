@@ -86,7 +86,7 @@ jobs:
         arch: ["arm64;x86_64"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -375,7 +375,7 @@ jobs:
         shell: bash
         run: cat english-mfa-v3.1.0.TextGrid
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
           name: fa-textgrids-${{ matrix.build_type }}-${{ matrix.lib_type }}-tts-${{ matrix.with_tts }}-${{ matrix.os }}-${{ matrix.arch }}

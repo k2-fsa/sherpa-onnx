@@ -1,7 +1,6 @@
 ﻿/// Copyright (c)  2024.5 by 东风破
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -20,16 +19,14 @@ namespace SherpaOnnx
     {
         public OfflineTts(OfflineTtsConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflineTts(ref config);
             _handle = new HandleRef(this, h);
         }
 
         public OfflineTtsGeneratedAudio Generate(String text, float speed, int speakerId)
         {
-            byte[] utf8Bytes = Encoding.UTF8.GetBytes(text);
-            byte[] utf8BytesWithNull = new byte[utf8Bytes.Length + 1]; // +1 for null terminator
-            Array.Copy(utf8Bytes, utf8BytesWithNull, utf8Bytes.Length);
-            utf8BytesWithNull[utf8Bytes.Length] = 0; // Null terminator
+            byte[] utf8BytesWithNull = NativeUtf8.Encode(text);
 
             var config = new OfflineTtsGenerationConfig();
             config.Speed = speed;
@@ -58,10 +55,7 @@ namespace SherpaOnnx
             int speakerId,
             OfflineTtsCallback callback)
         {
-            byte[] utf8Bytes = Encoding.UTF8.GetBytes(text);
-            byte[] utf8BytesWithNull = new byte[utf8Bytes.Length + 1];
-            Array.Copy(utf8Bytes, utf8BytesWithNull, utf8Bytes.Length);
-            utf8BytesWithNull[utf8Bytes.Length] = 0;
+            byte[] utf8BytesWithNull = NativeUtf8.Encode(text);
 
             var config = new OfflineTtsGenerationConfig();
             config.Speed = speed;
@@ -109,10 +103,7 @@ namespace SherpaOnnx
             int speakerId,
             OfflineTtsCallbackProgress callback)
         {
-            byte[] utf8Bytes = Encoding.UTF8.GetBytes(text);
-            byte[] utf8BytesWithNull = new byte[utf8Bytes.Length + 1];
-            Array.Copy(utf8Bytes, utf8BytesWithNull, utf8Bytes.Length);
-            utf8BytesWithNull[utf8Bytes.Length] = 0;
+            byte[] utf8BytesWithNull = NativeUtf8.Encode(text);
 
             var config = new OfflineTtsGenerationConfig();
             config.Speed = speed;
@@ -160,10 +151,7 @@ namespace SherpaOnnx
             OfflineTtsGenerationConfig config,
             OfflineTtsCallbackProgressWithArg callback)
         {
-            byte[] utf8Bytes = Encoding.UTF8.GetBytes(text);
-            byte[] utf8BytesWithNull = new byte[utf8Bytes.Length + 1];
-            Array.Copy(utf8Bytes, utf8BytesWithNull, utf8Bytes.Length);
-            utf8BytesWithNull[utf8Bytes.Length] = 0;
+            byte[] utf8BytesWithNull = NativeUtf8.Encode(text);
 
             GCHandle callbackHandle = default(GCHandle);
             var nativeConfig = config.ToNative(out NativeResources nativeResources);
@@ -238,9 +226,14 @@ namespace SherpaOnnx
             get
             {
                 IntPtr p = SherpaOnnxOfflineTtsLang(_handle.Handle);
-                string ans = Marshal.PtrToStringAnsi(p) ?? "";
-                SherpaOnnxDestroyOfflineTtsLang(p);
-                return ans;
+                try
+                {
+                    return NativeUtf8.Read(p);
+                }
+                finally
+                {
+                    SherpaOnnxDestroyOfflineTtsLang(p);
+                }
             }
         }
 

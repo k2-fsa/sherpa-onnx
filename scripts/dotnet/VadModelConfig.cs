@@ -26,7 +26,7 @@ namespace SherpaOnnx
 
         public int NumThreads;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Provider;
 
         public int Debug;

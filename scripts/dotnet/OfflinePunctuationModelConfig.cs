@@ -15,14 +15,14 @@ namespace SherpaOnnx
             Provider = "cpu";
         }
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string CtTransformer;
 
         public int NumThreads;
 
         public int Debug;
 
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string Provider;
     }
 }

@@ -23,7 +23,7 @@ jobs:
         os: [windows-2022]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -67,7 +67,7 @@ jobs:
           rm -rf install/lib/pkgconfig
           rm -rf install/lib/sherpa-onnx-c-api.*
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-jni-windows-x64
           path: build/install/*

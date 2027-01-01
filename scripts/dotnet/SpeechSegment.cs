@@ -12,17 +12,10 @@ namespace SherpaOnnx
 
             _start = impl.Start;
 
-            unsafe
+            _samples = new float[impl.Count];
+            if (impl.Samples != IntPtr.Zero && impl.Count > 0)
             {
-                float* t = (float*)impl.Samples;
-                _samples = new float[impl.Count];
-                fixed (float* pTarget = _samples)
-                {
-                    for (int i = 0; i < impl.Count; i++)
-                    {
-                        pTarget[i] = t[i];
-                    }
-                }
+                Marshal.Copy(impl.Samples, _samples, 0, impl.Count);
             }
         }
 

@@ -1,7 +1,6 @@
 /// Copyright (c)  2026  Xiaomi Corporation (authors: Fangjun Kuang)
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace SherpaOnnx
 {
@@ -9,45 +8,25 @@ namespace SherpaOnnx
     {
         public OnlinePunctuation(OnlinePunctuationConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOnlinePunctuation(ref config);
             _handle = new HandleRef(this, h);
         }
 
         public String AddPunct(String text)
         {
-            byte[] utf8Bytes = Encoding.UTF8.GetBytes(text);
-            byte[] utf8BytesWithNull = new byte[utf8Bytes.Length + 1];
-            Array.Copy(utf8Bytes, utf8BytesWithNull, utf8Bytes.Length);
-            utf8BytesWithNull[utf8Bytes.Length] = 0;
+            byte[] utf8BytesWithNull = NativeUtf8.Encode(text);
 
             IntPtr p = SherpaOnnxOnlinePunctuationAddPunct(
                 _handle.Handle, utf8BytesWithNull);
-
-            string s = "";
-            int length = 0;
-
-            unsafe
+            try
             {
-                byte* b = (byte*)p;
-                if (b != null)
-                {
-                    while (*b != 0)
-                    {
-                        ++b;
-                        length += 1;
-                    }
-                }
+                return NativeUtf8.Read(p);
             }
-
-            if (length > 0)
+            finally
             {
-                byte[] stringBuffer = new byte[length];
-                Marshal.Copy(p, stringBuffer, 0, length);
-                s = Encoding.UTF8.GetString(stringBuffer);
+                SherpaOnnxOnlinePunctuationFreeText(p);
             }
-
-            SherpaOnnxOnlinePunctuationFreeText(p);
-            return s;
         }
 
         public void Dispose()

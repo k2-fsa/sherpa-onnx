@@ -23,7 +23,7 @@ jobs:
         os: [ubuntu-latest]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -82,7 +82,7 @@ jobs:
           tar cjfv $dst.tar.bz2 ./$dst
 
       - name: Upload wasm files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-wasm-simd-speaker-diarization
           path: ./sherpa-onnx-wasm-simd-*.tar.bz2

@@ -37,7 +37,7 @@ class StreamingHlgDecodingDemo
     var s = recognizer.CreateStream();
     s.AcceptWaveform(waveReader.SampleRate, waveReader.Samples);
 
-    var tailPadding = new float[(int)(waveReader.SampleRate * 0.3)];
+    var tailPadding = new float[(int)(waveReader.SampleRate * 0.66)];
     s.AcceptWaveform(waveReader.SampleRate, tailPadding);
     s.InputFinished();
 

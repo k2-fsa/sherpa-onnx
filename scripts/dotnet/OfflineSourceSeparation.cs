@@ -9,6 +9,7 @@ namespace SherpaOnnx
     {
         public OfflineSourceSeparation(OfflineSourceSeparationConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOfflineSourceSeparation(ref config);
             _handle = new HandleRef(this, h);
         }
@@ -23,8 +24,9 @@ namespace SherpaOnnx
 
             int numSamples = channels[0].Length;
 
-            // Allocate unmanaged memory for the pointer array
-            IntPtr ptrArray = Marshal.AllocHGlobal(numChannels * IntPtr.Size);
+            // The C API takes float**; pin each channel and pass a managed
+            // array of their pointers for the duration of the native call.
+            IntPtr[] channelPointers = new IntPtr[numChannels];
 
             // Pin each channel's data
             GCHandle[] handles = new GCHandle[numChannels];
@@ -33,10 +35,10 @@ namespace SherpaOnnx
                 for (int c = 0; c < numChannels; ++c)
                 {
                     handles[c] = GCHandle.Alloc(channels[c], GCHandleType.Pinned);
-                    Marshal.WriteIntPtr(ptrArray, c * IntPtr.Size, handles[c].AddrOfPinnedObject());
+                    channelPointers[c] = handles[c].AddrOfPinnedObject();
                 }
 
-                IntPtr p = SherpaOnnxOfflineSourceSeparationProcess(_handle.Handle, ptrArray, numChannels, numSamples, sampleRate);
+                IntPtr p = SherpaOnnxOfflineSourceSeparationProcess(_handle.Handle, channelPointers, numChannels, numSamples, sampleRate);
                 return new SourceSeparationOutput(p);
             }
             finally
@@ -48,7 +50,6 @@ namespace SherpaOnnx
                         handles[c].Free();
                     }
                 }
-                Marshal.FreeHGlobal(ptrArray);
             }
         }
 
@@ -90,12 +91,8 @@ namespace SherpaOnnx
         // Read a multi-channel wave file (delegates to C API)
         public static MultiChannelWaveData ReadWaveMultiChannel(string filename)
         {
-            byte[] utf8Filename = System.Text.Encoding.UTF8.GetBytes(filename);
-            byte[] utf8FilenameWithNull = new byte[utf8Filename.Length + 1];
-            Array.Copy(utf8Filename, utf8FilenameWithNull, utf8Filename.Length);
-            utf8FilenameWithNull[utf8Filename.Length] = 0;
-
-            IntPtr wave = SherpaOnnxReadWaveMultiChannel(utf8FilenameWithNull);
+            byte[] utf8Filename = NativeUtf8.Encode(filename);
+            IntPtr wave = SherpaOnnxReadWaveMultiChannel(utf8Filename);
             if (wave == IntPtr.Zero)
             {
                 return null;
@@ -117,7 +114,13 @@ namespace SherpaOnnx
         private static extern int SherpaOnnxOfflineSourceSeparationGetNumberOfStems(IntPtr handle);
 
         [DllImport(Dll.Filename)]
-        private static extern IntPtr SherpaOnnxOfflineSourceSeparationProcess(IntPtr handle, IntPtr samples, int num_channels, int num_samples, int sample_rate);
+        private static extern IntPtr SherpaOnnxOfflineSourceSeparationProcess(
+            IntPtr handle,
+            [In, MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.SysInt)]
+            IntPtr[] samples,
+            int num_channels,
+            int num_samples,
+            int sample_rate);
 
         [DllImport(Dll.Filename)]
         private static extern IntPtr SherpaOnnxReadWaveMultiChannel([MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.I1)] byte[] utf8Filename);

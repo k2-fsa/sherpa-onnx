@@ -4,7 +4,15 @@
 #include "sherpa-onnx/csrc/voice-activity-detector.h"
 
 #include "sherpa-onnx/csrc/macros.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/jni/common.h"
+
+// Java and Kotlin carry native handles as long values across the JNI boundary.
+template <typename T>
+static T *FromHandle(jlong handle) {
+  // NOLINTNEXTLINE(performance-no-int-to-ptr)
+  return reinterpret_cast<T *>(handle);
+}
 
 namespace sherpa_onnx {
 
@@ -12,7 +20,7 @@ static VadModelConfig GetVadModelConfig(JNIEnv *env, jobject config, bool *ok) {
   VadModelConfig ans;
 
   jclass cls = env->GetObjectClass(config);
-  jfieldID fid;
+  jfieldID fid = nullptr;
 
   // silero_vad
   fid = env->GetFieldID(cls, "sileroVadModelConfig",
@@ -64,6 +72,30 @@ static VadModelConfig GetVadModelConfig(JNIEnv *env, jobject config, bool *ok) {
 
   SHERPA_ONNX_JNI_READ_FLOAT(ans.ten_vad.max_speech_duration, maxSpeechDuration,
                              ten_vad_config_cls, ten_vad_config);
+
+  // fire_red_vad
+  fid = env->GetFieldID(cls, "fireRedVadModelConfig",
+                        "Lcom/k2fsa/sherpa/onnx/FireRedVadModelConfig;");
+  jobject fire_red_vad_config = env->GetObjectField(config, fid);
+  jclass fire_red_vad_config_cls = env->GetObjectClass(fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_STRING(ans.fire_red_vad.model, model,
+                              fire_red_vad_config_cls, fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.threshold, threshold,
+                             fire_red_vad_config_cls, fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_silence_duration,
+                             minSilenceDuration, fire_red_vad_config_cls,
+                             fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.min_speech_duration,
+                             minSpeechDuration, fire_red_vad_config_cls,
+                             fire_red_vad_config);
+
+  SHERPA_ONNX_JNI_READ_FLOAT(ans.fire_red_vad.max_speech_duration,
+                             maxSpeechDuration, fire_red_vad_config_cls,
+                             fire_red_vad_config);
 
   SHERPA_ONNX_JNI_READ_INT(ans.sample_rate, sampleRate, cls, config);
 
@@ -118,7 +150,7 @@ JNIEXPORT jlong JNICALL Java_com_k2fsa_sherpa_onnx_Vad_newFromAsset(
 #endif
       config);
 
-  return (jlong)model;
+  return reinterpret_cast<jlong>(model);
 }
 
 SHERPA_ONNX_EXTERN_C
@@ -141,14 +173,14 @@ JNIEXPORT jlong JNICALL Java_com_k2fsa_sherpa_onnx_Vad_newFromFile(
 
   auto model = new sherpa_onnx::VoiceActivityDetector(config);
 
-  return (jlong)model;
+  return reinterpret_cast<jlong>(model);
 }
 
 SHERPA_ONNX_EXTERN_C
 JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_delete(JNIEnv * /*env*/,
                                                              jobject /*obj*/,
                                                              jlong ptr) {
-  delete reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+  delete FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
 }
 
 SHERPA_ONNX_EXTERN_C
@@ -160,7 +192,7 @@ JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_acceptWaveform(
       return;
     }
 
-    auto model = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+    auto model = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
     jfloat *p = env->GetFloatArrayElements(samples, nullptr);
     jsize n = env->GetArrayLength(samples);
 
@@ -173,7 +205,7 @@ JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_acceptWaveform(
 SHERPA_ONNX_EXTERN_C
 JNIEXPORT jboolean JNICALL Java_com_k2fsa_sherpa_onnx_Vad_empty(
     JNIEnv * /*env*/, jobject /*obj*/, jlong ptr) {
-  auto model = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+  auto model = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
   return model->Empty();
 }
 
@@ -181,7 +213,7 @@ SHERPA_ONNX_EXTERN_C
 JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_pop(JNIEnv * /*env*/,
                                                           jobject /*obj*/,
                                                           jlong ptr) {
-  auto model = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+  auto model = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
   model->Pop();
 }
 
@@ -189,21 +221,12 @@ SHERPA_ONNX_EXTERN_C
 JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_clear(JNIEnv * /*env*/,
                                                             jobject /*obj*/,
                                                             jlong ptr) {
-  auto model = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+  auto model = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
   model->Clear();
 }
 
-SHERPA_ONNX_EXTERN_C
-JNIEXPORT jobject JNICALL Java_com_k2fsa_sherpa_onnx_Vad_front(JNIEnv *env,
-                                                               jobject /*obj*/,
-                                                               jlong ptr) {
-  auto vad = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
-  if (!vad) {
-    return nullptr;
-  }
-
-  const auto &front = vad->Front();
-
+static jobject ToJavaSpeechSegment(JNIEnv *env,
+                                   const sherpa_onnx::SpeechSegment &front) {
   jfloatArray samples_arr =
       env->NewFloatArray(static_cast<jsize>(front.samples.size()));
 
@@ -243,9 +266,21 @@ JNIEXPORT jobject JNICALL Java_com_k2fsa_sherpa_onnx_Vad_front(JNIEnv *env,
 }
 
 SHERPA_ONNX_EXTERN_C
+JNIEXPORT jobject JNICALL Java_com_k2fsa_sherpa_onnx_Vad_front(JNIEnv *env,
+                                                               jobject /*obj*/,
+                                                               jlong ptr) {
+  auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+  if (!vad) {
+    return nullptr;
+  }
+
+  return ToJavaSpeechSegment(env, vad->Front());
+}
+
+SHERPA_ONNX_EXTERN_C
 JNIEXPORT jboolean JNICALL Java_com_k2fsa_sherpa_onnx_Vad_isSpeechDetected(
     JNIEnv * /*env*/, jobject /*obj*/, jlong ptr) {
-  auto model = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+  auto model = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
   return model->IsSpeechDetected();
 }
 
@@ -259,7 +294,7 @@ JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_reset(JNIEnv *env,
       return;
     }
 
-    auto model = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+    auto model = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
     model->Reset();
   });
 }
@@ -268,7 +303,7 @@ SHERPA_ONNX_EXTERN_C
 JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_flush(JNIEnv * /*env*/,
                                                             jobject /*obj*/,
                                                             jlong ptr) {
-  auto model = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+  auto model = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
   model->Flush();
 }
 
@@ -282,7 +317,7 @@ JNIEXPORT jfloat JNICALL Java_com_k2fsa_sherpa_onnx_Vad_compute(
                              "VoiceActivityDetector pointer is null.")) {
           return -1.0f;
         }
-        auto vad = reinterpret_cast<sherpa_onnx::VoiceActivityDetector *>(ptr);
+        auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
         jfloat *p = env->GetFloatArrayElements(samples, nullptr);
         jsize n = env->GetArrayLength(samples);
 
@@ -293,4 +328,153 @@ JNIEXPORT jfloat JNICALL Java_com_k2fsa_sherpa_onnx_Vad_compute(
         return static_cast<jfloat>(score);
       },
       -1.0f);
+}
+
+// Keep the no-stream symbols for Kotlin and Java. They already use the
+// detector's private VadStreamState, including the state used by Compute().
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jint JNICALL Java_com_k2fsa_sherpa_onnx_Vad_sampleRate(
+    JNIEnv * /*env*/, jobject /*obj*/, jlong ptr) {
+  return FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr)->SampleRate();
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jlong JNICALL Java_com_k2fsa_sherpa_onnx_Vad_createStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr) {
+  return SafeJNI(
+      env, "Vad_createStream",
+      [&] {
+        auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+        return reinterpret_cast<jlong>(vad->CreateStream().release());
+      },
+      static_cast<jlong>(0));
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jboolean JNICALL Java_com_k2fsa_sherpa_onnx_Vad_isReadyWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  return SafeJNI(
+      env, "Vad_isReadyWithStream",
+      [&]() -> jboolean {
+        auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+        auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+        return vad->IsReady(stream);
+      },
+      JNI_FALSE);
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_processWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  SafeJNI(env, "Vad_processWithStream", [&]() -> void {
+    auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+    auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+    vad->Process(stream);
+  });
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jboolean JNICALL Java_com_k2fsa_sherpa_onnx_Vad_emptyWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  return SafeJNI(
+      env, "Vad_emptyWithStream",
+      [&]() -> jboolean {
+        auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+        auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+        return vad->Empty(stream);
+      },
+      JNI_FALSE);
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jboolean JNICALL
+Java_com_k2fsa_sherpa_onnx_Vad_isSpeechDetectedWithStream(JNIEnv *env,
+                                                          jobject /*obj*/,
+                                                          jlong ptr,
+                                                          jlong stream_ptr) {
+  return SafeJNI(
+      env, "Vad_isSpeechDetectedWithStream",
+      [&]() -> jboolean {
+        auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+        auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+        return vad->IsSpeechDetected(stream);
+      },
+      JNI_FALSE);
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jobject JNICALL Java_com_k2fsa_sherpa_onnx_Vad_frontWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  return SafeJNI(
+      env, "Vad_frontWithStream",
+      [&]() -> jobject {
+        auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+        auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+        const auto &segment = vad->Front(stream);
+        if (segment.start < 0) {
+          return nullptr;
+        }
+        return ToJavaSpeechSegment(env, segment);
+      },
+      static_cast<jobject>(nullptr));
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT jobject JNICALL
+Java_com_k2fsa_sherpa_onnx_Vad_currentSegmentWithStream(JNIEnv *env,
+                                                        jobject /*obj*/,
+                                                        jlong ptr,
+                                                        jlong stream_ptr) {
+  return SafeJNI(
+      env, "Vad_currentSegmentWithStream",
+      [&]() -> jobject {
+        auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+        auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+        const auto &segment = vad->CurrentSpeechSegment(stream);
+        if (segment.start < 0) {
+          return nullptr;
+        }
+        return ToJavaSpeechSegment(env, segment);
+      },
+      static_cast<jobject>(nullptr));
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_popWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  SafeJNI(env, "Vad_popWithStream", [&]() -> void {
+    auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+    auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+    vad->Pop(stream);
+  });
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_clearWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  SafeJNI(env, "Vad_clearWithStream", [&]() -> void {
+    auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+    auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+    vad->Clear(stream);
+  });
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_resetWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  SafeJNI(env, "Vad_resetWithStream", [&]() -> void {
+    auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+    auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+    vad->Reset(stream);
+  });
+}
+
+SHERPA_ONNX_EXTERN_C
+JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_Vad_flushWithStream(
+    JNIEnv *env, jobject /*obj*/, jlong ptr, jlong stream_ptr) {
+  SafeJNI(env, "Vad_flushWithStream", [&]() -> void {
+    auto vad = FromHandle<sherpa_onnx::VoiceActivityDetector>(ptr);
+    auto stream = FromHandle<sherpa_onnx::OnlineStream>(stream_ptr);
+    vad->Flush(stream);
+  });
 }

@@ -1,0 +1,272 @@
+name: kotlin-platform
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      platform:
+        required: true
+        type: string
+      arch:
+        required: false
+        type: string
+        default: ''
+      use_nightly:
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.platform }}
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        if: inputs.use_nightly != true
+        shell: bash
+        run: ./new-release.sh
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.platform == 'windows-x86' && '17' || '21' }}
+          architecture: ${{ inputs.platform == 'windows-x86' && 'x86' || endsWith(inputs.platform, '-arm64') && 'aarch64' || 'x64' }}
+
+      - name: Enable ccache
+        if: inputs.use_nightly != true && runner.os != 'Windows'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ inputs.platform }}-kotlin
+
+      - name: Enable sccache
+        if: inputs.use_nightly != true && runner.os == 'Windows' && inputs.runner != 'windows-11-arm'
+        uses: mozilla-actions/sccache-action@v0.0.7
+
+      - name: Build JNI libraries from source
+        if: inputs.use_nightly != true
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            if command -v sccache >/dev/null 2>&1; then
+              export CMAKE_C_COMPILER_LAUNCHER=sccache
+              export CMAKE_CXX_COMPILER_LAUNCHER=sccache
+            fi
+          else
+            export CMAKE_C_COMPILER_LAUNCHER=ccache
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:/opt/homebrew/opt/ccache/libexec:$PATH"
+          fi
+
+          cmake_args=(
+            -DCMAKE_BUILD_TYPE=Release
+            -DSHERPA_ONNX_ENABLE_PYTHON=OFF
+            -DSHERPA_ONNX_ENABLE_TESTS=OFF
+            -DSHERPA_ONNX_ENABLE_CHECK=OFF
+            -DBUILD_SHARED_LIBS=ON
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF
+            -DSHERPA_ONNX_ENABLE_JNI=ON
+            -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
+          )
+          if [[ -n "${{ inputs.arch }}" ]]; then
+            cmake_args+=(-A "${{ inputs.arch }}")
+          fi
+          cmake -S . -B build "${cmake_args[@]}"
+          cmake --build build --config Release --target install --parallel 2
+
+          mkdir -p build/lib
+          cp -fv build/install/lib/*.dll build/lib/ 2>/dev/null || true
+          cp -fv build/install/lib/*.lib build/lib/ 2>/dev/null || true
+          cp -fv build/install/lib/*.so build/lib/ 2>/dev/null || true
+          cp -fv build/install/lib/*.dylib build/lib/ 2>/dev/null || true
+          cp -fv build/install/bin/*.dll build/lib/ 2>/dev/null || true
+          find build/lib -maxdepth 1 -type f \
+            \( -name 'sherpa-onnx-jni.dll' -o -name 'libsherpa-onnx-jni.so' -o -name 'libsherpa-onnx-jni.dylib' \) \
+            -print -quit | grep -q .
+
+      - name: Download JNI libraries from nightly
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          archive="sherpa-onnx-nightly-${{ inputs.platform }}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          tar xjf "$archive"
+          package="sherpa-onnx-nightly-${{ inputs.platform }}-shared"
+          test -d "$package/lib"
+          mkdir -p build/lib
+          cp -av "$package/lib/." build/lib/
+          if [[ -d "$package/bin" ]]; then
+            cp -av "$package/bin/"*.dll build/lib/ 2>/dev/null || true
+          fi
+          if ! find build/lib -maxdepth 1 -type f \
+            \( -name 'sherpa-onnx-jni.dll' -o -name 'libsherpa-onnx-jni.so' -o -name 'libsherpa-onnx-jni.dylib' \) \
+            -print -quit | grep -q .; then
+            echo "The nightly archive does not contain the JNI library for ${{ inputs.platform }}."
+            echo "Run the updated nightly workflow before selecting use_nightly."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kotlin-runtime-${{ inputs.platform }}
+          path: build/lib/
+          if-no-files-found: error
+
+  test:
+    needs: build
+    name: Test ${{ matrix.group }} (${{ inputs.platform }})
+    runs-on: ${{ inputs.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - version
+          - vosk-asr
+          - pocket-tts
+          - offline-machine-translation
+          - zipvoice-tts-lexicon
+          - supertonic-tts
+          - speaker-embedding-extractor
+          - online-asr
+          - tts-lexicon
+          - tts-piper-vi-lexicon
+          - tts-phonemize
+          - audio-tagging
+          - spoken-language-identification
+          - asr-dolphin
+          - asr-fire-red
+          - asr-moonshine
+          - asr-sense-voice
+          - asr-whisper
+          - asr-nemo
+          - asr-paraformer
+          - asr-zipformer
+          - asr-zipformer-ctc
+          - inverse-text-normalization-offline-asr
+          - inverse-text-normalization-online-asr
+          - offline-punctuation
+          - offline-diacritization
+          - online-punctuation
+          - offline-speaker-diarization
+          - offline-speech-denoiser
+          - online-speech-denoiser
+          - offline-sense-voice-with-hr
+          - offline-nemo-canary
+          - offline-omnilingual-asr-ctc
+          - offline-med-asr-ctc
+          - offline-moonshine-asr-v2
+          - offline-fire-red-asr-ctc
+          - offline-funasr-nano
+          - offline-qwen3-asr
+          - offline-cohere-transcribe
+          - offline-w2v-bert-ctc
+          - offline-wenet-ctc
+          - offline-zipformer-ctc-hlg
+          - offline-speech-denoiser-voxlock
+          - offline-speech-denoiser-voxlock-with-voice-sample
+          - online-speech-denoiser-voxlock
+          - online-speech-denoiser-voxlock-with-voice-sample
+          - forced-alignment-english
+          - forced-alignment-chinese
+          - vad-fire-red
+          - vad-silero-whisper
+          - vad-silero-sensevoice
+          - vad-ten-whisper
+          - vad-ten-sensevoice
+          - vad-fire-red-whisper
+          - vad-fire-red-sensevoice
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.platform == 'windows-x86' && '17' || '21' }}
+          architecture: ${{ inputs.platform == 'windows-x86' && 'x86' || endsWith(inputs.platform, '-arm64') && 'aarch64' || 'x64' }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: kotlin-runtime-${{ inputs.platform }}
+          path: build/lib
+
+      - name: Use bundled ONNX Runtime on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # java.library.path locates JNI, but PATH does not take precedence over
+          # System32 for its dependencies. Put the matching ONNX Runtime beside
+          # java.exe so Windows loads it before the system's older runtime.
+          Copy-Item build/lib/onnxruntime*.dll "$env:JAVA_HOME/bin/" -Force -ErrorAction Stop
+
+      - name: Setup Kotlin compiler
+        shell: bash
+        run: |
+          curl --fail --location --retry 4 --output "$RUNNER_TEMP/kotlin.zip" \
+            https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP/kotlin"
+          chmod +x "$RUNNER_TEMP/kotlin/kotlinc/bin/"*
+          echo "$RUNNER_TEMP/kotlin/kotlinc/bin" >> "$GITHUB_PATH"
+
+      - name: Run Kotlin test group
+        shell: bash
+        run: bash .github/scripts/test-kotlin-group.sh "${{ matrix.group }}"
+
+      - name: Upload JVM crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kotlin-jvm-crash-${{ inputs.platform }}-${{ matrix.group }}
+          path: kotlin-api-examples/**/hs_err_pid*.log
+          if-no-files-found: ignore
+
+      - name: Setup Python for alignment artifacts
+        if: startsWith(matrix.group, 'forced-alignment-')
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Generate alignment word clips
+        if: startsWith(matrix.group, 'forced-alignment-')
+        shell: bash
+        env:
+          TEST_GROUP: ${{ matrix.group }}
+        run: |
+          python3 -m pip install soundfile
+          # The wildcard also matches the compiled .jar beside the output directory.
+          dir="kotlin-api-examples/test_${TEST_GROUP//-/_}"
+          test -d "$dir"
+          shopt -s failglob
+          for grid in "$dir/"*.TextGrid; do
+            python3 ./python-api-examples/textgrid-to-word-wavs.py \
+              --wav "${grid%.TextGrid}.wav" --textgrid "$grid" \
+              --out-dir "$dir/word-clips"
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: startsWith(matrix.group, 'forced-alignment-') || contains(matrix.group, 'tts') || contains(matrix.group, 'denoiser')
+        with:
+          name: kotlin-output-${{ inputs.platform }}-${{ matrix.group }}
+          path: |
+            kotlin-api-examples/test_forced_alignment_*/
+            kotlin-api-examples/test-*.wav
+            kotlin-api-examples/out-*.wav
+            kotlin-api-examples/*enhanced*.wav
+            kotlin-api-examples/test_*speech_denoiser*/
+          if-no-files-found: error

@@ -24,7 +24,7 @@ jobs:
         python-version: ["3.12"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -177,7 +177,7 @@ jobs:
           ls -lh ./sherpa-onnx-node
           tar cjvf ./sherpa-onnx-node.tar.bz2 ./sherpa-onnx-node
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sherpa-onnx-linux-x64
           path: ./sherpa-onnx-node.tar.bz2

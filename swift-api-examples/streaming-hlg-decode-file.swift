@@ -38,7 +38,7 @@ func run() {
   let samples = wave.samples
   recognizer.acceptWaveform(samples: samples, sampleRate: wave.sampleRate)
 
-  let tailPadding = [Float](repeating: 0.0, count: 3200)
+  let tailPadding = [Float](repeating: 0.0, count: 10560)
   recognizer.acceptWaveform(samples: tailPadding, sampleRate: wave.sampleRate)
 
   recognizer.inputFinished()

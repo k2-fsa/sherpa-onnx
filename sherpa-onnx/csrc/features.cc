@@ -157,13 +157,14 @@ class FeatureExtractor::Impl {
 
   void InputFinished() const {
     std::scoped_lock lock(mutex_);
-    if (resampler_ && (nemo_buffered_ || fbank_)) {
+    if (resampler_) {
       std::vector<float> tail;
       resampler_->Resample(nullptr, 0, true, &tail);
       if (!tail.empty()) {
         AcceptWaveformWrapper(config_.sampling_rate, tail.data(), tail.size());
       }
     }
+
     if (nemo_buffered_) {
       nemo_buffered_->InputFinished();
       return;

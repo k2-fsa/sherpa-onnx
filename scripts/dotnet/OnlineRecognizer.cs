@@ -14,6 +14,7 @@ namespace SherpaOnnx
     {
         public OnlineRecognizer(OnlineRecognizerConfig config)
         {
+            NativeStringMarshalling.CheckConfigStrings(config);
             IntPtr h = SherpaOnnxCreateOnlineRecognizer(ref config);
             _handle = new HandleRef(this, h);
         }

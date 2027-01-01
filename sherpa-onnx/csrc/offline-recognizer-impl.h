@@ -35,8 +35,10 @@ class OfflineRecognizerImpl {
 
   virtual std::unique_ptr<OfflineStream> CreateStream(
       const std::string &hotwords) const {
-    SHERPA_ONNX_LOGE("Only transducer models support contextual biasing.");
-    SHERPA_ONNX_EXIT(-1);
+    SHERPA_ONNX_LOGE(
+        "Warning: this model does not support per-stream hotwords; ignoring "
+        "them and creating a stream without hotwords.");
+    return CreateStream();
   }
 
   virtual std::unique_ptr<OfflineStream> CreateStream() const = 0;

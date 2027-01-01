@@ -13,7 +13,7 @@ namespace SherpaOnnx
         }
 
         /// Directory containing an exported Vosk ONNX model and its decoding graph.
-        [MarshalAs(UnmanagedType.LPStr)]
+        [MarshalAs(NativeStringMarshalling.LPStr)]
         public string ModelDir;
     }
 }

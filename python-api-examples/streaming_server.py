@@ -782,7 +782,7 @@ Go back to <a href="/streaming_record.html">/streaming_record.html</a>
 
                 await socket.send(json.dumps(message))
 
-        tail_padding = np.zeros(int(self.sample_rate * 0.3)).astype(np.float32)
+        tail_padding = np.zeros(int(self.sample_rate * 1.2)).astype(np.float32)
         stream.accept_waveform(sample_rate=self.sample_rate, waveform=tail_padding)
         stream.input_finished()
         while self.recognizer.is_ready(stream):

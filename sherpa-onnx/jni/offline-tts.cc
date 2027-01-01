@@ -131,9 +131,15 @@ static GenerationConfig GetGenerationConfig(JNIEnv *env, jobject config_obj) {
           continue;
         }
         jsize len = env->GetArrayLength(inner);
-        std::vector<int32_t> sentence(len);
+        // MSVC gives jint and int32_t distinct types; read into JNI's type,
+        // then convert to the core API's int32_t type.
+        std::vector<jint> j_sentence(len);
         if (len > 0) {
-          env->GetIntArrayRegion(inner, 0, len, sentence.data());
+          env->GetIntArrayRegion(inner, 0, len, j_sentence.data());
+        }
+        std::vector<int32_t> sentence(len);
+        for (jsize j = 0; j < len; ++j) {
+          sentence[j] = j_sentence[j];
         }
         ans.phoneme_codepoints.push_back(std::move(sentence));
         env->DeleteLocalRef(inner);

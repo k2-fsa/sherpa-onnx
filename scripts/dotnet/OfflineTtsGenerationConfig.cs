@@ -56,6 +56,22 @@ namespace SherpaOnnx
         /// </summary>
         internal NativeStruct ToNative(out NativeResources resources)
         {
+            NativeStringMarshalling.CheckConfigString(ReferenceText);
+            if (Tokens != null)
+            {
+                foreach (string[] sentence in Tokens)
+                {
+                    if (sentence == null)
+                    {
+                        continue;
+                    }
+                    foreach (string token in sentence)
+                    {
+                        NativeUtf8.Validate(token ?? "");
+                    }
+                }
+            }
+
             resources = new NativeResources();
             NativeStruct native = new NativeStruct();
             native.SilenceScale = SilenceScale;
@@ -168,7 +184,7 @@ namespace SherpaOnnx
                         lens[i] = sentence.Length;
                         for (int j = 0; j < sentence.Length; j++)
                         {
-                            IntPtr p = Marshal.StringToHGlobalAnsi(sentence[j] ?? "");
+                            IntPtr p = NativeUtf8.Alloc(sentence[j] ?? "");
                             resources.TokenStrings.Add(p);
                             flat[k++] = p;
                         }
@@ -228,12 +244,12 @@ namespace SherpaOnnx
             public int ReferenceAudioLen;
             public int ReferenceSampleRate;
 
-            [MarshalAs(UnmanagedType.LPStr)]
+            [MarshalAs(NativeStringMarshalling.LPStr)]
             public string ReferenceText;
 
             public int NumSteps;
 
-            [MarshalAs(UnmanagedType.LPStr)]
+            [MarshalAs(NativeStringMarshalling.LPStr)]
             public string Extra;
 
             public IntPtr PhonemeCodepoints;

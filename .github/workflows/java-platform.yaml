@@ -1,0 +1,245 @@
+name: java-platform
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      platform:
+        required: true
+        type: string
+      arch:
+        required: false
+        type: string
+        default: ''
+      use_nightly:
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.platform }}
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Update version
+        if: inputs.use_nightly != true
+        shell: bash
+        run: ./new-release.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.platform == 'windows-x86' && '17' || '21' }}
+          architecture: ${{ inputs.platform == 'windows-x86' && 'x86' || endsWith(inputs.platform, '-arm64') && 'aarch64' || 'x64' }}
+
+      - name: Enable ccache
+        if: inputs.use_nightly != true && runner.os != 'Windows' && inputs.runner != 'macos-15-intel'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ inputs.platform }}-java
+
+      - name: Enable sccache
+        if: inputs.use_nightly != true && runner.os == 'Windows' && inputs.runner != 'windows-11-arm'
+        uses: mozilla-actions/sccache-action@v0.0.7
+
+      - name: Build JNI libraries from source
+        if: inputs.use_nightly != true
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            if command -v sccache >/dev/null 2>&1; then
+              export CMAKE_C_COMPILER_LAUNCHER=sccache
+              export CMAKE_CXX_COMPILER_LAUNCHER=sccache
+            fi
+          else
+            export CMAKE_C_COMPILER_LAUNCHER=ccache
+            export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:/opt/homebrew/opt/ccache/libexec:$PATH"
+          fi
+
+          cmake_args=(
+            -DCMAKE_BUILD_TYPE=Release
+            -DSHERPA_ONNX_ENABLE_PYTHON=OFF
+            -DSHERPA_ONNX_ENABLE_TESTS=OFF
+            -DSHERPA_ONNX_ENABLE_CHECK=OFF
+            -DBUILD_SHARED_LIBS=ON
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF
+            -DSHERPA_ONNX_ENABLE_JNI=ON
+            -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
+          )
+          if [[ -n "${{ inputs.arch }}" ]]; then
+            cmake_args+=(-A "${{ inputs.arch }}")
+          fi
+          cmake -S . -B build "${cmake_args[@]}"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cmake --build build --config Release --parallel 2
+            cmake --build build --config Release --target install --parallel 2
+          else
+            cmake --build build --config Release --parallel 2
+            cmake --build build --config Release --target install --parallel 2
+          fi
+
+          mkdir -p build/lib
+          cp -fv build/install/lib/*.dll build/lib/ 2>/dev/null || true
+          cp -fv build/install/lib/*.lib build/lib/ 2>/dev/null || true
+          cp -fv build/install/lib/*.so build/lib/ 2>/dev/null || true
+          cp -fv build/install/lib/*.dylib build/lib/ 2>/dev/null || true
+          cp -fv build/install/bin/*.dll build/lib/ 2>/dev/null || true
+          test -n "$(find build/lib -type f -print -quit)"
+
+      - name: Download JNI libraries from nightly
+        if: inputs.use_nightly == true
+        shell: bash
+        run: |
+          archive="sherpa-onnx-nightly-${{ inputs.platform }}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          tar xjf "$archive"
+          package="sherpa-onnx-nightly-${{ inputs.platform }}-shared"
+          test -d "$package/lib"
+          mkdir -p build/lib
+          cp -av "$package/lib/." build/lib/
+          if [[ -d "$package/bin" ]]; then
+            cp -av "$package/bin/"*.dll build/lib/ 2>/dev/null || true
+          fi
+          if ! find build/lib -maxdepth 1 -type f \
+            \( -name 'sherpa-onnx-jni.dll' -o -name 'libsherpa-onnx-jni.so' -o -name 'libsherpa-onnx-jni.dylib' \) \
+            -print -quit | grep -q .; then
+            echo "The nightly archive does not contain the JNI library for ${{ inputs.platform }}."
+            echo "Run the updated nightly workflow before selecting use_nightly."
+            exit 1
+          fi
+
+      - name: Build Java API jar
+        shell: bash
+        run: |
+          cd sherpa-onnx/java-api
+          mvn package
+          ls -lh target/*.jar
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: java-runtime-${{ inputs.platform }}
+          path: |
+            build/lib/
+            sherpa-onnx/java-api/target/*.jar
+          if-no-files-found: error
+
+  test:
+    needs: build
+    name: Test ${{ matrix.group }} (${{ inputs.platform }})
+    runs-on: ${{ inputs.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - basic
+          - alignment
+          - translation
+          - enhancement
+          - tts-lexicon
+          - tts-phonemize
+          - asr-offline
+          - asr-special
+          - streaming
+          - vad
+          - features
+    steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.platform == 'windows-x86' && '17' || '21' }}
+          architecture: ${{ inputs.platform == 'windows-x86' && 'x86' || endsWith(inputs.platform, '-arm64') && 'aarch64' || 'x64' }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: java-runtime-${{ inputs.platform }}
+
+      - name: Use bundled ONNX Runtime on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # java.library.path locates JNI, but PATH does not take precedence over
+          # System32 for its dependencies. Put the matching ONNX Runtime beside
+          # java.exe so Windows loads it before the system's older runtime.
+          Copy-Item build/lib/onnxruntime*.dll "$env:JAVA_HOME/bin/" -Force -ErrorAction Stop
+
+      - name: Run Java test group
+        shell: bash
+        env:
+          JAVA_PLATFORM: ${{ inputs.platform }}
+        run: bash .github/scripts/test-java-group.sh "${{ matrix.group }}"
+
+      - name: Upload JVM crash logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-jvm-crash-${{ inputs.platform }}-${{ matrix.group }}
+          path: java-api-examples/**/hs_err_pid*.log
+          if-no-files-found: ignore
+
+      - name: Setup Python for alignment artifact
+        if: matrix.group == 'alignment'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Generate alignment word clips
+        if: matrix.group == 'alignment'
+        shell: bash
+        run: |
+          python3 -m pip install soundfile
+          python3 ./python-api-examples/textgrid-to-word-wavs.py \
+            --wav java-api-examples/ForcedAlignmentEnglish/en.wav \
+            --textgrid java-api-examples/ForcedAlignmentEnglish/en.TextGrid \
+            --out-dir word-clips-en
+          python3 ./python-api-examples/textgrid-to-word-wavs.py \
+            --wav java-api-examples/ForcedAlignmentChinese/zh.wav \
+            --textgrid java-api-examples/ForcedAlignmentChinese/zh.TextGrid \
+            --out-dir word-clips-zh
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'alignment'
+        with:
+          name: java-alignment-${{ inputs.platform }}
+          path: |
+            java-api-examples/ForcedAlignmentEnglish/en.TextGrid
+            java-api-examples/ForcedAlignmentChinese/zh.TextGrid
+            word-clips-en/
+            word-clips-zh/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: startsWith(matrix.group, 'tts-')
+        with:
+          name: java-tts-${{ inputs.platform }}-${{ matrix.group }}
+          path: |
+            java-api-examples/tts-*.wav
+            java-api-examples/generated-*.wav
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.group == 'enhancement'
+        with:
+          name: java-enhancement-${{ inputs.platform }}
+          path: java-api-examples/*SpeechEnhancementVoxLock/
+          if-no-files-found: warn
