@@ -1606,6 +1606,8 @@ bool IsChunkBoundary(char32_t c) {
          c == U'，' || c == U'；' || c == U'：';
 }
 
+bool IsAsciiDigit(char32_t c) { return c >= U'0' && c <= U'9'; }
+
 bool IsSpace(char32_t c) {
   return c == U' ' || c == U'\t' || c == U'\n' || c == U'\r' || c == U'\f' ||
          c == U'\v';
@@ -1761,19 +1763,9 @@ bool NeedSpaceBetween(const std::string &left, const std::string &right) {
 
 std::vector<std::string> SplitByPunctuation(const std::string &text) {
   std::vector<std::string> sentences;
-  std::u32string cur;
-  auto flush = [&]() {
-    std::string s = Trim(Utf32ToUtf8(cur));
-    if (!s.empty()) sentences.emplace_back(std::move(s));
-    cur.clear();
-  };
-  for (char32_t c : Utf8ToUtf32(text)) {
-    cur.push_back(c);
-    if (IsSentenceBoundary(c)) {
-      flush();
-    }
+  for (auto &sentence : SplitSentencesLikeSupertonic(text)) {
+    sentences.push_back(std::move(sentence.text));
   }
-  flush();
   return sentences;
 }
 
@@ -1856,7 +1848,10 @@ std::vector<std::string> SplitLongSentence(const std::string &sentence,
         break;
       }
 
-      if (IsChunkBoundary(c)) {
+      // Do not split inside a number, e.g., "1,000", "3.14" or "10:30"
+      bool in_number =
+          i - 1 > start && IsAsciiDigit(u32[i - 2]) && IsAsciiDigit(u32[i]);
+      if (IsChunkBoundary(c) && !in_number) {
         split_pos = i;
         found = true;
         break;

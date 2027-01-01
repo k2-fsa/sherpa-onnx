@@ -207,6 +207,33 @@ TEST(SplitByAllPunctuation, Empty) {
   EXPECT_EQ(result.size(), 0u);
 }
 
+TEST(SplitByPunctuation, KeepsPeriodsInsideWordsAndNumbers) {
+  for (const std::string text :
+       {"It costs 12.75 dollars today.", "Visit www.example.com for more.",
+        "She moved to the U.S. in May.", "Ask Dr. Smith.", "Really?!"}) {
+    EXPECT_EQ(SplitByPunctuation(text), std::vector<std::string>{text});
+  }
+}
+
+TEST(SplitByPunctuation, SplitsAtSentenceEnds) {
+  EXPECT_EQ(
+      SplitByPunctuation("Wait... Pi is 3.14.\nReally?! Yes"),
+      (std::vector<std::string>{"Wait...", "Pi is 3.14.", "Really?!", "Yes"}));
+  EXPECT_EQ(SplitByPunctuation("你好。世界！"),
+            (std::vector<std::string>{"你好。", "世界！"}));
+  EXPECT_TRUE(SplitByPunctuation(" ").empty());
+}
+
+TEST(SplitLongSentence, KeepsNumbersWhole) {
+  EXPECT_EQ(SplitLongSentence("It costs 1,000 dollars", 12),
+            (std::vector<std::string>{"It costs", "1,000", "dollars"}));
+  EXPECT_EQ(SplitLongSentence("It costs 12.75 dollars", 14),
+            (std::vector<std::string>{"It costs", "12.75 dollars"}));
+  // The period after a number is still a boundary
+  EXPECT_EQ(SplitLongSentence("Take 12, then stop", 10),
+            (std::vector<std::string>{"Take 12,", "then stop"}));
+}
+
 // The expected chunks below are what chunk_text() in the Supertonic reference
 // returns.
 TEST(ChunkText, KeepsPeriodsInsideWordsAndNumbers) {
