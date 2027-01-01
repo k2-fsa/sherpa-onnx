@@ -95,6 +95,37 @@ TEST(OnlineStream, NemoFlushesResamplerTail) {
             reference.GetBufferedFeatures(0, 10, true, nullptr));
 }
 
+TEST(OnlineStream, TOneFlushesResamplerTail) {
+  FeatureExtractorConfig config;
+  config.is_t_one = true;
+  config.sampling_rate = 8000;
+  config.frame_length_ms = 300;
+  config.frame_shift_ms = 300;
+  OnlineStream stream(config);
+
+  // Exactly two T-one frames. The resampler holds back the last few samples.
+  std::vector<float> audio(9600);
+  for (int32_t i = 0; i < audio.size(); ++i) {
+    audio[i] = 0.1 * std::sin(0.037 * i);
+  }
+  stream.AcceptWaveform(16000, audio.data(), 4701);
+  stream.AcceptWaveform(16000, audio.data() + 4701, audio.size() - 4701);
+  EXPECT_EQ(stream.NumFramesReady(), 1);
+  stream.InputFinished();
+  ASSERT_EQ(stream.NumFramesReady(), 2);
+  EXPECT_TRUE(stream.IsLastFrame(1));
+
+  LinearResample resampler(16000, 8000, 0.99 * 0.5 * 8000, 6);
+  std::vector<float> expected;
+  resampler.Resample(audio.data(), audio.size(), true, &expected);
+  const auto actual = stream.GetFrames(0, 2);
+  ASSERT_EQ(actual.size(), expected.size());
+  // Chunk boundaries can change the order of floating-point additions.
+  for (int32_t i = 0; i < actual.size(); ++i) {
+    EXPECT_NEAR(actual[i], expected[i], 1e-6f);
+  }
+}
+
 TEST(OnlineStream, LastFrameAfterReset) {
   OnlineStream stream(FeatureExtractorConfig{});
   std::vector<float> audio(16000, 0.1f);
