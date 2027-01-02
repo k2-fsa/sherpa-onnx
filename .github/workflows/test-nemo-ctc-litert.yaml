@@ -1,0 +1,110 @@
+name: test-nemo-ctc-litert
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/nemo/fast-conformer-hybrid-transducer-ctc/*tflite*'
+      - '.github/scripts/test-nemo-ctc-tflite-export.sh'
+      - '.github/workflows/test-nemo-ctc-litert.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: test-nemo-ctc-litert-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  export-tflite-cpu:
+    name: Export a tiny NeMo CTC model to .tflite and test it on CPU
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          # ai-edge-litert provides the Python API of LiteRT.
+          # The others are for exporting and testing a .tflite model.
+          pip install --no-cache-dir \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            ai-edge-litert==2.3.0 \
+            litert-torch==0.10.0 \
+            "torch==2.10.*" \
+            "nemo_toolkit[asr]==3.0.0" \
+            onnx==1.23.2 \
+            onnxruntime \
+            kaldi-native-fbank \
+            soundfile
+
+      - name: Export a tiny .tflite model and test it
+        shell: bash
+        run: |
+          .github/scripts/test-nemo-ctc-tflite-export.sh
+
+  export-parakeet-tflite-cpu:
+    # Downloads the real model (about 450 MB) and needs about 5 GB of RAM
+    # to convert it, so it runs only when started by hand.
+    if: github.event_name == 'workflow_dispatch'
+    name: Export parakeet-tdt_ctc-110m to .tflite and test it on CPU
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          pip install --no-cache-dir \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            ai-edge-litert==2.3.0 \
+            litert-torch==0.10.0 \
+            "torch==2.10.*" \
+            "nemo_toolkit[asr]==3.0.0" \
+            onnx==1.23.2 \
+            onnxruntime \
+            kaldi-native-fbank \
+            soundfile
+
+      - name: Export and test
+        shell: bash
+        run: |
+          cd scripts/nemo/fast-conformer-hybrid-transducer-ctc
+
+          ./export-tflite-ctc-non-streaming.py \
+            --model parakeet-tdt_ctc-110m \
+            --lengths 5,10 \
+            --output ./model.tflite
+          ls -lh ./model.tflite ./tokens.txt
+
+          # Compare with the ONNX model that sherpa-onnx releases
+          d=sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000
+          curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$d.tar.bz2
+          tar xf $d.tar.bz2
+          rm $d.tar.bz2
+
+          diff ./tokens.txt $d/tokens.txt
+
+          ./test-tflite-ctc-non-streaming.py \
+            --model ./model.tflite \
+            --tokens ./tokens.txt \
+            --onnx $d/model.onnx \
+            --check-padding \
+            $d/test_wavs/0.wav \
+            $d/test_wavs/1.wav
