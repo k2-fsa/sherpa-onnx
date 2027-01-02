@@ -112,11 +112,25 @@ log "Export tiny.nemo to a .tflite model with two fixed lengths: 1 and 3 seconds
 ls -lh ./tiny.nemo ./tiny.onnx ./tiny.tflite ./tokens.txt
 cat ./tokens.txt
 
-log "Check that tokens.txt has the space token and the blank"
+log "Check tokens.txt and the signatures of tiny.tflite"
 python3 - <<'EOF'
-lines = open("tokens.txt", encoding="utf-8").read().split("\n")
-assert lines[0] == "  0", repr(lines[0])
-assert lines[8] == "<blk> 8", repr(lines[8])
+from ai_edge_litert.compiled_model import CompiledModel
+
+# Every line, in order: the labels of tiny.nemo (a space first), then the blank
+labels = [" ", "a", "b", "c", "d", "e", "f", "g"]
+expected = [f"{t} {i}" for i, t in enumerate(labels)] + [f"<blk> {len(labels)}"]
+lines = open("tokens.txt", encoding="utf-8").read().rstrip("\n").split("\n")
+assert lines == expected, (lines, expected)
+
+# One signature per --lengths entry: 1 s and 3 s, i.e. 100 and 300 input
+# rows. With both, short.wav fits both and --check-padding compares them.
+model = CompiledModel.from_file("tiny.tflite")
+rows = sorted(
+    int(model.get_input_tensor_details(name)["input_features"]["shape"][1])
+    for name in model.get_signature_list()
+)
+assert rows == [100, 300], rows
+print("tokens.txt and signatures", rows, "are as expected")
 EOF
 
 log "Test the .tflite model on CPU: every signature, and against the .onnx model"
