@@ -8,109 +8,123 @@ source "$repo_root/.github/scripts/common.sh"
 cd "$examples"
 
 run() {
-  bash "./$1"
+  bash "$repo_root/.github/scripts/java/run-$1.sh"
   cleanup_model_files
 }
 
 case "${1:-}" in
-  basic)
-    run run-version-test.sh
-    run run-non-streaming-decode-file-vosk.sh
-    run run-streaming-decode-file-vosk.sh
+  version)
+    run version-test
     ;;
-  alignment)
-    run run-forced-alignment-english.sh
-    run run-forced-alignment-chinese.sh
+  vosk-asr)
+    run non-streaming-decode-file-vosk
+    run streaming-decode-file-vosk
     ;;
-  translation)
-    run run-offline-machine-translation.sh
+  pocket-tts) run pocket-tts ;;
+  offline-machine-translation) run offline-machine-translation ;;
+  zipvoice-tts-lexicon) run zipvoice-tts-lexicon ;;
+  supertonic-tts) run supertonic-tts ;;
+  speaker-identification) run speaker-identification ;;
+  tts-kitten-lexicon) run non-streaming-tts-kitten-en-lexicon ;;
+  tts-kokoro-lexicon)
+    run non-streaming-tts-kokoro-zh-en-lexicon
+    run non-streaming-tts-kokoro-en-lexicon
     ;;
+  tts-matcha-lexicon)
+    run non-streaming-tts-matcha-zh-lexicon
+    run non-streaming-tts-matcha-en-lexicon
+    ;;
+  tts-piper-lexicon)
+    run non-streaming-tts-piper-en-lexicon
+    run non-streaming-tts-piper-en-with-callback-lexicon
+    run non-streaming-tts-piper-vi-lexicon
+    ;;
+  tts-vits-lexicon) run non-streaming-tts-vits-zh-lexicon ;;
+  tts-coqui) run non-streaming-tts-coqui-de ;;
+  tts-phonemize-piper)
+    run non-streaming-tts-piper-en-phonemize
+    run non-streaming-tts-piper-en-with-callback-phonemize
+    run non-streaming-tts-vits-de-phonemize
+    ;;
+  tts-phonemize-other)
+    run non-streaming-tts-kitten-en-phonemize
+    run non-streaming-tts-kokoro-en-phonemize
+    run non-streaming-tts-matcha-en-phonemize
+    ;;
+  audio-tagging)
+    run audio-tagging-zipformer-from-file
+    run audio-tagging-ced-from-file
+    ;;
+  spoken-language-identification) run spoken-language-identification-whisper ;;
+  asr-dolphin) run non-streaming-decode-file-dolphin-ctc ;;
+  asr-fire-red-ctc) run non-streaming-decode-file-fire-red-asr-ctc ;;
+  asr-fire-red-aed) run non-streaming-decode-file-fire-red-asr ;;
+  asr-moonshine)
+    run non-streaming-decode-file-moonshine-v2
+    run non-streaming-decode-file-moonshine
+    ;;
+  asr-sense-voice)
+    run non-streaming-decode-file-sense-voice
+    run non-streaming-decode-file-sense-voice-with-hr
+    ;;
+  asr-whisper)
+    run non-streaming-decode-file-whisper
+    run non-streaming-decode-file-whisper-multiple
+    ;;
+  asr-nemo)
+    run non-streaming-decode-file-nemo
+    run non-streaming-decode-file-nemo-canary
+    ;;
+  asr-paraformer)
+    run non-streaming-decode-file-paraformer
+    run inverse-text-normalization-paraformer
+    ;;
+  asr-zipformer)
+    run non-streaming-decode-file-transducer
+    run non-streaming-zipformer-ctc-hlg
+    run non-streaming-decode-file-transducer-hotwords
+    ;;
+  asr-ctc)
+    run non-streaming-decode-file-zipformer-ctc
+    run non-streaming-decode-file-tele-speech-ctc
+    ;;
+  asr-other)
+    run non-streaming-decode-file-medasr-ctc
+    run non-streaming-decode-file-omnilingual-asr-ctc
+    run non-streaming-decode-file-w2v-bert-ctc
+    run non-streaming-decode-file-wenet-ctc
+    ;;
+  asr-funasr-nano) run non-streaming-decode-file-funasr-nano ;;
+  asr-qwen3) run non-streaming-decode-file-qwen3-asr ;;
+  asr-streaming)
+    run streaming-decode-file-ctc
+    run streaming-decode-file-ctc-hlg
+    run streaming-decode-file-paraformer
+    run streaming-decode-file-transducer
+    run streaming-decode-file-tone-ctc
+    run inverse-text-normalization-transducer
+    ;;
+  asr-special) run offline-speaker-diarization ;;
   enhancement)
-    run run-non-streaming-speech-enhancement-voxlock.sh
-    run run-non-streaming-speech-enhancement-voxlock-with-voice-sample.sh
-    run run-streaming-speech-enhancement-voxlock.sh
-    run run-streaming-speech-enhancement-voxlock-with-voice-sample.sh
-    run run-non-streaming-speech-enhancement-gtcrn.sh
-    run run-non-streaming-speech-enhancement-dpdfnet.sh
-    run run-streaming-speech-enhancement-gtcrn.sh
-    run run-streaming-speech-enhancement-dpdfnet.sh
+    run non-streaming-speech-enhancement-voxlock
+    run non-streaming-speech-enhancement-voxlock-with-voice-sample
+    run streaming-speech-enhancement-voxlock
+    run streaming-speech-enhancement-voxlock-with-voice-sample
+    run non-streaming-speech-enhancement-gtcrn
+    run non-streaming-speech-enhancement-dpdfnet
+    run streaming-speech-enhancement-gtcrn
+    run streaming-speech-enhancement-dpdfnet
     ;;
-  tts-lexicon)
-    run run-pocket-tts.sh
-    run run-zipvoice-tts-lexicon.sh
-    run run-supertonic-tts.sh
-    run run-non-streaming-tts-kitten-en-lexicon.sh
-    run run-non-streaming-tts-kokoro-zh-en-lexicon.sh
-    run run-non-streaming-tts-kokoro-en-lexicon.sh
-    run run-non-streaming-tts-matcha-zh-lexicon.sh
-    run run-non-streaming-tts-matcha-en-lexicon.sh
-    run run-non-streaming-tts-piper-en-lexicon.sh
-    run run-non-streaming-tts-piper-en-with-callback-lexicon.sh
-    run run-non-streaming-tts-piper-vi-lexicon.sh
-    run run-non-streaming-tts-coqui-de.sh
-    run run-non-streaming-tts-vits-zh-lexicon.sh
+  punctuation)
+    run online-add-punctuation-zh-en
+    run offline-add-punctuation-zh-en
+    run offline-add-diacritics
     ;;
-  tts-phonemize)
-    run run-non-streaming-tts-piper-en-phonemize.sh
-    run run-non-streaming-tts-piper-en-with-callback-phonemize.sh
-    run run-non-streaming-tts-kitten-en-phonemize.sh
-    run run-non-streaming-tts-kokoro-en-phonemize.sh
-    run run-non-streaming-tts-matcha-en-phonemize.sh
-    run run-non-streaming-tts-vits-de-phonemize.sh
+  kws-speaker)
+    run kws-from-file
+    run speaker-identification
     ;;
-  asr-offline)
-    run run-non-streaming-decode-file-fire-red-asr-ctc.sh
-    run run-non-streaming-decode-file-zipformer-ctc.sh
-    run run-non-streaming-zipformer-ctc-hlg.sh
-    run run-non-streaming-decode-file-dolphin-ctc.sh
-    run run-non-streaming-decode-file-moonshine-v2.sh
-    run run-non-streaming-decode-file-moonshine.sh
-    run run-non-streaming-decode-file-sense-voice.sh
-    run run-inverse-text-normalization-paraformer.sh
-    run run-non-streaming-decode-file-paraformer.sh
-    run run-non-streaming-decode-file-transducer.sh
-    run run-non-streaming-decode-file-fire-red-asr.sh
-    run run-non-streaming-decode-file-whisper.sh
-    run run-non-streaming-decode-file-whisper-multiple.sh
-    run run-non-streaming-decode-file-nemo.sh
-    ;;
-  asr-special)
-    run run-offline-speaker-diarization.sh
-    if [[ "$RUNNER_OS" != Windows ]]; then
-      run run-non-streaming-decode-file-cohere-transcribe.sh
-    fi
-    if [[ "${JAVA_PLATFORM:-}" != linux-x64 ]]; then
-      run run-non-streaming-decode-file-qwen3-asr.sh
-    fi
-    run run-non-streaming-decode-file-funasr-nano.sh
-    run run-non-streaming-decode-file-medasr-ctc.sh
-    run run-non-streaming-decode-file-omnilingual-asr-ctc.sh
-    run run-non-streaming-decode-file-wenet-ctc.sh
-    run run-non-streaming-decode-file-w2v-bert-ctc.sh
-    run run-streaming-decode-file-tone-ctc.sh
-    run run-non-streaming-decode-file-nemo-canary.sh
-    run run-non-streaming-decode-file-sense-voice-with-hr.sh
-    ;;
-  streaming)
-    run run-inverse-text-normalization-transducer.sh
-    run run-streaming-decode-file-ctc.sh
-    run run-streaming-decode-file-ctc-hlg.sh
-    run run-streaming-decode-file-paraformer.sh
-    run run-streaming-decode-file-transducer.sh
-    ;;
-  vad)
-    run run-vad.sh
-    ;;
-  features)
-    run run-online-add-punctuation-zh-en.sh
-    run run-offline-add-punctuation-zh-en.sh
-    run run-offline-add-diacritics.sh
-    run run-kws-from-file.sh
-    run run-speaker-identification.sh
-    run run-audio-tagging-zipformer-from-file.sh
-    run run-audio-tagging-ced-from-file.sh
-    run run-spoken-language-identification-whisper.sh
-    ;;
+  vad) run vad ;;
   *)
     echo "Unknown Java test group: ${1:-}" >&2
     exit 2

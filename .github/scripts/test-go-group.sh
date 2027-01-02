@@ -86,6 +86,7 @@ run_forced_alignment() {
 }
 
 run_non_streaming_tts_phonemize() {
+  local run_script="$1"
   (
     cd go-api-examples/non-streaming-tts-phonemize
     go mod tidy
@@ -101,10 +102,7 @@ run_non_streaming_tts_phonemize() {
     fi
 
     go build
-    ./run-vits-piper-phonemize.sh
-    ./run-kitten-en-phonemize.sh
-    ./run-kokoro-en-phonemize.sh
-    ./run-matcha-en-phonemize.sh
+    "./$run_script"
   )
 }
 
@@ -142,7 +140,7 @@ run_vad_model() (
 )
 
 case "${1:-}" in
-  basic)
+  version)
     run_example_run_sh hello-world
     ;;
   alignment)
@@ -159,50 +157,70 @@ case "${1:-}" in
     run_example streaming-speech-enhancement-gtcrn run.sh
     run_example streaming-speech-enhancement-dpdfnet run.sh
     ;;
-  tts)
-    run_example supertonic-tts run.sh
-    run_example zero-shot-pocket-tts run.sh
-    run_example zero-shot-zipvoice-tts run.sh
+  tts-supertonic) run_example supertonic-tts run.sh ;;
+  tts-pocket) run_example zero-shot-pocket-tts run.sh ;;
+  tts-zipvoice) run_example zero-shot-zipvoice-tts run.sh ;;
+  tts-kitten) run_example non-streaming-tts run-kitten-en.sh ;;
+  tts-kokoro)
+    run_example non-streaming-tts run-kokoro-en.sh run-kokoro-zh-en.sh
+    ;;
+  tts-matcha)
+    run_example non-streaming-tts run-matcha-en.sh run-matcha-zh.sh
+    ;;
+  tts-vits)
     run_example non-streaming-tts \
-      run-kitten-en.sh \
-      run-kokoro-en.sh \
-      run-kokoro-zh-en.sh \
-      run-matcha-en.sh \
-      run-matcha-zh.sh \
       run-vits-ljs.sh \
-      run-vits-piper-en_US-lessac-medium.sh \
-      run-vits-piper-vi_VN-vais1000-medium.sh \
       run-vits-vctk.sh \
       run-vits-zh-aishell3.sh
-    run_non_streaming_tts_phonemize
     ;;
-  asr)
-    run_example_run_sh non-streaming-vosk-decode-files
+  tts-piper)
+    run_example non-streaming-tts \
+      run-vits-piper-en_US-lessac-medium.sh \
+      run-vits-piper-vi_VN-vais1000-medium.sh
+    ;;
+  tts-phonemize-piper) run_non_streaming_tts_phonemize run-vits-piper-phonemize.sh ;;
+  tts-phonemize-kitten) run_non_streaming_tts_phonemize run-kitten-en-phonemize.sh ;;
+  tts-phonemize-kokoro) run_non_streaming_tts_phonemize run-kokoro-en-phonemize.sh ;;
+  tts-phonemize-matcha) run_non_streaming_tts_phonemize run-matcha-en-phonemize.sh ;;
+  asr-vosk) run_example_run_sh non-streaming-vosk-decode-files ;;
+  asr-dolphin) run_example non-streaming-decode-files run-dolphin-ctc-base.sh ;;
+  asr-fire-red) run_example non-streaming-decode-files run-fire-red-asr.sh ;;
+  asr-fire-red-ctc) run_example non-streaming-fire-red-asr-ctc-decode-files run.sh ;;
+  asr-moonshine) run_example non-streaming-decode-files run-moonshine.sh ;;
+  asr-moonshine-v2) run_example non-streaming-moonshine-v2-decode-files run.sh ;;
+  asr-nemo) run_example non-streaming-decode-files run-nemo-ctc.sh ;;
+  asr-canary) run_example non-streaming-canary-decode-files run.sh ;;
+  asr-paraformer)
+    run_example non-streaming-decode-files run-paraformer.sh run-paraformer-itn.sh
+    ;;
+  asr-sense-voice)
     run_example non-streaming-decode-files \
-      run-dolphin-ctc-base.sh \
-      run-fire-red-asr.sh \
-      run-moonshine.sh \
-      run-nemo-ctc.sh \
-      run-paraformer-itn.sh \
-      run-paraformer.sh \
-      run-sense-voice-small-with-hr.sh \
       run-sense-voice-small.sh \
-      run-tdnn-yesno.sh \
-      run-telespeech-ctc.sh \
+      run-sense-voice-small-with-hr.sh
+    ;;
+  asr-tdnn) run_example non-streaming-decode-files run-tdnn-yesno.sh ;;
+  asr-telespeech) run_example non-streaming-decode-files run-telespeech-ctc.sh ;;
+  asr-transducer) run_example non-streaming-decode-files run-transducer.sh ;;
+  asr-wenet) run_example non-streaming-decode-files run-wenet-ctc.sh ;;
+  asr-whisper) run_example non-streaming-decode-files run-whisper.sh ;;
+  asr-zipformer-ctc) run_example non-streaming-decode-files run-zipformer-ctc.sh ;;
+  asr-cohere) run_example non-streaming-cohere-transcribe-decode-files run.sh ;;
+  asr-qwen3) run_example non-streaming-qwen3-asr-decode-files run.sh ;;
+  asr-w2v-bert) run_example non-streaming-w2v-bert-ctc-decode-files run.sh ;;
+  asr-funasr-nano) run_example non-streaming-funasr-nano-decode-files run.sh ;;
+  asr-medasr-ctc) run_example non-streaming-medasr-ctc-decode-files run.sh ;;
+  asr-omnilingual-ctc) run_example non-streaming-omnilingual-asr-ctc-decode-files run.sh ;;
+  asr-zipformer-hlg) run_example offline-zipformer-ctc-hlg run.sh ;;
+  streaming-vosk) run_example_run_sh streaming-vosk-decode-files ;;
+  streaming-asr)
+    run_example streaming-decode-files \
+      run-paraformer.sh \
+      run-t-one-ctc.sh \
+      run-transducer-itn.sh \
       run-transducer.sh \
-      run-wenet-ctc.sh \
-      run-whisper.sh \
-      run-zipformer-ctc.sh
-    run_example non-streaming-cohere-transcribe-decode-files run.sh
-    run_example non-streaming-qwen3-asr-decode-files run.sh
-    run_example non-streaming-moonshine-v2-decode-files run.sh
-    run_example non-streaming-fire-red-asr-ctc-decode-files run.sh
-    run_example non-streaming-w2v-bert-ctc-decode-files run.sh
-    run_example non-streaming-funasr-nano-decode-files run.sh
-    run_example non-streaming-medasr-ctc-decode-files run.sh
-    run_example non-streaming-omnilingual-asr-ctc-decode-files run.sh
-    run_example non-streaming-canary-decode-files run.sh
-    run_example offline-zipformer-ctc-hlg run.sh
+      run-zipformer2-ctc-with-hr.sh \
+      run-zipformer2-ctc.sh
+    run_example streaming-hlg-decoding run.sh
     ;;
   features)
     run_example add-diacritics run.sh
@@ -220,15 +238,6 @@ case "${1:-}" in
     run_vad_model silero
     run_vad_model ten
     run_vad_model fire-red
-    run_example_run_sh streaming-vosk-decode-files
-    run_example streaming-decode-files \
-      run-paraformer.sh \
-      run-t-one-ctc.sh \
-      run-transducer-itn.sh \
-      run-transducer.sh \
-      run-zipformer2-ctc-with-hr.sh \
-      run-zipformer2-ctc.sh
-    run_example streaming-hlg-decoding run.sh
     ;;
   translation)
     run_example_run_sh offline-machine-translation

@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OnlinePunctuation {
+public class OnlinePunctuation implements AutoCloseable {
     private long ptr = 0;
 
     public OnlinePunctuation(OnlinePunctuationConfig config) {
@@ -14,11 +14,6 @@ public class OnlinePunctuation {
         return addPunctuation(ptr, text);
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -26,6 +21,11 @@ public class OnlinePunctuation {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native void delete(long ptr);

@@ -18,7 +18,7 @@ package com.k2fsa.sherpa.onnx;
  * System.out.println(result.toTextGrid());
  * </pre>
  */
-public class ForcedAligner {
+public class ForcedAligner implements AutoCloseable {
     private long ptr;
 
     /**
@@ -71,11 +71,6 @@ public class ForcedAligner {
         return compute(ptr, stream.getPtr(), text);
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -83,6 +78,11 @@ public class ForcedAligner {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native void delete(long ptr);

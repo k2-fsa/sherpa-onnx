@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OfflineMachineTranslation {
+public class OfflineMachineTranslation implements AutoCloseable {
   private long ptr;
 
   public OfflineMachineTranslation(OfflineMachineTranslationConfig config) {
@@ -42,12 +42,8 @@ public class OfflineMachineTranslation {
   }
 
   @Override
-  protected void finalize() throws Throwable {
-    try {
-      release();
-    } finally {
-      super.finalize();
-    }
+  public void close() {
+    release();
   }
 
   private native long newFromFile(OfflineMachineTranslationConfig config);

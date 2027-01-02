@@ -38,6 +38,9 @@ jobs:
           - os: windows-2022
             arch: "x64"
 
+          - os: windows-2022
+            arch: "x86"
+
           - os: windows-11-arm
             arch: "arm64"
 
@@ -51,10 +54,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: 'temurin' # See 'Supported distributions' for available options
-          java-version: '21'
+          java-version: ${{ matrix.arch == 'x86' && '17' || '21' }}
+          architecture: ${{ matrix.arch == 'x86' && 'x86' || matrix.arch == 'arm64' && 'aarch64' || 'x64' }}
 
       - name: Show java version
         shell: bash
@@ -173,6 +177,31 @@ jobs:
           ls -lh $dst
           rm -rf $src*
 
+      - name: Build JNI libs Windows x86
+        if: ${{ matrix.os == 'windows-2022' && matrix.arch == 'x86' }}
+        shell: bash
+        run: |
+          cmake -S . -B build \
+            -A Win32 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSHERPA_ONNX_ENABLE_JNI=ON \
+            -DSHERPA_ONNX_ENABLE_PYTHON=OFF \
+            -DSHERPA_ONNX_ENABLE_C_API=OFF \
+            -DSHERPA_ONNX_ENABLE_TESTS=OFF \
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF \
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+            -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
+          cmake --build build --config Release --target install --parallel 2
+
+          dst=sherpa-onnx/java-api/resources/sherpa-onnx/native/win-x86
+          mkdir -p "$dst"
+          cp -fv build/install/lib/*.dll "$dst/" 2>/dev/null || true
+          cp -fv build/install/bin/*.dll "$dst/" 2>/dev/null || true
+          test -f "$dst/onnxruntime.dll"
+          test -f "$dst/sherpa-onnx-jni.dll"
+          ls -lh "$dst"
+
       - name: Create java jar (source code)
         shell: bash
         run: |
@@ -211,6 +240,8 @@ jobs:
             mv -v sherpa-onnx-native.jar sherpa-onnx-native-lib-osx-x64-$SHERPA_ONNX_VERSION.jar
           elif [[ $os == "windows-2022" && $arch == "x64" ]]; then
             mv -v sherpa-onnx-native.jar sherpa-onnx-native-lib-win-x64-$SHERPA_ONNX_VERSION.jar
+          elif [[ $os == "windows-2022" && $arch == "x86" ]]; then
+            mv -v sherpa-onnx-native.jar sherpa-onnx-native-lib-win-x86-$SHERPA_ONNX_VERSION.jar
           elif [[ $os == "windows-11-arm" && $arch == "arm64" ]]; then
             mv -v sherpa-onnx-native.jar sherpa-onnx-native-lib-win-arm64-$SHERPA_ONNX_VERSION.jar
           else
@@ -306,6 +337,8 @@ jobs:
             native_jar=sherpa-onnx-native-lib-osx-x64-$SHERPA_ONNX_VERSION.jar
           elif [[ $os == "windows-2022" && $arch == "x64" ]]; then
             native_jar=sherpa-onnx-native-lib-win-x64-$SHERPA_ONNX_VERSION.jar
+          elif [[ $os == "windows-2022" && $arch == "x86" ]]; then
+            native_jar=sherpa-onnx-native-lib-win-x86-$SHERPA_ONNX_VERSION.jar
           elif [[ $os == "windows-11-arm" && $arch == "arm64" ]]; then
             native_jar=sherpa-onnx-native-lib-win-arm64-$SHERPA_ONNX_VERSION.jar
           else

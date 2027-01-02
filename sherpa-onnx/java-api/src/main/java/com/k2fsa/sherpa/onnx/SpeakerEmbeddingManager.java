@@ -2,17 +2,12 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class SpeakerEmbeddingManager {
+public class SpeakerEmbeddingManager implements AutoCloseable {
     private long ptr = 0;
 
     public SpeakerEmbeddingManager(int dim) {
         LibraryLoader.maybeLoad();
         ptr = create(dim);
-    }
-
-    @Override
-    protected void finalize() throws Throwable {
-        release();
     }
 
     public void release() {
@@ -21,6 +16,11 @@ public class SpeakerEmbeddingManager {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     public boolean add(String name, float[] embedding) {

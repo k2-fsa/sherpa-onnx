@@ -7,7 +7,7 @@ package com.k2fsa.sherpa.onnx;
  * Methods without a stream use the detector's private default stream in C++.
  * Do not release the detector or a stream while it is in use.
  */
-public class Vad {
+public class Vad implements AutoCloseable {
     private long ptr = 0;
 
     public Vad(VadModelConfig config) {
@@ -18,17 +18,17 @@ public class Vad {
         }
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     public void release() {
         if (this.ptr == 0) {
             return;
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private long nativePtr() {

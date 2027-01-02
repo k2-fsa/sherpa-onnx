@@ -12,6 +12,7 @@ on:
       - '.github/workflows/java-platform.yaml'
       - '.github/workflows/nightly.yaml'
       - '.github/scripts/test-java-group.sh'
+      - '.github/scripts/java/**'
       - 'cmake/**'
       - 'java-api-examples/**'
       - 'sherpa-onnx/csrc/*.h'

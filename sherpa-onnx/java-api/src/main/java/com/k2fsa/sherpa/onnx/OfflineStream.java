@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OfflineStream {
+public class OfflineStream implements AutoCloseable {
     private long ptr = 0;
 
     public OfflineStream() {
@@ -48,9 +48,8 @@ public class OfflineStream {
     }
 
     @Override
-    protected void finalize() throws Throwable {
+    public void close() {
         release();
-        super.finalize();
     }
 
     private native void acceptWaveform(long ptr, float[] samples, int sampleRate);

@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OfflineSpeakerDiarization {
+public class OfflineSpeakerDiarization implements AutoCloseable {
     private long ptr = 0;
 
     public OfflineSpeakerDiarization(OfflineSpeakerDiarizationConfig config) {
@@ -34,10 +34,6 @@ public class OfflineSpeakerDiarization {
         return processWithCallback(ptr, samples, callback, arg);
     }
 
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -45,6 +41,11 @@ public class OfflineSpeakerDiarization {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native int getSampleRate(long ptr);

@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OfflineRecognizer {
+public class OfflineRecognizer implements AutoCloseable {
     private long ptr = 0;
     private final OfflineRecognizerConfig config;
 
@@ -47,11 +47,6 @@ public class OfflineRecognizer {
         return new OfflineStream(p);
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -59,6 +54,11 @@ public class OfflineRecognizer {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     public OfflineRecognizerResult getResult(OfflineStream s) {

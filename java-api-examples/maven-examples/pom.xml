@@ -12,6 +12,15 @@
     <name>sherpa-onnx Maven Example</name>
     <description>Example project demonstrating how to use sherpa-onnx via Maven</description>
 
+    <properties>
+        <maven.compiler.source>1.8</maven.compiler.source>
+        <maven.compiler.target>1.8</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <piper.native.classifier>${sherpa.native.classifier}</piper.native.classifier>
+        <example.mainClass>VersionTest</example.mainClass>
+        <piper.version>v1.6.2</piper.version>
+    </properties>
+
     <repositories>
         <repository>
             <id>jitpack.io</id>
@@ -48,8 +57,19 @@
         <!-- macOS ARM64 (Apple Silicon) -->
         <dependency>
             <groupId>com.github.k2-fsa.sherpa-onnx</groupId>
-            <artifactId>sherpa-onnx-native-lib-osx-aarch64</artifactId>
+            <artifactId>sherpa-onnx-native-lib-${sherpa.native.classifier}</artifactId>
             <version>v2.0.4</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.csukuangfj.piper-phonemize</groupId>
+            <artifactId>piper-phonemize-jvm</artifactId>
+            <version>${piper.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.csukuangfj.piper-phonemize</groupId>
+            <artifactId>piper-phonemize-native-lib-${piper.native.classifier}</artifactId>
+            <version>${piper.version}</version>
         </dependency>
 
         <!-- macOS x64 (Intel) -->
@@ -98,15 +118,87 @@
         -->
     </dependencies>
 
+    <profiles>
+        <profile>
+            <id>native-linux-x64-amd64</id>
+            <activation><os><name>Linux</name><arch>amd64</arch></os></activation>
+            <properties><sherpa.native.classifier>linux-x64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-linux-x64-x86-64</id>
+            <activation><os><name>Linux</name><arch>x86_64</arch></os></activation>
+            <properties><sherpa.native.classifier>linux-x64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-linux-arm64</id>
+            <activation><os><name>Linux</name><arch>aarch64</arch></os></activation>
+            <properties><sherpa.native.classifier>linux-aarch64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-linux-arm64-arm64</id>
+            <activation><os><name>Linux</name><arch>arm64</arch></os></activation>
+            <properties><sherpa.native.classifier>linux-aarch64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-macos-x64</id>
+            <activation><os><name>Mac OS X</name><arch>x86_64</arch></os></activation>
+            <properties><sherpa.native.classifier>osx-x64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-macos-arm64</id>
+            <activation><os><name>Mac OS X</name><arch>aarch64</arch></os></activation>
+            <properties><sherpa.native.classifier>osx-aarch64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-macos-arm64-arm64</id>
+            <activation><os><name>Mac OS X</name><arch>arm64</arch></os></activation>
+            <properties><sherpa.native.classifier>osx-aarch64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-windows-x64</id>
+            <activation><os><family>windows</family><arch>amd64</arch></os></activation>
+            <properties><sherpa.native.classifier>win-x64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-windows-x64-x86-64</id>
+            <activation><os><family>windows</family><arch>x86_64</arch></os></activation>
+            <properties><sherpa.native.classifier>win-x64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-windows-arm64</id>
+            <activation><os><family>windows</family><arch>aarch64</arch></os></activation>
+            <properties><sherpa.native.classifier>win-arm64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-windows-arm64-arm64</id>
+            <activation><os><family>windows</family><arch>arm64</arch></os></activation>
+            <properties><sherpa.native.classifier>win-arm64</sherpa.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>native-windows-x86</id>
+            <activation><os><family>windows</family><arch>x86</arch></os></activation>
+            <properties><sherpa.native.classifier>win-x86</sherpa.native.classifier></properties>
+        </profile>
+    </profiles>
+
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <mainClass>${example.mainClass}</mainClass>
+                    <workingDirectory>${project.basedir}/..</workingDirectory>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.11.0</version>
                 <configuration>
-                    <source>1.8</source>
-                    <target>1.8</target>
+                    <source>${maven.compiler.source}</source>
+                    <target>${maven.compiler.target}</target>
                 </configuration>
             </plugin>
             <plugin>
@@ -116,7 +208,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>com.k2fsa.sherpa.onnx.example.VersionTest</mainClass>
+                            <mainClass>${example.mainClass}</mainClass>
                         </manifest>
                     </archive>
                 </configuration>
@@ -135,5 +227,6 @@
                 </executions>
             </plugin>
         </plugins>
+        <sourceDirectory>${project.basedir}/../src/main/java</sourceDirectory>
     </build>
 </project>

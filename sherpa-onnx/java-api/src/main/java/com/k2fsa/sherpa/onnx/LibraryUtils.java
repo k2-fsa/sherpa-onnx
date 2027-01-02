@@ -175,7 +175,6 @@ public class LibraryUtils {
         if (arch.startsWith("amd64") || arch.startsWith("x86_64")) {
             detectedArch = "x64";
         } else if (arch.startsWith("x86")) {
-            // 32-bit x86 is not supported by the Java API
             detectedArch = "x86";
         } else if (arch.startsWith("aarch64") || arch.startsWith("arm64")) {
             if (detectedOS.equals("win")) {
