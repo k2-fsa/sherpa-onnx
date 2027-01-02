@@ -11,7 +11,7 @@ repositories {
     mavenCentral()
     def localRepoPath = providers.gradleProperty('mavenRepoPath').orNull
     if (localRepoPath) {
-        maven { url uri(localRepoPath) }
+        maven { url = uri(file(localRepoPath)) }
     }
     maven { url 'https://jitpack.io' }
 }

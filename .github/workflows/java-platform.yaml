@@ -207,17 +207,40 @@ jobs:
           - gradle
           - gradle-kts
         group:
-          - basic
-          - alignment
-          - translation
-          - enhancement
-          - tts-lexicon
-          - tts-phonemize
-          - asr-offline
+          - version
+          - vosk-asr
+          - pocket-tts
+          - offline-machine-translation
+          - zipvoice-tts-lexicon
+          - supertonic-tts
+          - speaker-identification
+          - tts-kitten-lexicon
+          - tts-kokoro-lexicon
+          - tts-matcha-lexicon
+          - tts-piper-lexicon
+          - tts-vits-lexicon
+          - tts-coqui
+          - tts-phonemize-piper
+          - tts-phonemize-other
+          - audio-tagging
+          - spoken-language-identification
+          - asr-dolphin
+          - asr-fire-red
+          - asr-moonshine
+          - asr-sense-voice
+          - asr-whisper
+          - asr-nemo
+          - asr-paraformer
+          - asr-zipformer
+          - asr-ctc
+          - asr-other
+          - asr-qwen3
+          - asr-streaming
           - asr-special
-          - streaming
+          - enhancement
+          - punctuation
+          - kws-speaker
           - vad
-          - features
     steps:
       - name: Install unzip
         if: runner.os == 'Windows'

@@ -19,7 +19,49 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [basic, alignment, enhancement, tts, asr, features, vad-streaming]
+        group:
+          - version
+          - alignment
+          - enhancement
+          - tts-supertonic
+          - tts-pocket
+          - tts-zipvoice
+          - tts-kitten
+          - tts-kokoro
+          - tts-matcha
+          - tts-vits
+          - tts-piper
+          - tts-phonemize-piper
+          - tts-phonemize-kitten
+          - tts-phonemize-kokoro
+          - tts-phonemize-matcha
+          - asr-vosk
+          - asr-dolphin
+          - asr-fire-red
+          - asr-fire-red-ctc
+          - asr-moonshine
+          - asr-moonshine-v2
+          - asr-nemo
+          - asr-canary
+          - asr-paraformer
+          - asr-sense-voice
+          - asr-tdnn
+          - asr-telespeech
+          - asr-transducer
+          - asr-wenet
+          - asr-whisper
+          - asr-zipformer-ctc
+          - asr-cohere
+          - asr-qwen3
+          - asr-w2v-bert
+          - asr-funasr-nano
+          - asr-medasr-ctc
+          - asr-omnilingual-ctc
+          - asr-zipformer-hlg
+          - streaming-vosk
+          - streaming-asr
+          - features
+          - vad-streaming
         platform:
           - os: macos-latest
             arch: arm64
@@ -135,10 +177,10 @@ jobs:
         run: bash .github/scripts/test-go-group.sh "${{ matrix.group }}"
 
       - uses: actions/upload-artifact@v7
-        if: matrix.group == 'tts'
+        if: startsWith(matrix.group, 'tts-')
 
         with:
-          name: tts-waves-${{ matrix.platform.os }}-${{ matrix.platform.arch }}
+          name: tts-waves-${{ matrix.platform.os }}-${{ matrix.platform.arch }}-${{ matrix.group }}
           path: |
             go-api-examples/non-streaming-tts/*.wav
             go-api-examples/non-streaming-tts-phonemize/*.wav
