@@ -140,6 +140,271 @@ std::string BuildQwen3SystemPromptText(
   return default_control_tokens + hotwords;
 }
 
+int32_t Qwen3PlanAudioTruncation(int32_t before_len, int32_t audio_token_len,
+                                 int32_t one_audio_len, int32_t after_len,
+                                 int32_t max_seq_len, int32_t max_new_tokens) {
+  if (one_audio_len <= 0 || max_seq_len <= 0) {
+    return 0;
+  }
+
+  before_len = std::max<int32_t>(0, before_len);
+  audio_token_len = std::max<int32_t>(0, audio_token_len);
+  after_len = std::max<int32_t>(0, after_len);
+
+  const int32_t available = max_seq_len - before_len - after_len;
+  if (available < 0) {
+    return -1;
+  }
+  if (available < one_audio_len) {
+    return 0;
+  }
+
+  const int64_t context_len =
+      static_cast<int64_t>(before_len) +
+      static_cast<int64_t>(audio_token_len) * one_audio_len +
+      static_cast<int64_t>(after_len);
+  const int32_t max_decode_kv = std::max<int32_t>(0, max_new_tokens - 1);
+
+  if (context_len < max_seq_len ||
+      (context_len == max_seq_len && max_decode_kv == 0)) {
+    return audio_token_len;
+  }
+
+  const int32_t reserve_kv =
+      std::min<int32_t>(max_decode_kv, std::max<int32_t>(1, available / 4));
+  const int32_t max_fit = available / one_audio_len;
+  const int32_t target = std::max<int32_t>(1, (available - reserve_kv) /
+                                                  one_audio_len);
+  return std::min<int32_t>(audio_token_len, std::min<int32_t>(target, max_fit));
+}
+
+int64_t Qwen3SampleTokenWithTemperatureAndTopP(
+    const void *logits, bool is_fp16, int32_t vocab_size, float temperature,
+    float top_p, std::mt19937 *rng, std::mutex *rng_mutex, int64_t avoid_id) {
+  if (!logits || vocab_size <= 0) {
+    return 0;
+  }
+
+  auto greedy = [&]() -> int64_t {
+    int32_t best = 0;
+    float best_val = -std::numeric_limits<float>::infinity();
+    bool found_valid = false;
+
+    if (is_fp16) {
+      const uint16_t *p = reinterpret_cast<const uint16_t *>(logits);
+      for (int32_t i = 0; i < vocab_size; ++i) {
+        if (avoid_id >= 0 && i == avoid_id) {
+          continue;
+        }
+        float v = HalfBitsToFloat(p[i]);
+        if (std::isfinite(v) && v > best_val) {
+          best_val = v;
+          best = i;
+          found_valid = true;
+        }
+      }
+    } else {
+      const float *p = reinterpret_cast<const float *>(logits);
+      for (int32_t i = 0; i < vocab_size; ++i) {
+        if (avoid_id >= 0 && i == avoid_id) {
+          continue;
+        }
+        float v = p[i];
+        if (std::isfinite(v) && v > best_val) {
+          best_val = v;
+          best = i;
+          found_valid = true;
+        }
+      }
+    }
+
+    return found_valid ? best : 0;
+  };
+
+  if (!std::isfinite(temperature) || temperature <= 1e-6f ||
+      !std::isfinite(top_p) || top_p <= 0.0f || !rng) {
+    return greedy();
+  }
+
+  thread_local std::vector<float> probs;
+  probs.resize(static_cast<size_t>(vocab_size));
+
+  float max_logit = -std::numeric_limits<float>::infinity();
+  if (is_fp16) {
+    const uint16_t *p = reinterpret_cast<const uint16_t *>(logits);
+    for (int32_t i = 0; i < vocab_size; ++i) {
+      if (avoid_id >= 0 && i == avoid_id) {
+        probs[static_cast<size_t>(i)] =
+            -std::numeric_limits<float>::infinity();
+        continue;
+      }
+      float v = HalfBitsToFloat(p[i]);
+      if (!std::isfinite(v)) {
+        probs[static_cast<size_t>(i)] =
+            -std::numeric_limits<float>::infinity();
+        continue;
+      }
+      float scaled = v / temperature;
+      probs[static_cast<size_t>(i)] = scaled;
+      if (scaled > max_logit) {
+        max_logit = scaled;
+      }
+    }
+  } else {
+    const float *p = reinterpret_cast<const float *>(logits);
+    for (int32_t i = 0; i < vocab_size; ++i) {
+      if (avoid_id >= 0 && i == avoid_id) {
+        probs[static_cast<size_t>(i)] =
+            -std::numeric_limits<float>::infinity();
+        continue;
+      }
+      float v = p[i];
+      if (!std::isfinite(v)) {
+        probs[static_cast<size_t>(i)] =
+            -std::numeric_limits<float>::infinity();
+        continue;
+      }
+      float scaled = v / temperature;
+      probs[static_cast<size_t>(i)] = scaled;
+      if (scaled > max_logit) {
+        max_logit = scaled;
+      }
+    }
+  }
+
+  if (!std::isfinite(max_logit)) {
+    return greedy();
+  }
+
+  float sum = 0.0f;
+  for (int32_t i = 0; i < vocab_size; ++i) {
+    float v = probs[static_cast<size_t>(i)];
+    if (!std::isfinite(v)) {
+      probs[static_cast<size_t>(i)] = 0.0f;
+      continue;
+    }
+    float e = std::exp(v - max_logit);
+    probs[static_cast<size_t>(i)] = e;
+    sum += e;
+  }
+
+  if (sum <= 0.0f || !std::isfinite(sum)) {
+    return greedy();
+  }
+
+  auto draw_uniform = [&](float upper) -> float {
+    std::uniform_real_distribution<float> dist(0.0f, upper);
+    if (rng_mutex) {
+      std::scoped_lock lock(*rng_mutex);
+      return dist(*rng);
+    }
+    return dist(*rng);
+  };
+
+  if (top_p < 1.0f - 1e-6f) {
+    thread_local std::vector<std::pair<int32_t, float>> cand;
+    cand.clear();
+
+    // Every token below (1 - top_p) * sum / vocab_size can contribute at most
+    // (1 - top_p) * sum in total, so it cannot be needed for the exact top-p
+    // nucleus. Use a 0.5x margin for float32 rounding and fall back to all
+    // positive entries if rounding ever leaves cand_sum short.
+    const float min_prob =
+        0.5f * (1.0f - top_p) * sum / static_cast<float>(vocab_size);
+    float cand_sum = 0.0f;
+    for (int32_t i = 0; i < vocab_size; ++i) {
+      float p = probs[static_cast<size_t>(i)];
+      if (p > 0.0f && p >= min_prob) {
+        cand.emplace_back(i, p);
+        cand_sum += p;
+      }
+    }
+
+    if (cand.empty() || cand_sum / sum < top_p) {
+      cand.clear();
+      for (int32_t i = 0; i < vocab_size; ++i) {
+        float p = probs[static_cast<size_t>(i)];
+        if (p > 0.0f) {
+          cand.emplace_back(i, p);
+        }
+      }
+    }
+
+    if (cand.empty()) {
+      return greedy();
+    }
+
+    const int32_t n = static_cast<int32_t>(cand.size());
+    auto cmp = [](const std::pair<int32_t, float> &a,
+                  const std::pair<int32_t, float> &b) {
+      return a.second > b.second || (a.second == b.second && a.first < b.first);
+    };
+
+    int32_t sorted_prefix = 0;
+    int32_t k = std::min<int32_t>(64, n);
+    float cum_k = 0.0f;
+    while (true) {
+      if (k >= n || k >= 1024 || k > n / 8) {
+        std::sort(cand.begin() + sorted_prefix, cand.end(), cmp);
+        sorted_prefix = n;
+        break;
+      }
+      std::partial_sort(cand.begin() + sorted_prefix, cand.begin() + k,
+                        cand.end(), cmp);
+      for (int32_t i = sorted_prefix; i < k; ++i) {
+        cum_k += cand[static_cast<size_t>(i)].second;
+      }
+      sorted_prefix = k;
+      if (cum_k / sum >= top_p) {
+        break;
+      }
+      k = (k > n / 4) ? n : std::min<int32_t>(n, k * 4);
+    }
+
+    float kept_sum = 0.0f;
+    int32_t cutoff = sorted_prefix;
+    for (int32_t i = 0; i < sorted_prefix; ++i) {
+      kept_sum += cand[static_cast<size_t>(i)].second;
+      if (kept_sum / sum >= top_p) {
+        cutoff = i + 1;
+        break;
+      }
+    }
+
+    if (cutoff <= 0 || kept_sum <= 0.0f) {
+      return cand[0].first;
+    }
+
+    const float r = draw_uniform(kept_sum);
+    float cumsum = 0.0f;
+    for (int32_t i = 0; i < cutoff; ++i) {
+      cumsum += cand[static_cast<size_t>(i)].second;
+      if (r <= cumsum) {
+        return cand[static_cast<size_t>(i)].first;
+      }
+    }
+
+    return cand[static_cast<size_t>(cutoff - 1)].first;
+  }
+
+  const float r = draw_uniform(sum);
+  float cumsum = 0.0f;
+  int32_t last_nonzero = 0;
+  for (int32_t i = 0; i < vocab_size; ++i) {
+    const float p = probs[static_cast<size_t>(i)];
+    if (p <= 0.0f) {
+      continue;
+    }
+    last_nonzero = i;
+    cumsum += p;
+    if (r <= cumsum) {
+      return i;
+    }
+  }
+
+  return last_nonzero;
+}
+
 Ort::Value TrimAudioFeatures(Ort::Value audio_features, OrtAllocator *allocator,
                              bool *all_silent) {
   auto info = audio_features.GetTensorTypeAndShapeInfo();
@@ -469,9 +734,10 @@ void OfflineRecognizerQwen3ASRImpl::InitPromptTemplateIds() {
     SHERPA_ONNX_EXIT(-1);
   }
 
-  // Rumble-2-Flash (Reson8 Qwen3-ASR variant) expects <digits><nofiller><verbatim>
-  // in the system prompt by default; without them, auto-language detection fails
-  // to emit <asr_text> reliably on non-English speech.
+  // Rumble-2-Flash (Reson8 Qwen3-ASR variant) expects
+  // <digits><nofiller><verbatim> in the system prompt by default; without them,
+  // auto-language detection fails to emit <asr_text> reliably on non-English
+  // speech.
   if (tokenizer_->GetTokenId("<digits>") >= 0 &&
       tokenizer_->GetTokenId("<nofiller>") >= 0 &&
       tokenizer_->GetTokenId("<verbatim>") >= 0) {
@@ -611,180 +877,9 @@ int64_t OfflineRecognizerQwen3ASRImpl::SampleTokenFromLogits(
 int64_t OfflineRecognizerQwen3ASRImpl::SampleTokenWithTemperatureAndTopP(
     const void *logits, bool is_fp16, int32_t vocab_size, float temperature,
     float top_p, int64_t avoid_id) const {
-  if (!logits || vocab_size <= 0) {
-    return 0;
-  }
-
-  if (temperature <= 1e-6f) {
-    int32_t best = 0;
-    float best_val = -std::numeric_limits<float>::infinity();
-    bool found_valid = false;
-
-    if (is_fp16) {
-      const uint16_t *p = reinterpret_cast<const uint16_t *>(logits);
-      for (int32_t i = 0; i < vocab_size; ++i) {
-        if (avoid_id >= 0 && i == avoid_id) {
-          continue;
-        }
-        float v = HalfBitsToFloat(p[i]);
-        if (std::isfinite(v) && v > best_val) {
-          best_val = v;
-          best = i;
-          found_valid = true;
-        }
-      }
-    } else {
-      const float *p = reinterpret_cast<const float *>(logits);
-      for (int32_t i = 0; i < vocab_size; ++i) {
-        if (avoid_id >= 0 && i == avoid_id) {
-          continue;
-        }
-        float v = p[i];
-        if (std::isfinite(v) && v > best_val) {
-          best_val = v;
-          best = i;
-          found_valid = true;
-        }
-      }
-    }
-
-    return found_valid ? best : 0;
-  }
-
-  std::vector<float> probs(vocab_size, 0.0f);
-  float max_logit = -std::numeric_limits<float>::infinity();
-
-  if (is_fp16) {
-    const uint16_t *p = reinterpret_cast<const uint16_t *>(logits);
-    for (int32_t i = 0; i < vocab_size; ++i) {
-      if (avoid_id >= 0 && i == avoid_id) {
-        probs[i] = -std::numeric_limits<float>::infinity();
-        continue;
-      }
-
-      float v = HalfBitsToFloat(p[i]);
-      if (!std::isfinite(v)) {
-        probs[i] = -std::numeric_limits<float>::infinity();
-        continue;
-      }
-
-      probs[i] = v / temperature;
-      if (probs[i] > max_logit) {
-        max_logit = probs[i];
-      }
-    }
-  } else {
-    const float *p = reinterpret_cast<const float *>(logits);
-    for (int32_t i = 0; i < vocab_size; ++i) {
-      if (avoid_id >= 0 && i == avoid_id) {
-        probs[i] = -std::numeric_limits<float>::infinity();
-        continue;
-      }
-
-      float v = p[i];
-      if (!std::isfinite(v)) {
-        probs[i] = -std::numeric_limits<float>::infinity();
-        continue;
-      }
-
-      probs[i] = v / temperature;
-      if (probs[i] > max_logit) {
-        max_logit = probs[i];
-      }
-    }
-  }
-
-  if (!std::isfinite(max_logit)) {
-    return SampleTokenFromLogitsFp16OrFp32(logits, is_fp16, vocab_size);
-  }
-
-  float sum = 0.0f;
-  for (int32_t i = 0; i < vocab_size; ++i) {
-    if (!std::isfinite(probs[i])) {
-      probs[i] = 0.0f;
-      continue;
-    }
-
-    probs[i] = std::exp(probs[i] - max_logit);
-    sum += probs[i];
-  }
-
-  if (sum <= 0.0f) {
-    return SampleTokenFromLogitsFp16OrFp32(logits, is_fp16, vocab_size);
-  }
-
-  if (top_p < 1.0f - 1e-6f) {
-    std::vector<std::pair<int32_t, float>> prob_idx;
-    prob_idx.reserve(vocab_size);
-
-    for (int32_t i = 0; i < vocab_size; ++i) {
-      if (probs[i] > 0.0f) {
-        prob_idx.emplace_back(i, probs[i]);
-      }
-    }
-
-    if (prob_idx.empty()) {
-      return SampleTokenFromLogitsFp16OrFp32(logits, is_fp16, vocab_size);
-    }
-
-    std::sort(
-        prob_idx.begin(), prob_idx.end(),
-        [](const std::pair<int32_t, float> &a,
-           const std::pair<int32_t, float> &b) { return a.second > b.second; });
-
-    float kept_sum = 0.0f;
-    int32_t cutoff = static_cast<int32_t>(prob_idx.size());
-    for (int32_t i = 0; i < static_cast<int32_t>(prob_idx.size()); ++i) {
-      kept_sum += prob_idx[i].second;
-      if (kept_sum / sum >= top_p) {
-        cutoff = i + 1;
-        break;
-      }
-    }
-
-    if (cutoff <= 0) {
-      return prob_idx[0].first;
-    }
-
-    kept_sum = 0.0f;
-    for (int32_t i = 0; i < cutoff; ++i) {
-      kept_sum += prob_idx[i].second;
-    }
-
-    if (kept_sum <= 0.0f) {
-      return prob_idx[0].first;
-    }
-
-    float r = 0.0f;
-    {
-      std::scoped_lock lock(rng_mutex_);
-      r = std::uniform_real_distribution<float>(0.0f, kept_sum)(rng_);
-    }
-    float cumsum = 0.0f;
-    for (int32_t i = 0; i < cutoff; ++i) {
-      cumsum += prob_idx[i].second;
-      if (r <= cumsum) {
-        return prob_idx[i].first;
-      }
-    }
-
-    return prob_idx[cutoff - 1].first;
-  }
-
-  float r = 0.0f;
-  {
-    std::scoped_lock lock(rng_mutex_);
-    r = std::uniform_real_distribution<float>(0.0f, sum)(rng_);
-  }
-  float cumsum = 0.0f;
-  for (int32_t i = 0; i < vocab_size; ++i) {
-    cumsum += probs[i];
-    if (r <= cumsum) {
-      return i;
-    }
-  }
-
-  return vocab_size - 1;
+  return Qwen3SampleTokenWithTemperatureAndTopP(
+      logits, is_fp16, vocab_size, temperature, top_p, &rng_, &rng_mutex_,
+      avoid_id);
 }
 
 OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
@@ -896,7 +991,7 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
     }
   }
 
-  if (context_len > max_seq_len) {
+  if (context_len >= max_seq_len) {
     const int32_t one_audio_len = static_cast<int32_t>(audio_pad_ids_.size());
     if (one_audio_len <= 0) {
       result.text = "";
@@ -909,7 +1004,9 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
       after_len = 0;
     }
 
-    int32_t keep_audio = (max_seq_len - before_len - after_len) / one_audio_len;
+    const int32_t keep_audio = Qwen3PlanAudioTruncation(
+        before_len, fake_audio_token_len, one_audio_len, after_len, max_seq_len,
+        max_new_tokens);
     if (keep_audio < 0) {
       SHERPA_ONNX_LOGE(
           "qwen3-asr prompt scaffold exceeds max_total_len: before=%d after=%d "
@@ -932,7 +1029,7 @@ OfflineRecognitionResult OfflineRecognizerQwen3ASRImpl::GenerateText(
 
     if (keep_audio < fake_audio_token_len) {
       SHERPA_ONNX_LOGE(
-          "qwen3-asr: context_len (%d) exceeds max_total_len (%d). Truncating "
+          "qwen3-asr: context_len (%d) reaches max_total_len (%d). Truncating "
           "audio placeholders: audio_token_len=%d -> keep_audio=%d (before=%d "
           "after=%d).",
           context_len, max_seq_len, fake_audio_token_len, keep_audio,

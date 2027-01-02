@@ -36,6 +36,21 @@ Ort::Value TrimAudioFeatures(Ort::Value audio_features, OrtAllocator *allocator,
 std::string BuildQwen3SystemPromptText(
     const std::string &hotwords, const std::string &default_control_tokens);
 
+// Plans how many audio placeholders to retain within |max_seq_len| so long
+// clips reserve KV cache slots for decoding instead of filling |max_seq_len|
+// completely. Returns < 0 when the prompt scaffold alone exceeds |max_seq_len|,
+// 0 when no audio token fits, or the number of audio tokens to keep.
+int32_t Qwen3PlanAudioTruncation(int32_t before_len, int32_t audio_token_len,
+                                 int32_t one_audio_len, int32_t after_len,
+                                 int32_t max_seq_len, int32_t max_new_tokens);
+
+// Samples a token from FP16 or FP32 logits with temperature and nucleus
+// (top-p) filtering. Exposed here so it can be unit tested and benchmarked.
+int64_t Qwen3SampleTokenWithTemperatureAndTopP(
+    const void *logits, bool is_fp16, int32_t vocab_size, float temperature,
+    float top_p, std::mt19937 *rng, std::mutex *rng_mutex,
+    int64_t avoid_id = -1);
+
 class OfflineRecognizerQwen3ASRImpl : public OfflineRecognizerImpl {
  public:
   explicit OfflineRecognizerQwen3ASRImpl(const OfflineRecognizerConfig &config);
