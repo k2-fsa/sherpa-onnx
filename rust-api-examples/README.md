@@ -147,8 +147,12 @@ Each helper script downloads the required files if needed.
 ```
 
 For macOS, you can run
-```
+```bash
 otool -l target/debug/examples/version | grep -A2 LC_RPATH
+```
+and for Linux, you can run
+```bash
+readelf -d target/debug/examples/version | grep -E 'RPATH|RUNPATH'
 ```
 to check the RPATH for shared builds.
 

@@ -19,6 +19,36 @@ if [[ "${RUST_LINK_MODE:-static}" == "shared" ]]; then
   export -f cargo
 fi
 
+verify_shared_rpath() {
+  local bin="target/debug/examples/version"
+  case "$(uname -s)" in
+    Linux*)
+      if command -v readelf >/dev/null 2>&1; then
+        readelf -d "$bin" | grep -Eq '\((RPATH|RUNPATH)\).*\$ORIGIN'
+      fi
+      (
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "$tmp_dir"' EXIT
+        cp "$bin" target/debug/examples/*.so* "$tmp_dir/"
+        if [[ -d /data/data/com.termux ]]; then
+          env LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib "$tmp_dir/version"
+        else
+          env -u LD_LIBRARY_PATH "$tmp_dir/version"
+        fi
+      )
+      ;;
+    Darwin*)
+      otool -l "$bin" | grep -A2 LC_RPATH | grep -q '@loader_path'
+      (
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "$tmp_dir"' EXIT
+        cp "$bin" target/debug/examples/*.dylib "$tmp_dir/"
+        env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH "$tmp_dir/version"
+      )
+      ;;
+  esac
+}
+
 case "$1" in
   unit)
     cd ../sherpa-onnx/rust
@@ -33,6 +63,9 @@ case "$1" in
     ;;
   basic)
     bash ./run-version.sh
+    if [[ "${RUST_LINK_MODE:-static}" == "shared" ]]; then
+      verify_shared_rpath
+    fi
     bash ./run-zipformer-ctc.sh
     rm -rf sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03
     bash ./run-offline-vosk.sh

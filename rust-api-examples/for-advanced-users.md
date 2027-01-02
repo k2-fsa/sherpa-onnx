@@ -114,14 +114,35 @@ cargo run --no-default-features --features "shared,mic" \
 
 When shared libraries are used:
 
-- Linux and macOS: the build script adds both absolute and relative runtime
-  rpath entries automatically
-- Linux and macOS: the build script also copies the required shared runtime
+- Linux, macOS, and iOS: `sherpa-onnx-sys` copies the required shared runtime
   libraries next to Cargo-generated binaries and examples
-- Windows: the build script copies the required DLLs next to the generated
+- Windows: `sherpa-onnx-sys` copies the required DLLs next to the generated
   binaries automatically
-- iOS: the build script copies the required shared runtime libraries next to
-  Cargo-generated binaries (same behavior as macOS)
+- Linux, macOS, Android, and iOS rpath: Cargo does not propagate
+  `cargo:rustc-link-arg` directives from dependency crates to downstream
+  packages. Add a `build.rs` in your own binary crate to embed `$ORIGIN`
+  (Linux/Android) or `@loader_path` (macOS/iOS) so the copied libraries are
+  found next to the executable without setting `LD_LIBRARY_PATH` or
+  `DYLD_LIBRARY_PATH`:
+
+```rust
+fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("linux" | "android") => {
+            println!("cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN");
+        }
+        Ok("macos" | "ios") => {
+            println!("cargo:rustc-link-arg-bins=-Wl,-rpath,@loader_path");
+        }
+        _ => {}
+    }
+}
+```
+
+Use `cargo:rustc-link-arg-examples=...` instead of (or in addition to)
+`cargo:rustc-link-arg-bins=...` for `[[example]]` targets, as done in
+`rust-api-examples/build.rs`.
 
 When `SHERPA_ONNX_LIB_DIR` is set, the same behavior applies, but the files come
 from your directory instead of an auto-downloaded archive.
@@ -313,8 +334,10 @@ cargo build --target aarch64-linux-android --release --no-default-features --fea
   feature for Android targets.
 - The archive includes `libonnxruntime.so` alongside `libsherpa-onnx-c-api.so`.
   Both are required at runtime.
-- The build script sets `rpath` to `$ORIGIN` so the shared libraries are found
-  relative to the binary at runtime.
+- For standalone executables (such as Termux or CLI binaries), add a `build.rs`
+  that emits `cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN` (see
+  [Notes about runtime behavior](#notes-about-runtime-behavior)), because Cargo
+  does not propagate `rustc-link-arg` from `sherpa-onnx-sys`.
 
 ## Building on Linux
 
@@ -356,11 +379,12 @@ The static build links against `libstdc++`, `libm`, `libpthread`, and `libdl`.
 cargo build --release --no-default-features --features shared
 ```
 
-This downloads the matching shared archive. The build script:
-
-- sets `rpath` to `$ORIGIN` so `libsherpa-onnx-c-api.so` and
-  `libonnxruntime.so` are found next to the binary at runtime
-- copies the `.so` files next to the generated binaries and examples
+This downloads the matching shared archive and copies the `.so` files next to
+the generated binaries and examples. Because Cargo does not propagate
+`rustc-link-arg` from `sherpa-onnx-sys`, add `-Wl,-rpath,$ORIGIN` in your own
+crate's `build.rs` (see
+[Notes about runtime behavior](#notes-about-runtime-behavior)) or set
+`LD_LIBRARY_PATH` at runtime.
 
 ### Cross-compile for aarch64
 
@@ -593,11 +617,12 @@ The static build links against `libc++` and the `Foundation` framework.
 cargo build --release --no-default-features --features shared
 ```
 
-This downloads the matching shared archive. The build script:
-
-- sets `rpath` to `@loader_path` so `libsherpa-onnx-c-api.dylib` and
-  `libonnxruntime.dylib` are found next to the binary at runtime
-- copies the `.dylib` files next to the generated binaries and examples
+This downloads the matching shared archive and copies the `.dylib` files next to
+the generated binaries and examples. Because Cargo does not propagate
+`rustc-link-arg` from `sherpa-onnx-sys`, add `-Wl,-rpath,@loader_path` in your
+own crate's `build.rs` (see
+[Notes about runtime behavior](#notes-about-runtime-behavior)) or set
+`DYLD_LIBRARY_PATH` at runtime.
 
 ### Cross-compile for x86_64 from arm64
 
@@ -655,5 +680,6 @@ cargo build --release
   `libonnxruntime.dylib`. Both are required at runtime.
 - For static builds, the binary is self-contained with no runtime `.dylib`
   dependencies (aside from system frameworks).
-- The `@loader_path` rpath ensures shared libraries are found relative to the
-  binary, so no `DYLD_LIBRARY_PATH` setup is needed in most cases.
+- Adding a `@loader_path` rpath in your crate's `build.rs` (see
+  [Notes about runtime behavior](#notes-about-runtime-behavior)) ensures shared
+  libraries are found relative to the binary without `DYLD_LIBRARY_PATH`.

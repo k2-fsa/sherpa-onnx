@@ -50,14 +50,16 @@ sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared
 
 When shared libraries are used:
 
-- Linux and macOS binaries are built with runtime search paths for both the
-  original library directory and the executable directory
-- the build script also copies the required shared runtime libraries next to the
-  generated Cargo binaries/examples
-- Windows copies the required DLLs next to the generated binaries/examples
-
-That means shared mode should work for normal users without manually setting
-`LD_LIBRARY_PATH` or `DYLD_LIBRARY_PATH`.
+- `sherpa-onnx-sys` copies the required shared runtime libraries (`.so`,
+  `.dylib`, or `.dll`) next to the generated Cargo binaries and examples
+- Windows finds copied DLLs next to the executable automatically
+- Linux and macOS: Cargo does not propagate `cargo:rustc-link-arg` from
+  dependency crates, so add a `build.rs` in your own binary crate to emit
+  `cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN` (Linux/Android) or
+  `cargo:rustc-link-arg-bins=-Wl,-rpath,@loader_path` (macOS/iOS) if you want
+  executables to find the copied libraries without setting `LD_LIBRARY_PATH` or
+  `DYLD_LIBRARY_PATH` (use `rustc-link-arg-examples` for `[[example]]` targets;
+  see the advanced guide below for a full `build.rs` snippet)
 
 ## Use your own libraries
 

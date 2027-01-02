@@ -52,16 +52,17 @@
 //! export SHERPA_ONNX_ARCHIVE_DIR=/path/to/downloaded/archives
 //! ```
 //!
-//! Shared mode is also intended to work out of the box for normal users:
+//! Runtime behavior in shared mode:
 //!
-//! - Linux and macOS: the build script adds both absolute and relative rpath
-//!   entries automatically, and copies the required shared runtime libraries
-//!   next to Cargo-generated binaries and examples.
-//! - Windows: the build script copies the required DLLs next to the generated
-//!   binaries automatically when using shared libraries.
-//!
-//! So most users do not need to manually set `LD_LIBRARY_PATH` or
-//! `DYLD_LIBRARY_PATH`.
+//! - `sherpa-onnx-sys` copies the required shared runtime libraries (`.so`,
+//!   `.dylib`, or `.dll`) next to Cargo-generated binaries and examples.
+//! - Windows loads copied DLLs from the executable directory automatically.
+//! - Linux and macOS: Cargo does not propagate `cargo:rustc-link-arg` from
+//!   dependency crates, so add a `build.rs` in your own binary crate emitting
+//!   `cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN` (Linux/Android) or
+//!   `cargo:rustc-link-arg-bins=-Wl,-rpath,@loader_path` (macOS/iOS) to run
+//!   without `LD_LIBRARY_PATH` or `DYLD_LIBRARY_PATH` (use
+//!   `rustc-link-arg-examples` for `[[example]]` targets).
 //!
 //! Example `v2.0.4` archives used by the build script:
 //!
