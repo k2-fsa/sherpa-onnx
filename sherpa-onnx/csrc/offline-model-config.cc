@@ -252,6 +252,15 @@ static bool ValidateOfflineModelConfig(const OfflineModelConfig &config,
     return false;
   }
 
+  if (IsQnnTransducerEncoderOnly(config.transducer) &&
+      config.model_type != "nemo_transducer") {
+    SHERPA_ONNX_LOGE(
+        "Running only the transducer encoder on QNN requires "
+        "--model-type=nemo_transducer. Given: '%s'",
+        config.model_type.c_str());
+    return false;
+  }
+
   if (config.provider == "qnn" &&
       (!config.transducer.encoder_filename.empty() ||
        !config.transducer.decoder_filename.empty() ||

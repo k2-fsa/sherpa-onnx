@@ -195,6 +195,9 @@ std::unique_ptr<OfflineRecognizerImpl> OfflineRecognizerImpl::Create(
       return std::make_unique<
           OfflineRecognizerSenseVoiceTplImpl<OfflineSenseVoiceModelQnn>>(
           config);
+    } else if (IsQnnTransducerEncoderOnly(config.model_config.transducer) &&
+               config.model_config.model_type == "nemo_transducer") {
+      return std::make_unique<OfflineRecognizerTransducerNeMoImpl>(config);
     } else if (IsQnnTransducerArtifact(config.model_config.transducer) &&
                config.model_config.model_type == "nemo_transducer") {
       return std::make_unique<OfflineRecognizerParakeetTdtQnnImpl>(config);

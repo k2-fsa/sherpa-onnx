@@ -39,6 +39,10 @@ struct OfflineTransducerModelConfig {
 
 bool IsQnnTransducerArtifact(const OfflineTransducerModelConfig &config);
 
+// True if only the encoder runs on QNN: qnn_config.context_binary is a single
+// file, and the decoder and the joiner are ONNX models that run on CPU.
+bool IsQnnTransducerEncoderOnly(const OfflineTransducerModelConfig &config);
+
 }  // namespace sherpa_onnx
 
 #endif  // SHERPA_ONNX_CSRC_OFFLINE_TRANSDUCER_MODEL_CONFIG_H_
