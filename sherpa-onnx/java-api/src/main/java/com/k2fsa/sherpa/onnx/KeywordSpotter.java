@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class KeywordSpotter {
+public class KeywordSpotter implements AutoCloseable {
     private long ptr = 0;
 
     public KeywordSpotter(KeywordSpotterConfig config) {
@@ -39,10 +39,6 @@ public class KeywordSpotter {
         return getResult(ptr, s.getPtr());
     }
 
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -50,6 +46,11 @@ public class KeywordSpotter {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native long newFromFile(KeywordSpotterConfig config);

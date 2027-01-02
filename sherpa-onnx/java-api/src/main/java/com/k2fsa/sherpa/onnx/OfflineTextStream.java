@@ -3,7 +3,7 @@
 package com.k2fsa.sherpa.onnx;
 
 /** A reusable request stream that owns source text, options, and its result. */
-public class OfflineTextStream {
+public class OfflineTextStream implements AutoCloseable {
   long ptr;
 
   OfflineTextStream(long ptr) {
@@ -51,12 +51,8 @@ public class OfflineTextStream {
   }
 
   @Override
-  protected void finalize() throws Throwable {
-    try {
-      release();
-    } finally {
-      super.finalize();
-    }
+  public void close() {
+    release();
   }
 
   private native void setSourceTextImpl(long ptr, String text);

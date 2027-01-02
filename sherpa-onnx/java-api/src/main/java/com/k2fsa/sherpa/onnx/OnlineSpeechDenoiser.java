@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OnlineSpeechDenoiser {
+public class OnlineSpeechDenoiser implements AutoCloseable {
     private long ptr = 0;
 
     public OnlineSpeechDenoiser(OnlineSpeechDenoiserConfig config) {
@@ -33,17 +33,17 @@ public class OnlineSpeechDenoiser {
         reset(ptr);
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     public void release() {
         if (this.ptr == 0) {
             return;
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native void delete(long ptr);

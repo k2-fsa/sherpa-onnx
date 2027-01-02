@@ -4,7 +4,7 @@ package com.k2fsa.sherpa.onnx;
 
 import java.util.function.Consumer;
 
-public class OfflineTts {
+public class OfflineTts implements AutoCloseable {
     private long ptr = 0;
 
     public OfflineTts(OfflineTtsConfig config) {
@@ -113,7 +113,6 @@ public class OfflineTts {
         return generateWithConfigImpl(ptr, text, config, callback);
     }
 
-
     public GeneratedAudio generateWithConfigAndCallback(
             String text,
             GenerationConfig config,
@@ -126,17 +125,17 @@ public class OfflineTts {
         return generateWithConfigAndCallback(text, config, cb);
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     public void release() {
         if (this.ptr == 0) {
             return;
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native void delete(long ptr);

@@ -3,7 +3,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OnlineRecognizer {
+public class OnlineRecognizer implements AutoCloseable {
     private long ptr = 0;
 
     public OnlineRecognizer(OnlineRecognizerConfig config) {
@@ -46,22 +46,18 @@ public class OnlineRecognizer {
         return new OnlineStream(p);
     }
 
+    // You'd better call it manually if it is not used anymore
     @Override
-    protected void finalize() throws Throwable {
-        release();
+    public void close() {
+        if (this.ptr == 0) {
+            return;
+        }
+        delete(this.ptr);
+        this.ptr = 0;
     }
 
-    // You'd better call it manually if it is not used anymore
-    protected void close()  {
-      if (this.ptr == 0) {
-        return;
-      }
-      delete(this.ptr);
-      this.ptr = 0;
-    }
-    
     public void release() {
-      this.close();
+        this.close();
     }
 
     public OnlineRecognizerResult getResult(OnlineStream s) {

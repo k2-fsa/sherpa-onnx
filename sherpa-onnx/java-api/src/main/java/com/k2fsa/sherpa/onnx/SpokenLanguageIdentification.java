@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-public class SpokenLanguageIdentification {
+public class SpokenLanguageIdentification implements AutoCloseable {
     private final Map<String, String> localeMap;
     private long ptr = 0;
 
@@ -20,7 +20,7 @@ public class SpokenLanguageIdentification {
         String[] languages = Locale.getISOLanguages();
         localeMap = new HashMap<String, String>(languages.length);
         for (String language : languages) {
-            Locale locale = new Locale(language);
+            Locale locale = Locale.forLanguageTag(language);
             localeMap.put(language, locale.getDisplayName());
         }
     }
@@ -35,11 +35,6 @@ public class SpokenLanguageIdentification {
         return new OfflineStream(p);
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -47,6 +42,11 @@ public class SpokenLanguageIdentification {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native void delete(long ptr);

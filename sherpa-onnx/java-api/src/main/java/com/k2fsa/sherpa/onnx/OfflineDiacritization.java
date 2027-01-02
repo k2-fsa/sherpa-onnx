@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OfflineDiacritization {
+public class OfflineDiacritization implements AutoCloseable {
     private long ptr = 0;
 
     public OfflineDiacritization(OfflineDiacritizationConfig config) {
@@ -17,11 +17,6 @@ public class OfflineDiacritization {
         return addDiacritics(ptr, text);
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -29,6 +24,11 @@ public class OfflineDiacritization {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native void delete(long ptr);

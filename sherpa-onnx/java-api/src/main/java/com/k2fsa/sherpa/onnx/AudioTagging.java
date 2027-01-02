@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class AudioTagging {
+public class AudioTagging implements AutoCloseable {
     private long ptr = 0;
 
     public AudioTagging(AudioTaggingConfig config) {
@@ -27,12 +27,6 @@ public class AudioTagging {
         return compute(ptr, stream.getPtr(), topK);
     }
 
-
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     // You'd better call it manually if it is not used anymore
     public void release() {
         if (this.ptr == 0) {
@@ -40,6 +34,11 @@ public class AudioTagging {
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     private native void delete(long ptr);

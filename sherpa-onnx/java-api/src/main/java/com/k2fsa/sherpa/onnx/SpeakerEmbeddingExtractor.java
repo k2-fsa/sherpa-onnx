@@ -2,7 +2,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class SpeakerEmbeddingExtractor {
+public class SpeakerEmbeddingExtractor implements AutoCloseable {
     private long ptr = 0;
 
     public SpeakerEmbeddingExtractor(SpeakerEmbeddingExtractorConfig config) {
@@ -13,17 +13,17 @@ public class SpeakerEmbeddingExtractor {
         }
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        release();
-    }
-
     public void release() {
         if (this.ptr == 0) {
             return;
         }
         delete(this.ptr);
         this.ptr = 0;
+    }
+
+    @Override
+    public void close() {
+        release();
     }
 
     public OnlineStream createStream() {

@@ -3,7 +3,7 @@
 
 package com.k2fsa.sherpa.onnx;
 
-public class OnlineStream {
+public class OnlineStream implements AutoCloseable {
     private long ptr = 0;
 
     public OnlineStream() {
@@ -50,6 +50,7 @@ public class OnlineStream {
         close();
     }
     
+    @Override
     public void close() {
       // stream object must be release after used
       if (this.ptr == 0) {
@@ -59,11 +60,6 @@ public class OnlineStream {
       this.ptr = 0;
     }
     
-    @Override
-    protected void finalize() throws Throwable {
-        close();
-        super.finalize();
-    }
 
     private native void acceptWaveform(long ptr, float[] samples, int sampleRate);
 
