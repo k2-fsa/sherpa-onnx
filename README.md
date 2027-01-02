@@ -364,6 +364,30 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 
 ## Projects using sherpa-onnx
 
+### [Kotovox - Offline voice input method for Linux](https://github.com/rexllz/kotovox)
+
+> An open-source (GPL-3.0) input method (IME) for Linux and Fcitx 5 that combines offline speech-to-text
+> with Pinyin typing, for people who mix Chinese and English. Hold a key and speak, and the text appears in
+> the field you are typing in. Typing and dictation learn names and corrections from each other. It uses
+> sherpa-onnx's INT8 export of the X-ASR zh-en model, run on the CPU with the Rust runtime rten.
+>
+> Linux 离线语音输入法，也能打拼音，支持中英文混说混打。
+
+- [Website](https://rexllz.github.io/kotovox/)
+- [中文说明](https://github.com/rexllz/kotovox/blob/main/README.zh.md)
+
+### [sokuvert - Offline translator with live subtitles for Linux](https://github.com/rexllz/sokuvert)
+
+> An open-source (MIT) offline translator for the Linux desktop (Wayland). Select text and read the
+> translation next to the pointer, or show live translated captions for videos, games and calls in Chinese,
+> English, Japanese and Korean (captions not on GNOME). The captions use sherpa-onnx's exports of X-ASR and
+> SenseVoice, run on the CPU with rten.
+>
+> Linux 离线翻译工具：划词翻译，以及视频、游戏和通话的实时翻译字幕。
+
+- [Website](https://rexllz.github.io/sokuvert/)
+- [中文说明](https://github.com/rexllz/sokuvert/blob/main/README.zh.md)
+
 ### [SacShark](https://sacshark.com)
 
 > A desktop AI assistant for Windows, macOS and Linux that you can talk to. It uses `sherpa-onnx-node` for
