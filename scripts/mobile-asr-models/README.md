@@ -109,4 +109,4 @@ pip install onnxruntime==1.16.3 onnx==1.15.0
 | | encoder-epoch-12-avg-2-chunk-16-left-64.onnx | encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx|
 |---|---|---|
 |Dynamic batch size| 12 MB| 4.6 MB|
-|Batch size fixed to 1| 11 MB | 3.9 MB |
+|Batch size fixed to 1| 12 MB | 4.4 MB |

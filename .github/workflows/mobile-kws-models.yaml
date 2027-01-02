@@ -19,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
-        python-version: ["3.12"]
+        os: [ubuntu-24.04]
+        python-version: ["3.11"]
         total: ["2"]
         index: ["0", "1"]
 
@@ -41,7 +41,7 @@ jobs:
       - name: Install dependencies
         shell: bash
         run: |
-          python3 -m pip install onnxruntime==1.16.3 onnx==1.15.0 jinja2
+          python3 -m pip install "numpy<2" onnxruntime==1.16.3 onnx==1.15.0 jinja2
 
       - name: Generate build script
         shell: bash
