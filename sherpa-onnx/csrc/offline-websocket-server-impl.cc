@@ -5,8 +5,11 @@
 #include "sherpa-onnx/csrc/offline-websocket-server-impl.h"
 
 #include <algorithm>
+#include <deque>
+#include <functional>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,40 +60,61 @@ void OfflineWebsocketDecoder::Push(connection_hdl hdl, ConnectionDataPtr d) {
   streams_.push_back({hdl, d});
 }
 
-void OfflineWebsocketDecoder::Decode() {
-  std::unique_lock<std::mutex> lock(mutex_);
-  if (streams_.empty()) {
-    return;
+std::vector<std::pair<connection_hdl, ConnectionDataPtr>> PopActiveStreams(
+    std::deque<std::pair<connection_hdl, ConnectionDataPtr>> *streams,
+    int32_t max_batch_size,
+    const std::function<bool(connection_hdl)> &is_connected) {
+  if (streams == nullptr || streams->empty()) {
+    return {};
+  }
+
+  streams->erase(
+      std::remove_if(
+          streams->begin(), streams->end(),
+          [&is_connected](
+              const std::pair<connection_hdl, ConnectionDataPtr> &p) {
+            return !is_connected(p.first);
+          }),
+      streams->end());
+
+  if (streams->empty() || max_batch_size <= 0) {
+    return {};
   }
 
   int32_t size =
-      std::min(static_cast<int32_t>(streams_.size()), config_.max_batch_size);
+      std::min(static_cast<int32_t>(streams->size()), max_batch_size);
+  std::vector<std::pair<connection_hdl, ConnectionDataPtr>> batch;
+  batch.reserve(size);
+
+  for (int32_t i = 0; i != size; ++i) {
+    batch.push_back(std::move(streams->front()));
+    streams->pop_front();
+  }
+
+  return batch;
+}
+
+void OfflineWebsocketDecoder::Decode() {
+  std::unique_lock<std::mutex> lock(mutex_);
+  auto batch = PopActiveStreams(
+      &streams_, config_.max_batch_size,
+      [this](connection_hdl hdl) { return server_->Contains(hdl); });
+  if (batch.empty()) {
+    return;
+  }
+
+  int32_t size = static_cast<int32_t>(batch.size());
   SHERPA_ONNX_LOGE("size: %d", size);
 
-  // We first lock the mutex for streams_, take items from it, and then
-  // unlock the mutex; in doing so we don't need to lock the mutex to
-  // access hdl and connection_data later.
-  std::vector<connection_hdl> handles(size);
-
-  // Store connection_data here to prevent the data from being freed
-  // while we are still using it.
-  std::vector<ConnectionDataPtr> connection_data(size);
-
-  std::vector<const float *> samples(size);
-  std::vector<int32_t> samples_length(size);
   std::vector<std::unique_ptr<OfflineStream>> ss(size);
   std::vector<OfflineStream *> p_ss(size);
 
   for (int32_t i = 0; i != size; ++i) {
-    auto &p = streams_.front();
-    handles[i] = p.first;
-    connection_data[i] = p.second;
-    streams_.pop_front();
-
-    auto sample_rate = connection_data[i]->sample_rate;
-    auto samples =
-        reinterpret_cast<const float *>(&connection_data[i]->data[0]);
-    auto num_samples = connection_data[i]->expected_byte_size / sizeof(float);
+    const auto &d = batch[i].second;
+    auto sample_rate = d->sample_rate;
+    auto samples = reinterpret_cast<const float *>(d->data.data());
+    auto num_samples =
+        static_cast<int32_t>(d->expected_byte_size / sizeof(float));
     auto s = recognizer_.CreateStream();
     s->AcceptWaveform(sample_rate, samples, num_samples);
 
@@ -104,9 +128,17 @@ void OfflineWebsocketDecoder::Decode() {
   recognizer_.DecodeStreams(p_ss.data(), size);
 
   for (int32_t i = 0; i != size; ++i) {
-    connection_hdl hdl = handles[i];
+    connection_hdl hdl = batch[i].first;
+    if (!server_->Contains(hdl)) {
+      continue;
+    }
+
     asio::post(server_->GetConnectionContext(),
                [this, hdl, result = ss[i]->GetResult()]() {
+                 if (!server_->Contains(hdl)) {
+                   return;
+                 }
+
                  websocketpp::lib::error_code ec;
                  server_->GetServer().send(hdl, result.AsJsonString(),
                                            websocketpp::frame::opcode::text,
@@ -178,6 +210,11 @@ void OfflineWebsocketServer::OnClose(connection_hdl hdl) {
 
   SHERPA_ONNX_LOGE("Number of active connections: %d",
                    static_cast<int32_t>(connections_.size()));
+}
+
+bool OfflineWebsocketServer::Contains(connection_hdl hdl) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return connections_.count(hdl) != 0;
 }
 
 void OfflineWebsocketServer::OnMessage(connection_hdl hdl,

@@ -7,8 +7,10 @@
 
 #include <deque>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -115,6 +117,13 @@ class OfflineWebsocketDecoder {
   OfflineRecognizer recognizer_;
 };
 
+// Drops entries from `streams` for which `is_connected(hdl)` returns false,
+// then pops and returns up to `max_batch_size` remaining entries in FIFO order.
+std::vector<std::pair<connection_hdl, ConnectionDataPtr>> PopActiveStreams(
+    std::deque<std::pair<connection_hdl, ConnectionDataPtr>> *streams,
+    int32_t max_batch_size,
+    const std::function<bool(connection_hdl)> &is_connected);
+
 struct OfflineWebsocketServerConfig {
   OfflineWebsocketDecoderConfig decoder_config;
   std::string log_file = "./log.txt";
@@ -137,6 +146,8 @@ class OfflineWebsocketServer {
   void Run(uint16_t port, const std::string &host = "0.0.0.0");
 
   const OfflineWebsocketServerConfig &GetConfig() const { return config_; }
+
+  bool Contains(connection_hdl hdl) const;
 
  private:
   void SetupLog();
@@ -192,7 +203,7 @@ class OfflineWebsocketServer {
 
   std::map<connection_hdl, ConnectionDataPtr, std::owner_less<connection_hdl>>
       connections_;
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
 
   OfflineWebsocketServerConfig config_;
 
