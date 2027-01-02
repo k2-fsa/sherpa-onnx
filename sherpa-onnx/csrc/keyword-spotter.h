@@ -30,11 +30,10 @@ struct KeywordResult {
   std::vector<std::string> tokens;
 
   /// timestamps.size() == tokens.size()
-  /// timestamps[i] records the time in seconds when tokens[i] is decoded.
+  /// Seconds from stream creation, including silence and previous hits.
   std::vector<float> timestamps;
 
-  /// Starting time of this segment.
-  /// When an endpoint is detected, it will change
+  /// Zero because token timestamps are relative to the full stream.
   float start_time = 0;
 
   /** Return a json string.
@@ -54,12 +53,15 @@ struct KeywordSpotterConfig {
   FeatureExtractorConfig feat_config;
   OnlineModelConfig model_config;
 
+  /// Positive beam width.
   int32_t max_active_paths = 4;
 
   int32_t num_trailing_blanks = 1;
 
+  /// Finite per-token boost.
   float keywords_score = 1.0;
 
+  /// Minimum mean token probability, in [0, 1].
   float keywords_threshold = 0.25;
 
   std::string keywords_file;
@@ -107,9 +109,8 @@ class KeywordSpotter {
 
   ~KeywordSpotter();
 
-  /** Create a stream for decoding.
-   *
-   */
+  /// Create a stream using the configured keywords. Keep this spotter alive
+  /// and serialize decoding, result access and resets on each stream.
   std::unique_ptr<OnlineStream> CreateStream() const;
 
   /** Create a stream for decoding.
@@ -129,7 +130,9 @@ class KeywordSpotter {
    */
   bool IsReady(OnlineStream *s) const;
 
-  // Remember to call it after detecting a keyword
+  /// Drop the oldest hit, even if unread. Keep later hits and partial matches.
+  /// With no pending hit, restart the search and encoder at the current
+  /// position. Neither operation resets the stream clock.
   void Reset(OnlineStream *s) const;
 
   /** Decode a single stream. */
@@ -140,11 +143,17 @@ class KeywordSpotter {
 
   /** Decode multiple streams in parallel
    *
+   * All streams must be distinct, ready and owned by this spotter.
+   * Invalid or empty batches leave all streams unchanged.
    * @param ss Pointer array containing streams to be decoded.
    * @param n Number of streams in `ss`.
    */
   void DecodeStreams(OnlineStream **ss, int32_t n) const;
 
+  /// Copy the oldest pending hit. Its keyword is empty if none is pending.
+  /// Reads are repeatable until Reset or the next decode on this stream.
+  /// Unread hits stay queued without a size limit, including during silence.
+  /// After each decode, call GetResult and Reset until the keyword is empty.
   KeywordResult GetResult(OnlineStream *s) const;
 
  private:

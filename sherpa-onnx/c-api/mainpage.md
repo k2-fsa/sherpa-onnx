@@ -148,6 +148,9 @@ Useful examples include:
 - [`offline-speaker-diarization-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-speaker-diarization-c-api.c)
 - [`spoken-language-identification-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/spoken-language-identification-c-api.c)
 - [`kws-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/kws-c-api.c)
+  and [`kws-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/kws-cxx-api.cc)
+  demonstrate keyword spotting. See @ref keyword_spotting for the result
+  queue, reset behavior and timestamps.
 
 **C++ API examples:**
 - [`online-speaker-diarization-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/online-speaker-diarization-cxx-api.cc) (Nemotron 3)

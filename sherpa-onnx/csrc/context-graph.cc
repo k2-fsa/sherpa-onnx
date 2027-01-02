@@ -39,28 +39,18 @@ void ContextGraph::Build(const std::vector<std::vector<int32_t>> &token_ids,
 
     for (int32_t j = 0; j < static_cast<int32_t>(token_ids[i].size()); ++j) {
       int32_t token = token_ids[i][j];
-      if (0 == node->next.count(token)) {
-        bool is_end = j == (static_cast<int32_t>(token_ids[i].size()) - 1);
-        node->next[token] = std::make_unique<ContextState>(
-            token, score, node->node_score + score,
-            is_end ? node->node_score + score : 0, j + 1,
-            is_end ? ac_threshold : 0.0f, is_end,
-            is_end ? phrase : std::string());
+      auto &child = node->next[token];
+      if (!child) {
+        child = std::make_unique<ContextState>(token, score, 0, 0, j + 1);
       } else {
-        float token_score = std::max(score, node->next[token]->token_score);
-        node->next[token]->token_score = token_score;
-        float node_score = node->node_score + token_score;
-        node->next[token]->node_score = node_score;
-        bool is_end = (j == static_cast<int32_t>(token_ids[i].size()) - 1) ||
-                      node->next[token]->is_end;
-        node->next[token]->output_score = is_end ? node_score : 0.0f;
-        node->next[token]->is_end = is_end;
-        if (j == static_cast<int32_t>(token_ids[i].size()) - 1) {
-          node->next[token]->phrase = phrase;
-          node->next[token]->ac_threshold = ac_threshold;
-        }
+        child->token_score = std::max(score, child->token_score);
       }
-      node = node->next[token].get();
+      node = child.get();
+      if (j + 1 == static_cast<int32_t>(token_ids[i].size())) {
+        node->is_end = true;
+        node->phrase = phrase;
+        node->ac_threshold = ac_threshold;
+      }
     }
   }
   FillFailOutput();
@@ -78,7 +68,9 @@ ContextGraph::ForwardOneStep(const ContextState *state, int32_t token,
     node = state->fail;
     while (0 == node->next.count(token)) {
       node = node->fail;
-      if (-1 == node->token) break;  // root
+      if (-1 == node->token) {  // root
+        break;
+      }
     }
     if (1 == node->next.count(token)) {
       node = node->next.at(token).get();
@@ -155,8 +147,17 @@ std::pair<bool, const ContextState *> ContextGraph::IsMatched(
 }
 
 void ContextGraph::FillFailOutput() const {
+  // A later phrase may raise a shared edge's score. Compute cumulative
+  // scores only after all edges are final, in breadth-first order so that
+  // the shorter suffix outputs are already available.
+  auto set_score = [](ContextState *child, const ContextState *parent) {
+    child->node_score = parent->node_score + child->token_score;
+    child->output_score = child->is_end ? child->node_score : 0;
+  };
+
   std::queue<const ContextState *> node_queue;
   for (auto &kv : root_->next) {
+    set_score(kv.second.get(), root_.get());
     kv.second->fail = root_.get();
     node_queue.push(kv.second.get());
   }
@@ -164,6 +165,7 @@ void ContextGraph::FillFailOutput() const {
     auto current_node = node_queue.front();
     node_queue.pop();
     for (auto &kv : current_node->next) {
+      set_score(kv.second.get(), current_node);
       auto fail = current_node->fail;
       if (1 == fail->next.count(kv.first)) {
         fail = fail->next.at(kv.first).get();
@@ -171,10 +173,13 @@ void ContextGraph::FillFailOutput() const {
         fail = fail->fail;
         while (0 == fail->next.count(kv.first)) {
           fail = fail->fail;
-          if (-1 == fail->token) break;
+          if (-1 == fail->token) {
+            break;
+          }
         }
-        if (1 == fail->next.count(kv.first))
+        if (1 == fail->next.count(kv.first)) {
           fail = fail->next.at(kv.first).get();
+        }
       }
       kv.second->fail = fail;
       // fill the output arc

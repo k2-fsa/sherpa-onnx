@@ -9,6 +9,7 @@
 #include <memory>
 #include <regex>  // NOLINT
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,10 +25,9 @@
 
 namespace sherpa_onnx {
 
-inline KeywordResult Convert(const TransducerKeywordResult &src,
-                             const SymbolTable &sym_table, float frame_shift_ms,
-                             int32_t subsampling_factor,
-                             int32_t frames_since_start) {
+inline KeywordResult Convert(const KeywordMatch &src,
+                             const SymbolTable &sym_table,
+                             float frame_shift_s) {
   KeywordResult r;
   r.tokens.reserve(src.tokens.size());
   r.timestamps.reserve(src.tokens.size());
@@ -41,17 +41,14 @@ inline KeywordResult Convert(const TransducerKeywordResult &src,
     }
     r.tokens.push_back(std::move(sym));
   }
-  if (from_tokens && !r.keyword.empty()) {
+  if (from_tokens && !r.keyword.empty() && r.keyword.front() == ' ') {
     r.keyword = r.keyword.substr(1);
   }
 
-  float frame_shift_s = frame_shift_ms / 1000. * subsampling_factor;
   for (auto t : src.timestamps) {
     float time = frame_shift_s * t;
     r.timestamps.push_back(time);
   }
-
-  r.start_time = frames_since_start * frame_shift_ms / 1000.;
 
   return r;
 }
@@ -72,6 +69,9 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       unk_id_ = sym_["<unk>"];
     }
 
+    if (!model_) {
+      throw std::invalid_argument("Unsupported keyword transducer model");
+    }
     model_->SetFeatureDim(config.feat_config.feature_dim);
 
     if (config.keywords_buf.empty()) {
@@ -80,20 +80,23 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       InitKeywordsFromBufStr();
     }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoder>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   template <typename Manager>
   KeywordSpotterTransducerImpl(Manager *mgr, const KeywordSpotterConfig &config)
       : config_(config),
         model_(OnlineTransducerModel::Create(mgr, config.model_config)),
-        sym_(mgr, config.model_config.tokens) {
+        sym_(config.model_config.tokens_buf.empty()
+                 ? SymbolTable(mgr, config.model_config.tokens)
+                 : SymbolTable(config.model_config.tokens_buf, false)) {
     if (sym_.Contains("<unk>")) {
       unk_id_ = sym_["<unk>"];
     }
 
+    if (!model_) {
+      throw std::invalid_argument("Unsupported keyword transducer model");
+    }
     model_->SetFeatureDim(config.feat_config.feature_dim);
 
     if (config.keywords_buf.empty()) {
@@ -102,9 +105,7 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
       InitKeywordsFromBufStr();
     }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoder>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   std::unique_ptr<OnlineStream> CreateStream() const override {
@@ -196,21 +197,30 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     return s->GetNumProcessedFrames() + model_->ChunkSize() <=
            s->NumFramesReady();
   }
-  void Reset(OnlineStream *s) const override { InitOnlineStream(s); }
+
+  void Reset(OnlineStream *s) const override {
+    auto &r = s->GetKeywordResult();
+    if (!r.matches.empty()) {
+      // Later frames in this chunk may have started another keyword.
+      r.matches.pop_front();
+      r.reported = false;
+    } else {
+      InitOnlineStream(s);
+    }
+  }
 
   void DecodeStreams(OnlineStream **ss, int32_t n) const override {
     for (int32_t i = 0; i < n; ++i) {
       auto s = ss[i];
-      auto r = s->GetKeywordResult(true);
-      int32_t num_trailing_blanks = r.num_trailing_blanks;
-      // assume subsampling_factor is 4
-      // assume frameshift is 0.01 second
-      float trailing_silence = num_trailing_blanks * 4 * 0.01;
-
-      // it resets automatically after detecting 1.5 seconds of silence
-      float threshold = 1.5;
-      if (trailing_silence > threshold) {
+      auto &r = s->GetKeywordResult();
+      if (r.reported) {
         Reset(s);
+      }
+      int32_t num_trailing_blanks = r.num_trailing_blanks;
+      // Allow the decoder to see enough blanks to confirm a pending hit.
+      if (num_trailing_blanks * FrameShiftSeconds() > 1.5f &&
+          num_trailing_blanks > config_.num_trailing_blanks) {
+        InitOnlineStream(s);
       }
     }
 
@@ -269,27 +279,44 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
         model_->UnStackStates(pair.second);
 
     for (int32_t i = 0; i != n; ++i) {
-      ss[i]->SetKeywordResult(results[i]);
+      ss[i]->GetKeywordResult() = std::move(results[i]);
       ss[i]->SetStates(std::move(next_states[i]));
     }
   }
 
   KeywordResult GetResult(OnlineStream *s) const override {
-    TransducerKeywordResult decoder_result = s->GetKeywordResult(true);
-
-    // TODO(fangjun): Remember to change these constants if needed
-    int32_t frame_shift_ms = 10;
-    int32_t subsampling_factor = 4;
-    return Convert(decoder_result, sym_, frame_shift_ms, subsampling_factor,
-                   s->GetNumFramesSinceStart());
+    auto &r = s->GetKeywordResult();
+    if (r.matches.empty()) {
+      return {};
+    }
+    r.reported = true;
+    return Convert(r.matches.front(), sym_, FrameShiftSeconds());
   }
 
  private:
+  void InitDecoder() {
+    ValidateModelDimensions(model_->ContextSize(), model_->VocabSize(),
+                            model_->ChunkSize(), model_->ChunkShift());
+    int32_t factor = model_->SubsamplingFactor();
+    if (factor <= 0) {
+      throw std::invalid_argument("Expected subsampling factor > 0, got " +
+                                  std::to_string(factor));
+    }
+
+    decoder_ = std::make_unique<TransducerKeywordDecoder>(
+        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
+        unk_id_);
+  }
+
+  float FrameShiftSeconds() const {
+    return FeatureFrameShiftSeconds(config_.feat_config) *
+           model_->SubsamplingFactor();
+  }
+
   void InitKeywords(std::istream &is) {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {
-      SHERPA_ONNX_LOGE("Encode keywords failed.");
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("Invalid keyword definitions");
     }
     keywords_graph_ = std::make_shared<ContextGraph>(
         keywords_id_, config_.keywords_score, config_.keywords_threshold,
@@ -307,14 +334,8 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     // each line in keywords_file contains space-separated words
     auto is = OpenInputFile(config_.keywords_file);
     if (!is) {
-#if __OHOS__
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%{public}s'",
-                       config_.keywords_file.c_str());
-#else
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
-                       config_.keywords_file.c_str());
-#endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("Cannot read keyword file '" +
+                                  config_.keywords_file + "'");
     }
     InitKeywords(is);
 #endif
@@ -329,14 +350,8 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
     std::istringstream is(std::string(buf.data(), buf.size()));
 
     if (!is) {
-#if __OHOS__
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%{public}s'",
-                       config_.keywords_file.c_str());
-#else
-      SHERPA_ONNX_LOGE("Open keywords file failed: '%s'",
-                       config_.keywords_file.c_str());
-#endif
-      SHERPA_ONNX_EXIT(-1);
+      throw std::invalid_argument("Cannot read keyword file '" +
+                                  config_.keywords_file + "'");
     }
     InitKeywords(is);
   }
@@ -348,13 +363,18 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
   }
 
   void InitOnlineStream(OnlineStream *stream) const {
+    // Restart the encoder locally and keep timestamps on the stream clock.
+    stream->Reset();
     auto r = decoder_->GetEmptyResult();
+    r.matches = std::move(stream->GetKeywordResult().matches);
+    r.frame_offset = stream->GetKeywordResult().frame_offset;
     SHERPA_ONNX_CHECK_EQ(r.hyps.Size(), 1);
+    r.owner = owner;
 
     SHERPA_ONNX_CHECK(stream->GetContextGraph() != nullptr);
     r.hyps.begin()->second.context_state = stream->GetContextGraph()->Root();
 
-    stream->SetKeywordResult(r);
+    stream->GetKeywordResult() = std::move(r);
     stream->SetStates(model_->GetEncoderInitStates());
   }
 

@@ -1469,9 +1469,9 @@ struct KeywordResult {
   std::string keyword;
   /** Decoded token sequence. */
   std::vector<std::string> tokens;
-  /** Per-token timestamps in seconds. */
+  /** Per-token times in seconds from the start of the stream. */
   std::vector<float> timestamps;
-  /** Segment start time in seconds. */
+  /** Zero because timestamps refer to the full stream. */
   float start_time = 0.0f;
   /** JSON representation of the result. */
   std::string json;
@@ -1487,9 +1487,9 @@ struct KeywordSpotterConfig {
   int32_t max_active_paths = 4;
   /** Number of trailing blanks required before finalizing a trigger. */
   int32_t num_trailing_blanks = 1;
-  /** Keyword score bonus. */
+  /** Finite per-token boost. Zero selects 1.0. */
   float keywords_score = 1.0f;
-  /** Detection threshold. */
+  /** Minimum mean token probability in [0, 1]. Zero selects 0.25. */
   float keywords_threshold = 0.25f;
   /** Keyword file. */
   std::string keywords_file;
@@ -1523,10 +1523,14 @@ class SHERPA_ONNX_API KeywordSpotter
   /** @brief Decode multiple ready streams in parallel. */
   void Decode(const OnlineStream *ss, int32_t n) const;
 
-  /** @brief Reset a stream after a keyword trigger. */
+  /** @brief Remove the oldest hit, even if unread, keeping later hits and
+   * partial matches. With no pending hit, restart the encoder and search
+   * at the current position. The stream clock continues in both cases. */
   void Reset(const OnlineStream *s) const;
 
-  /** @brief Return the copied keyword spotting result for a stream. */
+  /** @brief Copy the oldest hit or return an empty keyword if none is pending.
+   * Reads are stable until Reset or the next decode. Unread hits stay queued
+   * without a size limit. After each decode, read and reset once per hit. */
   KeywordResult GetResult(const OnlineStream *s) const;
 
  private:

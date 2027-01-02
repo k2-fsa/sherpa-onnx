@@ -6,7 +6,7 @@
 
 #include <algorithm>
 #include <cassert>
-#include <exception>
+#include <cmath>
 #include <iostream>
 #include <limits>
 #include <sstream>
@@ -90,9 +90,19 @@ static bool EncodeBase(const std::vector<std::string> &lines,
                        std::vector<std::vector<int32_t>> *ids,
                        std::vector<std::string> *phrases,
                        std::vector<float> *scores,
-                       std::vector<float> *thresholds) {
+                       std::vector<float> *thresholds, bool is_kws) {
   ids->clear();
+  if (scores) {
+    scores->clear();
+  }
+  if (phrases) {
+    phrases->clear();
+  }
+  if (thresholds) {
+    thresholds->clear();
+  }
 
+  std::vector<std::vector<int32_t>> tmp_lines;
   std::vector<int32_t> tmp_ids;
   std::vector<float> tmp_scores;
   std::vector<float> tmp_thresholds;
@@ -100,122 +110,73 @@ static bool EncodeBase(const std::vector<std::string> &lines,
 
   std::string word;
   bool has_scores = false;
-  bool has_thresholds = false;
-  bool has_phrases = false;
-  bool has_error = false;
-
+  int32_t line_number = 0;
   for (const auto &line : lines) {
+    ++line_number;
     float score = 0;
     float threshold = 0;
-    std::string phrase = "";
+    std::string phrase;
 
     std::istringstream iss(line);
-    while (iss >> word) {
+    if (!(iss >> word)) {
+      continue;
+    }
+    do {
       if (symbol_table.Contains(word)) {
         int32_t id = symbol_table[word];
-        tmp_ids.push_back(id);
-      } else {
-        switch (word[0]) {
-          case ':': {  // boosting score for current keyword
-            // std::stof throws std::invalid_argument or std::out_of_range
-            // when the remainder is not a usable number, e.g. ":x" or
-            // ":1e999". Report it like any other token that cannot be used
-            // instead of letting the exception reach a C caller.
-            bool is_number = true;
-            try {
-              score = std::stof(word.substr(1));
-            } catch (const std::exception &) {
-              is_number = false;
-            }
-            if (!is_number) {
-              SHERPA_ONNX_LOGE(
-                  "Invalid boosting score %s at line: %s. (Hint: a boosting "
-                  "score is ':' followed by a number, e.g. :1.5)",
-                  word.c_str(), line.c_str());
-              has_error = true;
-              break;
-            }
-            has_scores = true;
-            break;
-          }
-          case '#': {  // triggering threshold for current keyword
-            bool is_number = true;
-            try {
-              threshold = std::stof(word.substr(1));
-            } catch (const std::exception &) {
-              is_number = false;
-            }
-            if (!is_number) {
-              SHERPA_ONNX_LOGE(
-                  "Invalid triggering threshold %s at line: %s. (Hint: a "
-                  "triggering threshold is '#' followed by a number, e.g. "
-                  "#0.5)",
-                  word.c_str(), line.c_str());
-              has_error = true;
-              break;
-            }
-            has_thresholds = true;
-            break;
-          }
-          case '@':  // the original keyword string
-            phrase = word.substr(1);
-            has_phrases = true;
-            break;
-          default:
-            SHERPA_ONNX_LOGE(
-                "Cannot find ID for token %s at line: %s. (Hint: Check the "
-                "tokens.txt see if %s in it)",
-                word.c_str(), line.c_str(), word.c_str());
-            has_error = true;
-            break;
+        if (is_kws && (id <= 0 || word == "<unk>")) {
+          SHERPA_ONNX_LOGE("Invalid keyword token '%s' on line %d",
+                           word.c_str(), line_number);
+          return false;
         }
+        tmp_ids.push_back(id);
+      } else if (word[0] == ':') {
+        if (!ConvertStringToReal(word.substr(1), &score) ||
+            !std::isfinite(score)) {
+          SHERPA_ONNX_LOGE("Invalid boost '%s' on line %d", word.c_str(),
+                           line_number);
+          return false;
+        }
+        has_scores = true;
+      } else if (is_kws && word[0] == '#') {
+        if (!ConvertStringToReal(word.substr(1), &threshold) ||
+            !std::isfinite(threshold) || threshold < 0 || threshold > 1) {
+          SHERPA_ONNX_LOGE("Invalid threshold '%s' on line %d", word.c_str(),
+                           line_number);
+          return false;
+        }
+      } else if (is_kws && word[0] == '@' && word.size() > 1) {
+        phrase = word.substr(1);
+      } else {
+        SHERPA_ONNX_LOGE("Unknown token '%s' on line %d. Check tokens.txt.",
+                         word.c_str(), line_number);
+        return false;
       }
+    } while (iss >> word);
+
+    if (tmp_ids.empty()) {
+      SHERPA_ONNX_LOGE("No tokens on line %d", line_number);
+      return false;
     }
-    ids->push_back(std::move(tmp_ids));
-    tmp_ids = {};
+    tmp_lines.push_back(std::move(tmp_ids));
+    tmp_ids.clear();
     tmp_scores.push_back(score);
-    tmp_phrases.push_back(phrase);
-    tmp_thresholds.push_back(threshold);
+    if (is_kws) {
+      tmp_phrases.push_back(std::move(phrase));
+      tmp_thresholds.push_back(threshold);
+    }
   }
 
-  if (has_error) {
-    // All or nothing: a line with a token missing from tokens.txt, or with a
-    // score or threshold that cannot be read, must not be kept with that token
-    // dropped, e.g., "A <oov> C" would become "A C" and boost or trigger on a
-    // different token sequence.
-    ids->clear();
-    if (scores != nullptr) {
-      scores->clear();
-    }
-    if (phrases != nullptr) {
-      phrases->clear();
-    }
-    if (thresholds != nullptr) {
-      thresholds->clear();
-    }
-    return false;
+  // Publish all lines together. A partial phrase could match different audio.
+  *ids = std::move(tmp_lines);
+  if (scores && (has_scores || is_kws)) {
+    *scores = std::move(tmp_scores);
   }
-
-  if (scores != nullptr) {
-    if (has_scores) {
-      scores->swap(tmp_scores);
-    } else {
-      scores->clear();
-    }
+  if (phrases) {
+    *phrases = std::move(tmp_phrases);
   }
-  if (phrases != nullptr) {
-    if (has_phrases) {
-      *phrases = std::move(tmp_phrases);
-    } else {
-      phrases->clear();
-    }
-  }
-  if (thresholds != nullptr) {
-    if (has_thresholds) {
-      thresholds->swap(tmp_thresholds);
-    } else {
-      thresholds->clear();
-    }
+  if (thresholds) {
+    *thresholds = std::move(tmp_thresholds);
   }
   return true;
 }
@@ -361,7 +322,7 @@ bool EncodeHotwords(std::istream &is, const std::string &modeling_unit,
     lines.push_back(oss.str());
   }
   return EncodeBase(lines, symbol_table, hotwords, nullptr, boost_scores,
-                    nullptr);
+                    nullptr, /*is_kws=*/false);
 }
 
 bool EncodeKeywords(std::istream &is, const SymbolTable &symbol_table,
@@ -375,7 +336,7 @@ bool EncodeKeywords(std::istream &is, const SymbolTable &symbol_table,
     lines.push_back(line);
   }
   return EncodeBase(lines, symbol_table, keywords_id, keywords, boost_scores,
-                    threshold);
+                    threshold, /*is_kws=*/true);
 }
 
 khg::FloatMatrix PadFeatures(const std::vector<float> &feats, int32_t T,

@@ -51,11 +51,12 @@ class KeywordSpotter(object):
 
         while kws.is_ready(stream):
             kws.decode_stream(stream)
-            r = kws.get_result(stream)
-            if r != "":
-                # Remember to call reset right after detecting a keyword
+            while True:
+                keyword = kws.get_result(stream)
+                if not keyword:
+                    break
+                print(keyword, kws.timestamps(stream))
                 kws.reset_stream(stream)
-                print(f"Detected: {r}")
 
     Example with inline keywords::
 
@@ -67,10 +68,12 @@ class KeywordSpotter(object):
 
         while kws.is_ready(stream):
             kws.decode_stream(stream)
-            r = kws.get_result(stream)
-            if r != "":
+            while True:
+                keyword = kws.get_result(stream)
+                if not keyword:
+                    break
+                print(keyword, kws.timestamps(stream))
                 kws.reset_stream(stream)
-                print(f"Detected: {r}")
 
     Please refer to the following files for more usages:
 
@@ -183,10 +186,12 @@ class KeywordSpotter(object):
         self.keyword_spotter = _KeywordSpotter(keywords_spotter_config)
 
     def reset_stream(self, s: OnlineStream):
-        """Reset the stream after a keyword is detected.
+        """Remove the oldest pending detection, even if it is unread.
 
-        You should call this right after a keyword is detected and before
-        feeding more audio to the stream.
+        Later detections and partial matches are preserved. If the queue is
+        empty, restart the encoder and search at the current position.
+        Timestamps keep their original time base. Use create_stream() for
+        a new recording.
 
         Args:
           s:
@@ -247,7 +252,12 @@ class KeywordSpotter(object):
         return self.keyword_spotter.is_ready(s)
 
     def get_result(self, s: OnlineStream) -> str:
-        """Get the keyword spotting result as a string.
+        """Return the oldest pending keyword.
+
+        This method, tokens() and timestamps() read the same detection until
+        reset_stream() or the next decode. Unread detections stay queued
+        through silence with no size limit. After each decode, read and call
+        reset_stream() once per detection until the keyword is empty.
 
         Args:
           s:

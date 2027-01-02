@@ -6,12 +6,15 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <locale>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -27,6 +30,7 @@
 #include "sherpa-onnx/csrc/file-utils.h"
 #include "sherpa-onnx/csrc/keyword-spotter-impl.h"
 #include "sherpa-onnx/csrc/text-utils.h"
+#include "sherpa-onnx/csrc/transducer-keyword-decoder.h"
 
 namespace sherpa_onnx {
 
@@ -101,6 +105,18 @@ void KeywordSpotterConfig::Register(ParseOptions *po) {
       "你 好 世 界");
 }
 
+float KeywordSpotterImpl::FeatureFrameShiftSeconds(
+    const FeatureExtractorConfig &feat) {
+  // Match the integer sample step used by kaldi-native-fbank's WindowShift().
+  const float shift = feat.sampling_rate * 0.001f * feat.frame_shift_ms;
+  if (!std::isfinite(shift) || shift < 1 ||
+      static_cast<double>(shift) > std::numeric_limits<int32_t>::max()) {
+    return 0;
+  }
+
+  return static_cast<int32_t>(shift) / static_cast<float>(feat.sampling_rate);
+}
+
 // The keyword spotter reads keywords that are already split into tokens and
 // never builds a BPE encoder, so unlike the streaming recognizer it does not
 // need bpe_vocab. Clearing modeling_unit skips that check and keeps every
@@ -118,6 +134,52 @@ template <typename ValidateModel, typename Exists>
 static bool ValidateKeywordSpotterConfig(const KeywordSpotterConfig &config,
                                          const ValidateModel &validate_model,
                                          const Exists &exists) {
+  const auto &model = config.model_config;
+  if (model.provider_config.provider == "qnn") {
+    SHERPA_ONNX_LOGE("QNN is not yet supported for keyword spotting");
+    return false;
+  }
+
+  if (model.transducer.encoder.empty() || !model.paraformer.encoder.empty() ||
+      !model.paraformer.decoder.empty() || !model.wenet_ctc.model.empty() ||
+      !model.zipformer2_ctc.model.empty() || !model.nemo_ctc.model.empty() ||
+      !model.t_one_ctc.model.empty() || !model.kaldi.model_dir.empty()) {
+    SHERPA_ONNX_LOGE("Keyword spotting requires a supported transducer");
+    return false;
+  }
+#if !SHERPA_ONNX_ENABLE_RKNN
+  if (model.provider_config.provider == "rknn") {
+    SHERPA_ONNX_LOGE("Rebuild with -DSHERPA_ONNX_ENABLE_RKNN=ON to use RKNN");
+    return false;
+  }
+#endif
+
+  const auto &feat = config.feat_config;
+  if (feat.sampling_rate <= 0 || feat.feature_dim <= 0) {
+    SHERPA_ONNX_LOGE("Expected positive sample rate and feature dimension");
+    return false;
+  }
+
+  if (KeywordSpotterImpl::FeatureFrameShiftSeconds(feat) == 0) {
+    SHERPA_ONNX_LOGE(
+        "Frame shift must be at least one sample and fit in int32_t. "
+        "Got %g ms at %d Hz.",
+        feat.frame_shift_ms, feat.sampling_rate);
+    return false;
+  }
+
+  if (config.max_active_paths <= 0 || config.num_trailing_blanks < 0) {
+    SHERPA_ONNX_LOGE(
+        "Expected max_active_paths > 0 and num_trailing_blanks >= 0");
+    return false;
+  }
+  if (!std::isfinite(config.keywords_score) ||
+      !std::isfinite(config.keywords_threshold) ||
+      config.keywords_threshold < 0 || config.keywords_threshold > 1) {
+    SHERPA_ONNX_LOGE("Expected a finite keyword score and threshold in [0, 1]");
+    return false;
+  }
+
   // If both keywords_buf and keywords_file are given, keywords_buf is used.
   if (config.keywords_file.empty() && config.keywords_buf.empty()) {
     SHERPA_ONNX_LOGE(
@@ -197,20 +259,59 @@ std::unique_ptr<OnlineStream> KeywordSpotter::CreateStream() const {
 
 std::unique_ptr<OnlineStream> KeywordSpotter::CreateStream(
     const std::string &keywords) const {
+  if (keywords.empty()) {
+    return CreateStream();
+  }
   return impl_->CreateStream(keywords);
 }
 
 bool KeywordSpotter::IsReady(OnlineStream *s) const {
-  return impl_->IsReady(s);
+  return s && s->GetKeywordResult().owner == impl_->owner && impl_->IsReady(s);
 }
 
-void KeywordSpotter::Reset(OnlineStream *s) const { impl_->Reset(s); }
+void KeywordSpotter::Reset(OnlineStream *s) const {
+  if (s && s->GetKeywordResult().owner == impl_->owner) {
+    impl_->Reset(s);
+  }
+}
 
 void KeywordSpotter::DecodeStreams(OnlineStream **ss, int32_t n) const {
+  if (n <= 0) {
+    return;
+  }
+
+  if (!ss) {
+    SHERPA_ONNX_LOGE("Keyword stream array is null");
+    return;
+  }
+
+  // Validate the entire batch before advancing any stream.
+  std::unordered_set<OnlineStream *> seen;
+  for (int32_t i = 0; i < n; ++i) {
+    if (!IsReady(ss[i])) {
+      if (!ss[i]) {
+        SHERPA_ONNX_LOGE("Keyword stream at index %d is null", i);
+      } else if (ss[i]->GetKeywordResult().owner != impl_->owner) {
+        SHERPA_ONNX_LOGE(
+            "Keyword stream at index %d belongs to another spotter", i);
+      } else {
+        SHERPA_ONNX_LOGE("Keyword stream at index %d is not ready", i);
+      }
+      return;
+    }
+
+    if (n > 1 && !seen.insert(ss[i]).second) {
+      SHERPA_ONNX_LOGE("Duplicate keyword stream at index %d", i);
+      return;
+    }
+  }
   impl_->DecodeStreams(ss, n);
 }
 
 KeywordResult KeywordSpotter::GetResult(OnlineStream *s) const {
+  if (!s || s->GetKeywordResult().owner != impl_->owner) {
+    return {};
+  }
   return impl_->GetResult(s);
 }
 

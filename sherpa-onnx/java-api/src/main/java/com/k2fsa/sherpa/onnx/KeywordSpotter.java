@@ -15,12 +15,14 @@ public class KeywordSpotter implements AutoCloseable {
 
     public OnlineStream createStream(String keywords) {
         long p = createStream(ptr, keywords);
+        if (p == 0) {
+            throw new IllegalArgumentException("Failed to create keyword stream");
+        }
         return new OnlineStream(p);
     }
 
     public OnlineStream createStream() {
-        long p = createStream(ptr, "");
-        return new OnlineStream(p);
+        return createStream("");
     }
 
     public void decode(OnlineStream s) {

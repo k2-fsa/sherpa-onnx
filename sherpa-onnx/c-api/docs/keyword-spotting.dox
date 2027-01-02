@@ -34,6 +34,43 @@ const SherpaOnnxKeywordSpotter *kws =
     SherpaOnnxCreateKeywordSpotter(&config);
 @endcode
 
+@section kws_results Reading detections
+
+Feed audio with @ref SherpaOnnxOnlineStreamAcceptWaveform(). For files, append
+enough silence for the final chunk and trailing blanks before calling
+@ref SherpaOnnxOnlineStreamInputFinished(). Each ready chunk can produce
+several hits. Use this loop after feeding audio and after finishing input.
+
+@code
+while (SherpaOnnxIsKeywordStreamReady(kws, stream)) {
+  SherpaOnnxDecodeKeywordStream(kws, stream);
+  for (;;) {
+    const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(kws, stream);
+    if (!r || !r->keyword[0]) {
+      SherpaOnnxDestroyKeywordResult(r);
+      break;
+    }
+    fprintf(stderr, "%s\n", r->json);
+    SherpaOnnxDestroyKeywordResult(r);
+    SherpaOnnxResetKeywordStream(kws, stream);
+  }
+}
+@endcode
+
+Each stream queues detections in order, with no size limit. Read the oldest
+hit as often as needed. The next decode removes that hit only if you read it.
+Unread hits survive further decoding and silence. Drain the queue after each
+decode, including the last one, to keep memory use bounded.
+
+@ref SherpaOnnxResetKeywordStream() removes the oldest pending hit even if
+you have not read it. It preserves later detections and any partial keyword
+that started in the same chunk. With an empty queue it restarts the encoder
+and search at the current position.
+
+Token timestamps are in seconds from the beginning of the stream. Resets keep
+this time origin, so start_time stays zero. Create a new stream for a new
+recording.
+
 Model package: `sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01-mobile`
 
 Example source: [kws-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/kws-c-api.c)

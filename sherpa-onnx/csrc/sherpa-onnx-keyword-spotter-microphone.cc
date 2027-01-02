@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <exception>
 
 #include "portaudio.h"  // NOLINT
 #include "sherpa-onnx/csrc/display.h"
@@ -37,7 +38,7 @@ static void Handler(int32_t /*sig*/) {
   fprintf(stderr, "\nCaught Ctrl + C. Exiting...\n");
 }
 
-int32_t main(int32_t argc, char *argv[]) {
+int32_t main(int32_t argc, char *argv[]) try {
   signal(SIGINT, Handler);
 
   const char *kUsageMessage = R"usage(
@@ -69,11 +70,6 @@ for a list of pre-trained models to download.
   }
 
   fprintf(stderr, "%s\n", config.ToString().c_str());
-
-  if (!config.Validate()) {
-    fprintf(stderr, "Errors in config!\n");
-    return -1;
-  }
 
   sherpa_onnx::KeywordSpotter spotter(config);
   auto s = spotter.CreateStream();
@@ -114,8 +110,11 @@ for a list of pre-trained models to download.
     while (spotter.IsReady(s.get())) {
       spotter.DecodeStream(s.get());
 
-      const auto r = spotter.GetResult(s.get());
-      if (!r.keyword.empty()) {
+      for (;;) {
+        const auto r = spotter.GetResult(s.get());
+        if (r.keyword.empty()) {
+          break;
+        }
         display.Print(keyword_index, r.AsJsonString());
         fflush(stderr);
         keyword_index++;
@@ -128,4 +127,7 @@ for a list of pre-trained models to download.
   }
 
   return 0;
+} catch (const std::exception &e) {
+  fprintf(stderr, "%s\n", e.what());
+  return 1;
 }

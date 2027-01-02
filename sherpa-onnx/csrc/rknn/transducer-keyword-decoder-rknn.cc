@@ -45,7 +45,7 @@ void TransducerKeywordDecoderRknn::Decode(std::vector<float> encoder_out,
   std::vector<int64_t> blanks(context_size, -1);
   blanks.back() = 0;  // blank_id is hardcoded to 0
 
-  auto r = s->GetKeywordResult();
+  auto &r = s->GetKeywordResult();
 
   Hypotheses cur = std::move(r.hyps);
   std::vector<Hypothesis> prev;
@@ -119,16 +119,18 @@ void TransducerKeywordDecoderRknn::Decode(std::vector<float> encoder_out,
     if (matched) {
       float ys_prob = 0.0;
       for (int32_t i = 0; i < matched_state->level; ++i) {
-        ys_prob += best_hyp.ys_probs[i];
+        ys_prob += best_hyp.ys_probs[best_hyp.ys_probs.size() -
+                                     matched_state->level + i];
       }
       ys_prob /= matched_state->level;
       if (best_hyp.num_trailing_blanks > num_trailing_blanks_ &&
           ys_prob >= matched_state->ac_threshold) {
-        r.tokens = {best_hyp.ys.end() - matched_state->level,
-                    best_hyp.ys.end()};
-        r.timestamps = {best_hyp.timestamps.end() - matched_state->level,
-                        best_hyp.timestamps.end()};
-        r.keyword = matched_state->phrase;
+        auto &hit = r.matches.emplace_back();
+        int32_t n = matched_state->level;
+        hit.tokens.assign(best_hyp.ys.end() - n, best_hyp.ys.end());
+        hit.keyword = matched_state->phrase;
+        hit.timestamps.assign(best_hyp.timestamps.end() - n,
+                              best_hyp.timestamps.end());
 
         hyps = Hypotheses({{blanks, 0, s->GetContextGraph()->Root()}});
       }
@@ -142,8 +144,6 @@ void TransducerKeywordDecoderRknn::Decode(std::vector<float> encoder_out,
   r.hyps = std::move(cur);
   r.frame_offset += num_frames;
   r.num_trailing_blanks = best_hyp.num_trailing_blanks;
-
-  s->SetKeywordResult(r);
 }
 
 }  // namespace sherpa_onnx

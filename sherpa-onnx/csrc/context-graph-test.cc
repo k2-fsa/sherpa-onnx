@@ -151,6 +151,33 @@ TEST(ContextGraph, TestPrefixNonStrict) {
   EXPECT_FLOAT_EQ(score("CATCH"), 8);
 }
 
+TEST(ContextGraph, SharedPrefixScoresDoNotDependOnInsertionOrder) {
+  for (bool reverse : {false, true}) {
+    std::vector<std::vector<int32_t>> ids{{'A', 'B', 'C'}, {'A', 'D'}};
+    std::vector<float> scores{1, 4};
+    if (reverse) {
+      std::swap(ids[0], ids[1]);
+      std::swap(scores[0], scores[1]);
+    }
+    ContextGraph graph(ids, 1, scores);
+    auto score = [&graph](const std::string &text) {
+      auto state = graph.Root();
+      float total = 0;
+      for (char token : text) {
+        auto result = graph.ForwardOneStep(state, token);
+        state = std::get<1>(result);
+        total += std::get<0>(result);
+      }
+      return total + graph.Finalize(state).first;
+    };
+
+    EXPECT_FLOAT_EQ(score("ABX"), 0);
+    EXPECT_FLOAT_EQ(score("AB"), 0);
+    EXPECT_FLOAT_EQ(score("ABC"), 6);
+    EXPECT_FLOAT_EQ(score("AD"), 8);
+  }
+}
+
 TEST(ContextGraph, Benchmark) {
   std::random_device rd;
   std::mt19937 mt(rd());

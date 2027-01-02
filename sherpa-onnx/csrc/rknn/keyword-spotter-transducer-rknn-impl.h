@@ -10,6 +10,7 @@
 #include <regex>  // NOLINT
 #include <string>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -25,9 +26,8 @@
 
 namespace sherpa_onnx {
 
-KeywordResult Convert(const TransducerKeywordResult &src,
-                      const SymbolTable &sym_table, float frame_shift_ms,
-                      int32_t subsampling_factor, int32_t frames_since_start);
+KeywordResult Convert(const KeywordMatch &src,
+                      const SymbolTable &sym_table, float frame_shift_s);
 
 class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
  public:
@@ -52,9 +52,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       InitKeywordsFromBufStr();
     }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   template <typename Manager>
@@ -63,16 +61,20 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
       : config_(config),
         model_(std::make_unique<OnlineZipformerTransducerModelRknn>(
             mgr, config.model_config)),
-        sym_(mgr, config.model_config.tokens) {
+        sym_(config.model_config.tokens_buf.empty()
+                 ? SymbolTable(mgr, config.model_config.tokens)
+                 : SymbolTable(config.model_config.tokens_buf, false)) {
     if (sym_.Contains("<unk>")) {
       unk_id_ = sym_["<unk>"];
     }
 
-    InitKeywords(mgr);
+    if (config.keywords_buf.empty()) {
+      InitKeywords(mgr);
+    } else {
+      InitKeywordsFromBufStr();
+    }
 
-    decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
-        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
-        unk_id_);
+    InitDecoder();
   }
 
   std::unique_ptr<OnlineStream> CreateStream() const override {
@@ -166,20 +168,26 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   }
 
   void Reset(OnlineStream *s) const override {
-    InitOnlineStream(reinterpret_cast<OnlineStreamRknn *>(s));
+    auto &r = s->GetKeywordResult();
+    if (!r.matches.empty()) {
+      // Later frames in this chunk may have started another keyword.
+      r.matches.pop_front();
+      r.reported = false;
+    } else {
+      InitOnlineStream(static_cast<OnlineStreamRknn *>(s));
+    }
   }
 
   void DecodeStream(OnlineStreamRknn *s) const {
-    auto r = s->GetKeywordResult(true);
-    int32_t num_trailing_blanks = r.num_trailing_blanks;
-    // assume subsampling_factor is 4
-    // assume frameshift is 0.01 second
-    float trailing_silence = num_trailing_blanks * 4 * 0.01;
-
-    // it resets automatically after detecting 1.5 seconds of silence
-    float threshold = 1.5;
-    if (trailing_silence > threshold) {
+    auto &r = s->GetKeywordResult();
+    if (r.reported) {
       Reset(s);
+    }
+    int32_t num_trailing_blanks = r.num_trailing_blanks;
+    // Allow the decoder to see enough blanks to confirm a pending hit.
+    if (num_trailing_blanks * FrameShiftSeconds() > 1.5f &&
+        num_trailing_blanks > config_.num_trailing_blanks) {
+      InitOnlineStream(s);
     }
 
     int32_t chunk_size = model_->ChunkSize();
@@ -209,21 +217,49 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   }
 
   KeywordResult GetResult(OnlineStream *s) const override {
-    TransducerKeywordResult decoder_result = s->GetKeywordResult(true);
-
-    // TODO(fangjun): Remember to change these constants if needed
-    int32_t frame_shift_ms = 10;
-    int32_t subsampling_factor = 4;
-    return Convert(decoder_result, sym_, frame_shift_ms, subsampling_factor,
-                   s->GetNumFramesSinceStart());
+    auto &r = s->GetKeywordResult();
+    if (r.matches.empty()) {
+      return {};
+    }
+    r.reported = true;
+    return Convert(r.matches.front(), sym_, FrameShiftSeconds());
   }
 
  private:
+  void InitDecoder() {
+    ValidateModelDimensions(model_->ContextSize(), model_->VocabSize(),
+                            model_->ChunkSize(), model_->ChunkShift());
+    const auto attr = model_->GetEncoderOutAttr();
+    int32_t frames = attr.dims[1];
+    int32_t width = attr.dims[2];
+    if (frames <= 0 || width <= 0) {
+      throw std::invalid_argument("Invalid RKNN encoder output, frames=" +
+                                  std::to_string(frames) +
+                                  ", width=" + std::to_string(width));
+    }
+    // Frame timestamps require an integral number of input frames per output.
+    int32_t shift = model_->ChunkShift();
+    if (shift % frames != 0) {
+      throw std::invalid_argument("RKNN decode_chunk_len=" +
+                                  std::to_string(shift) +
+                                  " must be divisible by output frames=" +
+                                  std::to_string(frames));
+    }
+    subsampling_factor_ = shift / frames;
+
+    decoder_ = std::make_unique<TransducerKeywordDecoderRknn>(
+        model_.get(), config_.max_active_paths, config_.num_trailing_blanks,
+        unk_id_);
+  }
+
+  float FrameShiftSeconds() const {
+    return FeatureFrameShiftSeconds(config_.feat_config) * subsampling_factor_;
+  }
+
   void InitKeywords(std::istream &is) {
     if (!EncodeKeywords(is, sym_, &keywords_id_, &keywords_, &boost_scores_,
                         &thresholds_)) {
-      SHERPA_ONNX_LOGE("Encode keywords failed.");
-      exit(-1);
+      throw std::invalid_argument("Invalid keyword definitions");
     }
     keywords_graph_ = std::make_shared<ContextGraph>(
         keywords_id_, config_.keywords_score, config_.keywords_threshold,
@@ -241,14 +277,8 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
     // each line in keywords_file contains space-separated words
     auto is = OpenInputFile(config_.keywords_file);
     if (!is) {
-#if __OHOS__
-      SHERPA_ONNX_LOGE("Open keywords file failed: %{public}s",
-                       config_.keywords_file.c_str());
-#else
-      SHERPA_ONNX_LOGE("Open keywords file failed: %s",
-                       config_.keywords_file.c_str());
-#endif
-      exit(-1);
+      throw std::invalid_argument("Cannot read keyword file '" +
+                                  config_.keywords_file + "'");
     }
     InitKeywords(is);
 #endif
@@ -263,14 +293,8 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
     std::istringstream is(std::string(buf.data(), buf.size()));
 
     if (!is) {
-#if __OHOS__
-      SHERPA_ONNX_LOGE("Open keywords file failed: %{public}s",
-                       config_.keywords_file.c_str());
-#else
-      SHERPA_ONNX_LOGE("Open keywords file failed: %s",
-                       config_.keywords_file.c_str());
-#endif
-      exit(-1);
+      throw std::invalid_argument("Cannot read keyword file '" +
+                                  config_.keywords_file + "'");
     }
     InitKeywords(is);
   }
@@ -282,13 +306,18 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   }
 
   void InitOnlineStream(OnlineStreamRknn *stream) const {
+    // Restart the encoder locally and keep timestamps on the stream clock.
+    stream->Reset();
     auto r = decoder_->GetEmptyResult();
+    r.matches = std::move(stream->GetKeywordResult().matches);
+    r.frame_offset = stream->GetKeywordResult().frame_offset;
     SHERPA_ONNX_CHECK_EQ(r.hyps.Size(), 1);
+    r.owner = owner;
 
     SHERPA_ONNX_CHECK(stream->GetContextGraph() != nullptr);
     r.hyps.begin()->second.context_state = stream->GetContextGraph()->Root();
 
-    stream->SetKeywordResult(r);
+    stream->GetKeywordResult() = std::move(r);
     stream->SetZipformerEncoderStates(model_->GetEncoderInitStates());
   }
 
@@ -304,6 +333,7 @@ class KeywordSpotterTransducerRknnImpl : public KeywordSpotterImpl {
   std::unique_ptr<TransducerKeywordDecoderRknn> decoder_;
   SymbolTable sym_;
   int32_t unk_id_ = -1;
+  int32_t subsampling_factor_ = 0;
 };
 
 }  // namespace sherpa_onnx

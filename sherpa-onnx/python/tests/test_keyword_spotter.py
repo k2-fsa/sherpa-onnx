@@ -46,6 +46,12 @@ def read_wave(wave_filename: str) -> Tuple[np.ndarray, int]:
 
 
 class TestKeywordSpotter(unittest.TestCase):
+    def _check_repeated_reads(self, spotter, stream, keyword):
+        tokens = spotter.tokens(stream)
+        self.assertTrue(tokens)
+        self.assertEqual(len(spotter.timestamps(stream)), len(tokens))
+        self.assertEqual(spotter.get_result(stream), keyword)
+
     def test_zipformer_transducer_en(self):
         for use_int8 in [True, False]:
             if use_int8:
@@ -96,6 +102,7 @@ class TestKeywordSpotter(unittest.TestCase):
                         ready_list.append(s)
                     r = keyword_spotter.get_result(s)
                     if r:
+                        self._check_repeated_reads(keyword_spotter, s, r)
                         print(f"{r} is detected.")
                         results[i] += f"{r}/"
 
@@ -107,6 +114,21 @@ class TestKeywordSpotter(unittest.TestCase):
             for wave_filename, result in zip(waves, results):
                 print(f"{wave_filename}\n{result[0:-1]}")
                 print("-" * 10)
+
+            # Decode the entire second recording before reading either hit.
+            stream = keyword_spotter.create_stream()
+            samples, sample_rate = read_wave(wave1)
+            stream.accept_waveform(sample_rate, samples)
+            stream.accept_waveform(sample_rate, np.zeros(sample_rate, dtype=np.float32))
+            stream.input_finished()
+            while keyword_spotter.is_ready(stream):
+                keyword_spotter.decode_stream(stream)
+
+            for expected in ("LOVELY CHILD", "FOREVER"):
+                self.assertEqual(keyword_spotter.get_result(stream), expected)
+                self._check_repeated_reads(keyword_spotter, stream, expected)
+                keyword_spotter.reset_stream(stream)
+            self.assertEqual(keyword_spotter.get_result(stream), "")
 
     def test_zipformer_transducer_cn(self):
         for use_int8 in [True, False]:
@@ -159,6 +181,7 @@ class TestKeywordSpotter(unittest.TestCase):
                         ready_list.append(s)
                     r = keyword_spotter.get_result(s)
                     if r:
+                        self._check_repeated_reads(keyword_spotter, s, r)
                         print(f"{r} is detected.")
                         results[i] += f"{r}/"
 
