@@ -43,6 +43,7 @@ set(srcs
   src/non-streaming-speaker-diarization.cc
   src/non-streaming-speech-denoiser.cc
   src/non-streaming-tts.cc
+  src/offline-machine-translation.cc
   src/offline-punctuation.cc
   src/offline-source-separation.cc
   src/online-punctuation.cc

@@ -75,6 +75,39 @@ export const forcedAlignerComputeAsync: (handle: object, stream: object, text: s
 export const createOnlinePunctuation: (config: object, mgr?: object) => object;
 export const onlinePunctuationAddPunct: (handle: object, text: string) => string;
 
+export type OfflineTranslationChunkResult = {
+  sourceBegin: number;
+  sourceEnd: number;
+  sourceText: string;
+  text: string;
+  tokenIds: number[];
+  inputTokens: number;
+  generatedTokens: number;
+  finishReason: string;
+};
+
+export type OfflineTranslationResult = {
+  text: string;
+  sourceLanguage: string;
+  targetLanguage: string;
+  chunks: OfflineTranslationChunkResult[];
+  inputTokens: number;
+  generatedTokens: number;
+  complete: boolean;
+  cancelled: boolean;
+  error: string;
+};
+
+export const createOfflineMachineTranslation: (config: object) => object;
+export const offlineMachineTranslationCreateStream: (handle: object) => object;
+export const offlineTextStreamSetSourceText: (streamHandle: object, text: string) => void;
+export const offlineTextStreamSetOption: (streamHandle: object, key: string, value: string) => void;
+export const offlineTextStreamHasOption: (streamHandle: object, key: string) => boolean;
+export const offlineTextStreamGetOption: (streamHandle: object, key: string) => string;
+export const offlineMachineTranslationTranslateStream: (handle: object, streamHandle: object, callback?: (chunk: OfflineTranslationChunkResult, progress: number) => boolean | number | void) => void;
+export const offlineMachineTranslationGetResult: (streamHandle: object) => OfflineTranslationResult;
+export const offlineMachineTranslationGetResultAsJson: (streamHandle: object) => string;
+
 export const createSpeakerEmbeddingExtractor: (config: object, mgr?: object) => object;
 export const speakerEmbeddingExtractorDim: (handle: object) => number;
 export const speakerEmbeddingExtractorCreateStream: (handle: object) => object;

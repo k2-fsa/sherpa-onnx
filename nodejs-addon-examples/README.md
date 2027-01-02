@@ -98,6 +98,46 @@ EnableCpuMemArena=0
 Set `model.provider` to `cpu:./cpu.config` when creating the separator, and
 use `enableExternalBuffer: false` when processing audio.
 
+## Machine translation
+
+|File| Description|
+|---|---|
+|[./test_offline_machine_translation.js](./test_offline_machine_translation.js)| Translate English text into Chinese, German, French and Japanese with VoxNexus MT 0.6B.|
+
+Download the INT4 model before running the example:
+
+```bash
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/mt-models/sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+tar xjf sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+rm sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2
+node test_offline_machine_translation.js
+```
+
+Keep the extracted files together. The encoder and decoder read
+`shared_weights.data` from the model directory. Other model packages are
+listed at <https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models>.
+
+The model weights are not covered by the Apache-2.0 license of sherpa-onnx.
+They are governed by the
+[VoxNexus MT Community License 1.0](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B/blob/main/LICENSE)
+and Google's [Gemma Terms of Use](https://ai.google.dev/gemma/terms). Read the
+`LICENSE`, `GEMMA_TERMS` and `NOTICE` files in the model directory before
+using or redistributing the model.
+
+`new OfflineMachineTranslation(config)` loads the model, and
+`translator.createStream()` returns an `OfflineTextStream` that you can reuse
+for one request at a time. Set the text with `stream.setSourceText(text)` and
+per-request options such as `source_language` and `target_language` with
+`stream.setOption(key, value)`.
+
+`translator.translateStream(stream, callback)` runs synchronously and returns
+`{text, sourceLanguage, targetLanguage, chunks, inputTokens, generatedTokens,
+complete, cancelled, error}`. The optional callback is called after each
+decoded source chunk with `(chunk, progress)`. Return `false` from it to stop.
+If it throws, translation stops and `translateStream()` rethrows the error.
+`stream.getResult()` and `stream.getResultAsJson()` return the last result
+again.
+
 ## Speech enhancement/denoising
 
 |File| Description|

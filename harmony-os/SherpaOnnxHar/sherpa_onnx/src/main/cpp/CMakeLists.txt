@@ -47,6 +47,7 @@ add_library(sherpa_onnx SHARED
   non-streaming-speaker-diarization.cc
   non-streaming-speech-denoiser.cc
   non-streaming-tts.cc
+  offline-machine-translation.cc
   offline-punctuation.cc
   offline-source-separation.cc
   online-punctuation.cc
