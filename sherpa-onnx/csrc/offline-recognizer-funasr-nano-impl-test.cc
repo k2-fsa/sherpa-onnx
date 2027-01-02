@@ -206,4 +206,136 @@ TEST(FunASRNanoAudioIsSilent, EmptyInputIsNotSilence) {
   EXPECT_FALSE(FunASRNanoAudioIsSilent(&unused, 0));
 }
 
+TEST(FunASRNanoPlanContextTruncation, LeavesClipsWithHeadroomUntouched) {
+  const auto plan = FunASRNanoPlanContextTruncation(
+      /*before_len=*/20, /*audio_token_len=*/200, /*after_len=*/5,
+      /*max_seq_len=*/512, /*max_new_tokens=*/512);
+  EXPECT_FALSE(plan.truncated);
+  EXPECT_EQ(plan.keep_audio, 200);
+}
+
+TEST(FunASRNanoPlanContextTruncation, ReservesDecodeRoomWhenAudioOverflows) {
+  const auto plan = FunASRNanoPlanContextTruncation(
+      /*before_len=*/20, /*audio_token_len=*/600, /*after_len=*/5,
+      /*max_seq_len=*/512, /*max_new_tokens=*/512);
+  EXPECT_TRUE(plan.truncated);
+  // available = 487, reserve_kv = 487 / 4 = 121 -> keep_audio = 366.
+  EXPECT_EQ(plan.keep_audio, 366);
+  EXPECT_LT(20 + plan.keep_audio + 5, 512);
+}
+
+TEST(FunASRNanoPlanContextTruncation, HandlesExactCapacityBoundary) {
+  // Filling max_seq_len exactly with max_new_tokens > 1 leaves zero decode
+  // steps after prefill, so audio must be trimmed to reserve decode room.
+  const auto multi = FunASRNanoPlanContextTruncation(
+      /*before_len=*/20, /*audio_token_len=*/487, /*after_len=*/5,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(multi.truncated);
+  EXPECT_EQ(multi.keep_audio, 366);
+
+  // When only one token is requested, prefill alone produces it with no
+  // additional decode KV slots needed.
+  const auto single = FunASRNanoPlanContextTruncation(
+      /*before_len=*/20, /*audio_token_len=*/487, /*after_len=*/5,
+      /*max_seq_len=*/512, /*max_new_tokens=*/1);
+  EXPECT_FALSE(single.truncated);
+  EXPECT_EQ(single.keep_audio, 487);
+}
+
+TEST(FunASRNanoPlanContextTruncation, ReportsNoAudioRoomWhenScaffoldFillsCache) {
+  const auto overflow = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/20,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(overflow.truncated);
+  EXPECT_LT(overflow.keep_audio, 0);
+
+  const auto exact_scaffold = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/12,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(exact_scaffold.truncated);
+  EXPECT_EQ(exact_scaffold.keep_audio, 0);
+}
+
+TEST(FunASRNanoPlanContextTruncation, ReservesDecodeSlotForSmallBudgets) {
+  // available = 1: retain 1 audio token rather than dropping all audio.
+  const auto avail1 = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/11,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(avail1.truncated);
+  EXPECT_EQ(avail1.keep_audio, 1);
+
+  // available = 2 or 3: reserve at least 1 decode slot while keeping audio.
+  const auto avail2 = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/10,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(avail2.truncated);
+  EXPECT_EQ(avail2.keep_audio, 1);
+
+  const auto avail3 = FunASRNanoPlanContextTruncation(
+      /*before_len=*/500, /*audio_token_len=*/100, /*after_len=*/9,
+      /*max_seq_len=*/512, /*max_new_tokens=*/128);
+  EXPECT_TRUE(avail3.truncated);
+  EXPECT_EQ(avail3.keep_audio, 2);
+}
+
+TEST(FunASRNanoPrepareStep, AdvancesContiguouslyWithoutHoleAtContextEnd) {
+  constexpr int32_t kContextLen = 10;
+  constexpr int32_t kMaxSeqLen = 13;
+  std::vector<int64_t> mask(kMaxSeqLen, 0);
+  int32_t valid_len = 0;
+  int32_t mask_len = 0;
+  int32_t cache_pos_start = -1;
+
+  ASSERT_TRUE(FunASRNanoPrepareStep(true, kContextLen, kMaxSeqLen, &valid_len,
+                                    &mask, &mask_len, &cache_pos_start));
+  EXPECT_EQ(mask_len, 10);
+  EXPECT_EQ(cache_pos_start, 0);
+  EXPECT_EQ(valid_len, 10);
+  EXPECT_EQ(mask,
+            (std::vector<int64_t>{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0}));
+
+  // First decode step must write position 10 (not 11) and leave no zero hole
+  // at index 10 in attention_mask.
+  ASSERT_TRUE(FunASRNanoPrepareStep(false, kContextLen, kMaxSeqLen, &valid_len,
+                                    &mask, &mask_len, &cache_pos_start));
+  EXPECT_EQ(mask_len, 11);
+  EXPECT_EQ(cache_pos_start, 10);
+  EXPECT_EQ(valid_len, 11);
+  EXPECT_EQ(mask,
+            (std::vector<int64_t>{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0}));
+
+  ASSERT_TRUE(FunASRNanoPrepareStep(false, kContextLen, kMaxSeqLen, &valid_len,
+                                    &mask, &mask_len, &cache_pos_start));
+  EXPECT_EQ(mask_len, 12);
+  EXPECT_EQ(cache_pos_start, 11);
+  EXPECT_EQ(valid_len, 12);
+
+  ASSERT_TRUE(FunASRNanoPrepareStep(false, kContextLen, kMaxSeqLen, &valid_len,
+                                    &mask, &mask_len, &cache_pos_start));
+  EXPECT_EQ(mask_len, 13);
+  EXPECT_EQ(cache_pos_start, 12);
+  EXPECT_EQ(valid_len, 13);
+  EXPECT_EQ(mask,
+            (std::vector<int64_t>{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}));
+
+  EXPECT_FALSE(FunASRNanoPrepareStep(false, kContextLen, kMaxSeqLen, &valid_len,
+                                     &mask, &mask_len, &cache_pos_start));
+}
+
+TEST(FunASRNanoPrepareStep, AllowsPrefillAtExactCapacity) {
+  constexpr int32_t kMaxSeqLen = 8;
+  std::vector<int64_t> mask(kMaxSeqLen, 0);
+  int32_t valid_len = 0;
+  int32_t mask_len = 0;
+  int32_t cache_pos_start = -1;
+
+  ASSERT_TRUE(FunASRNanoPrepareStep(true, kMaxSeqLen, kMaxSeqLen, &valid_len,
+                                    &mask, &mask_len, &cache_pos_start));
+  EXPECT_EQ(mask_len, 8);
+  EXPECT_EQ(cache_pos_start, 0);
+  EXPECT_EQ(valid_len, 8);
+  EXPECT_FALSE(FunASRNanoPrepareStep(false, kMaxSeqLen, kMaxSeqLen, &valid_len,
+                                     &mask, &mask_len, &cache_pos_start));
+}
+
 }  // namespace sherpa_onnx

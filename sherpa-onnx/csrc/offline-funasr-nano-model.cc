@@ -537,26 +537,6 @@ class OfflineFunASRNanoModel::Impl {
         llm_sess_->GetInputTypeInfo(past_kv_input_start_index_ + 1);
     past_value_shape_tpl_ =
         past_value_ti.GetTensorTypeAndShapeInfo().GetShape();
-
-    // Pre-allocate buffers for CPU IoBinding (decode step: [1, 1, vocab_size]
-    // and [1, 1, kv_h, hd])
-    int64_t kv_h = past_key_shape_tpl_[2];
-    int64_t hd = past_key_shape_tpl_[3];
-    std::vector<int64_t> logits_shape = {1, 1,
-                                         static_cast<int64_t>(vocab_size_)};
-    logits_buffer_ = AllocTensor<float>(allocator_, logits_shape);
-
-    kv_delta_buffers_.reserve(num_layers_);
-    std::vector<int64_t> kv_delta_shape = {1, 1, kv_h, hd};
-    for (int32_t i = 0; i < num_layers_; ++i) {
-      Ort::Value key_delta =
-          AllocTensorByElemType(allocator_, kv_delta_shape, kv_in_type_);
-      Ort::Value value_delta =
-          AllocTensorByElemType(allocator_, kv_delta_shape, kv_in_type_v_);
-      kv_delta_buffers_.emplace_back(std::move(key_delta),
-                                     std::move(value_delta));
-    }
-    has_decode_buffers_ = true;
   }
 
   void InitLLMFromMemory(void *model_data, size_t model_data_length) {
@@ -731,10 +711,36 @@ class OfflineFunASRNanoModel::Impl {
     return kv_cache;
   }
 
+  OfflineFunASRNanoModel::DecodeBuffers CreateDecodeBuffers() const {
+    OfflineFunASRNanoModel::DecodeBuffers bufs;
+    if (use_cuda_iobinding_ || past_key_shape_tpl_.size() < 4 ||
+        vocab_size_ <= 0 || num_layers_ <= 0) {
+      return bufs;
+    }
+
+    int64_t kv_h = past_key_shape_tpl_[2];
+    int64_t hd = past_key_shape_tpl_[3];
+    std::vector<int64_t> logits_shape = {1, 1,
+                                         static_cast<int64_t>(vocab_size_)};
+    bufs.logits = AllocTensor<float>(allocator_, logits_shape);
+
+    bufs.kv_deltas.reserve(num_layers_);
+    std::vector<int64_t> kv_delta_shape = {1, 1, kv_h, hd};
+    for (int32_t i = 0; i < num_layers_; ++i) {
+      Ort::Value key_delta =
+          AllocTensorByElemType(allocator_, kv_delta_shape, kv_in_type_);
+      Ort::Value value_delta =
+          AllocTensorByElemType(allocator_, kv_delta_shape, kv_in_type_v_);
+      bufs.kv_deltas.emplace_back(std::move(key_delta), std::move(value_delta));
+    }
+    return bufs;
+  }
+
   std::pair<Ort::Value, std::vector<std::pair<Ort::Value, Ort::Value>>>
   ForwardLLM(Ort::Value inputs_embeds, Ort::Value attention_mask,
              const Ort::Value &cache_position,
-             const std::vector<std::pair<Ort::Value, Ort::Value>> &cache_kv) {
+             const std::vector<std::pair<Ort::Value, Ort::Value>> &cache_kv,
+             OfflineFunASRNanoModel::DecodeBuffers *decode_buffers) {
     if (static_cast<int32_t>(cache_kv.size()) != num_layers_) {
       SHERPA_ONNX_LOGE("ForwardLLM: cache_kv size (%zu) != num_layers (%d)",
                        cache_kv.size(), num_layers_);
@@ -798,11 +804,14 @@ class OfflineFunASRNanoModel::Impl {
           llm_input_names_ptr_[past_kv_input_start_index_ + 2 * i + 1]);
     }
 
-    // Check if this is a decode step (seq_len == 1) for CPU buffer reuse
+    // Check if this is a decode step (seq_len == 1) with caller-owned CPU
+    // buffers for zero-allocation IoBinding reuse.
     auto embeds_shape = embeds_info.GetShape();
     bool is_decode_step = (embeds_shape.size() == 3 && embeds_shape[1] == 1);
     bool use_cpu_decode_buffers =
-        (is_decode_step && has_decode_buffers_ && !use_cuda_iobinding_);
+        (is_decode_step && !use_cuda_iobinding_ && decode_buffers &&
+         decode_buffers->logits.IsTensor() &&
+         static_cast<int32_t>(decode_buffers->kv_deltas.size()) == num_layers_);
 
     std::vector<Ort::Value> outputs;
 
@@ -825,19 +834,18 @@ class OfflineFunASRNanoModel::Impl {
       binding.SynchronizeOutputs();
       outputs = binding.GetOutputValues();
     } else if (use_cpu_decode_buffers) {
-      // CPU path: use IoBinding with pre-allocated buffers for decode step
+      // CPU path: use IoBinding with caller-owned decode buffers.
       Ort::IoBinding binding(*llm_sess_);
       for (size_t i = 0; i < inputs.size(); ++i) {
         binding.BindInput(input_names_ptr[i], inputs[i]);
       }
 
-      // Bind outputs to pre-allocated buffers
-      binding.BindOutput(llm_output_names_ptr_[0], logits_buffer_);
-      for (size_t i = 0; i < kv_delta_buffers_.size(); ++i) {
+      binding.BindOutput(llm_output_names_ptr_[0], decode_buffers->logits);
+      for (size_t i = 0; i < decode_buffers->kv_deltas.size(); ++i) {
         binding.BindOutput(llm_output_names_ptr_[1 + 2 * i],
-                           kv_delta_buffers_[i].first);
+                           decode_buffers->kv_deltas[i].first);
         binding.BindOutput(llm_output_names_ptr_[1 + 2 * i + 1],
-                           kv_delta_buffers_[i].second);
+                           decode_buffers->kv_deltas[i].second);
       }
 
       binding.SynchronizeInputs();
@@ -845,7 +853,7 @@ class OfflineFunASRNanoModel::Impl {
       binding.SynchronizeOutputs();
       outputs = binding.GetOutputValues();
     } else {
-      // Prefill step or buffers not initialized: use regular Run
+      // Prefill step or no caller-owned decode buffers: use regular Run
       outputs = llm_sess_->Run({}, input_names_ptr.data(), inputs.data(),
                                inputs.size(), llm_output_names_ptr_.data(),
                                llm_output_names_ptr_.size());
@@ -853,9 +861,8 @@ class OfflineFunASRNanoModel::Impl {
 
     Ort::Value logits{nullptr};
     if (use_cpu_decode_buffers) {
-      // For decode step with pre-allocated buffer, create a view to return
-      // (outputs will be destroyed but buffer persists)
-      logits = View(&logits_buffer_);
+      // Create a view into the caller-owned buffer so it persists past outputs.
+      logits = View(&decode_buffers->logits);
     } else {
       if (outputs.empty()) {
         SHERPA_ONNX_LOGE("ForwardLLM: empty outputs");
@@ -903,10 +910,9 @@ class OfflineFunASRNanoModel::Impl {
     std::vector<std::pair<Ort::Value, Ort::Value>> kv_outputs;
     kv_outputs.reserve(num_layers_);
     if (use_cpu_decode_buffers) {
-      // For decode step with pre-allocated buffers, create views
       for (int32_t i = 0; i < num_layers_; ++i) {
-        kv_outputs.emplace_back(View(&kv_delta_buffers_[i].first),
-                                View(&kv_delta_buffers_[i].second));
+        kv_outputs.emplace_back(View(&decode_buffers->kv_deltas[i].first),
+                                View(&decode_buffers->kv_deltas[i].second));
       }
     } else {
       for (int32_t i = 0; i < num_layers_; ++i) {
@@ -1163,7 +1169,7 @@ class OfflineFunASRNanoModel::Impl {
   Ort::SessionOptions sess_opts_encoder_;
   Ort::SessionOptions sess_opts_llm_;
   Ort::SessionOptions sess_opts_embedding_;
-  Ort::AllocatorWithDefaultOptions allocator_;
+  mutable Ort::AllocatorWithDefaultOptions allocator_;
 
   Ort::MemoryInfo cpu_mem_info_;
   std::unique_ptr<Ort::MemoryInfo> cuda_mem_info_;
@@ -1215,11 +1221,6 @@ class OfflineFunASRNanoModel::Impl {
 
   bool is_cpu_provider_ = false;
   bool is_kv_delta_model_ = false;
-
-  // Pre-allocated buffers for CPU IoBinding (decode step reuse)
-  bool has_decode_buffers_ = false;
-  Ort::Value logits_buffer_{nullptr};
-  std::vector<std::pair<Ort::Value, Ort::Value>> kv_delta_buffers_;
 };
 
 OfflineFunASRNanoModel::OfflineFunASRNanoModel(const OfflineModelConfig &config)
@@ -1236,13 +1237,19 @@ Ort::Value OfflineFunASRNanoModel::ForwardEncoderAdaptor(Ort::Value features) {
   return impl_->ForwardEncoderAdaptor(std::move(features));
 }
 
+OfflineFunASRNanoModel::DecodeBuffers
+OfflineFunASRNanoModel::CreateDecodeBuffers() const {
+  return impl_->CreateDecodeBuffers();
+}
+
 std::pair<Ort::Value, std::vector<std::pair<Ort::Value, Ort::Value>>>
 OfflineFunASRNanoModel::ForwardLLM(
     Ort::Value inputs_embeds, Ort::Value attention_mask,
     const Ort::Value &cache_position,
-    const std::vector<std::pair<Ort::Value, Ort::Value>> &cache_kv) {
+    const std::vector<std::pair<Ort::Value, Ort::Value>> &cache_kv,
+    DecodeBuffers *decode_buffers) {
   return impl_->ForwardLLM(std::move(inputs_embeds), std::move(attention_mask),
-                           std::move(cache_position), cache_kv);
+                           cache_position, cache_kv, decode_buffers);
 }
 
 std::vector<std::pair<Ort::Value, Ort::Value>>

@@ -37,6 +37,31 @@ bool FunASRNanoAudioIsSilent(const float *features, int32_t n);
 std::string FunASRNanoBuildUserPrompt(
     const OfflineFunASRNanoModelConfig &config, const OfflineStream &stream);
 
+struct FunASRNanoContextPlan {
+  // Audio placeholders to keep (> 0 when audio fits), 0 when the prompt
+  // scaffold fills max_seq_len with no room for audio, or -1 when the scaffold
+  // exceeds max_seq_len.
+  int32_t keep_audio = 0;
+
+  bool truncated = false;
+};
+
+// Plan context truncation within max_seq_len so long clips leave room in the
+// KV cache for decoding instead of filling max_seq_len with prompt+audio.
+FunASRNanoContextPlan FunASRNanoPlanContextTruncation(int32_t before_len,
+                                                      int32_t audio_token_len,
+                                                      int32_t after_len,
+                                                      int32_t max_seq_len,
+                                                      int32_t max_new_tokens);
+
+// Advance KV-cache step metadata (attention_mask, mask_len, cache_pos_start,
+// and updated valid_len) for one prefill or single-token decode step.
+// Returns false when the step would exceed max_seq_len.
+bool FunASRNanoPrepareStep(bool is_first_step, int32_t context_len,
+                           int32_t max_seq_len, int32_t *valid_len,
+                           std::vector<int64_t> *attention_mask,
+                           int32_t *mask_len, int32_t *cache_pos_start);
+
 class OfflineRecognizerFunASRNanoImpl : public OfflineRecognizerImpl {
  public:
   explicit OfflineRecognizerFunASRNanoImpl(

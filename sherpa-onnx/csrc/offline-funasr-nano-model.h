@@ -32,6 +32,18 @@ class OfflineFunASRNanoModel {
    */
   Ort::Value ForwardEncoderAdaptor(Ort::Value features);
 
+  struct DecodeBuffers {
+    Ort::Value logits{nullptr};
+    std::vector<std::pair<Ort::Value, Ort::Value>> kv_deltas;
+  };
+
+  /** Allocate caller-owned reusable CPU decode output buffers ([1, 1, V]
+   * logits and [1, 1, kv_h, hd] per-layer KV deltas) so concurrent
+   * DecodeStreams() calls do not share mutable output buffers. Returns empty
+   * buffers on CUDA.
+   */
+  DecodeBuffers CreateDecodeBuffers() const;
+
   /** Run the LLM model (KV cache mode).
    *
    * @param inputs_embeds  A tensor of shape (N, T, hidden_size), float32.
@@ -40,6 +52,8 @@ class OfflineFunASRNanoModel {
    * @param cache_position  A tensor of shape (T,) containing cache positions,
    * int64.
    * @param cache_kv  Fixed-size KV cache, vector of (key, value) pairs.
+   * @param decode_buffers  Optional caller-owned buffers from
+   * CreateDecodeBuffers() reused across single-token CPU decode steps.
    * @return Return tuple (logits, kv_outputs...). Logits shape (N, T,
    * vocab_size), float32. kv_outputs is a vector of (key_delta, value_delta)
    * pairs for each layer.
@@ -47,7 +61,8 @@ class OfflineFunASRNanoModel {
   std::pair<Ort::Value, std::vector<std::pair<Ort::Value, Ort::Value>>>
   ForwardLLM(Ort::Value inputs_embeds, Ort::Value attention_mask,
              const Ort::Value &cache_position,
-             const std::vector<std::pair<Ort::Value, Ort::Value>> &cache_kv);
+             const std::vector<std::pair<Ort::Value, Ort::Value>> &cache_kv,
+             DecodeBuffers *decode_buffers = nullptr);
 
   /** Create fixed-size KV cache buffer.
    *

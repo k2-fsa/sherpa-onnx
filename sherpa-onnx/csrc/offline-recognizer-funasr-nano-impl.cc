@@ -32,36 +32,18 @@
 namespace sherpa_onnx {
 
 namespace {
-// Build cache_position tensor from attention_mask.
-// Creates a [S] int64_t tensor where the first element is the starting position
-// (pos0) for writing KV deltas. The remaining elements are consecutive
-// positions [pos0, pos0+1, ..., pos0+S-1].
-// For prefill: pos0 = 0, S = context_len
-// For decode: pos0 = valid_len, S = 1 (mask_len = valid_len + 1)
-static Ort::Value BuildCachePositionFromMask(const Ort::Value &attention_mask,
-                                             int32_t seq_len,
-                                             OrtAllocator *allocator) {
-  auto mask_info = attention_mask.GetTensorTypeAndShapeInfo();
-  auto mask_shape = mask_info.GetShape();
-
-  // Get the current position from attention_mask length
-  // mask_shape is [1, mask_len], where mask_len = past_len + seq_len
-  int64_t pos0 = 0;
-  if (mask_shape.size() == 2 && mask_shape[1] > 0) {
-    // pos0 is the current position in cache (past length = mask_len - seq_len)
-    pos0 = static_cast<int64_t>(mask_shape[1]) - seq_len;
-  }
-  if (pos0 < 0) pos0 = 0;
-
-  // Create tensor using allocator
+// Build a contiguous [seq_len] cache_position tensor starting at pos0.
+// For prefill: pos0 = 0, seq_len = context_len.
+// For decode: pos0 = valid_len_before_step, seq_len = 1.
+static Ort::Value BuildCachePosition(int32_t pos0, int32_t seq_len,
+                                     OrtAllocator *allocator) {
   std::array<int64_t, 1> pos_shape{seq_len};
   Ort::Value cache_position = Ort::Value::CreateTensor<int64_t>(
       allocator, pos_shape.data(), pos_shape.size());
 
-  // Fill the tensor with position values
   int64_t *p = cache_position.GetTensorMutableData<int64_t>();
   for (int32_t i = 0; i < seq_len; ++i) {
-    p[i] = pos0 + i;
+    p[i] = static_cast<int64_t>(pos0) + i;
   }
 
   return cache_position;
@@ -71,10 +53,7 @@ static Ort::Value BuildCachePositionFromMask(const Ort::Value &attention_mask,
 // Returns a tensor with shape [1, mask_len] (dynamic length).
 static Ort::Value CreateAttentionMaskView(
     std::vector<int64_t> *attention_mask_vec, int32_t mask_len,
-    const Ort::MemoryInfo &memory_info, bool update_new_pos = false) {
-  if (update_new_pos && mask_len > 0) {
-    (*attention_mask_vec)[mask_len - 1] = 1;
-  }
+    const Ort::MemoryInfo &memory_info) {
   std::array<int64_t, 2> mask_shape{1, mask_len};
   return Ort::Value::CreateTensor<int64_t>(
       memory_info, attention_mask_vec->data(), static_cast<size_t>(mask_len),
@@ -206,6 +185,83 @@ bool FunASRNanoAudioIsSilent(const float *features, int32_t n) {
     }
   }
 
+  return true;
+}
+
+FunASRNanoContextPlan FunASRNanoPlanContextTruncation(int32_t before_len,
+                                                      int32_t audio_token_len,
+                                                      int32_t after_len,
+                                                      int32_t max_seq_len,
+                                                      int32_t max_new_tokens) {
+  FunASRNanoContextPlan plan;
+  before_len = std::max<int32_t>(0, before_len);
+  audio_token_len = std::max<int32_t>(0, audio_token_len);
+  after_len = std::max<int32_t>(0, after_len);
+
+  if (max_seq_len <= 0) {
+    return plan;
+  }
+
+  const int32_t context_len = before_len + audio_token_len + after_len;
+  const int32_t max_decode_kv = std::max<int32_t>(0, max_new_tokens - 1);
+
+  if (context_len < max_seq_len ||
+      (context_len == max_seq_len && max_decode_kv == 0)) {
+    plan.keep_audio = audio_token_len;
+    plan.truncated = false;
+    return plan;
+  }
+
+  const int32_t available = max_seq_len - before_len - after_len;
+  if (available < 0) {
+    plan.keep_audio = -1;
+    plan.truncated = true;
+    return plan;
+  }
+  if (available == 0) {
+    plan.keep_audio = 0;
+    plan.truncated = (audio_token_len > 0);
+    return plan;
+  }
+
+  const int32_t reserve_kv =
+      std::min<int32_t>(max_decode_kv, std::max<int32_t>(1, available / 4));
+  const int32_t target_audio = std::max<int32_t>(1, available - reserve_kv);
+  plan.keep_audio = std::min<int32_t>(audio_token_len, target_audio);
+  plan.truncated = (plan.keep_audio < audio_token_len);
+  return plan;
+}
+
+bool FunASRNanoPrepareStep(bool is_first_step, int32_t context_len,
+                           int32_t max_seq_len, int32_t *valid_len,
+                           std::vector<int64_t> *attention_mask,
+                           int32_t *mask_len, int32_t *cache_pos_start) {
+  if (!valid_len || !attention_mask || !mask_len || !cache_pos_start ||
+      max_seq_len <= 0 ||
+      static_cast<int32_t>(attention_mask->size()) < max_seq_len) {
+    return false;
+  }
+
+  if (is_first_step) {
+    if (context_len <= 0 || context_len > max_seq_len) {
+      return false;
+    }
+    std::fill(attention_mask->begin(), attention_mask->begin() + context_len,
+              1);
+    *mask_len = context_len;
+    *cache_pos_start = 0;
+    *valid_len = context_len;
+    return true;
+  }
+
+  if (*valid_len < 0 || *valid_len >= max_seq_len) {
+    return false;
+  }
+
+  *cache_pos_start = *valid_len;
+  *mask_len = *valid_len + 1;
+  (*attention_mask)[static_cast<size_t>(*mask_len - 1)] = 1;
+  *valid_len += 1;
   return true;
 }
 
@@ -491,87 +547,88 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
     return result;
   }
 
-  // If context exceeds KV capacity: prioritize truncating audio placeholders
-  // (keep prompt scaffold intact).
-  if (context_len > max_seq_len) {
+  // If context hits or exceeds KV capacity: truncate audio placeholders while
+  // reserving KV room for autoregressive decoding (keep prompt scaffold
+  // intact).
+  {
     int32_t before_len = fbank_beg_idx;
     int32_t after_len = context_len - before_len - fake_token_len;
     if (after_len < 0) after_len = 0;
 
-    int32_t keep_audio = max_seq_len - before_len - after_len;
-    if (keep_audio < 0) {
-      SHERPA_ONNX_LOGE(
-          "Context_len (%d) too large for KV capacity (%d) and prompts already "
-          "exceed capacity. "
-          "Falling back to keep last %d tokens.",
-          context_len, max_seq_len, max_seq_len);
-      SHERPA_ONNX_LOGE(
-          "The model max_total_len (%d) limits total context (prompt + audio "
-          "tokens). Suggestions:",
-          max_seq_len);
-      SHERPA_ONNX_LOGE(
-          "  1) Reduce hotwords: fewer or shorter hotwords shorten the "
-          "prompt.");
-      SHERPA_ONNX_LOGE(
-          "  2) Shorten audio: use shorter clips so audio_token_len "
-          "decreases.");
-      SHERPA_ONNX_LOGE(
-          "  3) Use a model with larger max_total_len: export with "
-          "max_total_len>%d via scripts in "
-          "https://github.com/Wasser1462/FunASR-nano-onnx , or download "
-          "from https://modelscope.cn/models/zengshuishui/FunASR-nano-onnx/",
-          max_seq_len);
-      // Fallback: keep the suffix.
-      source_ids.erase(source_ids.begin(), source_ids.end() - max_seq_len);
-      // Audio alignment is no longer controllable, skip injecting audio
-      // embeddings.
-      fbank_beg_idx = -1;
-      fake_token_len = 0;
-      context_len = static_cast<int32_t>(source_ids.size());
-    } else {
-      if (keep_audio > audio_token_len) keep_audio = audio_token_len;
+    const FunASRNanoContextPlan plan = FunASRNanoPlanContextTruncation(
+        before_len, fake_token_len, after_len, max_seq_len,
+        funasr_config.max_new_tokens);
+    if (plan.truncated) {
+      if (plan.keep_audio <= 0) {
+        SHERPA_ONNX_LOGE(
+            "Context_len (%d) exceeds KV capacity (%d) and prompt scaffold "
+            "(before=%d after=%d) leaves no room for audio tokens. Skipping "
+            "decoding.",
+            context_len, max_seq_len, before_len, after_len);
+        SHERPA_ONNX_LOGE(
+            "The model max_total_len (%d) limits total context (prompt + audio "
+            "tokens). Suggestions:",
+            max_seq_len);
+        SHERPA_ONNX_LOGE(
+            "  1) Reduce hotwords: fewer or shorter hotwords shorten the "
+            "prompt.");
+        SHERPA_ONNX_LOGE(
+            "  2) Shorten audio: use shorter clips so audio_token_len "
+            "decreases.");
+        SHERPA_ONNX_LOGE(
+            "  3) Use a model with larger max_total_len: export with "
+            "max_total_len>%d via scripts in "
+            "https://github.com/Wasser1462/FunASR-nano-onnx , or download "
+            "from https://modelscope.cn/models/zengshuishui/FunASR-nano-onnx/",
+            max_seq_len);
+        result.text = "";
+        return result;
+      } else {
+        int32_t keep_audio = std::min(plan.keep_audio, audio_token_len);
 
-      SHERPA_ONNX_LOGE(
-          "Context_len (%d) exceeds KV capacity (%d). Truncating audio "
-          "placeholders: "
-          "audio_token_len=%d -> keep_audio=%d (before=%d after=%d).",
-          context_len, max_seq_len, audio_token_len, keep_audio, before_len,
-          after_len);
-      SHERPA_ONNX_LOGE(
-          "The model max_total_len (%d) limits total context (prompt + audio "
-          "tokens). Suggestions:",
-          max_seq_len);
-      SHERPA_ONNX_LOGE(
-          "  1) Reduce hotwords: fewer or shorter hotwords shorten the "
-          "prompt.");
-      SHERPA_ONNX_LOGE(
-          "  2) Shorten audio: use shorter clips so audio_token_len "
-          "decreases.");
-      SHERPA_ONNX_LOGE(
-          "  3) Use a model with larger max_total_len: export with "
-          "max_total_len>%d via scripts in "
-          "https://github.com/Wasser1462/FunASR-nano-onnx , or download "
-          "from https://modelscope.cn/models/zengshuishui/FunASR-nano-onnx/",
-          max_seq_len);
+        SHERPA_ONNX_LOGE(
+            "Context_len (%d) exceeds KV capacity (%d). Truncating audio "
+            "placeholders: audio_token_len=%d -> keep_audio=%d "
+            "(before=%d after=%d).",
+            context_len, max_seq_len, audio_token_len, keep_audio, before_len,
+            after_len);
+        SHERPA_ONNX_LOGE(
+            "The model max_total_len (%d) limits total context (prompt + audio "
+            "tokens). Suggestions:",
+            max_seq_len);
+        SHERPA_ONNX_LOGE(
+            "  1) Reduce hotwords: fewer or shorter hotwords shorten the "
+            "prompt.");
+        SHERPA_ONNX_LOGE(
+            "  2) Shorten audio: use shorter clips so audio_token_len "
+            "decreases.");
+        SHERPA_ONNX_LOGE(
+            "  3) Use a model with larger max_total_len: export with "
+            "max_total_len>%d via scripts in "
+            "https://github.com/Wasser1462/FunASR-nano-onnx , or download "
+            "from https://modelscope.cn/models/zengshuishui/FunASR-nano-onnx/",
+            max_seq_len);
 
-      // Rebuild ids_before/ids_after using slices.
-      std::vector<int64_t> ids_before(source_ids.begin(),
-                                      source_ids.begin() + before_len);
-      std::vector<int64_t> ids_after(source_ids.end() - after_len,
-                                     source_ids.end());
+        // Rebuild ids_before/ids_after using slices.
+        std::vector<int64_t> ids_before(source_ids.begin(),
+                                        source_ids.begin() + before_len);
+        std::vector<int64_t> ids_after(source_ids.end() - after_len,
+                                       source_ids.end());
 
-      int64_t pad_id = tokenizer_->GetPadTokenId();
-      if (pad_id < 0) pad_id = tokenizer_->GetEosTokenId();
+        int64_t pad_id = tokenizer_->GetPadTokenId();
+        if (pad_id < 0) pad_id = tokenizer_->GetEosTokenId();
 
-      source_ids.clear();
-      source_ids.reserve(before_len + keep_audio + after_len);
-      source_ids.insert(source_ids.end(), ids_before.begin(), ids_before.end());
-      source_ids.insert(source_ids.end(), keep_audio, pad_id);
-      source_ids.insert(source_ids.end(), ids_after.begin(), ids_after.end());
+        source_ids.clear();
+        source_ids.reserve(before_len + keep_audio + after_len);
+        source_ids.insert(source_ids.end(), ids_before.begin(),
+                          ids_before.end());
+        source_ids.insert(source_ids.end(), keep_audio, pad_id);
+        source_ids.insert(source_ids.end(), ids_after.begin(), ids_after.end());
 
-      fake_token_len = keep_audio;
-      fbank_beg_idx = before_len;
-      context_len = static_cast<int32_t>(source_ids.size());
+        fake_token_len = keep_audio;
+        fbank_beg_idx = before_len;
+        context_len = static_cast<int32_t>(source_ids.size());
+      }
     }
   }
 
@@ -644,14 +701,15 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
 
   // Pre-allocate attention_mask buffer to avoid per-step allocations
   std::vector<int64_t> attention_mask_vec(static_cast<size_t>(max_seq_len), 0);
-  // Initialize first context_len positions to 1 for prefill
-  std::fill(attention_mask_vec.begin(),
-            attention_mask_vec.begin() + context_len, 1);
 
   // Pre-allocate reusable buffer for decode step embeddings (hidden_size)
   std::vector<float> next_embed_fp32(static_cast<size_t>(hidden_size));
 
-  int32_t valid_len = context_len;
+  // Caller-owned CPU decode output buffers so concurrent DecodeStreams() calls
+  // do not clobber shared tensors on OfflineFunASRNanoModel.
+  auto decode_buffers = model_->CreateDecodeBuffers();
+
+  int32_t valid_len = 0;
 
   std::vector<int64_t> generated_ids;
   generated_ids.reserve(funasr_config.max_new_tokens);
@@ -663,9 +721,13 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
   bool is_first_step = true;
 
   for (int32_t step = 0; step < max_new_tokens; ++step) {
-    // valid_len represents the mask_len for the next decode step (= past +
-    // current).
-    if (valid_len >= max_seq_len) break;
+    int32_t mask_len = 0;
+    int32_t cache_pos_start = 0;
+    if (!FunASRNanoPrepareStep(is_first_step, context_len, max_seq_len,
+                               &valid_len, &attention_mask_vec, &mask_len,
+                               &cache_pos_start)) {
+      break;
+    }
 
     Ort::Value logits{nullptr};
 
@@ -684,13 +746,11 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
           static_cast<size_t>(context_len) * hidden_size, embeds_shape.data(),
           embeds_shape.size());
 
-      // Use pre-allocated attention_mask buffer (first context_len positions
-      // already set to 1)
-      Ort::Value attention_mask_view = CreateAttentionMaskView(
-          &attention_mask_vec, context_len, memory_info, false);
+      Ort::Value attention_mask_view =
+          CreateAttentionMaskView(&attention_mask_vec, mask_len, memory_info);
 
-      Ort::Value cache_position = BuildCachePositionFromMask(
-          attention_mask_view, context_len, model_->Allocator());
+      Ort::Value cache_position =
+          BuildCachePosition(cache_pos_start, context_len, model_->Allocator());
 
       auto tmp = model_->ForwardLLM(std::move(inputs_embeds_tensor),
                                     std::move(attention_mask_view),
@@ -704,7 +764,7 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
       model_->ApplyKvDeltaInplace(&cache_kv, kv_outputs, cache_position);
 
     } else {
-      // Decode: seq = 1, mask_len = valid_len + 1 (past + current)
+      // Decode: seq = 1, mask_len = past + current, cache_position = [past].
       int64_t last_token_id = generated_ids.back();
       std::vector<int64_t> one_id{last_token_id};
       std::array<int64_t, 2> one_shape{1, 1};
@@ -734,18 +794,15 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
           memory_info, next_embed_fp32.data(), static_cast<size_t>(hidden_size),
           embeds_shape.data(), embeds_shape.size());
 
-      // mask_len must equal kv_seq_len (= past + current = valid_len + 1).
-      // Use pre-allocated attention_mask buffer, update new position to 1
-      int32_t mask_len = valid_len + 1;
-      Ort::Value attention_mask_view = CreateAttentionMaskView(
-          &attention_mask_vec, mask_len, memory_info, true);
+      Ort::Value attention_mask_view =
+          CreateAttentionMaskView(&attention_mask_vec, mask_len, memory_info);
 
-      Ort::Value cache_position = BuildCachePositionFromMask(
-          attention_mask_view, 1, model_->Allocator());
+      Ort::Value cache_position =
+          BuildCachePosition(cache_pos_start, 1, model_->Allocator());
 
-      auto tmp = model_->ForwardLLM(std::move(inputs_embeds_tensor),
-                                    std::move(attention_mask_view),
-                                    cache_position, cache_kv);
+      auto tmp = model_->ForwardLLM(
+          std::move(inputs_embeds_tensor), std::move(attention_mask_view),
+          cache_position, cache_kv, &decode_buffers);
       logits = std::move(tmp.first);
       auto kv_outputs = std::move(tmp.second);
 
@@ -801,9 +858,6 @@ OfflineRecognitionResult OfflineRecognizerFunASRNanoImpl::GenerateText(
     generated_ids.push_back(next_id);
 
     if (is_first_step) is_first_step = false;
-
-    // valid_len represents the kv_seq_len for the next decode step.
-    valid_len += 1;
   }
 
   result.text = tokenizer_->Decode(generated_ids);
