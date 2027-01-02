@@ -38,6 +38,12 @@ class OfflineTtsPocketModel {
   PocketMimiDecoderState GetMimiDecoderInitState() const;
 
   /**
+   * @returns the number of positions of the KV cache of lm_main, or -1 if
+   *          the size is not fixed
+   */
+  int32_t GetLmMainStateCapacity() const;
+
+  /**
    * @param audio should be of 24000Hz. Its shape is (1, 1, num_samples)
    * @returns a float32 tensor of shape (1, num_frames, 1024)
    */

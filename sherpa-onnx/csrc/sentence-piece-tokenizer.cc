@@ -169,18 +169,16 @@ class SentencePieceTokenizer::Impl {
   void EncodeInternal(const std::string &input, std::vector<int32_t> *ids,
                       std::vector<std::string> *tokens) const {
     // SentencePiece whitespace handling
+    // Always prepend ▁, like add_dummy_prefix in SentencePiece
     std::string text;
     text.reserve(input.size() + 8);
+    text.append("\xE2\x96\x81");  // ▁
 
     for (char c : input) {
       if (c == ' ')
         text.append("\xE2\x96\x81");  // ▁
       else
         text.push_back(c);
-    }
-
-    if (text.rfind("\xE2\x96\x81", 0) == std::string::npos) {
-      text.insert(0, "\xE2\x96\x81");
     }
 
     const int32_t n = static_cast<int32_t>(text.size());

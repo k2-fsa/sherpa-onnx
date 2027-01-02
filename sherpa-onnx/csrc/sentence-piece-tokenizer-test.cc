@@ -47,4 +47,30 @@ TEST(SpTokenizer, TestEncode) {
   EXPECT_EQ(token_ids, expected_ids);
 }
 
+TEST(SpTokenizer, TestEncodeLeadingSpaces) {
+  auto vocab_json = std::string(dir) + "/vocab.json";
+  auto token_scores_json = std::string(dir) + "/token_scores.json";
+
+  if (!FileExists(vocab_json) || !FileExists(token_scores_json)) {
+    SHERPA_ONNX_LOGE(
+        "No test data found, skipping TestEncodeLeadingSpaces()."
+        "You can download the test data from: "
+        "https://huggingface.co/csukuangfj/sherpa-onnx-test-data/tree/main"
+        "and put it inside "
+        "/tmp/sherpa-onnx-test-data");
+    return;
+  }
+
+  auto sp = SentencePieceTokenizer(vocab_json, token_scores_json);
+
+  // Same as sentencepiece (add_dummy_prefix)
+  std::vector<int32_t> expected_ids = {260, 260, 713, 263};
+  std::vector<int32_t> token_ids = sp.EncodeIds("  Yes.");
+  EXPECT_EQ(token_ids, expected_ids);
+
+  expected_ids = {713, 263};
+  token_ids = sp.EncodeIds("Yes.");
+  EXPECT_EQ(token_ids, expected_ids);
+}
+
 }  // namespace sherpa_onnx

@@ -27,9 +27,8 @@ class SentencePieceBPETokenizer:
         self.byte_token = {b: f"<0x{b:02X}>" for b in range(256)}
 
     def encode(self, text, return_type="ids"):
-        text = text.replace(" ", "▁")
-        if not text.startswith("▁"):
-            text = "▁" + text
+        # Always prepend ▁, like add_dummy_prefix in sentencepiece
+        text = "▁" + text.replace(" ", "▁")
 
         n = len(text)
         dp = [-1e30] * (n + 1)
@@ -91,6 +90,13 @@ def main():
 
     print(token_ids)
     print(gt_token_ids)
+
+    # Leading spaces are kept
+    for s in ["Yes.", " Hi.", "        Yes.", "        Hello world."]:
+        ids = tokenizer.encode(s, return_type="int")
+        gt_ids = sp.encode(s, out_type=int)
+        print(repr(s), ids == gt_ids)
+        assert ids == gt_ids, (s, ids, gt_ids)
 
 
 if __name__ == "__main__":

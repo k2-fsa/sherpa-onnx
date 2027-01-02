@@ -156,8 +156,13 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
    *
    * Supported extra parameters:
    *
-   *  - max_frames, int, default 500
-   *  - frames_after_eos, int, default 3
+   *  - max_frames, int, default estimated from the number of text tokens
+   *    (at most 500)
+   *  - frames_after_eos, int, default 5 for at most 4 words, 3 otherwise
+   *  - min_frames_before_eos, int, default 0 (the reference uses 6)
+   *  - eos_threshold, float, default -4
+   *  - pad_with_spaces_for_short_inputs, bool, default false (the reference
+   *    pads sentences with fewer than 5 words)
    *  - temperature, float, default 0.7
    *  - chunk_size, int, default 15
    *  - max_reference_audio_len, float, default 10, in seconds
@@ -314,11 +319,52 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
     return hash;
   }
 
+  // "true" is not understood by GetExtraInt()
+  static bool PadWithSpacesForShortInputs(const GenerationConfig &gen_config) {
+    std::string v = ToLowerCase(
+        gen_config.GetExtraString("pad_with_spaces_for_short_inputs", "0"));
+    return v == "1" || v == "true";
+  }
+
   GeneratedAudio GenerateSingleSentence(
-      const std::string &text, const GenerationConfig &gen_config,
+      const std::string &_text, const GenerationConfig &gen_config,
       Ort::Value voice_embedding, bool &should_continue,
       GeneratedAudioCallback callback = nullptr) const {
+    // Like len(text.split()) in the reference implementation
+    std::vector<std::string> words;
+    SplitStringToVector(_text, " \t\n\r", true, &words);
+    int32_t num_words = static_cast<int32_t>(words.size());
+
+    std::string text = _text;
+
+    // Optional, off by default. The reference implementation pads short
+    // inputs with 8 spaces because the model does not perform well with very
+    // few tokens. See
+    // https://github.com/kyutai-labs/pocket-tts/blob/d51cfd84fb1d36f1480bcfa5dad98da6153dfb56/pocket_tts/models/text_chunking.py
+    if (num_words < 5 && PadWithSpacesForShortInputs(gen_config)) {
+      text = std::string(8, ' ') + text;
+    }
+
     Ort::Value text_embedding = GetTextEmbedding(text);
+    int32_t num_tokens = static_cast<int32_t>(
+        text_embedding.GetTensorTypeAndShapeInfo().GetShape()[1]);
+
+    // Voice, text and generated frames share the KV cache of lm_main
+    int32_t max_gen_frames = std::numeric_limits<int32_t>::max();
+    int32_t kv_capacity = model_->GetLmMainStateCapacity();
+    if (kv_capacity > 0) {
+      int32_t num_voice_frames = static_cast<int32_t>(
+          voice_embedding.GetTensorTypeAndShapeInfo().GetShape()[1]);
+      max_gen_frames = kv_capacity - num_voice_frames - num_tokens;
+      if (max_gen_frames <= 0) {
+        SHERPA_ONNX_LOGE(
+            "Skip the sentence. The KV cache has %d positions, but the "
+            "reference audio needs %d and the text needs %d. Please use a "
+            "shorter text or a shorter max_reference_audio_len",
+            kv_capacity, num_voice_frames, num_tokens);
+        return {};
+      }
+    }
 
     auto lm_main_state = model_->GetLmMainInitState();
 
@@ -347,8 +393,39 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
     std::array<int64_t, 3> cur_shape = {1, 1, 32};
 
     int32_t num_steps = gen_config.num_steps;
-    int32_t max_frames = gen_config.GetExtraInt("max_frames", 500);
-    int32_t frames_after_eos = gen_config.GetExtraInt("frames_after_eos", 3);
+
+    // Like _estimate_max_gen_len() in the reference implementation
+    int32_t max_frames = gen_config.GetExtraInt("max_frames", -1);
+    if (max_frames <= 0) {
+      max_frames = std::min<int32_t>(
+          static_cast<int32_t>(std::ceil((num_tokens / 3.0 + 2.0) * 12.5)),
+          500);
+    }
+
+    // Do not run out of KV cache positions
+    if (max_frames > max_gen_frames) {
+      if (config_.model.debug) {
+        SHERPA_ONNX_LOGE("Limit max_frames from %d to %d (KV cache size)",
+                         max_frames, max_gen_frames);
+      }
+      max_frames = max_gen_frames;
+    }
+
+    // Same as the reference implementation
+    int32_t frames_after_eos = gen_config.GetExtraInt("frames_after_eos", -1);
+    if (frames_after_eos < 0) {
+      frames_after_eos = num_words <= 4 ? 5 : 3;
+    }
+
+    // Optional, off by default. The reference implementation ignores EOS in
+    // the first frames, because the EOS logit can already cross the threshold
+    // before speech starts. See
+    // https://github.com/kyutai-labs/pocket-tts/pull/319
+    int32_t min_frames_before_eos =
+        gen_config.GetExtraInt("min_frames_before_eos", 0);
+
+    float eos_threshold = gen_config.GetExtraFloat("eos_threshold", -4.0f);
+
     float temperature = gen_config.GetExtraFloat("temperature", 0.7f);
     float stddev = std::sqrt(temperature);
     int32_t seed = gen_config.GetExtraInt("seed", -1);
@@ -373,6 +450,7 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
     std::vector<float> latent_list;
     int32_t eos_step = -1;
     int32_t frame_size = -1;
+    bool reached_max_frames = true;
     for (int32_t step = 0; step < max_frames; ++step) {
       Ort::Value cur_tensor =
           Ort::Value::CreateTensor(memory_info, cur.data(), cur.size(),
@@ -382,11 +460,13 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
           std::move(cur_tensor), View(&empty_text_tensor), lm_main_state);
       const float *p_logit = eos_logit.GetTensorData<float>();
 
-      if (eos_step < 0 && p_logit[0] > -4) {
+      if (eos_step < 0 && step >= min_frames_before_eos &&
+          p_logit[0] > eos_threshold) {
         eos_step = step;
       }
 
-      if (eos_step > 0 && (step >= eos_step + frames_after_eos)) {
+      if (eos_step >= 0 && (step >= eos_step + frames_after_eos)) {
+        reached_max_frames = false;
         break;
       }
 
@@ -404,6 +484,13 @@ class OfflineTtsPocketImpl : public OfflineTtsImpl {
 
       latent_list.insert(latent_list.end(), latent.GetTensorData<float>(),
                          latent.GetTensorData<float>() + n);
+    }
+
+    if (reached_max_frames && config_.model.debug) {
+      SHERPA_ONNX_LOGE(
+          "Reached max_frames %d (eos_step: %d, num_tokens: %d). The generated "
+          "audio may be truncated.",
+          max_frames, eos_step, num_tokens);
     }
 
     lm_main_state.values.clear();

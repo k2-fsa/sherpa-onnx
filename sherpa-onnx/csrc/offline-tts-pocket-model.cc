@@ -133,6 +133,8 @@ class OfflineTtsPocketModel::Impl {
     return s;
   }
 
+  int32_t GetLmMainStateCapacity() const { return lm_main_state_capacity_; }
+
   PocketMimiDecoderState GetMimiDecoderInitState() {
     PocketMimiDecoderState s;
     s.values.reserve(mimi_decoder_init_states_.values.size());
@@ -272,9 +274,22 @@ class OfflineTtsPocketModel::Impl {
                    &lm_main_output_names_ptr_);
 
     lm_main_init_states_.values.reserve(lm_main_input_names_.size() - 2);
+    lm_main_state_capacity_ = -1;
     for (size_t i = 2; i < lm_main_input_names_.size(); ++i) {
       lm_main_init_states_.values.push_back(
           CreateZeroTensorLike(*lm_main_sess_, i, allocator_));
+
+      // e.g., state_0 is (2, 1, 1000, 16, 64), 1000 is the number of positions
+      auto type_info = lm_main_sess_->GetInputTypeInfo(i);
+      auto info = type_info.GetTensorTypeAndShapeInfo();
+      auto shape = info.GetShape();
+      if (info.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT &&
+          shape.size() == 5 && shape[2] > 0) {
+        int32_t n = static_cast<int32_t>(shape[2]);
+        if (lm_main_state_capacity_ < 0 || n < lm_main_state_capacity_) {
+          lm_main_state_capacity_ = n;
+        }
+      }
     }
   }
 
@@ -385,6 +400,7 @@ class OfflineTtsPocketModel::Impl {
   std::vector<const char *> text_conditioner_output_names_ptr_;
 
   PocketLmMainState lm_main_init_states_;
+  int32_t lm_main_state_capacity_ = -1;
   PocketMimiDecoderState mimi_decoder_init_states_;
 };
 
@@ -401,6 +417,10 @@ OfflineTtsPocketModel::~OfflineTtsPocketModel() = default;
 
 PocketLmMainState OfflineTtsPocketModel::GetLmMainInitState() const {
   return impl_->GetLmMainInitState();
+}
+
+int32_t OfflineTtsPocketModel::GetLmMainStateCapacity() const {
+  return impl_->GetLmMainStateCapacity();
 }
 
 PocketMimiDecoderState OfflineTtsPocketModel::GetMimiDecoderInitState() const {
