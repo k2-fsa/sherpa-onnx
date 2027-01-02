@@ -42,12 +42,18 @@ class OfflineTextStream {
 
   /**
    * Set a per-request option, e.g., source_language, target_language,
-   * max_source_tokens, max_new_tokens or split_text. Values are strings.
+   * max_source_tokens, max_new_tokens or split_text. Options are stored as
+   * strings. Numbers are converted with String(), and booleans become '1' or
+   * '0', because integer options such as split_text do not accept
+   * 'true' or 'false'.
    * @param {string} key
-   * @param {string} value
+   * @param {string|number|boolean} value
    */
   setOption(key, value) {
     this.checkNotBusy();
+    if (typeof value === 'boolean') {
+      value = value ? '1' : '0';
+    }
     addon.offlineTextStreamSetOption(this.handle, key, String(value));
   }
 

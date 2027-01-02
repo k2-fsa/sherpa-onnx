@@ -127,8 +127,9 @@ using or redistributing the model.
 `new OfflineMachineTranslation(config)` loads the model, and
 `translator.createStream()` returns an `OfflineTextStream` that you can reuse
 for one request at a time. Set the text with `stream.setSourceText(text)` and
-per-request options such as `source_language` and `target_language` with
-`stream.setOption(key, value)`.
+per-request options such as `source_language`, `target_language` and
+`split_text` with `stream.setOption(key, value)`. Booleans are stored as `1`
+or `0`.
 
 `translator.translateStream(stream, callback)` runs synchronously and returns
 `{text, sourceLanguage, targetLanguage, chunks, inputTokens, generatedTokens,

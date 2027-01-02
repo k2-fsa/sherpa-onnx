@@ -256,6 +256,10 @@ static Napi::Value OfflineTextStreamHasOptionWrapper(
   }
 
   std::string key = info[1].As<Napi::String>().Utf8Value();
+  if (!CheckNoEmbeddedNul(env, key, "option key")) {
+    return env.Undefined();
+  }
+
   return Napi::Boolean::New(
       env, SherpaOnnxOfflineTextStreamHasOption(stream, key.c_str()) != 0);
 }
@@ -270,6 +274,10 @@ static Napi::Value OfflineTextStreamGetOptionWrapper(
   }
 
   std::string key = info[1].As<Napi::String>().Utf8Value();
+  if (!CheckNoEmbeddedNul(env, key, "option key")) {
+    return env.Undefined();
+  }
+
   const char *value = SherpaOnnxOfflineTextStreamGetOption(stream, key.c_str());
   return Napi::String::New(env, value ? value : "");
 }
