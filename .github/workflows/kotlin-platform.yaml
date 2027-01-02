@@ -181,6 +181,9 @@ jobs:
           - forced-alignment-english
           - forced-alignment-chinese
           - vad-fire-red
+          - vad-stream-silero
+          - vad-stream-ten
+          - vad-stream-fire-red
           - vad-silero-whisper
           - vad-silero-sensevoice
           - vad-ten-whisper

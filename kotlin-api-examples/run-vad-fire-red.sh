@@ -10,6 +10,7 @@ out_filename=test_vad_fire_red.jar
 kotlinc-jvm -include-runtime -d $out_filename \
   test_vad_fire_red.kt \
   Vad.kt \
+  OnlineStream.kt \
   WaveReader.kt \
   faked-asset-manager.kt
 
