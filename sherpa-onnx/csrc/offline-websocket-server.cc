@@ -27,7 +27,7 @@ Usage:
   --decoder=/path/to/decoder.onnx \
   --joiner=/path/to/joiner.onnx \
   --log-file=./log.txt \
-  --max-batch-size=5
+  --max-batch-size=1
 
 (2) For Paraformer
 
@@ -37,7 +37,7 @@ Usage:
   --tokens=/path/to/tokens.txt \
   --paraformer=/path/to/model.onnx \
   --log-file=./log.txt \
-  --max-batch-size=5
+  --max-batch-size=1
 
 Please refer to
 https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html
