@@ -1,16 +1,32 @@
 // sherpa-onnx/csrc/sherpa-onnx-offline-punctuation.cc
 //
 // Copyright (c)  2022-2024  Xiaomi Corporation
-#include <stdio.h>
 
 #include <chrono>
+#include <cstdio>
 #include <string>
+#include <vector>
 
 #include "sherpa-onnx/csrc/offline-punctuation.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/parse-options.h"
 
+#if defined(_WIN32)
+#include "sherpa-onnx/csrc/text-utils.h"
+
+// Read UTF-16 before the Windows CRT can replace characters outside the ANSI
+// code page. ParseOptions keeps pointers to the arguments.
+int wmain(int32_t argc, wchar_t *wide_argv[]) {
+  std::vector<std::string> args(argc);
+  std::vector<const char *> pointers(argc + 1);
+  for (int32_t i = 0; i < argc; ++i) {
+    args[i] = sherpa_onnx::ToString(wide_argv[i]);
+    pointers[i] = args[i].c_str();
+  }
+  auto argv = pointers.data();
+#else
 int main(int32_t argc, char *argv[]) {
+#endif
   const char *kUsageMessage = R"usage(
 Add punctuations to the input text.
 
@@ -68,4 +84,5 @@ The output text should look like below:
   fprintf(stderr, "Input text: %s\n", text.c_str());
   fprintf(stderr, "Output text: ");
   fprintf(stdout, "%s\n", text_with_punct.c_str());
+  return 0;
 }
