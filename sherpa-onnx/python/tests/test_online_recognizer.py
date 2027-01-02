@@ -321,6 +321,44 @@ class TestOnlineRecognizer(unittest.TestCase):
                 print(f"{wave_filename}\n{result}")
                 print("-" * 10)
 
+    def test_zipformer2_ctc_hlg_endpoint_in_silence(self):
+        m = "sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18"
+        model = f"{d}/{m}/ctc-epoch-30-avg-3-chunk-16-left-128.int8.onnx"
+        tokens = f"{d}/{m}/tokens.txt"
+        graph = f"{d}/{m}/HLG.fst"
+
+        if not Path(graph).is_file():
+            print("skipping test_zipformer2_ctc_hlg_endpoint_in_silence()")
+            return
+
+        sample_rate = 16000
+        chunk = np.zeros(sample_rate // 10, dtype=np.float32)
+
+        for ctc_graph in ["", graph]:
+            recognizer = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
+                model=model,
+                tokens=tokens,
+                num_threads=1,
+                enable_endpoint_detection=True,
+                rule1_min_trailing_silence=2.4,
+                ctc_graph=ctc_graph,
+            )
+            s = recognizer.create_stream()
+
+            # Rule 1 must not fire before 2.4 s of silence, with or without
+            # an HLG graph
+            num_samples = 0
+            while not recognizer.is_endpoint(s):
+                s.accept_waveform(sample_rate, chunk)
+                num_samples += chunk.size
+                while recognizer.is_ready(s):
+                    recognizer.decode_stream(s)
+                self.assertLess(num_samples, 5 * sample_rate)
+
+            seconds = num_samples / sample_rate
+            print(f"ctc_graph: '{ctc_graph}', endpoint after {seconds} s")
+            self.assertGreaterEqual(seconds, 2.4)
+
     def test_nemo_ctc_timestamps_and_endpoint(self):
         m = "sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms"
         model = f"{d}/{m}/model.onnx"
