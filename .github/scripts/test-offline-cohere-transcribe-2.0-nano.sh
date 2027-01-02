@@ -29,5 +29,16 @@ for wav in "${wavs[@]}"; do
     "$wav"
 done
 
+echo "Testing modified_beam_search"
+"$EXE" \
+  --tokens="$repo/tokens.txt" \
+  --cohere-transcribe-encoder="$repo/cohere-encoder.int8.onnx" \
+  --cohere-transcribe-decoder="$repo/cohere-decoder.int8.onnx" \
+  --cohere-transcribe-language=auto \
+  --decoding-method=modified_beam_search \
+  --max-active-paths=4 \
+  --num-threads=2 \
+  "${wavs[@]}"
+
 echo "Removing downloaded model directory: $repo"
 rm -rf "$repo"

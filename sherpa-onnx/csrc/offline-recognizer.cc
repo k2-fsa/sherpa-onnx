@@ -37,7 +37,8 @@ void OfflineRecognizerConfig::Register(ParseOptions *po) {
       "decoding-method", &decoding_method,
       "decoding method,"
       "Valid values: greedy_search, modified_beam_search. "
-      "modified_beam_search is applicable only for transducer models.");
+      "modified_beam_search is applicable only for transducer models and "
+      "Cohere Transcribe.");
 
   po->Register("max-active-paths", &max_active_paths,
                "Used only when decoding_method is modified_beam_search");

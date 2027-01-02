@@ -384,6 +384,24 @@ int32_t OfflineCohereTranscribeModel::GetMaxSeqLen() const {
   return impl_->GetMaxSeqLen();
 }
 
+int32_t OfflineCohereTranscribeModel::GetMaxNumTokens(
+    int32_t num_feature_frames, int32_t prompt_len) const {
+  int32_t max_seq_len = GetMaxSeqLen();
+
+  if (IsV2()) {
+    // v2 can emit more than 6 tokens per second on dense speech; also make
+    // sure very short clips still get enough steps. The old 6 tok/s cap is
+    // kept for v1 so its output does not change.
+    int32_t n = std::max<int32_t>(
+        32, static_cast<int32_t>(num_feature_frames / 100.0 * 12));
+    return std::min<int32_t>(n, max_seq_len - prompt_len);
+  }
+
+  // assume at most 6 tokens per second
+  int32_t n = num_feature_frames / 100.0 * 6;
+  return std::min<int32_t>(n, max_seq_len - prompt_len);
+}
+
 bool OfflineCohereTranscribeModel::IsV2() const { return impl_->IsV2(); }
 
 #if __ANDROID_API__ >= 9

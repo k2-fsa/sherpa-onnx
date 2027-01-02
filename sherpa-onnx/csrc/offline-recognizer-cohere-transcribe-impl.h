@@ -18,6 +18,7 @@
 #include "sherpa-onnx/csrc/offline-cohere-transcribe-decoder.h"
 #include "sherpa-onnx/csrc/offline-cohere-transcribe-greedy-search-decoder.h"
 #include "sherpa-onnx/csrc/offline-cohere-transcribe-model.h"
+#include "sherpa-onnx/csrc/offline-cohere-transcribe-modified-beam-search-decoder.h"
 #include "sherpa-onnx/csrc/offline-model-config.h"
 #include "sherpa-onnx/csrc/offline-recognizer-impl.h"
 #include "sherpa-onnx/csrc/offline-recognizer.h"
@@ -130,10 +131,20 @@ class OfflineRecognizerCohereTranscribeImpl : public OfflineRecognizerImpl {
     if (config_.decoding_method == "greedy_search") {
       decoder_ = std::make_unique<OfflineCohereTranscribeGreedySearchDecoder>(
           model_.get());
+    } else if (config_.decoding_method == "modified_beam_search") {
+      if (!config_.hotwords_file.empty() || !config_.lm_config.model.empty()) {
+        SHERPA_ONNX_LOGE(
+            "Hotwords and language models are not supported for Cohere "
+            "Transcribe. Ignore them");
+      }
+
+      decoder_ =
+          std::make_unique<OfflineCohereTranscribeModifiedBeamSearchDecoder>(
+              model_.get(), config_.max_active_paths);
     } else {
       SHERPA_ONNX_LOGE(
-          "Only greedy_search is supported at present for Cohere Transcribe. "
-          "Given %s",
+          "Only greedy_search and modified_beam_search are supported at "
+          "present for Cohere Transcribe. Given '%s'",
           config_.decoding_method.c_str());
       SHERPA_ONNX_EXIT(-1);
     }

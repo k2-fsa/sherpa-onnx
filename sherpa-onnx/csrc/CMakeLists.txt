@@ -11,6 +11,7 @@ if(SHERPA_ONNX_ENABLE_PYTHON)
 endif()
 
 set(sources
+  autoregressive-beam-search.cc
   base64-decode.cc
   bbpe.cc
   cat.cc
@@ -46,6 +47,7 @@ set(sources
   offline-cohere-transcribe-greedy-search-decoder.cc
   offline-cohere-transcribe-model-config.cc
   offline-cohere-transcribe-model.cc
+  offline-cohere-transcribe-modified-beam-search-decoder.cc
   offline-ctc-fst-decoder-config.cc
   offline-ctc-fst-decoder.cc
   offline-ctc-greedy-search-decoder.cc
@@ -870,6 +872,7 @@ endif()
 
 if(SHERPA_ONNX_ENABLE_TESTS)
   set(sherpa_onnx_test_srcs
+    autoregressive-beam-search-test.cc
     cat-test.cc
     circular-buffer-test.cc
     context-graph-test.cc
