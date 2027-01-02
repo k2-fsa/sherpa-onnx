@@ -899,6 +899,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-text-stream-test.cc
     offline-whisper-lang-probs-test.cc
     offline-whisper-language-candidates-test.cc
+    offline-whisper-sot-sequence-test.cc
     offline-whisper-timestamp-rules-test.cc
     packed-sequence-test.cc
     pad-sequence-test.cc
