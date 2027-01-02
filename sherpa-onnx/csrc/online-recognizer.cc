@@ -58,7 +58,7 @@ std::string VecToString<std::string>(const std::vector<std::string> &vec,
   oss << "[";
   std::string sep = "";
   for (const auto &item : vec) {
-    oss << sep << QuoteJsonString(item);
+    oss << sep << QuoteJsonString(EscapeInvalidUtf8Bytes(item));
     sep = ", ";
   }
   oss << "]";
