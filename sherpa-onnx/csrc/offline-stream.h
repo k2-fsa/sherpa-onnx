@@ -117,8 +117,9 @@ class OfflineStream {
                      the range [-1, 1].
      @param n Number of entries in waveform
 
-     Caution: You can only invoke this function once so you have to input
-              all the samples at once
+     For recognition, call this function once with all samples. Diarization
+     streams can append audio across calls. A nonempty append drops the
+     diarization cache.
    */
   void AcceptWaveform(int32_t sampling_rate, const float *waveform,
                       int32_t n) const;
@@ -152,6 +153,12 @@ class OfflineStream {
   int32_t GetOptionInt(const std::string &key, int32_t default_value = 0) const;
   float GetOptionFloat(const std::string &key,
                        float default_value = 0.0f) const;
+
+  struct DiarizationCache;
+  std::shared_ptr<const DiarizationCache> GetDiarizationCache() const;
+  void SetDiarizationCache(
+      std::shared_ptr<const DiarizationCache> cache) const;
+  uint64_t GetWaveformRevision() const;
 
  private:
   class Impl;

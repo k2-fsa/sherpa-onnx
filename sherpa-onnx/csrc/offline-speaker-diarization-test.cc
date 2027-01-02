@@ -98,6 +98,40 @@ TEST_F(OfflineSpeakerDiarizationCallbackTest, StopWithOneChunk) {
   EXPECT_EQ(num_calls_, 1);
 }
 
+TEST_F(OfflineSpeakerDiarizationCallbackTest, StopWithCache) {
+  auto stream = sd_->CreateStream();
+  stream->SetOption("enable_cache", "1");
+  stream->AcceptWaveform(sd_->SampleRate(), samples_.data(), samples_.size());
+
+  auto run = [&](int32_t stop_at) {
+    num_calls_ = 0;
+    auto callback = [this, stop_at](int32_t, int32_t total, void *) -> int32_t {
+      num_calls_ += 1;
+      num_total_ = total;
+      return num_calls_ == stop_at;
+    };
+    return sd_->Process(stream.get(), callback).NumSegments();
+  };
+
+  int32_t expected = Run(0);
+  int32_t total = num_total_;
+  ASSERT_GT(total, 2);
+
+  EXPECT_EQ(run(total / 2), 0);
+
+  // A stopped run must not leave a partial cache, so both models run again.
+  EXPECT_EQ(run(0), expected);
+  EXPECT_EQ(num_calls_, total);
+
+  // A cache hit calls the callback once and honors its return value.
+  EXPECT_EQ(run(1), 0);
+  EXPECT_EQ(num_calls_, 1);
+  EXPECT_EQ(num_total_, 1);
+
+  EXPECT_EQ(run(0), expected);
+  EXPECT_EQ(num_calls_, 1);
+}
+
 #if SHERPA_ONNX_ENABLE_C_API
 TEST_F(OfflineSpeakerDiarizationCallbackTest, StopFromCxxApi) {
   cxx::OfflineSpeakerDiarizationConfig config;
