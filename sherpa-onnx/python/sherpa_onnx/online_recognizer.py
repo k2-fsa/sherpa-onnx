@@ -84,11 +84,10 @@ class OnlineRecognizer(object):
 
         while recognizer.is_ready(stream):
             recognizer.decode_stream(stream)
-
-        if recognizer.is_endpoint(stream):
-            result = recognizer.get_result_all(stream)
-            print("Endpoint detected:", result.text)
-            recognizer.reset(stream)  # reset for next utterance
+            if recognizer.is_endpoint(stream):
+                result = recognizer.get_result_all(stream)
+                print("Endpoint detected:", result.text)
+                recognizer.reset(stream)  # reset for next utterance
 
     Please refer to the following files for more usages:
 
@@ -320,7 +319,8 @@ class OnlineRecognizer(object):
             currently only in `OnlineRecognizerTransducerImpl`.
           model_type:
             Online transducer model type. Valid values are: conformer, lstm,
-            zipformer, zipformer2. All other values lead to loading the model twice.
+            zipformer, zipformer2, gigaam_v4. For GigaAM-v4, set this to
+            "gigaam_v4" and use CPU greedy search with a matching token file.
           modeling_unit:
             The modeling unit of the model, commonly used units are bpe, cjkchar,
             cjkchar+bpe, etc. Currently, it is needed only when hotwords are
