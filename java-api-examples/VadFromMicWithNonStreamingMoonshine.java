@@ -1,39 +1,12 @@
 // Copyright 2024 Xiaomi Corporation
 
-// This file shows how to use a silero_vad model with a non-streaming
-// Moonshine tiny for speech recognition.
+// This example uses a VAD stream and a non-streaming Moonshine tiny recognizer.
 
 import com.k2fsa.sherpa.onnx.*;
 import javax.sound.sampled.*;
 
-public class VadFromMicNonStreamingMoonshine {
+public class VadFromMicWithNonStreamingMoonshine {
   private static final int sampleRate = 16000;
-  private static final int windowSize = 512;
-
-  public static Vad createVad() {
-    // please download ./silero_vad.onnx from
-    // https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
-    String model = "./silero_vad.onnx";
-    SileroVadModelConfig sileroVad =
-        SileroVadModelConfig.builder()
-            .setModel(model)
-            .setThreshold(0.5f)
-            .setMinSilenceDuration(0.25f)
-            .setMinSpeechDuration(0.5f)
-            .setWindowSize(windowSize)
-            .build();
-
-    VadModelConfig config =
-        VadModelConfig.builder()
-            .setSileroVadModelConfig(sileroVad)
-            .setSampleRate(sampleRate)
-            .setNumThreads(1)
-            .setDebug(true)
-            .setProvider("cpu")
-            .build();
-
-    return new Vad(config);
-  }
 
   public static OfflineRecognizer createOfflineRecognizer() {
     // please refer to
@@ -73,80 +46,31 @@ public class VadFromMicNonStreamingMoonshine {
   }
 
   public static void main(String[] args) {
-    Vad vad = createVad();
+    Vad vad = VadRemoveSilence.createVad(args.length > 0 ? args[0] : "silero");
     OfflineRecognizer recognizer = createOfflineRecognizer();
-
-    // https://docs.oracle.com/javase/8/docs/api/javax/sound/sampled/AudioFormat.html
-    // Linear PCM, 16000Hz, 16-bit, 1 channel, signed, little endian
-    AudioFormat format = new AudioFormat(sampleRate, 16, 1, true, false);
-
-    // https://docs.oracle.com/javase/8/docs/api/javax/sound/sampled/DataLine.Info.html#Info-java.lang.Class-javax.sound.sampled.AudioFormat-int-
-    DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
-    TargetDataLine targetDataLine;
     try {
-      targetDataLine = (TargetDataLine) AudioSystem.getLine(info);
-      targetDataLine.open(format);
-      targetDataLine.start();
+      VadMicStream.run(vad, sampleRate, segment -> {
+        double start = segment.getStart() / (double) vad.getSampleRate();
+        double duration = segment.getSamples().length / (double) vad.getSampleRate();
+        OfflineStream stream = recognizer.createStream();
+        String text;
+        try {
+          stream.acceptWaveform(segment.getSamples(), vad.getSampleRate());
+          recognizer.decode(stream);
+          text = recognizer.getResult(stream).getText();
+        } finally {
+          stream.release();
+        }
+        if (!text.isEmpty()) {
+          System.out.printf("%.3f -- %.3f: %s%n", start, start + duration, text);
+        }
+        return !text.contains("exit the program");
+      });
     } catch (LineUnavailableException e) {
-      System.out.println("Failed to open target data line: " + e.getMessage());
+      System.err.println("Failed to open microphone: " + e.getMessage());
+    } finally {
       vad.release();
       recognizer.release();
-      return;
     }
-
-    boolean printed = false;
-    byte[] buffer = new byte[windowSize * 2];
-    float[] samples = new float[windowSize];
-
-    System.out.println("Started. Please speak");
-    boolean running = true;
-    while (targetDataLine.isOpen() && running) {
-      int n = targetDataLine.read(buffer, 0, buffer.length);
-      if (n <= 0) {
-        System.out.printf("Got %d bytes. Expected %d bytes.\n", n, buffer.length);
-        continue;
-      }
-      for (int i = 0; i != windowSize; ++i) {
-        int low = buffer[2 * i] & 0xff;
-        short high = buffer[2 * i + 1];
-        int s = (high << 8) + low;
-        samples[i] = (float) s / 32768;
-      }
-
-      vad.acceptWaveform(samples);
-      if (vad.isSpeechDetected() && !printed) {
-        System.out.println("Detected speech");
-        printed = true;
-      }
-
-      if (!vad.isSpeechDetected()) {
-        printed = false;
-      }
-
-      while (!vad.empty()) {
-        SpeechSegment segment = vad.front();
-        double startTime = segment.getStart() / (double) sampleRate;
-        double duration = segment.getSamples().length / (double) sampleRate;
-
-        OfflineStream stream = recognizer.createStream();
-        stream.acceptWaveform(segment.getSamples(), sampleRate);
-        recognizer.decode(stream);
-        String text = recognizer.getResult(stream).getText();
-        stream.release();
-
-        if (!text.isEmpty()) {
-          System.out.printf("%.3f--%.3f: %s\n", startTime, startTime + duration, text);
-        }
-
-        if (text.contains("exit the program")) {
-          running = false;
-        }
-
-        vad.pop();
-      }
-    }
-
-    vad.release();
-    recognizer.release();
   }
 }

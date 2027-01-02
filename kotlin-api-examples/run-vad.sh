@@ -11,13 +11,14 @@ case "$vad_type" in
 esac
 downloadVadModels
 
-out_filename=test_vad_stream.jar
-kotlinc-jvm -include-runtime -d $out_filename \
-  test_vad_stream.kt \
+out_filename=test_vad.jar
+kotlinc-jvm -include-runtime -d "$out_filename" \
+  test_vad.kt \
   Vad.kt \
+  DenoisedAudio.kt \
   OnlineStream.kt \
   WaveReader.kt \
   faked-asset-manager.kt
 
-ls -lh $out_filename
-java -Djava.library.path=../build/lib -jar "$out_filename" "$vad_type" ./Obama.wav
+ls -lh "$out_filename"
+java -Djava.library.path=../build/lib -jar "$out_filename" "$vad_type" ./lei-jun-test.wav

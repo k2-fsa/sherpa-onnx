@@ -33,7 +33,10 @@ data class VadModelConfig(
     var sileroVadModelConfig: SileroVadModelConfig = SileroVadModelConfig(),
     var tenVadModelConfig: TenVadModelConfig = TenVadModelConfig(),
     var fireRedVadModelConfig: FireRedVadModelConfig = FireRedVadModelConfig(),
+
+    // Deprecated and retained for compatibility; this value is not used.
     var sampleRate: Int = 16000,
+
     var numThreads: Int = 1,
     var provider: String = "cpu",
     var debug: Boolean = false,
@@ -190,9 +193,7 @@ fun getVadModelConfig(type: Int): VadModelConfig? {
                     threshold = 0.5F,
                     minSilenceDuration = 0.25F,
                     minSpeechDuration = 0.25F,
-                    windowSize = 512,
                 ),
-                sampleRate = 16000,
                 numThreads = 1,
                 provider = "cpu",
             )
@@ -205,9 +206,7 @@ fun getVadModelConfig(type: Int): VadModelConfig? {
                     threshold = 0.5F,
                     minSilenceDuration = 0.25F,
                     minSpeechDuration = 0.25F,
-                    windowSize = 256,
                 ),
-                sampleRate = 16000,
                 numThreads = 1,
                 provider = "cpu",
             )
@@ -222,7 +221,6 @@ fun getVadModelConfig(type: Int): VadModelConfig? {
                     minSpeechDuration = 0.25F,
                     maxSpeechDuration = 20.0F,
                 ),
-                sampleRate = 16000,
                 numThreads = 1,
                 provider = "cpu",
             )

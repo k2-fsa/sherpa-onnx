@@ -1,92 +1,100 @@
-// Copyright 2024 Xiaomi Corporation
+// Copyright 2027 Xiaomi Corporation
 
-// This file shows how to use a silero_vad model to remove silences from
-// a wave file.
+// This example removes silence with a stream-based VAD. Select Silero or TEN
+// with the first argument.
 
 import com.k2fsa.sherpa.onnx.*;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.function.Consumer;
 
 public class VadRemoveSilence {
-  public static void main(String[] args) {
-    // please download ./silero_vad.onnx from
-    // https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
-    String model = "./silero_vad.onnx";
-    SileroVadModelConfig sileroVad =
-        SileroVadModelConfig.builder()
-            .setModel(model)
-            .setThreshold(0.5f)
-            .setMinSilenceDuration(0.25f)
-            .setMinSpeechDuration(0.5f)
-            .setWindowSize(512)
-            .setMaxSpeechDuration(5.0f)
-            .build();
+  static Vad createVad(String type) {
+    VadModelConfig.Builder config = VadModelConfig.builder().setDebug(false);
+    switch (type) {
+      case "silero":
+        config.setSileroVadModelConfig(
+            SileroVadModelConfig.builder().setModel("./silero_vad.onnx").build());
+        break;
+      case "ten":
+        config.setTenVadModelConfig(TenVadModelConfig.builder().setModel("./ten-vad.onnx").build());
+        break;
+      case "fire-red":
+        config.setFireRedVadModelConfig(
+            FireRedVadModelConfig.builder().setModel("./fire_red_vad.onnx").build());
+        break;
+      default:
+        throw new IllegalArgumentException("VAD must be silero, ten, or fire-red: " + type);
+    }
+    return new Vad(config.build());
+  }
 
-    VadModelConfig config =
-        VadModelConfig.builder()
-            .setSileroVadModelConfig(sileroVad)
-            .setSampleRate(16000)
-            .setNumThreads(1)
-            .setDebug(true)
-            .setProvider("cpu")
-            .build();
+  static void process(Vad vad, WaveReader wave, Consumer<SpeechSegment> onSegment) {
+    OnlineStream stream = vad.createStream();
+    try {
+      float[] audio = wave.getSamples();
+      int sampleRate = wave.getSampleRate();
+      int chunkSize = Math.max(1, sampleRate / 10);
+      for (int offset = 0; offset < audio.length; offset += chunkSize) {
+        stream.acceptWaveform(
+            Arrays.copyOfRange(audio, offset, Math.min(offset + chunkSize, audio.length)), sampleRate);
+        processReadySegments(vad, stream, onSegment);
+      }
+      vad.flush(stream);
+      processReadySegments(vad, stream, onSegment);
+    } finally {
+      stream.release();
+    }
+  }
 
-    Vad vad = new Vad(config);
-
-    // You can download the test file from
-    // https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
-    String testWaveFilename = "./lei-jun-test.wav";
-    WaveReader reader = new WaveReader(testWaveFilename);
-
-    int numSamples = reader.getSamples().length;
-    int numIter = numSamples / 512;
-
-    ArrayList<float[]> segments = new ArrayList<float[]>();
-
-    for (int i = 0; i != numIter; ++i) {
-      int start = i * 512;
-      int end = start + 512;
-      float[] samples = Arrays.copyOfRange(reader.getSamples(), start, end);
-      vad.acceptWaveform(samples);
-      if (vad.isSpeechDetected()) {
-        while (!vad.empty()) {
-
-          // if you want to get the starting time of this segment, you can use
-          /* double startTime = vad.front().getStart() / 16000.0; */
-
-          segments.add(vad.front().getSamples());
-          vad.pop();
+  static void processReadySegments(Vad vad, OnlineStream stream, Consumer<SpeechSegment> onSegment) {
+    while (vad.isReady(stream) || !vad.empty(stream)) {
+      if (vad.isReady(stream)) {
+        vad.process(stream);
+      }
+      while (!vad.empty(stream)) {
+        SpeechSegment segment = vad.front(stream);
+        vad.pop(stream);
+        if (segment != null) {
+          onSegment.accept(segment);
         }
       }
     }
+  }
 
-    vad.flush();
-    while (!vad.empty()) {
+  public static void main(String[] args) {
+    String type = args.length > 0 ? args[0] : "silero";
+    String input = args.length > 1 ? args[1] : "./lei-jun-test.wav";
+    String output = args.length > 2 ? args[2] : "./lei-jun-test-no-silence.wav";
+    Vad vad = createVad(type);
+    try {
+      WaveReader wave = new WaveReader(input);
+      int modelSampleRate = vad.getSampleRate();
+      List<float[]> segments = new ArrayList<>();
+      process(vad, wave, segment -> {
+        double start = segment.getStart() / (double) modelSampleRate;
+        double duration = segment.getSamples().length / (double) modelSampleRate;
+        System.out.printf("%.3f -- %.3f%n", start, start + duration);
+        segments.add(segment.getSamples());
+      });
 
-      // if you want to get the starting time of this segment, you can use
-      /* double startTime = vad.front().getStart() / 16000.0; */
-
-      segments.add(vad.front().getSamples());
-      vad.pop();
+      int numSamples = 0;
+      for (float[] segment : segments) {
+        numSamples += segment.length;
+      }
+      float[] samples = new float[numSamples];
+      int offset = 0;
+      for (float[] segment : segments) {
+        System.arraycopy(segment, 0, samples, offset, segment.length);
+        offset += segment.length;
+      }
+      if (!WaveWriter.write(output, samples, modelSampleRate)) {
+        throw new RuntimeException("Failed to write " + output);
+      }
+      System.out.printf("Saved to %s%n", output);
+    } finally {
+      vad.release();
     }
-
-    // get total number of samples
-    int n = 0;
-    for (float[] s : segments) {
-      n += s.length;
-    }
-
-    float[] allSamples = new float[n];
-    int i = 0;
-    for (float[] s : segments) {
-      System.arraycopy(s, 0, allSamples, i, s.length);
-      i += s.length;
-    }
-
-    String outFilename = "lei-jun-test-no-silence.wav";
-    WaveWriter.write(outFilename, allSamples, 16000);
-    System.out.printf("Saved to %s\n", outFilename);
-
-    vad.release();
   }
 }

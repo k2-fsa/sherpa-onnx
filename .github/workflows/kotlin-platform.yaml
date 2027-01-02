@@ -178,18 +178,8 @@ jobs:
           - offline-speech-denoiser-voxlock-with-voice-sample
           - online-speech-denoiser-voxlock
           - online-speech-denoiser-voxlock-with-voice-sample
-          - forced-alignment-english
-          - forced-alignment-chinese
-          - vad-fire-red
-          - vad-stream-silero
-          - vad-stream-ten
-          - vad-stream-fire-red
-          - vad-silero-whisper
-          - vad-silero-sensevoice
-          - vad-ten-whisper
-          - vad-ten-sensevoice
-          - vad-fire-red-whisper
-          - vad-fire-red-sensevoice
+          - forced-alignment
+          - vad
     steps:
       - name: Install unzip
         if: runner.os == 'Windows'
@@ -240,30 +230,33 @@ jobs:
           if-no-files-found: ignore
 
       - name: Setup Python for alignment artifacts
-        if: startsWith(matrix.group, 'forced-alignment-')
+        if: matrix.group == 'forced-alignment'
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Generate alignment word clips
-        if: startsWith(matrix.group, 'forced-alignment-')
+        if: matrix.group == 'forced-alignment'
         shell: bash
         env:
           TEST_GROUP: ${{ matrix.group }}
         run: |
           python3 -m pip install soundfile
           # The wildcard also matches the compiled .jar beside the output directory.
-          dir="kotlin-api-examples/test_${TEST_GROUP//-/_}"
-          test -d "$dir"
           shopt -s failglob
-          for grid in "$dir/"*.TextGrid; do
-            python3 ./python-api-examples/textgrid-to-word-wavs.py \
-              --wav "${grid%.TextGrid}.wav" --textgrid "$grid" \
-              --out-dir "$dir/word-clips"
+          for dir in \
+            kotlin-api-examples/test_forced_alignment_english \
+            kotlin-api-examples/test_forced_alignment_chinese; do
+            test -d "$dir"
+            for grid in "$dir/"*.TextGrid; do
+              python3 ./python-api-examples/textgrid-to-word-wavs.py \
+                --wav "${grid%.TextGrid}.wav" --textgrid "$grid" \
+                --out-dir "$dir/word-clips"
+            done
           done
 
       - uses: actions/upload-artifact@v7
-        if: startsWith(matrix.group, 'forced-alignment-') || contains(matrix.group, 'tts') || contains(matrix.group, 'denoiser')
+        if: matrix.group == 'forced-alignment' || contains(matrix.group, 'tts') || contains(matrix.group, 'denoiser')
         with:
           name: kotlin-output-${{ inputs.platform }}-${{ matrix.group }}
           path: |

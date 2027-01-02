@@ -15,31 +15,22 @@ This directory contains examples for the JAVA API of sherpa-onnx.
 
 # Usage
 
-## Voice activity detection with independent streams
+## Voice activity detection
 
-Run `./run-vad-stream.sh` from this directory. It downloads the models and
-recordings from the [ASR release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models).
-[VadStream.java](VadStream.java) prints speech intervals.
-[VadStreamAsr.java](VadStreamAsr.java) sends segments from Silero and TEN to
-Whisper tiny.en (`Obama.wav`) and SenseVoice (`lei-jun-test.wav`).
-When the Java binding includes `FireRedVadModelConfig`, the same script
-builds [VadStreamFireRedAsr.java](VadStreamFireRedAsr.java) and checks both
-recordings with FireRed as well. Each VAD and ASR pair must produce a
-non-empty transcript from a detected segment.
+Run `./run-vad.sh` to test silence removal and VAD+ASR with Silero and TEN.
+The `VadRemoveSilence.java` and `VadAsr.java` examples select the VAD model
+with `silero` or `ten`; they do not need a model-specific example file. The
+ASR example uses Whisper tiny.en and SenseVoice.
 
-Create one `OnlineStream` per recording with `vad.createStream()`. Feed
-`stream.acceptWaveform(samples, inputSampleRate)` with the recording's rate.
-Segment start offsets and samples use `vad.getSampleRate()` from the model.
-Use the stream only with its creating detector. Release it before releasing
-the detector. The methods without a stream use a separate private default
-stream in the native detector.
+Both examples feed 100 ms chunks to an `OnlineStream`; the stream accepts
+arbitrary chunk sizes. They process ready input, drain completed segments, and
+flush at end of input. Input chunks use the wave file sample rate. Segment
+samples and timestamps use `vad.getSampleRate()`.
 
-Call `vad.process(stream)` while `vad.isReady(stream)`. After each step,
-`isSpeechDetected(stream)` reports the speech state and `currentSegment(stream)`
-copies ongoing speech, if any. Drain completed segments with `front(stream)`
-and `pop(stream)` until `empty(stream)`. Call `flush(stream)` after the last
-chunk and drain again. Use `reset(stream)` before another recording.
-`clear(stream)` only discards queued segments.
+Microphone examples use the same stream-based processing in `VadMicStream.java`.
+The microphone format and `acceptWaveform` call carry the input sample rate;
+the VAD config does not set a sample rate or window size. Pass `ten` as the
+first argument to a microphone runner to select TEN; Silero is the default.
 
 ## Offline machine translation
 
@@ -190,35 +181,4 @@ The punctuation model supports both English and Chinese.
 
 ```bash
 ./run-vad-from-mic-non-streaming-whisper.sh
-```
-
-## VAD (Remove silence)
-
-```bash
-./run-vad-remove-silence.sh
-./run-ten-vad-remove-silence.sh
-```
-
-## VAD + Non-streaming Dolphin CTC for speech recognition
-
-```bash
-./run-vad-non-streaming-dolphin-ctc.sh
-```
-
-## VAD + Non-streaming SenseVoice for speech recognition
-
-```bash
-./run-vad-non-streaming-sense-voice.sh
-```
-
-## VAD + Non-streaming Paraformer for speech recognition
-
-```bash
-./run-vad-non-streaming-paraformer.sh
-```
-
-## Keyword spotter
-
-```bash
-./run-kws-from-file.sh
 ```

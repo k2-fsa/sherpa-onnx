@@ -51,18 +51,20 @@ case "${1:-}" in
   offline-speech-denoiser-voxlock-with-voice-sample) bash ./run-offline-speech-denoiser-voxlock-with-voice-sample.sh ;;
   online-speech-denoiser-voxlock) bash ./run-online-speech-denoiser-voxlock.sh ;;
   online-speech-denoiser-voxlock-with-voice-sample) bash ./run-online-speech-denoiser-voxlock-with-voice-sample.sh ;;
-  forced-alignment-english) bash ./run-forced-alignment-english.sh ;;
-  forced-alignment-chinese) bash ./run-forced-alignment-chinese.sh ;;
-  vad-fire-red) bash ./run-vad-fire-red.sh ;;
-  vad-stream-silero) bash ./run-vad-stream.sh 0 ;;
-  vad-stream-ten) bash ./run-vad-stream.sh 1 ;;
-  vad-stream-fire-red) bash ./run-vad-stream.sh 2 ;;
-  vad-silero-whisper) bash ./run-vad-asr.sh 0 whisper ;;
-  vad-silero-sensevoice) bash ./run-vad-asr.sh 0 sensevoice ;;
-  vad-ten-whisper) bash ./run-vad-asr.sh 1 whisper ;;
-  vad-ten-sensevoice) bash ./run-vad-asr.sh 1 sensevoice ;;
-  vad-fire-red-whisper) bash ./run-vad-asr.sh 2 whisper ;;
-  vad-fire-red-sensevoice) bash ./run-vad-asr.sh 2 sensevoice ;;
+  forced-alignment)
+    bash ./run-forced-alignment-english.sh
+    bash ./run-forced-alignment-chinese.sh
+    ;;
+  vad)
+    for vad_type in 0 1 2; do
+      bash ./run-vad.sh "$vad_type"
+    done
+    for vad_type in 0 1 2; do
+      for asr_type in whisper sensevoice; do
+        bash ./run-vad-stream-asr.sh "$vad_type" "$asr_type"
+      done
+    done
+    ;;
   *)
     echo "Unknown Kotlin test group: ${1:-}" >&2
     exit 1
