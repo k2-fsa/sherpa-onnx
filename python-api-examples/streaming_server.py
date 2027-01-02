@@ -775,7 +775,6 @@ Go back to <a href="/streaming_record.html">/streaming_record.html</a>
                             "text": result,
                             "segment": segment,
                         }
-                        await socket.send(json.dumps(message))
 
                     self.recognizer.reset(stream)
                     segment += 1
