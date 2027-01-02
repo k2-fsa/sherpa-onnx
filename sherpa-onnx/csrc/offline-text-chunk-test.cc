@@ -77,5 +77,33 @@ TEST(OfflineTextChunk, PrefersHindiUrduAndArabicSentenceEnds) {
   check("डॉ. राव आए।", " वे कल जाएंगे।");
 }
 
+TEST(OfflineTextChunk, KeepsNumbersAbbreviationsAndDomainNamesWhole) {
+  // The chunk ends at most max_bytes after the start of the text.
+  auto check = [](const std::string &text, size_t max_bytes,
+                  const std::string &expected) {
+    auto chunk = FindNextOfflineTextChunk(
+        text, 0, max_bytes, [](std::string_view) { return true; });
+    EXPECT_EQ(text.substr(chunk.begin, chunk.end - chunk.begin), expected);
+  };
+
+  // An earlier sentence end is used instead.
+  check("It rained. The river rose 3.14 meters in a day.", 40, "It rained.");
+  check("It rained. Then Dr. Smith came home late.", 30, "It rained.");
+  check("Did it rain? See example.com for the full report.", 40,
+        "Did it rain?");
+  check("今天下雨。水位上升了3.14米，明天还会下雨。",
+        std::string("今天下雨。水位上升了3.14米").size(), "今天下雨。");
+
+  // The number continues after the last byte we look at.
+  check("It rained. The river rose 3.14 meters.", 28, "It rained.");
+
+  // There is no sentence end, so the text is cut at a space.
+  check("The river rose 3.14 meters in one single day", 30,
+        "The river rose 3.14 meters in ");
+
+  // A sentence may end with a number.
+  check("It was 2024. The river rose.", 20, "It was 2024.");
+}
+
 }  // namespace
 }  // namespace sherpa_onnx
