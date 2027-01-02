@@ -6,6 +6,7 @@ on:
       - master
       - go-win-arm64
     paths:
+      - '.github/scripts/select-nightly-native-libs.sh'
       - '.github/workflows/test-go.yaml'
       - '.github/workflows/test-go-platform.yaml'
       - 'go-api-examples/**'
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       use_nightly:
-        description: Download native libraries from the nightly release instead of building them
+        description: Force downloading native libraries from the nightly release
         required: false
         default: false
         type: boolean

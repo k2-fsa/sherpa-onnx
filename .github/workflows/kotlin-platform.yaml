@@ -22,6 +22,8 @@ jobs:
   build:
     name: Build ${{ inputs.platform }}
     runs-on: ${{ inputs.runner }}
+    outputs:
+      use_nightly: ${{ steps.native-mode.outputs.use_nightly }}
     steps:
       - name: Install unzip
         if: runner.os == 'Windows'
@@ -32,8 +34,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
-        if: inputs.use_nightly != true
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: ./new-release.sh
 
@@ -44,17 +53,17 @@ jobs:
           architecture: ${{ inputs.platform == 'windows-x86' && 'x86' || endsWith(inputs.platform, '-arm64') && 'aarch64' || 'x64' }}
 
       - name: Enable ccache
-        if: inputs.use_nightly != true && runner.os != 'Windows'
+        if: steps.native-mode.outputs.use_nightly != 'true' && runner.os != 'Windows'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.platform }}-kotlin
 
       - name: Enable sccache
-        if: inputs.use_nightly != true && runner.os == 'Windows' && inputs.runner != 'windows-11-arm'
+        if: steps.native-mode.outputs.use_nightly != 'true' && runner.os == 'Windows' && inputs.runner != 'windows-11-arm'
         uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Build JNI libraries from source
-        if: inputs.use_nightly != true
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
@@ -96,7 +105,7 @@ jobs:
             -print -quit | grep -q .
 
       - name: Download JNI libraries from nightly
-        if: inputs.use_nightly == true
+        if: steps.native-mode.outputs.use_nightly == 'true'
         shell: bash
         run: |
           archive="sherpa-onnx-nightly-${{ inputs.platform }}-shared.tar.bz2"

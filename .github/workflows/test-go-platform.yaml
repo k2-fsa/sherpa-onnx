@@ -21,13 +21,22 @@ jobs:
   build-libs:
     name: Build ${{ inputs.os }} ${{ inputs.arch }}
     runs-on: ${{ inputs.os }}
+    outputs:
+      use_nightly: ${{ steps.native-mode.outputs.use_nightly }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Cache built libraries
-        if: inputs.use_nightly != true
+        if: steps.native-mode.outputs.use_nightly != 'true'
         id: cache-libs
         uses: actions/cache@v4
         with:
@@ -37,14 +46,14 @@ jobs:
           key: go-libs-${{ inputs.os }}-${{ inputs.arch }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'sherpa-onnx/csrc/**', '!sherpa-onnx/csrc/version.cc', 'sherpa-onnx/c-api/**') }}-v10
 
       - name: Update version
-        if: inputs.use_nightly != true
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           ./new-release.sh
           git diff .
 
       - name: ccache
-        if: inputs.use_nightly != true && inputs.os != 'macos-15-intel'
+        if: steps.native-mode.outputs.use_nightly != 'true' && inputs.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-${{ inputs.arch }}-go
@@ -86,7 +95,7 @@ jobs:
           go env -w CGO_ENABLED=1
 
       - name: Build sherpa-onnx
-        if: inputs.use_nightly != true && steps.cache-libs.outputs.cache-hit != 'true'
+        if: steps.native-mode.outputs.use_nightly != 'true' && steps.cache-libs.outputs.cache-hit != 'true'
         shell: bash
         run: |
           upload_dir=$PWD/to-upload
@@ -156,7 +165,7 @@ jobs:
           fi
 
       - name: Download nightly libraries
-        if: inputs.use_nightly == true
+        if: steps.native-mode.outputs.use_nightly == 'true'
         shell: bash
         run: |
           case "${{ inputs.os }}-${{ inputs.arch }}" in
@@ -182,7 +191,7 @@ jobs:
           echo "NIGHTLY_PACKAGE_DIR=$package_dir" >> "$GITHUB_ENV"
 
       - name: Copy nightly libraries into the Go package
-        if: inputs.use_nightly == true
+        if: steps.native-mode.outputs.use_nightly == 'true'
         shell: bash
         run: |
           if [[ "${{ inputs.os }}" == macos-latest ]]; then

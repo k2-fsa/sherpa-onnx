@@ -11,6 +11,7 @@ on:
       - '.github/workflows/java.yaml'
       - '.github/workflows/java-platform.yaml'
       - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - '.github/scripts/test-java-group.sh'
       - '.github/scripts/java/**'
       - 'cmake/**'
@@ -23,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       use_nightly:
-        description: Download JNI and sherpa-onnx libraries from the nightly release
+        description: Force downloading JNI and sherpa-onnx libraries from the nightly release
         required: false
         default: false
         type: boolean

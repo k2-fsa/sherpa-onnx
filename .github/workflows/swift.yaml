@@ -8,6 +8,7 @@ on:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
+      - '.github/scripts/select-nightly-native-libs.sh'
       - 'build-macos.sh'
       - 'build-linux-swift.sh'
       - 'build-windows-swift.sh'
@@ -45,7 +46,7 @@ on:
   workflow_dispatch:
     inputs:
       use_nightly:
-        description: Download prebuilt native libraries from nightly instead of building from source
+        description: Force downloading prebuilt native libraries from nightly
         type: boolean
         default: false
 

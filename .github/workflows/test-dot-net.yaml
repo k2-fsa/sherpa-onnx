@@ -6,6 +6,7 @@ on:
       - master
       - dot-net
     paths:
+      - '.github/scripts/select-nightly-native-libs.sh'
       - '.github/workflows/test-dot-net*.yaml'
       - '.github/scripts/test-dot-net*.sh'
       - 'cmake/**'
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       use_nightly:
-        description: Use native libraries from the nightly GitHub release
+        description: Force using native libraries from the nightly GitHub release
         required: true
         default: false
         type: boolean

@@ -8,6 +8,7 @@ on:
       - dart-vosk
       - dart
     paths:
+      - '.github/scripts/select-nightly-native-libs.sh'
       - '.github/workflows/test-dart*.yaml'
       - '.github/scripts/dart/**'
       - 'dart-api-examples/**'
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       use_nightly:
-        description: Download the native libraries from the nightly release instead of building them
+        description: Force downloading the native libraries from the nightly release
         required: false
         default: false
         type: boolean

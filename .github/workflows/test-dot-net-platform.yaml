@@ -24,13 +24,22 @@ jobs:
   build:
     name: Build ${{ inputs.rid }}${{ inputs.use_nightly && ' (nightly)' || '' }}
     runs-on: ${{ inputs.runner }}
+    outputs:
+      use_nightly: ${{ steps.native-mode.outputs.use_nightly }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
-        if: inputs.use_nightly != true
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: ./new-release.sh
 
@@ -52,13 +61,13 @@ jobs:
         run: python3 -m pip install --upgrade pip Jinja2
 
       - name: Enable ccache
-        if: inputs.use_nightly != true && runner.os != 'Windows'
+        if: steps.native-mode.outputs.use_nightly != 'true' && runner.os != 'Windows'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.rid }}-dotnet
 
       - name: Build sherpa-onnx
-        if: inputs.use_nightly != true
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           if [[ "$RUNNER_OS" != Windows ]]; then
@@ -90,7 +99,7 @@ jobs:
           cp -av build/install/lib/. "/tmp/$source_rid/"
 
       - name: Download nightly native libraries
-        if: inputs.use_nightly == true
+        if: steps.native-mode.outputs.use_nightly == 'true'
         shell: bash
         run: |
           archive="sherpa-onnx-nightly-${{ inputs.nightly_target }}-shared.tar.bz2"
@@ -163,7 +172,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Update version
-        if: inputs.use_nightly != true
+        if: needs.build.outputs.use_nightly != 'true'
         shell: bash
         run: ./new-release.sh
 

@@ -11,6 +11,7 @@ on:
       - '.github/workflows/kotlin.yaml'
       - '.github/workflows/kotlin-platform.yaml'
       - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - '.github/scripts/test-kotlin-group.sh'
       - 'cmake/**'
       - 'kotlin-api-examples/**'
@@ -23,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       use_nightly:
-        description: Download JNI and sherpa-onnx libraries from the nightly release
+        description: Force downloading JNI and sherpa-onnx libraries from the nightly release
         required: false
         default: false
         type: boolean
