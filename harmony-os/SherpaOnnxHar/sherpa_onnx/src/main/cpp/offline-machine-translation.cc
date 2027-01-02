@@ -4,6 +4,7 @@
 #include <cstring>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "macros.h"  // NOLINT
 #include "napi.h"    // NOLINT
@@ -196,6 +197,22 @@ static const SherpaOnnxOfflineTextStream *GetTextStreamAndCheckStrings(
   return info[0].As<Napi::External<SherpaOnnxOfflineTextStream>>().Data();
 }
 
+// The C API takes NUL-terminated strings, so a string with an embedded NUL
+// would be cut short silently. Throw instead and return false.
+static bool CheckNoEmbeddedNul(Napi::Env env, const std::string &s,
+                               const char *name) {
+  if (s.find('\0') == std::string::npos) {
+    return true;
+  }
+
+  std::ostringstream os;
+  os << "The " << name << " must not contain a NUL character";
+
+  Napi::TypeError::New(env, os.str()).ThrowAsJavaScriptException();
+
+  return false;
+}
+
 static void OfflineTextStreamSetSourceTextWrapper(
     const Napi::CallbackInfo &info) {
   const SherpaOnnxOfflineTextStream *stream =
@@ -205,6 +222,10 @@ static void OfflineTextStreamSetSourceTextWrapper(
   }
 
   std::string text = info[1].As<Napi::String>().Utf8Value();
+  if (!CheckNoEmbeddedNul(info.Env(), text, "source text")) {
+    return;
+  }
+
   SherpaOnnxOfflineTextStreamSetSourceText(stream, text.c_str());
 }
 
@@ -217,6 +238,11 @@ static void OfflineTextStreamSetOptionWrapper(const Napi::CallbackInfo &info) {
 
   std::string key = info[1].As<Napi::String>().Utf8Value();
   std::string value = info[2].As<Napi::String>().Utf8Value();
+  if (!CheckNoEmbeddedNul(info.Env(), key, "option key") ||
+      !CheckNoEmbeddedNul(info.Env(), value, "option value")) {
+    return;
+  }
+
   SherpaOnnxOfflineTextStreamSetOption(stream, key.c_str(), value.c_str());
 }
 
@@ -283,12 +309,16 @@ static Napi::Object ChunkToJs(
 struct TranslationCallbackData {
   Napi::Env env;
   Napi::Function callback;
-  std::string error;
+  // Set when the callback threw. error keeps the thrown value itself, so it
+  // can be rethrown unchanged, even when it has no message or is not an Error.
+  bool failed = false;
+  Napi::Error error;
 };
 
 // Runs on the JavaScript thread, inside the synchronous translate call.
 // A JS exception must not unwind through the C API or stay pending on the
-// env, so it stops translation and is rethrown after the call returns.
+// env, so it stops translation and the original value is rethrown after the
+// call returns.
 // Both node-addon-api exception modes are covered.
 static int32_t TranslationCallback(
     const SherpaOnnxOfflineTranslationChunkResult *chunk, float progress,
@@ -303,21 +333,24 @@ static int32_t TranslationCallback(
         {ChunkToJs(env, *chunk), Napi::Number::New(env, progress)});
 
     if (env.IsExceptionPending()) {
-      data->error = env.GetAndClearPendingException().Message();
+      data->failed = true;
+      data->error = env.GetAndClearPendingException();
       return 0;
     }
 
     // Return false or 0 to stop. Any other value, including undefined,
     // continues translation.
     if ((v.IsBoolean() && !v.As<Napi::Boolean>().Value()) ||
-        (v.IsNumber() && v.As<Napi::Number>().Int32Value() == 0)) {
+        (v.IsNumber() && v.As<Napi::Number>().DoubleValue() == 0)) {
       return 0;
     }
-  } catch (const Napi::Error &e) {
-    data->error = e.Message();
+  } catch (Napi::Error &e) {
+    data->failed = true;
+    data->error = std::move(e);
     return 0;
   } catch (...) {
-    data->error = "unknown error";
+    data->failed = true;
+    data->error = Napi::Error::New(env, "Translation callback failed");
     return 0;
   }
 
@@ -377,14 +410,13 @@ static void OfflineMachineTranslationTranslateStreamWrapper(
     return;
   }
 
-  TranslationCallbackData data{env, info[2].As<Napi::Function>(), ""};
+  TranslationCallbackData data{env, info[2].As<Napi::Function>()};
 
   SherpaOnnxOfflineMachineTranslationTranslateStream(
       translator, stream, TranslationCallback, &data);
 
-  if (!data.error.empty()) {
-    Napi::Error::New(env, "Translation callback threw: " + data.error)
-        .ThrowAsJavaScriptException();
+  if (data.failed) {
+    data.error.ThrowAsJavaScriptException();
   }
 }
 
