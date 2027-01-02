@@ -5,9 +5,12 @@
 #include "sherpa-onnx/csrc/offline-transducer-modified-beam-search-nemo-decoder.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <deque>
+#include <memory>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -24,68 +27,38 @@ namespace sherpa_onnx {
 
 namespace {
 
-// Helper structure to track hypothesis with decoder state
+// Decoder output after a token sequence. It depends only on the tokens, so all
+// hypotheses with the same tokens share one node and the decoder runs once.
+struct DecoderNode {
+  // Decoder states before token. Set until the decoder has consumed token,
+  // null for the first token of an utterance
+  std::shared_ptr<std::vector<Ort::Value>> prev_states;
+
+  int32_t token = 0;
+
+  Ort::Value out{nullptr};
+  std::shared_ptr<std::vector<Ort::Value>> states;
+
+  // Owns the nodes: a pruned token sequence is often extended again from the
+  // same node on the next frame
+  std::unordered_map<int32_t, std::shared_ptr<DecoderNode>> next;
+};
+
 struct NeMoHypothesis {
   std::vector<int32_t> ys;          // token sequence (excluding initial blank)
   std::vector<int32_t> timestamps;  // timestamps for each token
   std::vector<int32_t> durations;   // durations for TDT
   std::vector<float> ys_probs;      // log probability for each token
   float log_prob = 0.0f;            // accumulated log probability
-  std::vector<Ort::Value> decoder_states;       // RNN/LSTM states
+
+  std::shared_ptr<DecoderNode> decoder;         // decoder output after ys
   const ContextState *context_state = nullptr;  // context graph state
-  OrtAllocator *allocator = nullptr;            // allocator for cloning states
   int32_t frame_offset = 0;  // current frame position for this hypothesis
   int32_t num_symbols =
       0;  // number of non-blank symbols emitted at current frame
   // context-graph score not given yet, see
   // ContextGraph::ForwardOneStepOnFrame()
   float context_withheld = 0.0f;
-
-  NeMoHypothesis() = default;
-
-  // Copy constructor - needed for hypothesis expansion
-  NeMoHypothesis(const NeMoHypothesis &other)
-      : ys(other.ys),
-        timestamps(other.timestamps),
-        durations(other.durations),
-        ys_probs(other.ys_probs),
-        log_prob(other.log_prob),
-        context_state(other.context_state),
-        allocator(other.allocator),
-        frame_offset(other.frame_offset),
-        num_symbols(other.num_symbols),
-        context_withheld(other.context_withheld) {
-    // Deep copy of decoder states
-    decoder_states.reserve(other.decoder_states.size());
-    for (const auto &state : other.decoder_states) {
-      decoder_states.push_back(Clone(allocator, &state));
-    }
-  }
-
-  NeMoHypothesis &operator=(const NeMoHypothesis &other) {
-    if (this != &other) {
-      ys = other.ys;
-      timestamps = other.timestamps;
-      durations = other.durations;
-      ys_probs = other.ys_probs;
-      log_prob = other.log_prob;
-      context_state = other.context_state;
-      allocator = other.allocator;
-      frame_offset = other.frame_offset;
-      num_symbols = other.num_symbols;
-      context_withheld = other.context_withheld;
-
-      decoder_states.clear();
-      decoder_states.reserve(other.decoder_states.size());
-      for (const auto &state : other.decoder_states) {
-        decoder_states.push_back(Clone(allocator, &state));
-      }
-    }
-    return *this;
-  }
-
-  NeMoHypothesis(NeMoHypothesis &&) = default;
-  NeMoHypothesis &operator=(NeMoHypothesis &&) = default;
 };
 
 }  // namespace
@@ -98,6 +71,56 @@ static Ort::Value BuildModeInput(OfflineTransducerNeMoModel *model,
                                         shape.size());
   mode.GetTensorMutableData<int32_t>()[0] = mode_id;
   return mode;
+}
+
+static std::shared_ptr<DecoderNode> GetNextNode(
+    const std::shared_ptr<DecoderNode> &node, int32_t token) {
+  auto &next = node->next[token];
+  if (!next) {
+    next = std::make_shared<DecoderNode>();
+    next->prev_states = node->states;
+    next->token = token;
+  }
+
+  return next;
+}
+
+// Run the decoder for the token of the given node if that has not been done.
+// mode must be the same for all nodes of an utterance.
+static void RunDecoder(OfflineTransducerNeMoModel *model, DecoderNode *node,
+                       Ort::Value mode) {
+  if (node->out) {
+    return;
+  }
+
+  auto memory_info =
+      Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+
+  std::array<int64_t, 2> token_shape = {1, 1};
+  Ort::Value token = Ort::Value::CreateTensor(
+      memory_info, &node->token, 1, token_shape.data(), token_shape.size());
+
+  int32_t length = 1;
+  std::array<int64_t, 1> length_shape = {1};
+  Ort::Value token_length = Ort::Value::CreateTensor(
+      memory_info, &length, 1, length_shape.data(), length_shape.size());
+
+  std::vector<Ort::Value> states;
+  if (node->prev_states) {
+    for (auto &s : *node->prev_states) {
+      states.push_back(View(&s));
+    }
+  } else {
+    states = model->GetDecoderInitStates(1);
+  }
+
+  auto out = model->RunDecoder(std::move(token), std::move(token_length),
+                               std::move(states), std::move(mode));
+  node->out = std::move(out.first);
+  node->states =
+      std::make_shared<std::vector<Ort::Value>>(std::move(out.second));
+
+  node->prev_states.reset();
 }
 
 // Merge hypotheses with the same token sequence (log-add of their scores,
@@ -156,8 +179,6 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
-  OrtAllocator *allocator = model_->Allocator();
-
   const float *encoder_data = encoder_out.GetTensorData<float>();
 
   // Get per-utterance lengths
@@ -212,9 +233,10 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
       NeMoHypothesis blank_hyp;
       blank_hyp.log_prob = 0.0f;
       blank_hyp.context_state = context_state;
-      blank_hyp.allocator = allocator;
       blank_hyp.frame_offset = 0;
-      blank_hyp.decoder_states = model_->GetDecoderInitStates(1);
+      // Use blank_id as initial token
+      blank_hyp.decoder = std::make_shared<DecoderNode>();
+      blank_hyp.decoder->token = blank_id;
       cur_hyps.push_back(std::move(blank_hyp));
     }
 
@@ -287,20 +309,8 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
       for (auto &hyp : cur_hyps) {
         if (hyp.num_symbols >= max_symbols_per_frame) {
           // Reached the per-frame symbol limit, force blank to advance frame
-          NeMoHypothesis new_hyp;
-          new_hyp.ys = hyp.ys;
-          new_hyp.timestamps = hyp.timestamps;
-          new_hyp.durations = hyp.durations;
-          new_hyp.ys_probs = hyp.ys_probs;
-          new_hyp.context_state = hyp.context_state;
-          new_hyp.context_withheld = hyp.context_withheld;
-          new_hyp.allocator = allocator;
-          new_hyp.log_prob = hyp.log_prob;
+          NeMoHypothesis new_hyp = hyp;
           new_hyp.num_symbols = 0;
-          new_hyp.decoder_states.reserve(hyp.decoder_states.size());
-          for (const auto &state : hyp.decoder_states) {
-            new_hyp.decoder_states.push_back(Clone(allocator, &state));
-          }
           new_hyp.frame_offset = hyp.frame_offset + 1;
           place(std::move(new_hyp));
           continue;
@@ -314,42 +324,12 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
             memory_info, const_cast<float *>(frame_data), encoder_dim,
             encoder_3d_shape.data(), encoder_3d_shape.size());
 
-        // Prepare decoder input: use blank_id as initial token, then last
-        // emitted token
-        int32_t last_token = hyp.ys.empty() ? blank_id : hyp.ys.back();
-        std::array<int64_t, 2> decoder_input_shape = {1, 1};
-        std::vector<int32_t> decoder_input_data = {last_token};
-
-        Ort::Value decoder_input = Ort::Value::CreateTensor(
-            memory_info, decoder_input_data.data(), 1,
-            decoder_input_shape.data(), decoder_input_shape.size());
-
-        std::array<int64_t, 1> decoder_input_length_shape = {1};
-        std::vector<int32_t> decoder_input_length_data = {1};
-
-        Ort::Value decoder_input_length = Ort::Value::CreateTensor(
-            memory_info, decoder_input_length_data.data(), 1,
-            decoder_input_length_shape.data(),
-            decoder_input_length_shape.size());
-
-        // Clone decoder states for this expansion
-        std::vector<Ort::Value> decoder_states_copy;
-        decoder_states_copy.reserve(hyp.decoder_states.size());
-        for (const auto &state : hyp.decoder_states) {
-          decoder_states_copy.push_back(Clone(allocator, &state));
-        }
-
-        auto decoder_result = model_->RunDecoder(
-            std::move(decoder_input), std::move(decoder_input_length),
-            std::move(decoder_states_copy),
-            has_mode_input ? View(&mode_tensor) : Ort::Value{nullptr});
-
-        Ort::Value decoder_out = std::move(decoder_result.first);
-        std::vector<Ort::Value> next_states = std::move(decoder_result.second);
+        RunDecoder(model_, hyp.decoder.get(),
+                   has_mode_input ? View(&mode_tensor) : Ort::Value{nullptr});
 
         // Run joiner
-        Ort::Value logit =
-            model_->RunJoiner(View(&encoder_out_frame), View(&decoder_out));
+        Ort::Value logit = model_->RunJoiner(View(&encoder_out_frame),
+                                             View(&hyp.decoder->out));
 
         auto logit_shape = logit.GetTensorTypeAndShapeInfo().GetShape();
         int32_t output_size = static_cast<int32_t>(logit_shape.back());
@@ -401,19 +381,6 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
                                     std::min(max_active_paths_, num_durations));
         }
 
-        auto extend = [&](float log_prob) {
-          NeMoHypothesis new_hyp;
-          new_hyp.ys = hyp.ys;
-          new_hyp.timestamps = hyp.timestamps;
-          new_hyp.durations = hyp.durations;
-          new_hyp.ys_probs = hyp.ys_probs;
-          new_hyp.context_state = hyp.context_state;
-          new_hyp.context_withheld = hyp.context_withheld;
-          new_hyp.allocator = allocator;
-          new_hyp.log_prob = log_prob;
-          return new_hyp;
-        };
-
         // Blank: keep the decoder state and advance by each candidate
         // duration. As in the greedy search, blank never has duration 0.
         std::vector<int32_t> blank_skips;
@@ -433,11 +400,8 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
             log_prob += duration_logits[d];
           }
 
-          NeMoHypothesis new_hyp = extend(log_prob);
-          new_hyp.decoder_states.reserve(hyp.decoder_states.size());
-          for (const auto &state : hyp.decoder_states) {
-            new_hyp.decoder_states.push_back(Clone(allocator, &state));
-          }
+          NeMoHypothesis new_hyp = hyp;
+          new_hyp.log_prob = log_prob;
           new_hyp.frame_offset = hyp.frame_offset + d;
           new_hyp.num_symbols = 0;
           place(std::move(new_hyp));
@@ -476,17 +440,14 @@ OfflineTransducerModifiedBeamSearchNeMoDecoder::Decode(
             log_prob += duration_logits[d];
           }
 
-          NeMoHypothesis new_hyp = extend(log_prob);
+          NeMoHypothesis new_hyp = hyp;
+          new_hyp.log_prob = log_prob;
+          new_hyp.decoder = GetNextNode(hyp.decoder, token);
           new_hyp.ys.push_back(token);
           new_hyp.timestamps.push_back(hyp.frame_offset);
           new_hyp.ys_probs.push_back(token_logits[token]);
           if (is_tdt_) {
             new_hyp.durations.push_back(d);
-          }
-
-          new_hyp.decoder_states.reserve(next_states.size());
-          for (const auto &state : next_states) {
-            new_hyp.decoder_states.push_back(Clone(allocator, &state));
           }
 
           // Update context graph. Only the first token of a frame gets the
