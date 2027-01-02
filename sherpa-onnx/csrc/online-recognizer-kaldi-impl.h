@@ -80,7 +80,20 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
     r.segment = s->GetCurrentSegment();
     r.start_time = s->GetNumFramesSinceStart() *
                    model_->Meta().feat.frame_shift_ms / 1000.0f;
-    r.text = GetText(s->GetKaldiStreamState().get());
+    KaldiStreamState *state = s->GetKaldiStreamState().get();
+    std::vector<KaldiDecoder::WordSpan> spans;
+    r.text = GetText(state, &spans);
+    // One token per word, with its start and duration in seconds.  As for
+    // the other models, starts are relative to the segment: add
+    // r.start_time for the time from the start of the stream.  Left empty
+    // if the model has no graph/phones/word_boundary.int.
+    float row_seconds =
+        state->factor * model_->Meta().feat.frame_shift_ms / 1000.0f;
+    for (const auto &span : spans) {
+      r.tokens.push_back(span.word);
+      r.timestamps.push_back(span.first_row * row_seconds);
+      r.durations.push_back((span.end_row - span.first_row) * row_seconds);
+    }
     // Per-stream option "remove_cjk_space": use 1 or 0. 0 disables
     // removing spaces between CJK characters; default is enabled.
     if (s->GetOptionInt("remove_cjk_space", 1) != 0) {
@@ -329,7 +342,14 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
     return trailing * state->factor;
   }
 
-  std::string GetText(const KaldiStreamState *state) const {
+  // The 1-best text; with `spans`, also where each of its words lies
+  // (see KaldiDecoder::WordSpans()).
+  std::string GetText(const KaldiStreamState *state,
+                      std::vector<KaldiDecoder::WordSpan> *spans =
+                          nullptr) const {
+    if (spans) {
+      spans->clear();
+    }
     if (!state->started || state->decoder->NumFramesDecoded() == 0) {
       return "";
     }
@@ -349,6 +369,9 @@ class OnlineRecognizerKaldiImpl : public OnlineRecognizerImpl {
     });
     if (!ok) {
       return "";
+    }
+    if (spans) {
+      decoder_.WordSpans(alignment, words, spans);
     }
     return decoder_.WordsToText(words);
   }
