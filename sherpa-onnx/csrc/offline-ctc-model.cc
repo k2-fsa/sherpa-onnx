@@ -38,6 +38,14 @@
 #include "sherpa-onnx/csrc/lite_rt/offline-w2v-bert-ctc-model-litert.h"
 #endif
 
+#if SHERPA_ONNX_ENABLE_AXERA
+#include "sherpa-onnx/csrc/axera/offline-fire-red-asr-ctc-model-axera.h"
+#endif
+
+#if SHERPA_ONNX_ENABLE_AXCL
+#include "sherpa-onnx/csrc/axcl/offline-fire-red-asr-ctc-model-axcl.h"
+#endif
+
 namespace {
 
 enum class ModelType : std::uint8_t {
@@ -197,6 +205,15 @@ std::unique_ptr<OfflineCtcModel> OfflineCtcModel::Create(
   } else if (!config.medasr.model.empty()) {
     return std::make_unique<OfflineMedAsrCtcModel>(config);
   } else if (!config.fire_red_asr_ctc.model.empty()) {
+    if (config.provider == "axera") {
+#if SHERPA_ONNX_ENABLE_AXERA
+      return std::make_unique<OfflineFireRedAsrCtcModelAxera>(config);
+#endif
+    } else if (config.provider == "axcl") {
+#if SHERPA_ONNX_ENABLE_AXCL
+      return std::make_unique<OfflineFireRedAsrCtcModelAxcl>(config);
+#endif
+    }
     return std::make_unique<OfflineFireRedAsrCtcModel>(config);
   } else if (!config.w2v_bert_ctc.model.empty()) {
 #if SHERPA_ONNX_ENABLE_LITERT
@@ -271,6 +288,15 @@ std::unique_ptr<OfflineCtcModel> OfflineCtcModel::Create(
   } else if (!config.medasr.model.empty()) {
     return std::make_unique<OfflineMedAsrCtcModel>(mgr, config);
   } else if (!config.fire_red_asr_ctc.model.empty()) {
+    if (config.provider == "axera") {
+#if SHERPA_ONNX_ENABLE_AXERA
+      return std::make_unique<OfflineFireRedAsrCtcModelAxera>(mgr, config);
+#endif
+    } else if (config.provider == "axcl") {
+#if SHERPA_ONNX_ENABLE_AXCL
+      return std::make_unique<OfflineFireRedAsrCtcModelAxcl>(mgr, config);
+#endif
+    }
     return std::make_unique<OfflineFireRedAsrCtcModel>(mgr, config);
   } else if (!config.w2v_bert_ctc.model.empty()) {
     return std::make_unique<OfflineW2vBertCtcModel>(mgr, config);
