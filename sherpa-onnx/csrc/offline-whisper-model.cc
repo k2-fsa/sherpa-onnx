@@ -27,6 +27,7 @@
 #include "sherpa-onnx/csrc/math.h"
 #include "sherpa-onnx/csrc/offline-whisper-lang-probs.h"
 #include "sherpa-onnx/csrc/offline-whisper-language-candidates.h"
+#include "sherpa-onnx/csrc/offline-whisper-sot-sequence.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/session.h"
 #include "sherpa-onnx/csrc/text-utils.h"
@@ -373,6 +374,14 @@ class OfflineWhisperModel::Impl {
     timestamp_begin_ = no_timestamps_ + 1;
     SHERPA_ONNX_READ_META_DATA(no_speech_, "no_speech");
     SHERPA_ONNX_READ_META_DATA_VEC(sot_sequence_, "sot_sequence");
+    if (!IsValidWhisperSotSequence(sot_sequence_, is_multilingual_)) {
+      SHERPA_ONNX_LOGE(
+          "sot_sequence has %d entries, but a %s model needs at least %d",
+          static_cast<int32_t>(sot_sequence_.size()),
+          is_multilingual_ ? "multilingual" : "non-multilingual",
+          is_multilingual_ ? 3 : 1);
+      SHERPA_ONNX_EXIT(-1);
+    }
 
     if (is_multilingual_) {
       SHERPA_ONNX_READ_META_DATA_VEC(all_language_tokens_,
