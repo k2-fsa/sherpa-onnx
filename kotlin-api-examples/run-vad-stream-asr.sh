@@ -29,9 +29,9 @@ if [[ "$asr_type" == sensevoice ]] && [ ! -f ./sherpa-onnx-sense-voice-zh-en-ja-
   rm sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
 fi
 
-out_filename=test_vad_stream_asr.jar
+out_filename=test_vad_asr.jar
 kotlinc-jvm -include-runtime -d $out_filename \
-  test_vad_stream_asr.kt \
+  test_vad_asr.kt \
   Vad.kt \
   OnlineStream.kt \
   OfflineRecognizer.kt \

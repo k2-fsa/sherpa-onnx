@@ -1,9 +1,9 @@
 // Copyright (c)  2026  Nirbhay Sirsikar
 package com.k2fsa.sherpa.onnx
 
-// This example shows how to use a VAD model together with a non-streaming
-// ASR model: the VAD splits the wave file into speech segments and each
-// segment is decoded by the ASR model.
+// This example shows the stream-based VAD API together with a non-streaming
+// ASR model: every stream is fed with the rate of its wave file, and each
+// detected segment is decoded by the ASR model.
 //
 // It works with silero_vad, ten-vad and fire_red_vad. Please download the
 // models and the test wave files from
@@ -26,65 +26,71 @@ fun main(args: Array<String>) {
 
   val vad = Vad(config = getVadModelConfig(vadType)!!)
   val recognizer = createOfflineRecognizer(asrType)
-
   val wave = WaveReader.readWaveFromFile(filename = waveFilename)
+  val sampleRate = vad.getSampleRate()
 
-  // The samples-only VAD API has no sample rate argument, so the detector
-  // assumes the model rate. Resample anything else before feeding it here.
-  require(wave.sampleRate == 16000) {
-    "Expected a 16 kHz wave file, got ${wave.sampleRate} Hz"
-  }
   println("wave: $waveFilename, sample rate: ${wave.sampleRate}, " +
-      "samples: ${wave.samples.size}")
+      "samples: ${wave.samples.size}, model rate: $sampleRate")
+
+  val stream = vad.createStream()
 
   var numSegments = 0
   var numDecoded = 0
 
   fun decode(segment: SpeechSegment) {
     numSegments += 1
-    val startTime = segment.start.toFloat() / wave.sampleRate
-    val duration = segment.samples.size.toFloat() / wave.sampleRate
+    val start = segment.start.toFloat() / sampleRate
+    val duration = segment.samples.size.toFloat() / sampleRate
 
-    val stream = recognizer.createStream()
-    stream.acceptWaveform(segment.samples, sampleRate = wave.sampleRate)
-    recognizer.decode(stream)
-    val text = recognizer.getResult(stream).text
-    stream.release()
+    val asrStream = recognizer.createStream()
+    asrStream.acceptWaveform(segment.samples, sampleRate = sampleRate)
+    recognizer.decode(asrStream)
+    val text = recognizer.getResult(asrStream).text
+    asrStream.release()
 
     if (text.isNotEmpty()) {
       numDecoded += 1
-      println("%.3f--%.3f: %s".format(startTime, startTime + duration, text))
+      println("%.3f--%.3f: %s".format(start, start + duration, text))
     }
   }
 
-  // Feed the wave file in 0.2-second chunks. The chunk size is unrelated to
-  // the model window size, which the detector handles for us.
-  val chunkSize = (wave.sampleRate / 5).coerceAtLeast(1)
+  // Use a 100 ms chunk by default; users can choose any positive chunk size.
+  val chunkSize = (wave.sampleRate / 10).coerceAtLeast(1)
   var start = 0
   while (start < wave.samples.size) {
     val end = minOf(start + chunkSize, wave.samples.size)
-    vad.acceptWaveform(wave.samples.copyOfRange(start, end))
-    while (!vad.empty()) {
-      decode(vad.front())
-      vad.pop()
+    stream.acceptWaveform(wave.samples.copyOfRange(start, end), wave.sampleRate)
+
+    while (vad.isReady(stream)) {
+      vad.process(stream)
+      drain(vad, stream, ::decode)
     }
     start = end
   }
 
-  vad.flush()
-  while (!vad.empty()) {
-    decode(vad.front())
-    vad.pop()
-  }
+  vad.flush(stream)
+  drain(vad, stream, ::decode)
+
+  stream.release()
+  vad.release()
+  recognizer.release()
 
   println("vad-type: $vadType, asr-type: $asrType, " +
       "segments: $numSegments, decoded: $numDecoded")
 
-  vad.release()
-  recognizer.release()
-
   check(numSegments > 0) { "No speech segment was detected" }
   check(numDecoded > 0) { "No speech segment was recognized" }
+}
+
+// Hand every finished segment of one stream to the callback.
+private fun drain(vad: Vad, stream: OnlineStream, onSegment: (SpeechSegment) -> Unit) {
+  while (!vad.empty(stream)) {
+    val segment = vad.front(stream)
+    if (segment != null) {
+      onSegment(segment)
+    }
+    vad.pop(stream)
+  }
 }
 
 private fun createOfflineRecognizer(type: String): OfflineRecognizer {
