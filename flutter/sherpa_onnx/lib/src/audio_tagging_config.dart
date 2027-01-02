@@ -68,8 +68,8 @@ class AudioTaggingModelConfig {
 
   factory AudioTaggingModelConfig.fromJson(Map<String, dynamic> map) {
     return AudioTaggingModelConfig(
-      zipformer:
-          OfflineZipformerAudioTaggingModelConfig.fromJson(map['zipformer']),
+      zipformer: OfflineZipformerAudioTaggingModelConfig.fromJson(
+          map['zipformer'] as Map<String, dynamic>? ?? const {}),
       ced: map['ced'] ?? '',
       numThreads: map['numThreads'] ?? 1,
       provider: map['provider'] ?? 'cpu',
