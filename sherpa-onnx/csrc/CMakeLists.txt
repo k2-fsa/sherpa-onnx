@@ -987,6 +987,34 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     target_link_libraries(offline-speaker-diarization-test PRIVATE sherpa-onnx-cxx-api)
     target_compile_definitions(offline-speaker-diarization-test PRIVATE SHERPA_ONNX_ENABLE_C_API=1)
   endif()
+
+  if(SHERPA_ONNX_ENABLE_WEBSOCKET)
+    add_executable(offline-websocket-config-test
+      offline-websocket-server-impl.cc
+      offline-websocket-config-test.cc
+    )
+    target_compile_definitions(offline-websocket-config-test
+      PRIVATE
+        ASIO_STANDALONE
+        _WEBSOCKETPP_CPP11_STL_
+    )
+    if(UNIX)
+      target_compile_options(offline-websocket-config-test
+        PRIVATE
+          -Wno-deprecated-declarations
+      )
+    endif()
+    target_link_libraries(offline-websocket-config-test
+      PRIVATE
+        gtest
+        gtest_main
+        sherpa-onnx-core
+    )
+    add_test(NAME "offline-websocket-config-test"
+      COMMAND
+        $<TARGET_FILE:offline-websocket-config-test>
+    )
+  endif()
 endif()
 
 set(srcs_to_check)

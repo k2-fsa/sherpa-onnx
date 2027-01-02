@@ -65,7 +65,7 @@ using ConnectionDataPtr = std::shared_ptr<ConnectionData>;
 struct OfflineWebsocketDecoderConfig {
   OfflineRecognizerConfig recognizer_config;
 
-  int32_t max_batch_size = 5;
+  int32_t max_batch_size = 1;
 
   float max_utterance_length = 300;  // seconds
 

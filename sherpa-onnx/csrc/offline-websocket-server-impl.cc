@@ -20,7 +20,11 @@ void OfflineWebsocketDecoderConfig::Register(ParseOptions *po) {
   recognizer_config.Register(po);
 
   po->Register("max-batch-size", &max_batch_size,
-               "Max batch size for decoding.");
+               "Max number of streams passed to the recognizer per decode "
+               "call. Models that support batching pad them to the longest, "
+               "which can slow down CPU decoding and change quantized model "
+               "outputs. 1 (the default) decodes each recording on its own; "
+               "a larger value can be faster on a GPU.");
 
   po->Register(
       "max-utterance-length", &max_utterance_length,
