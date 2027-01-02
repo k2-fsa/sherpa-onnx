@@ -57,10 +57,8 @@ case "${1:-}" in
     ;;
   spoken-language-identification) run spoken-language-identification-whisper ;;
   asr-dolphin) run non-streaming-decode-file-dolphin-ctc ;;
-  asr-fire-red)
-    run non-streaming-decode-file-fire-red-asr-ctc
-    run non-streaming-decode-file-fire-red-asr
-    ;;
+  asr-fire-red-ctc) run non-streaming-decode-file-fire-red-asr-ctc ;;
+  asr-fire-red-aed) run non-streaming-decode-file-fire-red-asr ;;
   asr-moonshine)
     run non-streaming-decode-file-moonshine-v2
     run non-streaming-decode-file-moonshine
@@ -91,12 +89,12 @@ case "${1:-}" in
     run non-streaming-decode-file-tele-speech-ctc
     ;;
   asr-other)
-    run non-streaming-decode-file-funasr-nano
     run non-streaming-decode-file-medasr-ctc
     run non-streaming-decode-file-omnilingual-asr-ctc
     run non-streaming-decode-file-w2v-bert-ctc
     run non-streaming-decode-file-wenet-ctc
     ;;
+  asr-funasr-nano) run non-streaming-decode-file-funasr-nano ;;
   asr-qwen3) run non-streaming-decode-file-qwen3-asr ;;
   asr-streaming)
     run streaming-decode-file-ctc

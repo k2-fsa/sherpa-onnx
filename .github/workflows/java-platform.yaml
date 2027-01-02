@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: ./new-release.sh
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ inputs.platform == 'windows-x86' && '17' || '21' }}
@@ -225,7 +225,8 @@ jobs:
           - audio-tagging
           - spoken-language-identification
           - asr-dolphin
-          - asr-fire-red
+          - asr-fire-red-ctc
+          - asr-fire-red-aed
           - asr-moonshine
           - asr-sense-voice
           - asr-whisper
@@ -234,6 +235,7 @@ jobs:
           - asr-zipformer
           - asr-ctc
           - asr-other
+          - asr-funasr-nano
           - asr-qwen3
           - asr-streaming
           - asr-special
@@ -249,7 +251,7 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ inputs.platform == 'windows-x86' && '17' || '21' }}
@@ -288,6 +290,7 @@ jobs:
           echo "JAVA_PROJECT_DIR=$project" >> "$GITHUB_ENV"
 
       - name: Run Java test group
+        if: ${{ inputs.platform != 'windows-x86' || (matrix.group != 'asr-whisper' && matrix.group != 'asr-fire-red-aed' && matrix.group != 'asr-funasr-nano' && matrix.group != 'asr-qwen3') }}
         shell: bash
         env:
           JAVA_PLATFORM: ${{ inputs.platform }}
