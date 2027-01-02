@@ -99,14 +99,7 @@ case "${1:-}" in
     run run-streaming-decode-file-transducer.sh
     ;;
   vad)
-    run run-vad-non-streaming-dolphin-ctc.sh
-    run run-vad-non-streaming-sense-voice.sh
-    run run-vad-non-streaming-paraformer.sh
-    run run-ten-vad-remove-silence.sh
-    run run-vad-remove-silence.sh
-    if [[ "$JAVA_PLATFORM" == linux-x64 ]]; then
-      run run-vad-stream.sh
-    fi
+    run run-vad.sh
     ;;
   features)
     run run-online-add-punctuation-zh-en.sh

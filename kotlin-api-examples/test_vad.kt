@@ -22,19 +22,6 @@ fun main(args: Array<String>) {
   val waveFilename = args.getOrElse(1) { "./lei-jun-test.wav" }
   val outputFilename = args.getOrElse(2) { "./lei-jun-test-no-silence.wav" }
   val config = getVadModelConfig(vadType) ?: error("Unsupported VAD type: $vadType")
-  when (vadType) {
-    0 -> {
-      config.sileroVadModelConfig.threshold = 0.3F
-      config.sileroVadModelConfig.minSilenceDuration = 0.5F
-      config.sileroVadModelConfig.maxSpeechDuration = 20.0F
-    }
-
-    1 -> {
-      config.tenVadModelConfig.threshold = 0.3F
-      config.tenVadModelConfig.minSilenceDuration = 0.5F
-      config.tenVadModelConfig.maxSpeechDuration = 20.0F
-    }
-  }
   val vad = Vad(config = config)
   val wave = WaveReader.readWaveFromFile(filename = waveFilename)
   val stream = vad.createStream()
@@ -44,7 +31,7 @@ fun main(args: Array<String>) {
       "samples: ${wave.samples.size}, model rate: $sampleRate")
 
   val samplesWithoutSilence = mutableListOf<Float>()
-  // Use a 100 ms chunk by default; users can choose any positive chunk size.
+  // The stream accepts arbitrary chunks; here, feed 100 ms chunks.
   val chunkSize = (wave.sampleRate / 10).coerceAtLeast(1)
   var offset = 0
   while (offset < wave.samples.size) {
@@ -52,14 +39,18 @@ fun main(args: Array<String>) {
     stream.acceptWaveform(wave.samples.copyOfRange(offset, end), wave.sampleRate)
     offset = end
 
-    while (vad.isReady(stream)) {
-      vad.process(stream)
-      drain(vad, stream, sampleRate, samplesWithoutSilence)
+    processReadySegments(vad, stream) { segment ->
+      val start = segment.start.toFloat() / sampleRate
+      val duration = segment.samples.size.toFloat() / sampleRate
+      println("%.3f -- %.3f".format(start, start + duration))
+      samplesWithoutSilence.addAll(segment.samples.toList())
     }
   }
 
   vad.flush(stream)
-  drain(vad, stream, sampleRate, samplesWithoutSilence)
+  processReadySegments(vad, stream) { segment ->
+    samplesWithoutSilence.addAll(segment.samples.toList())
+  }
 
   stream.release()
   vad.release()
@@ -71,20 +62,22 @@ fun main(args: Array<String>) {
   println("Saved to $outputFilename")
 }
 
-private fun drain(
+private fun processReadySegments(
     vad: Vad,
     stream: OnlineStream,
-    sampleRate: Int,
-    samplesWithoutSilence: MutableList<Float>,
+    onSegment: (SpeechSegment) -> Unit,
 ) {
-  while (!vad.empty(stream)) {
-    val segment = vad.front(stream)
-    if (segment != null) {
-      val start = segment.start.toFloat() / sampleRate
-      val duration = segment.samples.size.toFloat() / sampleRate
-      println("%.3f -- %.3f".format(start, start + duration))
-      segment.samples.forEach { samplesWithoutSilence.add(it) }
+  // Flush can queue segments even when no model window is ready.
+  while (vad.isReady(stream) || !vad.empty(stream)) {
+    if (vad.isReady(stream)) {
+      vad.process(stream)
     }
-    vad.pop(stream)
+    while (!vad.empty(stream)) {
+      val segment = vad.front(stream)
+      vad.pop(stream)
+      if (segment != null) {
+        onSegment(segment)
+      }
+    }
   }
 }

@@ -43,33 +43,33 @@ fun main(args: Array<String>) {
     val duration = segment.samples.size.toFloat() / sampleRate
 
     val asrStream = recognizer.createStream()
-    asrStream.acceptWaveform(segment.samples, sampleRate = sampleRate)
-    recognizer.decode(asrStream)
-    val text = recognizer.getResult(asrStream).text
-    asrStream.release()
+    val text = try {
+      asrStream.acceptWaveform(segment.samples, sampleRate = sampleRate)
+      recognizer.decode(asrStream)
+      recognizer.getResult(asrStream).text
+    } finally {
+      asrStream.release()
+    }
 
     if (text.isNotEmpty()) {
       numDecoded += 1
-      println("%.3f--%.3f: %s".format(start, start + duration, text))
+      println("%.3f -- %.3f: %s".format(start, start + duration, text))
     }
   }
 
-  // Use a 100 ms chunk by default; users can choose any positive chunk size.
+  // The stream accepts arbitrary chunks; here, feed 100 ms chunks.
   val chunkSize = (wave.sampleRate / 10).coerceAtLeast(1)
   var start = 0
   while (start < wave.samples.size) {
     val end = minOf(start + chunkSize, wave.samples.size)
     stream.acceptWaveform(wave.samples.copyOfRange(start, end), wave.sampleRate)
 
-    while (vad.isReady(stream)) {
-      vad.process(stream)
-      drain(vad, stream, ::decode)
-    }
+    processReadySegments(vad, stream, ::decode)
     start = end
   }
 
   vad.flush(stream)
-  drain(vad, stream, ::decode)
+  processReadySegments(vad, stream, ::decode)
 
   stream.release()
   vad.release()
@@ -82,14 +82,23 @@ fun main(args: Array<String>) {
   check(numDecoded > 0) { "No speech segment was recognized" }
 }
 
-// Hand every finished segment of one stream to the callback.
-private fun drain(vad: Vad, stream: OnlineStream, onSegment: (SpeechSegment) -> Unit) {
-  while (!vad.empty(stream)) {
-    val segment = vad.front(stream)
-    if (segment != null) {
-      onSegment(segment)
+private fun processReadySegments(
+    vad: Vad,
+    stream: OnlineStream,
+    onSegment: (SpeechSegment) -> Unit,
+) {
+  // Flush can queue segments even when no model window is ready.
+  while (vad.isReady(stream) || !vad.empty(stream)) {
+    if (vad.isReady(stream)) {
+      vad.process(stream)
     }
-    vad.pop(stream)
+    while (!vad.empty(stream)) {
+      val segment = vad.front(stream)
+      vad.pop(stream)
+      if (segment != null) {
+        onSegment(segment)
+      }
+    }
   }
 }
 
