@@ -1,0 +1,42 @@
+{
+  "name": "sherpa-onnx",
+  "version": "0.1.0",
+  "description": "Skills for building, testing, and extending sherpa-onnx across its C++ core and language bindings.",
+  "author": {
+    "name": "k2-fsa",
+    "url": "https://github.com/k2-fsa"
+  },
+  "homepage": "https://k2-fsa.github.io/sherpa/onnx/index.html",
+  "repository": "https://github.com/k2-fsa/sherpa-onnx",
+  "license": "Apache-2.0",
+  "keywords": [
+    "sherpa-onnx",
+    "asr",
+    "tts",
+    "vad",
+    "onnxruntime",
+    "speech",
+    "cmake",
+    "bindings"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "sherpa-onnx",
+    "shortDescription": "Build, test, and extend offline speech tooling on ONNX Runtime.",
+    "longDescription": "sherpa-onnx runs speech recognition (streaming and offline), text-to-speech, VAD, speaker diarization and identification, keyword spotting, punctuation, speech enhancement, source separation, and forced alignment locally with ONNX Runtime (plus RKNN, QNN, Axera, Ascend, and related backends). The C++ core lives under sherpa-onnx/csrc/; language bindings wrap that core. These skills cover the CMake build and test loop, the model-dispatch architecture used when adding models, and the binding-mirroring checklist so new config fields and APIs stay consistent across C, Python, JNI/Java/Kotlin, Rust, Pascal, and the example apps.",
+    "developerName": "k2-fsa",
+    "category": "Coding",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://k2-fsa.github.io/sherpa/onnx/index.html",
+    "supportURL": "https://github.com/k2-fsa/sherpa-onnx/issues",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "Build sherpa-onnx with tests and run a single GoogleTest.",
+      "Add a new offline model following the model-dispatch pattern.",
+      "Mirror a new C++ config field across the language bindings."
+    ]
+  }
+}
