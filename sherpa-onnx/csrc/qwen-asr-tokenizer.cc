@@ -8,9 +8,9 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <mutex>
-#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -81,9 +81,11 @@ std::string Utf8Encode(uint32_t cp) {
   return out;
 }
 
+constexpr uint32_t kByteLevelMaxCodePoint = 324;
+
 std::once_flag g_byte_to_unicode_once;
 std::array<std::string, 256> g_byte_to_unicode;
-std::unordered_map<std::string, uint8_t> g_unicode_to_byte;
+std::array<int16_t, kByteLevelMaxCodePoint> g_unicode_cp_to_byte;
 std::once_flag g_oov_piece_log_once;
 std::once_flag g_incomplete_utf8_log_once;
 
@@ -123,16 +125,13 @@ void InitByteToUnicode() {
     }
   }
 
+  g_unicode_cp_to_byte.fill(-1);
   for (size_t i = 0; i != bytes.size(); ++i) {
     g_byte_to_unicode[static_cast<size_t>(bytes[i])] =
         Utf8Encode(code_points[i]);
-  }
-
-  g_unicode_to_byte.clear();
-  g_unicode_to_byte.reserve(256);
-  for (int32_t b = 0; b != 256; ++b) {
-    g_unicode_to_byte[g_byte_to_unicode[static_cast<size_t>(b)]] =
-        static_cast<uint8_t>(b);
+    if (code_points[i] < kByteLevelMaxCodePoint) {
+      g_unicode_cp_to_byte[code_points[i]] = static_cast<int16_t>(bytes[i]);
+    }
   }
 }
 
@@ -141,9 +140,9 @@ const std::array<std::string, 256> &ByteToUnicode() {
   return g_byte_to_unicode;
 }
 
-const std::unordered_map<std::string, uint8_t> &UnicodeToByte() {
+const std::array<int16_t, kByteLevelMaxCodePoint> &UnicodeCpToByte() {
   std::call_once(g_byte_to_unicode_once, InitByteToUnicode);
-  return g_unicode_to_byte;
+  return g_unicode_cp_to_byte;
 }
 
 bool Utf8Next(const std::string &s, size_t *i, uint32_t *cp,
@@ -746,15 +745,6 @@ std::vector<std::string> SplitByQwen3Pattern(const std::string &text) {
   return ans;
 }
 
-std::string MakeMergeKey(const std::string &left, const std::string &right) {
-  std::string key;
-  key.reserve(left.size() + right.size() + 1);
-  key.append(left);
-  key.push_back('\t');
-  key.append(right);
-  return key;
-}
-
 std::string ByteLevelEncode(
     const std::string &token,
     const std::array<std::string, 256> &byte_to_unicode) {
@@ -803,6 +793,131 @@ bool ParseInt32String(const std::string &s, int32_t *value) {
   return true;
 }
 
+class VocabSaxHandler : public json::json_sax_t {
+ public:
+  explicit VocabSaxHandler(std::unordered_map<std::string, int32_t> *token2id)
+      : token2id_(token2id) {}
+
+  bool null() override { return RejectOrClearKey(); }
+  bool boolean(bool /*val*/) override { return RejectOrClearKey(); }
+
+  bool number_integer(number_integer_t val) override {
+    if (!saw_root_) {
+      return false;
+    }
+    if (depth_ == 1 && has_key_) {
+      has_key_ = false;
+      RecordId(val);
+    }
+    return true;
+  }
+
+  bool number_unsigned(number_unsigned_t val) override {
+    if (!saw_root_) {
+      return false;
+    }
+    if (depth_ == 1 && has_key_) {
+      has_key_ = false;
+      if (val <= static_cast<uint64_t>(std::numeric_limits<int32_t>::max())) {
+        RecordId(static_cast<int64_t>(val));
+      } else {
+        token2id_->erase(current_key_);
+      }
+    }
+    return true;
+  }
+
+  bool number_float(number_float_t /*val*/, const string_t & /*s*/) override {
+    return RejectOrClearKey();
+  }
+
+  bool string(string_t & /*val*/) override { return RejectOrClearKey(); }
+  bool binary(binary_t & /*val*/) override { return RejectOrClearKey(); }
+
+  bool start_object(std::size_t /*elements*/) override {
+    if (!saw_root_) {
+      saw_root_ = true;
+      root_is_object_ = true;
+    } else if (depth_ == 1 && has_key_) {
+      has_key_ = false;
+      token2id_->erase(current_key_);
+    }
+    ++depth_;
+    return true;
+  }
+
+  bool key(string_t &val) override {
+    if (depth_ == 1) {
+      current_key_ = std::move(val);
+      has_key_ = true;
+    }
+    return true;
+  }
+
+  bool end_object() override {
+    --depth_;
+    if (depth_ == 1) {
+      has_key_ = false;
+    }
+    return true;
+  }
+
+  bool start_array(std::size_t /*elements*/) override {
+    if (!saw_root_) {
+      return false;
+    }
+    if (depth_ == 1 && has_key_) {
+      has_key_ = false;
+      token2id_->erase(current_key_);
+    }
+    ++depth_;
+    return true;
+  }
+
+  bool end_array() override {
+    --depth_;
+    if (depth_ == 1) {
+      has_key_ = false;
+    }
+    return true;
+  }
+
+  bool parse_error(std::size_t /*position*/,
+                   const std::string & /*last_token*/,
+                   const json::exception & /*ex*/) override {
+    return false;
+  }
+
+  bool RootIsObject() const { return root_is_object_; }
+
+ private:
+  bool RejectOrClearKey() {
+    if (!saw_root_) {
+      return false;
+    }
+    if (depth_ == 1 && has_key_) {
+      has_key_ = false;
+      token2id_->erase(current_key_);
+    }
+    return true;
+  }
+
+  void RecordId(int64_t id64) {
+    if (id64 < 0 || id64 > std::numeric_limits<int32_t>::max()) {
+      token2id_->erase(current_key_);
+      return;
+    }
+    (*token2id_)[std::move(current_key_)] = static_cast<int32_t>(id64);
+  }
+
+  std::unordered_map<std::string, int32_t> *token2id_;
+  std::string current_key_;
+  int32_t depth_ = 0;
+  bool saw_root_ = false;
+  bool root_is_object_ = false;
+  bool has_key_ = false;
+};
+
 bool ParseVocab(const std::string &content,
                 std::unordered_map<std::string, int32_t> *token2id,
                 std::vector<std::string> *id2token) {
@@ -813,33 +928,35 @@ bool ParseVocab(const std::string &content,
   token2id->clear();
   id2token->clear();
 
-  json j = json::parse(content, nullptr, false);
-  if (j.is_discarded() || !j.is_object()) {
+  // Stream vocab.json directly into token2id via SAX instead of materializing
+  // a ~151k-node DOM tree, then build id2token in a single linear pass.
+  const size_t est = content.size() / 16;
+  if (est > 0) {
+    token2id->reserve(est);
+  }
+
+  VocabSaxHandler handler(token2id);
+  if (!json::sax_parse(content, &handler, json::input_format_t::json, true) ||
+      !handler.RootIsObject()) {
+    token2id->clear();
+    id2token->clear();
     return false;
   }
 
-  for (const auto &item : j.items()) {
-    if (!item.value().is_number_integer()) {
-      continue;
+  int32_t max_id = -1;
+  for (const auto &kv : *token2id) {
+    if (kv.second > max_id) {
+      max_id = kv.second;
     }
-
-    int64_t id64 = -1;
-    try {
-      id64 = item.value().get<int64_t>();
-    } catch (...) {
-      continue;
+  }
+  if (max_id >= 0) {
+    id2token->assign(static_cast<size_t>(max_id) + 1, std::string{});
+    for (const auto &kv : *token2id) {
+      auto &slot = (*id2token)[static_cast<size_t>(kv.second)];
+      if (slot.empty() || kv.first > slot) {
+        slot = kv.first;
+      }
     }
-
-    if (id64 < 0 || id64 > std::numeric_limits<int32_t>::max()) {
-      continue;
-    }
-
-    int32_t id = static_cast<int32_t>(id64);
-    (*token2id)[item.key()] = id;
-    if (static_cast<size_t>(id) >= id2token->size()) {
-      id2token->resize(static_cast<size_t>(id) + 1);
-    }
-    (*id2token)[static_cast<size_t>(id)] = item.key();
   }
 
   return !token2id->empty();
@@ -919,23 +1036,58 @@ bool ParseMerges(const std::string &content,
   }
 
   merges_rank->clear();
-  std::istringstream is(content);
-  std::string line;
+  const size_t line_count =
+      static_cast<size_t>(std::count(content.begin(), content.end(), '\n')) + 1;
+  merges_rank->reserve(line_count);
+
+  const char *p = content.data();
+  const char *end = p + content.size();
   int32_t rank = 0;
 
-  while (std::getline(is, line)) {
-    if (line.empty() || line[0] == '#') {
+  auto is_space = [](char c) {
+    return std::isspace(static_cast<unsigned char>(c)) != 0;
+  };
+
+  while (p < end) {
+    const char *nl = static_cast<const char *>(
+        std::memchr(p, '\n', static_cast<size_t>(end - p)));
+    const char *line_end = nl ? nl : end;
+    const char *cur = p;
+    p = nl ? nl + 1 : end;
+
+    if (cur == line_end || *cur == '#') {
       continue;
     }
 
-    std::istringstream ls(line);
-    std::string left;
-    std::string right;
-    if (!(ls >> left >> right)) {
+    while (cur < line_end && is_space(*cur)) {
+      ++cur;
+    }
+    const char *left_begin = cur;
+    while (cur < line_end && !is_space(*cur)) {
+      ++cur;
+    }
+    const char *left_end = cur;
+
+    while (cur < line_end && is_space(*cur)) {
+      ++cur;
+    }
+    const char *right_begin = cur;
+    while (cur < line_end && !is_space(*cur)) {
+      ++cur;
+    }
+    const char *right_end = cur;
+
+    if (left_begin == left_end || right_begin == right_end) {
       continue;
     }
 
-    (*merges_rank)[MakeMergeKey(left, right)] = rank++;
+    std::string key;
+    key.reserve(static_cast<size_t>((left_end - left_begin) +
+                                    (right_end - right_begin) + 1));
+    key.append(left_begin, static_cast<size_t>(left_end - left_begin));
+    key.push_back('\t');
+    key.append(right_begin, static_cast<size_t>(right_end - right_begin));
+    (*merges_rank)[std::move(key)] = rank++;
   }
 
   return true;
@@ -963,12 +1115,17 @@ std::vector<std::string> BpeEncode(
     return symbols;
   }
 
+  std::string merge_key;
   while (symbols.size() > 1) {
     int32_t best_rank = std::numeric_limits<int32_t>::max();
     int32_t best_pos = -1;
 
     for (int32_t i = 0; i + 1 < static_cast<int32_t>(symbols.size()); ++i) {
-      auto it = merges_rank.find(MakeMergeKey(symbols[i], symbols[i + 1]));
+      merge_key.clear();
+      merge_key.append(symbols[i]);
+      merge_key.push_back('\t');
+      merge_key.append(symbols[i + 1]);
+      auto it = merges_rank.find(merge_key);
       if (it != merges_rank.end() && it->second < best_rank) {
         best_rank = it->second;
         best_pos = i;
@@ -1013,7 +1170,7 @@ void BuildSpecialTokens(
   }
 
   special_tokens->clear();
-  special_tokens->reserve(token2id.size());
+  special_tokens->reserve(special_token_set.size() + 32);
 
   for (const auto &kv : token2id) {
     if (HasPipeSpecialDelimiters(kv.first) ||
@@ -1030,7 +1187,7 @@ void BuildSpecialTokens(
 }
 
 std::string DecodeBytes(const std::string &text) {
-  const auto &unicode_to_byte = UnicodeToByte();
+  const auto &cp_to_byte = UnicodeCpToByte();
 
   std::string ans;
   ans.reserve(text.size());
@@ -1041,12 +1198,10 @@ std::string DecodeBytes(const std::string &text) {
     uint32_t cp = 0;
     size_t num_bytes = 0;
     if (Utf8Next(text, &i, &cp, &num_bytes)) {
-      std::string piece = text.substr(pos, num_bytes);
-      auto it = unicode_to_byte.find(piece);
-      if (it != unicode_to_byte.end()) {
-        ans.push_back(static_cast<char>(it->second));
+      if (cp < cp_to_byte.size() && cp_to_byte[cp] >= 0) {
+        ans.push_back(static_cast<char>(cp_to_byte[cp]));
       } else {
-        ans.append(piece);
+        ans.append(text, pos, num_bytes);
       }
       continue;
     }

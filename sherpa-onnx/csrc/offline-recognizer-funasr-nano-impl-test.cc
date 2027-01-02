@@ -4,10 +4,21 @@
 
 #include "sherpa-onnx/csrc/offline-recognizer-funasr-nano-impl.h"
 
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+#include <cstdio>
+#include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "sherpa-onnx/csrc/funasr-nano-tokenizer.h"
 
 namespace sherpa_onnx {
 
@@ -204,6 +215,85 @@ TEST(FunASRNanoAudioIsSilent, EmptyInputIsNotSilence) {
   // An empty input is handled by the caller (num_frames <= 0), not here.
   float unused = 0;
   EXPECT_FALSE(FunASRNanoAudioIsSilent(&unused, 0));
+}
+
+TEST(FunASRNanoTokenizer, EncodesConcurrentlyAndRoundTripsByteLevelTokens) {
+  const std::string tmp_dir = "sherpa_onnx_funasr_tok_test_tmp";
+  const std::string vocab_path = tmp_dir + "/vocab.json";
+  const std::string merges_path = tmp_dir + "/merges.txt";
+  const std::string tok_path = tmp_dir + "/tokenizer.json";
+#ifdef _WIN32
+  _mkdir(tmp_dir.c_str());
+#else
+  mkdir(tmp_dir.c_str(), 0755);
+#endif
+
+  {
+    std::ofstream f(vocab_path);
+    f << R"({
+      "a": 1, "b": 2, "c": 3, "d": 4, "ab": 5, "cd": 6, "abcd": 7,
+      "Ġ": 8, "0": 9, "1": 10, "2": 11, "3": 12,
+      "\u00e4": 13, "\u00b8": 14, "\u0143": 15
+    })";
+  }
+  {
+    std::ofstream f(merges_path, std::ios::binary);
+    f << "#version: 0.2\r\n"
+      << "\r\n"
+      << "a b\r\n"
+      << "c d\r\n"
+      << "ab cd\r\n";
+  }
+  {
+    std::ofstream f(tok_path);
+    f << R"({
+      "added_tokens": [
+        {"id": 100, "content": "<|im_start|>", "special": true},
+        {"id": 101, "content": "<|im_end|>", "special": true}
+      ]
+    })";
+  }
+
+  FunASRNanoTokenizer tok(tmp_dir);
+
+  EXPECT_EQ(tok.Encode("<|im_start|>abcd<|im_end|>"),
+            (std::vector<int64_t>{100, 7, 101}));
+  EXPECT_EQ(tok.Decode({100, 7, 101}), "abcd");
+  EXPECT_EQ(tok.Decode({13, 14, 15}), "中");
+
+  std::string pending;
+  EXPECT_EQ(tok.GetTokenStringStreaming(13, &pending), "");
+  EXPECT_EQ(tok.GetTokenStringStreaming(14, &pending), "");
+  EXPECT_EQ(tok.GetTokenStringStreaming(15, &pending), "中");
+  EXPECT_TRUE(pending.empty());
+
+  constexpr int32_t kNumThreads = 8;
+  constexpr int32_t kItersPerThread = 50;
+  std::vector<std::thread> threads;
+  threads.reserve(kNumThreads);
+  for (int32_t t = 0; t < kNumThreads; ++t) {
+    threads.emplace_back([&tok, t]() {
+      const std::string suffix(static_cast<size_t>(t % 4) + 1, 'a');
+      const std::string word = "abcd" + suffix;
+      std::vector<int64_t> expected = {7};
+      expected.insert(expected.end(), static_cast<size_t>(t % 4) + 1, 1);
+      for (int32_t i = 0; i < kItersPerThread; ++i) {
+        EXPECT_EQ(tok.Encode(word), expected);
+      }
+    });
+  }
+  for (auto &th : threads) {
+    th.join();
+  }
+
+  std::remove(vocab_path.c_str());
+  std::remove(merges_path.c_str());
+  std::remove(tok_path.c_str());
+#ifdef _WIN32
+  _rmdir(tmp_dir.c_str());
+#else
+  rmdir(tmp_dir.c_str());
+#endif
 }
 
 }  // namespace sherpa_onnx
