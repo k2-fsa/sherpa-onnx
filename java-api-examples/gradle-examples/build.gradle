@@ -4,47 +4,34 @@ plugins {
 }
 
 application {
-    mainClass = 'com.k2fsa.sherpa.onnx.example.VersionTest'
+    mainClass = providers.gradleProperty('exampleMainClass').getOrElse('VersionTest')
 }
 
 repositories {
     mavenCentral()
+    def localRepoPath = providers.gradleProperty('mavenRepoPath').orNull
+    if (localRepoPath) {
+        maven { url uri(localRepoPath) }
+    }
     maven { url 'https://jitpack.io' }
 }
 
+def osName = System.getProperty('os.name').toLowerCase()
+def osArch = System.getProperty('os.arch').toLowerCase()
+def detectedClassifier = osName.contains('win') ? (osArch.contains('aarch64') || osArch.contains('arm64') ? 'win-arm64' : osArch.startsWith('x86') ? 'win-x86' : 'win-x64') :
+    osName.contains('mac') ? (osArch.contains('aarch64') || osArch.contains('arm64') ? 'osx-aarch64' : 'osx-x64') :
+    osName.contains('linux') ? (osArch.contains('aarch64') || osArch.contains('arm64') ? 'linux-aarch64' : 'linux-x64') :
+    null
+if (detectedClassifier == null) {
+    throw new GradleException("Unsupported OS: ${osName}, Arch: ${osArch}")
+}
+def nativeClassifier = providers.gradleProperty('nativeClassifier').getOrElse(detectedClassifier)
+
 dependencies {
-    // ============================================================
-    // Approach 1: Simple — one dependency pulls in everything.
-    // ============================================================
-    // implementation 'com.github.k2-fsa:sherpa-onnx:v2.0.4'
-
-    // ============================================================
-    // Approach 2 (recommended): Multi-module — split JVM API and
-    // native libs so you only ship the platform you need.
-    // ============================================================
-
-    // 1. JVM core API Jar
     implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx-jvm:v2.0.4'
-
-    // 2. Platform native lib — uncomment ONE for your target platform
-
-    // macOS ARM64 (Apple Silicon)
-    implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-osx-aarch64:v2.0.4'
-
-    // macOS x64 (Intel)
-    // implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-osx-x64:v2.0.4'
-
-    // Linux x64
-    // implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-linux-x64:v2.0.4'
-
-    // Linux ARM64
-    // implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-linux-aarch64:v2.0.4'
-
-    // Windows x64
-    // implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-win-x64:v2.0.4'
-
-    // Windows ARM64
-    // implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-win-arm64:v2.0.4'
+    implementation "com.github.k2-fsa.sherpa-onnx:sherpa-onnx-native-lib-${nativeClassifier}:v2.0.4"
+    implementation 'com.github.csukuangfj.piper-phonemize:piper-phonemize-jvm:v1.6.2'
+    runtimeOnly "com.github.csukuangfj.piper-phonemize:piper-phonemize-native-lib-${nativeClassifier}:v1.6.2"
 }
 
 java {
@@ -52,14 +39,24 @@ java {
     targetCompatibility = JavaVersion.VERSION_1_8
 }
 
+sourceSets {
+    main {
+        java {
+            srcDirs = ['../src/main/java']
+        }
+    }
+}
+
 tasks.named('jar') {
     manifest {
-        attributes(
-            'Main-Class': 'com.k2fsa.sherpa.onnx.example.VersionTest'
-        )
+        attributes('Main-Class': application.mainClass.get())
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from {
         configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
     }
+}
+
+tasks.named('run') {
+    workingDir = rootProject.projectDir.parentFile
 }

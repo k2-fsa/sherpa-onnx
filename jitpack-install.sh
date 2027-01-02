@@ -17,6 +17,7 @@ artifacts=(
   "sherpa-onnx-native-lib-osx-aarch64-${version}.jar"
   "sherpa-onnx-native-lib-osx-x64-${version}.jar"
   "sherpa-onnx-native-lib-win-x64-${version}.jar"
+  "sherpa-onnx-native-lib-win-x86-${version}.jar"
   "sherpa-onnx-native-lib-win-arm64-${version}.jar"
 )
 
@@ -48,7 +49,7 @@ cat > "$aggregate_pom" <<EOF
     </dependency>
 EOF
 
-for platform in linux-aarch64 linux-x64 osx-aarch64 osx-x64 win-x64 win-arm64; do
+for platform in linux-aarch64 linux-x64 osx-aarch64 osx-x64 win-x64 win-x86 win-arm64; do
   cat >> "$aggregate_pom" <<EOF
     <dependency>
       <groupId>com.github.k2-fsa.sherpa-onnx</groupId>
@@ -87,7 +88,7 @@ mvn install:install-file \
   -Dpackaging=jar \
   -DgeneratePom=true
 
-for platform in linux-aarch64 linux-x64 osx-aarch64 osx-x64 win-x64 win-arm64; do
+for platform in linux-aarch64 linux-x64 osx-aarch64 osx-x64 win-x64 win-x86 win-arm64; do
   mvn install:install-file \
     -Dfile="sherpa-onnx-native-lib-${platform}-${version}.jar" \
     -DgroupId=com.github.k2-fsa.sherpa-onnx \

@@ -122,19 +122,77 @@ jobs:
             exit 1
           fi
 
-      - name: Build Java API jar
+      - name: Build JVM and native packages for Maven and Gradle
         shell: bash
         run: |
-          cd sherpa-onnx/java-api
-          mvn package
-          ls -lh target/*.jar
+          maven_repo="$PWD/build/maven-repository"
+          mkdir -p "$maven_repo"
+
+          sherpa_classifier="${{ inputs.platform }}"
+          case "$sherpa_classifier" in
+            linux-arm64) sherpa_classifier=linux-aarch64 ;;
+            windows-x64) sherpa_classifier=win-x64 ;;
+            windows-x86) sherpa_classifier=win-x86 ;;
+            windows-arm64) sherpa_classifier=win-arm64 ;;
+            macos-arm64) sherpa_classifier=osx-aarch64 ;;
+            macos-x64) sherpa_classifier=osx-x64 ;;
+          esac
+
+          mvn --batch-mode "-Dmaven.repo.local=$maven_repo" \
+            -f sherpa-onnx/java-api/pom.xml install
+
+          version=$(python3 -c 'import xml.etree.ElementTree as E; r=E.parse("sherpa-onnx/java-api/pom.xml").getroot(); print(r.findtext("{*}version"))')
+          mvn --batch-mode "-Dmaven.repo.local=$maven_repo" \
+            org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file \
+            "-Dfile=sherpa-onnx/java-api/target/sherpa-onnx-jvm-$version.jar" \
+            -DgroupId=com.github.k2-fsa.sherpa-onnx \
+            -DartifactId=sherpa-onnx-jvm \
+            "-Dversion=v$version" -Dpackaging=jar -DgeneratePom=true
+
+          package_dir=$(mktemp -d)
+          trap 'rm -rf "$package_dir"' EXIT
+          native_dir="$package_dir/sherpa-onnx/native/$sherpa_classifier"
+          mkdir -p "$native_dir"
+          jni_lib=$(find build/lib -maxdepth 1 -type f -name '*sherpa-onnx-jni*' -print -quit)
+          ort_lib=$(find build/lib -maxdepth 1 -type f -name '*onnxruntime*' -print -quit)
+          test -n "$jni_lib"
+          test -n "$ort_lib"
+          cp "$jni_lib" "$ort_lib" "$native_dir/"
+
+          jar_file="$PWD/build/sherpa-onnx-native.jar"
+          jar cf "$jar_file" -C "$package_dir" .
+          mvn --batch-mode "-Dmaven.repo.local=$maven_repo" \
+            org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file \
+            "-Dfile=$jar_file" \
+            -DgroupId=com.github.k2-fsa.sherpa-onnx \
+            "-DartifactId=sherpa-onnx-native-lib-$sherpa_classifier" \
+            "-Dversion=v$version" -Dpackaging=jar -DgeneratePom=true
+
+          piper_classifier="$sherpa_classifier"
+          mvn --batch-mode "-Dmaven.repo.local=$maven_repo" \
+            -Dsherpa.native.classifier="$sherpa_classifier" \
+            -Dpiper.native.classifier="$piper_classifier" \
+            -Dexample.mainClass=VersionTest \
+            -f java-api-examples/maven-examples/pom.xml package exec:java
+
+          ./java-api-examples/gradle-examples/gradlew --no-daemon \
+            -p java-api-examples/gradle-examples \
+            "-PmavenRepoPath=$maven_repo" \
+            "-PnativeClassifier=$sherpa_classifier" \
+            -PexampleMainClass=VersionTest build run
+
+          ./java-api-examples/gradle-kts-examples/gradlew --no-daemon \
+            -p java-api-examples/gradle-kts-examples \
+            "-PmavenRepoPath=$maven_repo" \
+            "-PnativeClassifier=$sherpa_classifier" \
+            -PexampleMainClass=VersionTest build run
+
+          tar cJf build/maven-repository.tar.xz -C "$maven_repo" .
 
       - uses: actions/upload-artifact@v7
         with:
-          name: java-runtime-${{ inputs.platform }}
-          path: |
-            build/lib/
-            sherpa-onnx/java-api/target/*.jar
+          name: java-maven-repository-${{ inputs.platform }}
+          path: build/maven-repository.tar.xz
           if-no-files-found: error
 
   test:
@@ -144,6 +202,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        build_tool:
+          - maven
+          - gradle
+          - gradle-kts
         group:
           - basic
           - alignment
@@ -172,28 +234,48 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: java-runtime-${{ inputs.platform }}
+          name: java-maven-repository-${{ inputs.platform }}
+          path: build
 
-      - name: Use bundled ONNX Runtime on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
+      - name: Extract CI Maven repository
+        shell: bash
         run: |
-          # java.library.path locates JNI, but PATH does not take precedence over
-          # System32 for its dependencies. Put the matching ONNX Runtime beside
-          # java.exe so Windows loads it before the system's older runtime.
-          Copy-Item build/lib/onnxruntime*.dll "$env:JAVA_HOME/bin/" -Force -ErrorAction Stop
+          mkdir -p build/maven-repository
+          tar xf build/maven-repository.tar.xz -C build/maven-repository
+
+      - name: Configure Java project paths
+        shell: bash
+        run: |
+          classifier="${{ inputs.platform }}"
+          case "$classifier" in
+            linux-arm64) classifier=linux-aarch64 ;;
+            windows-x64) classifier=win-x64 ;;
+            windows-x86) classifier=win-x86 ;;
+            windows-arm64) classifier=win-arm64 ;;
+            macos-arm64) classifier=osx-aarch64 ;;
+            macos-x64) classifier=osx-x64 ;;
+          esac
+          echo "JAVA_NATIVE_CLASSIFIER=$classifier" >> "$GITHUB_ENV"
+          echo "JAVA_MAVEN_REPO=$GITHUB_WORKSPACE/build/maven-repository" >> "$GITHUB_ENV"
+          case "${{ matrix.build_tool }}" in
+            maven) project="$GITHUB_WORKSPACE/java-api-examples/maven-examples" ;;
+            gradle) project="$GITHUB_WORKSPACE/java-api-examples/gradle-examples" ;;
+            gradle-kts) project="$GITHUB_WORKSPACE/java-api-examples/gradle-kts-examples" ;;
+          esac
+          echo "JAVA_PROJECT_DIR=$project" >> "$GITHUB_ENV"
 
       - name: Run Java test group
         shell: bash
         env:
           JAVA_PLATFORM: ${{ inputs.platform }}
+          JAVA_BUILD_TOOL: ${{ matrix.build_tool }}
         run: bash .github/scripts/test-java-group.sh "${{ matrix.group }}"
 
       - name: Upload JVM crash logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: java-jvm-crash-${{ inputs.platform }}-${{ matrix.group }}
+          name: java-jvm-crash-${{ inputs.platform }}-${{ matrix.build_tool }}-${{ matrix.group }}
           path: java-api-examples/**/hs_err_pid*.log
           if-no-files-found: ignore
 

@@ -8,7 +8,8 @@ source "$repo_root/.github/scripts/common.sh"
 cd "$examples"
 
 run() {
-  bash "./$1"
+  local script_name="${1#run-}"
+  bash "$repo_root/.github/scripts/java/run-$script_name"
   cleanup_model_files
 }
 
