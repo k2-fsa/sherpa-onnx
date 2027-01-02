@@ -104,6 +104,7 @@ jobs:
           - vad-sensevoice-ten
           - vad-sensevoice-fire-red
           - source-separation
+          - machine-translation
           - speech-enhancement-voxlock
           - speech-enhancement-denoisers
           - tts-pocket

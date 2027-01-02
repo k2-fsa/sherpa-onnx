@@ -106,6 +106,16 @@
  */
 
 /**
+ * @typedef {Object} OfflineMachineTranslationHandle
+ * @see src/offline-machine-translation.cc
+ */
+
+/**
+ * @typedef {Object} OfflineTextStreamHandle
+ * @see src/offline-machine-translation.cc
+ */
+
+/**
  * @typedef {Object} OnlineSpeechDenoiserHandle
  * @see src/online-speech-denoiser.cc
  */
@@ -912,6 +922,69 @@
  * @property {number} sampleRate - Output sample rate in Hz.
  */
 
+
+/**
+ * @typedef {Object} OfflineMachineTranslationVoxNexusModelConfig
+ * @property {string} encoder - Path to encoder.onnx.
+ * @property {string} decoder - Path to decoder.onnx.
+ * @property {string} tokenizer - Path to tokenizer.json.
+ */
+
+/**
+ * @typedef {Object} OfflineMachineTranslationModelConfig
+ * @property {OfflineMachineTranslationVoxNexusModelConfig} voxnexus
+ * @property {number} [numThreads=1]
+ * @property {boolean|number} [debug]
+ * @property {string} [provider='cpu']
+ */
+
+/**
+ * @typedef {Object} OfflineMachineTranslationConfig
+ * @property {OfflineMachineTranslationModelConfig} model
+ * @property {string} sourceLanguage - Language alias or model tag, e.g., 'en'.
+ * @property {string} targetLanguage - Language alias or model tag, e.g., 'zh'.
+ *   A stream can override both with the source_language and
+ *   target_language options.
+ * @property {number} [maxSourceTokens=64] - Maximum source tokens per chunk.
+ * @property {number} [maxNewTokens=128] - Maximum generated tokens per chunk.
+ * @property {boolean|number} [splitText=true] - Split long source text into
+ *   chunks. false (or a negative number) rejects text longer than
+ *   maxSourceTokens.
+ */
+
+/**
+ * Result for one decoded source chunk.
+ * @typedef {Object} OfflineTranslationChunkResult
+ * @property {number} sourceBegin - Inclusive UTF-8 byte offset in the source.
+ * @property {number} sourceEnd - Exclusive UTF-8 byte offset in the source.
+ * @property {string} sourceText - Source text of this chunk.
+ * @property {string} text - Translated text of this chunk.
+ * @property {number[]} tokenIds - Generated decoder token IDs.
+ * @property {number} inputTokens - Number of encoder input tokens.
+ * @property {number} generatedTokens - Number of generated decoder tokens.
+ * @property {string} finishReason - 'eos' or 'max_new_tokens'.
+ */
+
+/**
+ * @typedef {Object} OfflineTranslationResult
+ * @property {string} text - Combined translated text.
+ * @property {string} sourceLanguage - Resolved source language tag.
+ * @property {string} targetLanguage - Resolved target language tag.
+ * @property {OfflineTranslationChunkResult[]} chunks
+ * @property {number} inputTokens - Sum of encoder input tokens.
+ * @property {number} generatedTokens - Sum of generated decoder tokens.
+ * @property {boolean} complete - True when the whole source was translated.
+ * @property {boolean} cancelled - True when the callback stopped it.
+ * @property {string} error - Empty when there was no error.
+ */
+
+/**
+ * Called after each decoded source chunk. Return false (or 0) to stop.
+ * @callback OfflineTranslationCallback
+ * @param {OfflineTranslationChunkResult} chunk
+ * @param {number} progress - In [0, 1].
+ * @returns {boolean|number|void}
+ */
 
 /**
  * Opaque handle of a native forced aligner.

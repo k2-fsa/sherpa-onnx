@@ -22,6 +22,7 @@ const speech_denoiser = require('./non-streaming-speech-denoiser.js');
 const online_speech_denoiser = require('./online-speech-denoiser.js');
 const resampler = require('./resampler.js');
 const source_separation = require('./offline-source-separation.js');
+const machine_translation = require('./offline-machine-translation.js');
 const externalBuffer = require('./external-buffer.js');
 
 module.exports = {
@@ -50,6 +51,8 @@ module.exports = {
   OnlineSpeechDenoiser : online_speech_denoiser.OnlineSpeechDenoiser,
   LinearResampler : resampler.LinearResampler,
   OfflineSourceSeparation : source_separation.OfflineSourceSeparation,
+  OfflineMachineTranslation : machine_translation.OfflineMachineTranslation,
+  OfflineTextStream : machine_translation.OfflineTextStream,
   version : addon.version,
   gitSha1 : addon.gitSha1,
   gitDate : addon.gitDate,
