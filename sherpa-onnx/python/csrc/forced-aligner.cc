@@ -149,8 +149,22 @@ It points at a forced-alignment acoustic model directory and a
 pronunciation dictionary, and carries the default alignment options.
 )doc";
 
+static constexpr const char *kForcedAlignerConfigModelTypeDoc = R"doc(
+Type of the acoustic model in ``model_dir``:
+
+  - ``"mfa"``: a kaldi GMM model trained with the Montreal Forced Aligner.
+    It is the default, also when it is empty.
+  - ``"ciada"``: the neural aligner Ciada. One model for all languages; the
+    phones of the lexicon are IPA.
+)doc";
+
 static constexpr const char *kForcedAlignerConfigModelDirDoc = R"doc(
-Directory of one forced-alignment acoustic model. Required files:
+Directory of one forced-alignment acoustic model.
+
+A model with ``model_type="ciada"`` needs ``speech.onnx``, ``listen.onnx``,
+and ``pairs.onnx``.
+
+A model with ``model_type="mfa"`` needs these files:
 
   - ``meta.json``: feature chain + silence/OOV parameters (parsed once
     at construction, field by field).
@@ -233,6 +247,16 @@ Default alignment options. A stream can override any of them via
 :meth:`OfflineStream.set_option` before :meth:`ForcedAligner.compute`.
 )doc";
 
+static constexpr const char *kForcedAlignerConfigNumThreadsDoc = R"doc(
+Number of threads of onnxruntime. Used only by ``model_type="ciada"``.
+Default: 1.
+)doc";
+
+static constexpr const char *kForcedAlignerConfigProviderDoc = R"doc(
+Execution provider of onnxruntime. Used only by ``model_type="ciada"``.
+Default: ``"cpu"``.
+)doc";
+
 static constexpr const char *kForcedAlignerConfigDebugDoc = R"doc(
 True to print debug information: model info while loading the model
 and per-utterance alignment info in :meth:`ForcedAligner.compute`. It
@@ -288,14 +312,21 @@ Args:
   text:
     The transcript of the whole utterance. Hanzi text is tokenized per
     character (multi-character dictionary keys give pronunciation
-    context); anything else is split on whitespace. Punctuation is
-    ignored.
+    context); anything else is split on whitespace. With
+    ``model_type="ciada"``, text in Chinese or Japanese may also be split
+    into words of the lexicon with spaces. Punctuation is ignored.
 
 Returns:
   The :class:`ForcedAlignmentResult` of this utterance. It is empty (no
   tiers) with a warning on stderr when the stream is null, the text is
   empty, the stream has no features, or word boundaries cannot be
-  recovered from the alignment.
+  recovered from the alignment. With ``model_type="ciada"``, it is also
+  empty when the recording is shorter than 0.1 s or silent.
+
+Raises:
+  RuntimeError: If there is no alignment. With ``model_type="ciada"``, that
+    is when the recording is longer than 12 minutes or too short for the
+    text.
 )doc";
 
 static void PybindAlignmentInterval(py::module *m) {
@@ -396,12 +427,18 @@ static void PybindForcedAlignerConfig(py::module *m) {
   using PyClass = ForcedAlignerConfig;
   py::class_<PyClass>(*m, "ForcedAlignerConfig", kForcedAlignerConfigDoc)
       .def(py::init<>())
+      .def_readwrite("model_type", &PyClass::model_type,
+                     kForcedAlignerConfigModelTypeDoc)
       .def_readwrite("model_dir", &PyClass::model_dir,
                      kForcedAlignerConfigModelDirDoc)
       .def_readwrite("lexicon", &PyClass::lexicon,
                      kForcedAlignerConfigLexiconDoc)
       .def_readwrite("options", &PyClass::options,
                      kForcedAlignerConfigOptionsDoc)
+      .def_readwrite("num_threads", &PyClass::num_threads,
+                     kForcedAlignerConfigNumThreadsDoc)
+      .def_readwrite("provider", &PyClass::provider,
+                     kForcedAlignerConfigProviderDoc)
       .def_readwrite("debug", &PyClass::debug, kForcedAlignerConfigDebugDoc)
       .def("validate",
            static_cast<bool (PyClass::*)() const>(&PyClass::Validate))

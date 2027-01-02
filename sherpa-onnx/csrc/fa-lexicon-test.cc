@@ -318,4 +318,9 @@ TEST(FaLexiconTest, BuildLexiconFstStructure) {
   EXPECT_TRUE(saw_word_arc);
 }
 
+TEST(FaLexiconTest, TokenizeOnWhitespace) {
+  std::vector<std::string> expected = {"今日", "は", "hello", "2,5"};
+  EXPECT_EQ(TokenizeFaTextOnWhitespace("今日 は、 Hello! (2,5) %"), expected);
+}
+
 }  // namespace sherpa_onnx

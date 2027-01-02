@@ -5,6 +5,8 @@
 #ifndef SHERPA_ONNX_CSRC_FORCED_ALIGNER_H_
 #define SHERPA_ONNX_CSRC_FORCED_ALIGNER_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <string>
 #include <vector>
@@ -61,7 +63,9 @@ struct ForcedAlignmentOptions {
 };
 
 struct ForcedAlignerConfig {
-  /// Directory of one forced-alignment acoustic model. Required files:
+  /// Directory of one forced-alignment acoustic model.
+  ///
+  /// Required files of a model with model_type "mfa":
   ///   meta.json    [required] feature chain + silence/OOV parameters
   ///                (parsed once at construction, field by field)
   ///   final.alimdl [required] alignment model (kaldi format:
@@ -72,6 +76,9 @@ struct ForcedAlignerConfig {
   ///                in meta.json when missing)
   ///   (final.mdl, phone_lm.fst, graphemes.txt, rules.yaml etc. are unused;
   ///   missing required files are reported by name)
+  ///
+  /// Required files of a model with model_type "ciada":
+  ///   speech.onnx, listen.onnx, pairs.onnx
   std::string model_dir;
 
   /// Pronunciation dictionary, one pronunciation per line:
@@ -96,12 +103,26 @@ struct ForcedAlignerConfig {
   std::string lexicon;
 
   /// Default alignment options; a stream can override them via SetOption().
+  /// Used only by model_type "mfa".
   ForcedAlignmentOptions options;
 
   /// true to print debug information: model info while loading, per-utterance
   /// alignment info in Compute(). It can also be enabled for a single stream
   /// via SetOption("debug", "1").
   bool debug = false;
+
+  /// Type of the acoustic model in model_dir:
+  ///   "mfa"    a kaldi GMM model trained with the Montreal Forced Aligner.
+  ///            It is the default, also when model_type is empty.
+  ///   "ciada"  the neural aligner Ciada. One model for all languages; the
+  ///            phones of the lexicon are IPA.
+  std::string model_type;
+
+  /// Number of threads of onnxruntime. Used only by model_type "ciada".
+  int32_t num_threads = 1;
+
+  /// Execution provider of onnxruntime. Used only by model_type "ciada".
+  std::string provider = "cpu";
 
   void Register(ParseOptions *po);
   bool Validate() const;
@@ -133,12 +154,18 @@ class ForcedAligner {
 
   // text is the full utterance transcript. Hanzi text is tokenized per
   // character (multi-character dictionary keys give pronunciation context);
-  // anything else is split on whitespace. Alignment options are read from
-  // the stream via GetOptionFloat().
+  // anything else is split on whitespace. With model_type "ciada", text in
+  // Chinese or Japanese may also be split into words of the lexicon with
+  // spaces. Alignment options are read from the stream via GetOptionFloat().
   // The stream is passed by pointer (house style).
   // Returns an empty result (no tiers) with a warning when the stream is
   // null, the text is empty, the stream has no features, or word boundaries
-  // cannot be recovered from the alignment.
+  // cannot be recovered from the alignment. With model_type "ciada", it is
+  // also empty when the recording is shorter than 0.1 s or silent.
+  //
+  // It throws std::runtime_error if there is no alignment. With model_type
+  // "ciada", that is when the recording is longer than 12 minutes or too short
+  // for the text.
   ForcedAlignmentResult Compute(const OfflineStream *stream,
                                 const std::string &text) const;
 

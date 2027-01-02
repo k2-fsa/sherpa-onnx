@@ -12,6 +12,14 @@ source "$SCRIPT_DIR/common.sh"
 
 export GIT_CLONE_PROTECTION_ACTIVE=false
 
+log "test forced alignment (Ciada)"
+# TODO: use the URL of fa-models once .github/workflows/export-ciada.yaml has
+# uploaded the model
+download_and_extract https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
+python3 ./python-api-examples/forced-alignment-ciada.py
+grep -q 'name = "phones"' ciada.TextGrid
+grep -q 'name = "words"' ciada.TextGrid
+
 log "test forced alignment (English)"
 download_and_extract https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2
 python3 ./python-api-examples/forced-alignment-english.py
@@ -38,4 +46,4 @@ test -f word-clips-en/manifest.json
 test -f word-clips-zh/w01.wav
 test -f word-clips-zh/manifest.json
 
-rm -rf english-mfa-v3.1.0 zh-aishell3-pinyin
+rm -rf english-mfa-v3.1.0 zh-aishell3-pinyin ciada-v0.3.1

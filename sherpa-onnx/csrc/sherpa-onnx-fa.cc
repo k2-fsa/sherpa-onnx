@@ -15,7 +15,8 @@
 #include "sherpa-onnx/csrc/wave-reader.h"
 
 static const char kUsageMessage[] = R"usage(
-Forced alignment with GMM acoustic models (meta.json/final.alimdl/tree).
+Forced alignment with GMM acoustic models (meta.json/final.alimdl/tree) or with
+the neural aligner Ciada (--model-type=ciada).
 
 Given a wave file and its transcript, this tool computes the start/end time
 of every phone and word and writes a Praat TextGrid.
@@ -39,6 +40,19 @@ Usage (English):
     --model-dir=english-mfa-v3.1.0 \
     --lexicon=english-mfa-v3.1.0/lexicon.txt \
     --wav=english-mfa-v3.1.0/en.wav \
+    --text="ask not what your country can do for you, ask what you can do for your country." \
+    --out=en.TextGrid
+
+Usage (Ciada. One model for all languages, see scripts/ciada/README.md):
+
+  wget https://github.com/moglearn/ciada/releases/download/v0.3.1/ciada-v0.3.1.tar.bz2
+  tar xvf ciada-v0.3.1.tar.bz2
+
+  sherpa-onnx-fa \
+    --model-type=ciada \
+    --model-dir=ciada-v0.3.1 \
+    --lexicon=ciada-v0.3.1/lexicon-en.txt \
+    --wav=ciada-v0.3.1/en.wav \
     --text="ask not what your country can do for you, ask what you can do for your country." \
     --out=en.TextGrid
 )usage";
