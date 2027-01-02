@@ -1,0 +1,103 @@
+name: export-kokoro-indian-english-tn
+
+on:
+  push:
+    branches:
+      - export-kokoro-indian-english-tn
+  pull_request:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/export-kokoro-indian-english-tn.yaml'
+      - 'scripts/kokoro/indian-english-tn/**'
+      - 'python-api-examples/offline-tts.py'
+
+  workflow_dispatch:
+
+concurrency:
+  group: export-kokoro-indian-english-tn-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-kokoro-indian-english-tn:
+    name: export kokoro indian english tn
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pynini
+        shell: bash
+        run: |
+          pip install pynini -f https://csukuangfj.github.io/pynini/download.html --no-index
+
+      - name: Install test dependencies
+        run: pip install kaldifst sherpa-onnx soundfile
+
+      - name: Build
+        shell: bash
+        run: |
+          mkdir indian-english-tn
+          python3 scripts/kokoro/indian-english-tn/build.py --output indian-english-tn/indian_english_tn.fst
+          cp scripts/kokoro/indian-english-tn/lexicon.txt indian-english-tn/
+          tar cjfv indian-english-tn.tar.bz2 indian-english-tn
+
+      - name: Test
+        shell: bash
+        run: |
+          mkdir test
+          tar xf indian-english-tn.tar.bz2 -C test
+          curl -fSL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/english-tn.tar.bz2 | tar xj -C test
+
+          rules=test/indian-english-tn/indian_english_tn.fst,test/english-tn/english_tn.fst
+          python3 scripts/kokoro/indian-english-tn/example.py ${rules/,/ }
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-en-v0_19.tar.bz2
+          tar xf kokoro-en-v0_19.tar.bz2
+          rm kokoro-en-v0_19.tar.bz2
+
+          curl -fSL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+
+          python3 python-api-examples/offline-tts.py \
+            --kokoro-model=kokoro-en-v0_19/model.onnx \
+            --kokoro-voices=kokoro-en-v0_19/voices.bin \
+            --kokoro-tokens=kokoro-en-v0_19/tokens.txt \
+            --kokoro-lexicon=lexicon-en-us.txt,test/indian-english-tn/lexicon.txt \
+            --tts-rule-fsts=$rules \
+            --output-filename=kokoro-indian-english-tn.wav \
+            'The flat costs ₹1,50,000, or ₹2.5 lakh with parking. 12,34,567 people live here.'
+
+          test -s kokoro-indian-english-tn.wav
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kokoro-indian-english-tn
+          path: indian-english-tn.tar.bz2
+
+      - name: Release
+        if: github.repository_owner == 'csukuangfj' && github.event_name != 'pull_request'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: indian-english-tn.tar.bz2
+          overwrite: true
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: tts-models
+
+      - name: Release
+        if: github.repository_owner == 'k2-fsa' && github.event_name != 'pull_request'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: indian-english-tn.tar.bz2
+          overwrite: true
+          tag: tts-models
