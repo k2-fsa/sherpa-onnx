@@ -101,6 +101,16 @@ def number_rules(sigma):
     ordinal = (OT(c, deterministic=True).fst @ OV(deterministic=True).fst).optimize()
     percent = (decimal | card) + pynini.cross("%", " percent")
     year = get_four_digit_year_graph(deterministic=True).optimize()
+    # "1990s" -> "nineteen nineties", "'90s" -> "nineties". Skip "1000s" and "90s",
+    # which can mean "thousands" and "90 seconds". NeMo's years miss "2010s".
+    century = pynini.union("1" + pynini.union(*"123456789"), "2" + byte.DIGIT)
+    short_decade = pynutil.delete(pynini.union("'", "\u2018", "\u2019")) + (
+        (pynini.union(*"23456789") + "0") @ card
+    )
+    plural = sigma + (pynini.cross("y", "ies") | pynutil.insert("s"))
+    plural @= pynini.difference(sigma, sigma + "ys")
+    decade = ((century + byte.DIGIT + "0") @ year) | short_decade
+    decade = decade @ plural + pynutil.delete("s")
     # Percent spans take precedence over their numeric substrings.
     # Money and time are rewritten first to prevent competing numeric spans.
     # Boundary restriction intentionally leaves version strings such as v3.14
@@ -141,8 +151,8 @@ def number_rules(sigma):
         sigma,
     ).optimize()
     # The other passes read the amount once its currency has moved.
-    scaled_monetary = pynini.cdrewrite(
-        scaled_money.optimize(),
+    scaled_monetary_or_decade = pynini.cdrewrite(
+        (scaled_money | decade).optimize(),
         pynini.union(left_boundary, "[BOS]"),
         pynini.union(boundary, "[EOS]"),
         sigma,
@@ -179,7 +189,7 @@ def number_rules(sigma):
     timed = pynini.cdrewrite(clock, time_left, time_right, sigma).optimize()
     rules = (contextual_year @ monetary @ timed_suffix @ timed @ numeric).optimize()
     # Composing this pass last keeps the build small.
-    return (scaled_monetary @ rules).optimize()
+    return (scaled_monetary_or_decade @ rules).optimize()
 
 
 def symbol_rules(sigma):
