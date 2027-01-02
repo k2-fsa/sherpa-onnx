@@ -6,15 +6,18 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstring>
 #include <iterator>
 #include <utility>
 #include <vector>
 
+#include "Eigen/Dense"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/math.h"
+#include "sherpa-onnx/csrc/offline-transducer-decoder-utils.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 #include "sherpa-onnx/csrc/packed-sequence.h"
-#include "sherpa-onnx/csrc/slice.h"
 
 namespace sherpa_onnx {
 
@@ -133,61 +136,183 @@ OfflineTransducerGreedySearchDecoder::Decode(Ort::Value encoder_out,
                           blank_penalty_);
   }
 
+  (void)ss;
+  (void)n;
+
+  auto encoder_out_shape = encoder_out.GetTensorTypeAndShapeInfo().GetShape();
+  int32_t batch_size = static_cast<int32_t>(encoder_out_shape[0]);
+  if (batch_size == 0) {
+    return {};
+  }
+
+  int32_t encoder_dim = static_cast<int32_t>(encoder_out_shape[2]);
+  int32_t vocab_size = model_->VocabSize();
+  int32_t context_size = model_->ContextSize();
+  if (vocab_size <= 0) {
+    return std::vector<OfflineTransducerDecoderResult>(batch_size);
+  }
+
+  auto memory_info =
+      Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+
+  auto run_decoder = [this](Ort::Value decoder_input) {
+    return model_->RunDecoder(std::move(decoder_input));
+  };
+
+  TransducerDecoderCache decoder_cache(context_size);
+
+  if (batch_size == 1) {
+    int64_t raw_frames = encoder_out_length.GetTensorData<int64_t>()[0];
+    int32_t num_frames = static_cast<int32_t>(std::max<int64_t>(
+        0, std::min<int64_t>(raw_frames, encoder_out_shape[1])));
+    std::vector<OfflineTransducerDecoderResult> ans(1);
+    if (num_frames <= 0) {
+      return ans;
+    }
+
+    auto &r = ans[0];
+    r.tokens.resize(context_size, -1);
+    // 0 is the ID of the blank token
+    r.tokens.back() = 0;
+
+    std::vector<const int64_t *> contexts(1, r.tokens.data());
+    std::vector<int32_t> ctx_ids;
+    decoder_cache.Resolve(contexts, run_decoder, &ctx_ids);
+    int32_t cur_ctx_id = ctx_ids[0];
+    int32_t decoder_dim = decoder_cache.DecoderDim();
+
+    float *enc_base = encoder_out.GetTensorMutableData<float>();
+    std::array<int64_t, 2> enc_row_shape{1, encoder_dim};
+    std::array<int64_t, 2> dec_row_shape{1, decoder_dim};
+
+    for (int32_t t = 0; t != num_frames; ++t) {
+      Ort::Value cur_encoder_out = Ort::Value::CreateTensor(
+          memory_info, enc_base + static_cast<size_t>(t) * encoder_dim,
+          encoder_dim, enc_row_shape.data(), enc_row_shape.size());
+
+      const float *dec_row = decoder_cache.Row(cur_ctx_id);
+      Ort::Value cur_decoder_out = Ort::Value::CreateTensor(
+          memory_info, const_cast<float *>(dec_row), decoder_dim,
+          dec_row_shape.data(), dec_row_shape.size());
+
+      Ort::Value logit = model_->RunJoiner(std::move(cur_encoder_out),
+                                           std::move(cur_decoder_out));
+      float *p_logit = logit.GetTensorMutableData<float>();
+      if (blank_penalty_ > 0.0f) {
+        p_logit[0] -= blank_penalty_;  // assuming blank id is 0
+      }
+
+      Eigen::Map<const Eigen::ArrayXf> vec(p_logit, vocab_size);
+      Eigen::Index max_idx = 0;
+      float max_val = vec.maxCoeff(&max_idx);
+      auto y = static_cast<int32_t>(max_idx);
+
+      // blank id is hardcoded to 0; also treat unk as blank
+      if (y != 0 && y != unk_id_) {
+        float sum = (vec - max_val).exp().sum();
+        float log_prob = -std::log(sum);
+
+        r.tokens.push_back(y);
+        r.timestamps.push_back(t);
+        r.ys_log_probs.push_back(log_prob);
+
+        contexts[0] = r.tokens.data() + r.tokens.size() - context_size;
+        decoder_cache.Resolve(contexts, run_decoder, &ctx_ids);
+        cur_ctx_id = ctx_ids[0];
+      }
+    }
+
+    r.tokens = {r.tokens.begin() + context_size, r.tokens.end()};
+    return ans;
+  }
+
   PackedSequence packed_encoder_out = PackPaddedSequence(
       model_->Allocator(), &encoder_out, &encoder_out_length);
 
-  int32_t batch_size =
-      static_cast<int32_t>(packed_encoder_out.sorted_indexes.size());
-
-  int32_t vocab_size = model_->VocabSize();
-  int32_t context_size = model_->ContextSize();
-
   std::vector<OfflineTransducerDecoderResult> ans(batch_size);
+  if (packed_encoder_out.batch_sizes.empty()) {
+    return ans;
+  }
+
   for (auto &r : ans) {
     r.tokens.resize(context_size, -1);
     // 0 is the ID of the blank token
     r.tokens.back() = 0;
   }
 
-  auto decoder_input = model_->BuildDecoderInput(ans, ans.size());
-  Ort::Value decoder_out = model_->RunDecoder(std::move(decoder_input));
+  int32_t initial_active = packed_encoder_out.batch_sizes[0];
+  std::vector<const int64_t *> contexts(1, ans[0].tokens.data());
+  std::vector<int32_t> ctx_ids;
+  decoder_cache.Resolve(contexts, run_decoder, &ctx_ids);
+
+  int32_t decoder_dim = decoder_cache.DecoderDim();
+  std::vector<float> cur_decoder_buf(static_cast<size_t>(initial_active) *
+                                     decoder_dim);
+  const float *init_dec_row = decoder_cache.Row(ctx_ids[0]);
+  for (int32_t i = 0; i != initial_active; ++i) {
+    std::memcpy(cur_decoder_buf.data() + static_cast<size_t>(i) * decoder_dim,
+                init_dec_row, sizeof(float) * decoder_dim);
+  }
+
+  std::vector<int32_t> emitted_indices;
+  emitted_indices.reserve(initial_active);
 
   int32_t start = 0;
   int32_t t = 0;
-  for (auto n : packed_encoder_out.batch_sizes) {
-    Ort::Value cur_encoder_out = packed_encoder_out.Get(start, n);
-    Ort::Value cur_decoder_out = Slice(model_->Allocator(), &decoder_out, 0, n);
-    start += n;
+  for (auto cur_n : packed_encoder_out.batch_sizes) {
+    Ort::Value cur_encoder_out = packed_encoder_out.Get(start, cur_n);
+    start += cur_n;
+
+    std::array<int64_t, 2> dec_shape{cur_n, decoder_dim};
+    Ort::Value cur_decoder_out = Ort::Value::CreateTensor(
+        memory_info, cur_decoder_buf.data(),
+        static_cast<size_t>(cur_n) * decoder_dim, dec_shape.data(),
+        dec_shape.size());
+
     Ort::Value logit = model_->RunJoiner(std::move(cur_encoder_out),
                                          std::move(cur_decoder_out));
     float *p_logit = logit.GetTensorMutableData<float>();
-    bool emitted = false;
-    for (int32_t i = 0; i != n; ++i) {
-      if (blank_penalty_ > 0.0) {
+
+    emitted_indices.clear();
+    for (int32_t i = 0; i != cur_n; ++i, p_logit += vocab_size) {
+      if (blank_penalty_ > 0.0f) {
         p_logit[0] -= blank_penalty_;  // assuming blank id is 0
       }
 
-      LogSoftmax(p_logit, vocab_size);
+      Eigen::Map<const Eigen::ArrayXf> vec(p_logit, vocab_size);
+      Eigen::Index max_idx = 0;
+      float max_val = vec.maxCoeff(&max_idx);
+      auto y = static_cast<int32_t>(max_idx);
 
-      auto y = static_cast<int32_t>(std::distance(
-          p_logit, std::max_element(p_logit, p_logit + vocab_size)));
-
-      float log_prob = p_logit[y];
-
-      p_logit += vocab_size;
-      // blank id is hardcoded to 0
-      // also, it treats unk as blank
+      // blank id is hardcoded to 0; also treat unk as blank
       if (y != 0 && y != unk_id_) {
+        float sum = (vec - max_val).exp().sum();
+        float log_prob = -std::log(sum);
+
         ans[i].tokens.push_back(y);
         ans[i].timestamps.push_back(t);
         ans[i].ys_log_probs.push_back(log_prob);
-        emitted = true;
+        emitted_indices.push_back(i);
       }
     }
-    if (emitted) {
-      Ort::Value decoder_input = model_->BuildDecoderInput(ans, n);
-      decoder_out = model_->RunDecoder(std::move(decoder_input));
+
+    if (!emitted_indices.empty()) {
+      contexts.clear();
+      contexts.reserve(emitted_indices.size());
+      for (int32_t idx : emitted_indices) {
+        const auto &toks = ans[idx].tokens;
+        contexts.push_back(toks.data() + toks.size() - context_size);
+      }
+
+      decoder_cache.Resolve(contexts, run_decoder, &ctx_ids);
+      for (size_t k = 0; k < emitted_indices.size(); ++k) {
+        int32_t idx = emitted_indices[k];
+        std::memcpy(
+            cur_decoder_buf.data() + static_cast<size_t>(idx) * decoder_dim,
+            decoder_cache.Row(ctx_ids[k]), sizeof(float) * decoder_dim);
+      }
     }
+
     ++t;
   }
 
