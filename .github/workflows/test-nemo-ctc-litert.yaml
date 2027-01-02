@@ -1,0 +1,53 @@
+name: test-nemo-ctc-litert
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/nemo/fast-conformer-hybrid-transducer-ctc/*tflite*'
+      - '.github/scripts/test-nemo-ctc-tflite-export.sh'
+      - '.github/workflows/test-nemo-ctc-litert.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: test-nemo-ctc-litert-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  export-tflite-cpu:
+    name: Export parakeet-tdt_ctc-110m to .tflite and test it on CPU
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          # ai-edge-litert provides the Python API of LiteRT.
+          # The others are for exporting and testing a .tflite model.
+          pip install --no-cache-dir \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            ai-edge-litert==2.3.0 \
+            litert-torch==0.10.0 \
+            "torch==2.10.*" \
+            "nemo_toolkit[asr]==3.0.0" \
+            onnx==1.23.2 \
+            onnxruntime \
+            kaldi-native-fbank \
+            soundfile
+
+      - name: Export parakeet-tdt_ctc-110m to .tflite and test it
+        shell: bash
+        run: |
+          .github/scripts/test-nemo-ctc-tflite-export.sh
+
