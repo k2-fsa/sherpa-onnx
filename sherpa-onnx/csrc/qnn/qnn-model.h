@@ -44,6 +44,17 @@ class QnnModel {
   std::vector<int32_t> GetOutputTensorDataInt32(
       const std::string &name) const;
 
+  // Returns the float32 data of output tensor name, or nullptr if there is no
+  // float32 tensor called name. Valid for the lifetime of this object. Each
+  // Run() overwrites it.
+  const float *GetOutputTensorDataPtr(const std::string &name) const;
+
+  // Returns the float32 data of input tensor name for writing in place, or
+  // nullptr if there is no float32 tensor called name. Valid for the lifetime
+  // of this object. Every later Run() uses what was written until it is
+  // overwritten.
+  float *GetInputTensorMutableData(const std::string &name) const;
+
   bool Run() const;
   bool IsInitialized() const;
 

@@ -74,17 +74,21 @@ std::vector<float> ComputeAcousticEmbedding(
 std::vector<float> Transpose(const float *input, int32_t rows, int32_t cols) {
   std::vector<float> output(cols * rows);
 
+  Transpose(input, rows, cols, output.data());
+
+  return output;
+}
+
+void Transpose(const float *input, int32_t rows, int32_t cols, float *output) {
   Eigen::Map<const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic,
                                  Eigen::RowMajor>>
       in(input, rows, cols);
 
   Eigen::Map<
       Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>
-      out(output.data(), cols, rows);
+      out(output, cols, rows);
 
   out.noalias() = in.transpose();
-
-  return output;
 }
 
 void ComputeMeanAndInvStd(const float *p, int32_t num_rows, int32_t num_cols,

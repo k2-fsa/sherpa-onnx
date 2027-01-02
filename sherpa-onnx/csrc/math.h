@@ -192,6 +192,10 @@ std::vector<float> ComputeAcousticEmbedding(
 // Transpose a 2-D matrix in row-major
 std::vector<float> Transpose(const float *input, int32_t rows, int32_t cols);
 
+// Transpose a 2-D matrix in row-major directly into a caller-owned
+// buffer of rows * cols floats. Input and output must not overlap.
+void Transpose(const float *input, int32_t rows, int32_t cols, float *output);
+
 /* Compute mean and inverse stddev over rows.
  *
  * @param p  A pointer to a 2-d array of shape (num_rows, num_cols)

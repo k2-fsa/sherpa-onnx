@@ -5,6 +5,7 @@
 #include "sherpa-onnx/csrc/math.h"
 
 #include <cmath>
+#include <numeric>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -34,6 +35,58 @@ TEST(Transpose, Case2) {
   // 0 2 4
   // 1 3 5
   std::vector<float> expected_out = {0, 2, 4, 1, 3, 5};
+  EXPECT_EQ(out, expected_out);
+}
+
+TEST(Transpose, Case3) {
+  // 0 1 2
+  // 3 4 5
+  std::vector<float> in = {0, 1, 2, 3, 4, 5};
+  std::vector<float> out(6, -1);
+  Transpose(in.data(), 2, 3, out.data());
+
+  // 0 3
+  // 1 4
+  // 2 5
+  std::vector<float> expected_out = {0, 3, 1, 4, 2, 5};
+  EXPECT_EQ(out, expected_out);
+}
+
+TEST(Transpose, Case4) {
+  int32_t rows = 7;
+  int32_t cols = 5;
+
+  std::vector<float> in(rows * cols);
+  std::iota(in.begin(), in.end(), 0);
+
+  // One extra sentinel element past rows * cols must not be written
+  std::vector<float> out(rows * cols + 1, -1);
+  Transpose(in.data(), rows, cols, out.data());
+
+  std::vector<float> expected_out(rows * cols + 1, -1);
+  for (int32_t r = 0; r != rows; ++r) {
+    for (int32_t c = 0; c != cols; ++c) {
+      expected_out[c * rows + r] = in[r * cols + c];
+    }
+  }
+
+  EXPECT_EQ(out, expected_out);
+
+  std::vector<float> vector_out = Transpose(in.data(), rows, cols);
+  expected_out.pop_back();
+  EXPECT_EQ(vector_out, expected_out);
+}
+
+TEST(Transpose, Case5) {
+  // 0
+  // 1
+  // 2
+  std::vector<float> in = {0, 1, 2};
+  std::vector<float> out(3, -1);
+  Transpose(in.data(), 3, 1, out.data());
+
+  // 0 1 2
+  std::vector<float> expected_out = {0, 1, 2};
   EXPECT_EQ(out, expected_out);
 }
 
