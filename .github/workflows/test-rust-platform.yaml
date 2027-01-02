@@ -9,11 +9,17 @@ on:
       link_mode:
         required: true
         type: string
+      use_nightly:
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
     name: Build ${{ inputs.os }} (${{ inputs.link_mode }})
     runs-on: ${{ inputs.os }}
+    outputs:
+      use_nightly: ${{ steps.native-mode.outputs.use_nightly }}
     steps:
       - name: Install unzip
         if: runner.os == 'Windows'
@@ -22,13 +28,22 @@ jobs:
 
       - uses: actions/checkout@v7
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+          ALLOW_NIGHTLY: ${{ inputs.link_mode == 'shared' }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: ccache
-        if: inputs.os != 'macos-15-intel'
+        if: steps.native-mode.outputs.use_nightly != 'true' && inputs.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-rust-${{ inputs.link_mode }}
 
       - name: Update version
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           ./new-release.sh
@@ -41,6 +56,7 @@ jobs:
           arch: ${{ inputs.os == 'windows-11-arm' && 'amd64_arm64' || 'x64' }}
 
       - name: Configure sherpa-onnx
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           if [[ "${{ inputs.os }}" != "macos-15-intel" ]]; then
@@ -85,6 +101,7 @@ jobs:
           fi
 
       - name: Build sherpa-onnx
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           if [[ "${{ inputs.os }}" != "macos-15-intel" ]]; then
@@ -104,6 +121,32 @@ jobs:
           if [[ "${{ inputs.os }}" == windows-* && "${{ inputs.link_mode }}" == "shared" ]]; then
             cp -v install/bin/*.dll install/lib/ 2>/dev/null || true
           fi
+
+      - name: Download nightly shared libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          case "${{ inputs.os }}" in
+            ubuntu-latest) target=linux-x64 ;;
+            ubuntu-22.04-arm) target=linux-arm64 ;;
+            macos-latest) target=macos-arm64 ;;
+            macos-15-intel) target=macos-x64 ;;
+            windows-latest) target=windows-x64 ;;
+            windows-11-arm) target=windows-arm64 ;;
+            *) echo "Unsupported nightly Rust platform: ${{ inputs.os }}" >&2; exit 1 ;;
+          esac
+          archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir -p nightly-package build/install
+          tar xjf "$archive" --directory nightly-package
+          package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+          test -d "$package_dir/lib"
+          cp -a "$package_dir/." build/install/
+          if [[ "${{ inputs.os }}" == windows-* ]]; then
+            cp -v build/install/bin/*.dll build/install/lib/ 2>/dev/null || true
+          fi
+          ls -lh build/install/lib
 
       - name: Create prebuilt library archive
         shell: bash

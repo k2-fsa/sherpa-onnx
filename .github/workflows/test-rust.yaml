@@ -9,6 +9,7 @@ on:
       - '.github/workflows/test-rust.yaml'
       - '.github/workflows/test-rust-platform.yaml'
       - '.github/workflows/test-rust-termux-platform.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - 'rust-api-examples/**'
       - '.github/scripts/rust/**'
       - '.github/scripts/common.sh'
@@ -18,6 +19,12 @@ on:
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Force downloading shared native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: test-rust-${{ github.ref }}
@@ -35,6 +42,7 @@ jobs:
     with:
       os: ${{ matrix.os }}
       link_mode: ${{ matrix.link_mode }}
+      use_nightly: ${{ inputs.use_nightly || false }}
 
   termux:
     name: Termux ${{ matrix.arch }}

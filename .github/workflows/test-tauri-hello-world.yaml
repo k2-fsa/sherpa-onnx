@@ -10,6 +10,9 @@ on:
       - 'build-android*.sh'
       - 'tauri-examples/hello_world/**'
       - 'rust-api/**'
+      - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
+      - '.github/scripts/download-nightly-native-libs.sh'
 
   workflow_dispatch:
 
@@ -45,6 +48,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          ALLOW_NIGHTLY: ${{ matrix.link_mode == 'shared' }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
         shell: bash
         run: |
@@ -58,6 +68,7 @@ jobs:
           key: ${{ matrix.os }}-tauri-${{ matrix.link_mode }}
 
       - name: Build sherpa-onnx from source
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
@@ -79,6 +90,13 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=./install \
             ..
           cmake --build . --target install --config Release
+
+      - name: Download nightly macOS shared libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          target=macos-${{ matrix.arch }}
+          bash .github/scripts/download-nightly-native-libs.sh "$target" build/install
 
       - name: Set library paths
         shell: bash

@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/c-api.yaml'
       - '.github/workflows/c-api-platform.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
       - 'sherpa-onnx/csrc/*.cc'
@@ -17,6 +18,12 @@ on:
       - 'ffmpeg-examples/**'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Force downloading native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: c-api-${{ github.ref }}
@@ -33,3 +40,4 @@ jobs:
     uses: ./.github/workflows/c-api-platform.yaml
     with:
       os: ${{ matrix.os }}
+      use_nightly: ${{ inputs.use_nightly || false }}

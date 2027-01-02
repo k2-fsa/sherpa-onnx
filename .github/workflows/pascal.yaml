@@ -9,6 +9,8 @@ on:
       - pascal
     paths:
       - '.github/workflows/pascal.yaml'
+      - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - 'cmake/**'
       - 'pascal-api-examples/**'
       - 'sherpa-onnx/csrc/*.h'
@@ -18,6 +20,12 @@ on:
       - 'sherpa-onnx/pascal-api/*'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Force downloading native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: pascal-${{ github.ref }}
@@ -44,14 +52,22 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           ./new-release.sh
           git diff .
 
       - name: ccache
-        if: matrix.os != 'macos-15-intel'
+        if: steps.native-mode.outputs.use_nightly != 'true' && matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}
@@ -89,6 +105,7 @@ jobs:
           uname -a
 
       - name: Configure CMake
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
@@ -108,58 +125,54 @@ jobs:
             ..
 
       - name: Build sherpa-onnx
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
-          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
-            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          fi
-
           cd build
           cmake --build . --target install --config Release
-
           ls -lh install/lib/
 
-          if [[ ${{ matrix.os }} == 'windows-2022' ]]; then
-            cp -v install/lib/*.dll ../pascal-api-examples/non-streaming-asr
-            cp -v install/lib/*.dll ../pascal-api-examples/read-wav
-            cp -v install/lib/*.dll ../pascal-api-examples/forced-alignment-english
-            cp -v install/lib/*.dll ../pascal-api-examples/forced-alignment-chinese
-            cp -v install/lib/*.dll ../pascal-api-examples/machine-translation
-            cp -v install/lib/*.dll ../pascal-api-examples/speaker-diarization
-            cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-gtcrn
-            cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-dpdfnet
-            cp -v install/lib/*.dll ../pascal-api-examples/streaming-asr
-            cp -v install/lib/*.dll ../pascal-api-examples/streaming-speech-enhancement-gtcrn
-            cp -v install/lib/*.dll ../pascal-api-examples/streaming-speech-enhancement-dpdfnet
-            cp -v install/lib/*.dll ../pascal-api-examples/tts
-            cp -v install/lib/*.dll ../pascal-api-examples/vad
-            cp -v install/lib/*.dll ../pascal-api-examples/vad-with-non-streaming-asr
-            cp -v install/lib/*.dll ../pascal-api-examples/version
-            cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-voxlock
-            cp -v install/lib/*.dll ../pascal-api-examples/speech-enhancement-voxlock-with-voice-sample
-            cp -v install/lib/*.dll ../pascal-api-examples/streaming-speech-enhancement-voxlock
-            cp -v install/lib/*.dll ../pascal-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample
+      - name: Download nightly native libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          case "${{ matrix.os }}" in
+            ubuntu-latest) target=linux-x64 ;;
+            ubuntu-22.04-arm) target=linux-arm64 ;;
+            macos-latest) target=macos-arm64 ;;
+            macos-15-intel) target=macos-x64 ;;
+            windows-2022) target=windows-x64 ;;
+            *) echo "Unsupported Pascal nightly platform: ${{ matrix.os }}" >&2; exit 1 ;;
+          esac
+          archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir -p nightly-package build/install
+          tar xjf "$archive" --directory nightly-package
+          package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+          test -d "$package_dir/lib"
+          cp -a "$package_dir/." build/install/
+          ls -lh build/install/lib
 
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/non-streaming-asr
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/read-wav
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/forced-alignment-english
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/forced-alignment-chinese
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/machine-translation
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speaker-diarization
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-gtcrn
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-dpdfnet
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/streaming-asr
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/streaming-speech-enhancement-gtcrn
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/streaming-speech-enhancement-dpdfnet
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/tts
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/vad
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/vad-with-non-streaming-asr
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/version
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-voxlock
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/speech-enhancement-voxlock-with-voice-sample
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/streaming-speech-enhancement-voxlock
-            cp -v ../sherpa-onnx/pascal-api/*.pas ../pascal-api-examples/streaming-speech-enhancement-voxlock-with-voice-sample
-          fi
+      - name: Prepare Pascal example dependencies
+        if: matrix.os == 'windows-2022'
+        shell: bash
+        run: |
+          for dll in build/install/bin/*.dll build/install/lib/*.dll; do
+            if [[ -f "$dll" ]]; then
+              cp -v "$dll" build/install/lib/
+            fi
+          done
+          for example in \
+            non-streaming-asr read-wav forced-alignment-english forced-alignment-chinese \
+            machine-translation speaker-diarization speech-enhancement-gtcrn \
+            speech-enhancement-dpdfnet streaming-asr streaming-speech-enhancement-gtcrn \
+            streaming-speech-enhancement-dpdfnet tts vad vad-with-non-streaming-asr version \
+            speech-enhancement-voxlock speech-enhancement-voxlock-with-voice-sample \
+            streaming-speech-enhancement-voxlock streaming-speech-enhancement-voxlock-with-voice-sample; do
+            cp -v build/install/lib/*.dll "pascal-api-examples/$example/"
+            cp -v sherpa-onnx/pascal-api/*.pas "pascal-api-examples/$example/"
+          done
 
       - name:  Run Pascal version test
         shell: bash

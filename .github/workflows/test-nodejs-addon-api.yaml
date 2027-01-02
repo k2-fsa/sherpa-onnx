@@ -7,6 +7,8 @@ on:
       - test-node-addon
     paths:
       - '.github/workflows/test-nodejs-addon-api.yaml'
+      - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - '.github/scripts/node-addon-tests/**'
       - 'cmake/**'
       - 'sherpa-onnx/csrc/*.h'
@@ -18,6 +20,12 @@ on:
       - 'nodejs-addon-examples/**'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Force downloading native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: test-node-addon-api-${{ github.ref }}
@@ -30,13 +38,23 @@ jobs:
   build:
     name: Build Node addon once
     runs-on: ubuntu-latest
+    outputs:
+      use_nightly: ${{ steps.native-mode.outputs.use_nightly }}
 
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
+        if: steps.native-mode.outputs.use_nightly != 'true'
         run: ./new-release.sh
 
       - uses: actions/setup-python@v5
@@ -51,6 +69,7 @@ jobs:
           node-version: '22'
 
       - name: Build sherpa-onnx shared libraries
+        if: steps.native-mode.outputs.use_nightly != 'true'
         run: |
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -60,6 +79,19 @@ jobs:
             -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
             -DSHERPA_ONNX_ENABLE_BINARY=OFF
           cmake --build build --target install --parallel 6
+
+      - name: Download nightly native libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          archive=sherpa-onnx-nightly-linux-x64-shared.tar.bz2
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir -p nightly-package build/install
+          tar xjf "$archive" --directory nightly-package
+          package_dir=nightly-package/sherpa-onnx-nightly-linux-x64-shared
+          test -d "$package_dir/lib"
+          cp -a "$package_dir/." build/install/
 
       - name: Build Node addon
         working-directory: scripts/node-addon-api

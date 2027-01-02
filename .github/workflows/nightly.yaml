@@ -17,6 +17,11 @@ on:
       - "sherpa-onnx/c-api/**"
       - "sherpa-onnx/jni/**"
       - "sherpa-onnx/python/csrc/**"
+      - "sherpa-onnx/python/**"
+      - "scripts/wheel/**"
+      - "setup.py"
+      - "README.md"
+      - "LICENSE"
       - "toolchains/**"
       - "build-*.sh"
   workflow_dispatch:
@@ -501,12 +506,215 @@ jobs:
           file: sherpa-onnx-nightly-macos-${{ matrix.variant }}.xcframework.zip
           tag: nightly
 
+  android-libs:
+    name: Android ${{ matrix.abi }} shared libraries
+    needs: invalidate-native-source-fingerprint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            script: build-android-arm64-v8a.sh
+            build_dir: build-android-arm64-v8a
+          - abi: armeabi-v7a
+            script: build-android-armv7-eabi.sh
+            build_dir: build-android-armv7-eabi
+          - abi: x86
+            script: build-android-x86.sh
+            build_dir: build-android-x86
+          - abi: x86_64
+            script: build-android-x86-64.sh
+            build_dir: build-android-x86-64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: nightly-android-${{ matrix.abi }}
+          max-size: 2G
+
+      - name: Build Android shared libraries
+        shell: bash
+        run: |
+          export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          export PATH="/usr/lib/ccache:$PATH"
+          export ANDROID_NDK="$ANDROID_NDK_LATEST_HOME"
+          export SHERPA_ONNX_ENABLE_C_API=ON
+          export BUILD_SHARED_LIBS=ON
+          ./${{ matrix.script }}
+          readelf -h ./${{ matrix.build_dir }}/install/lib/*.so
+
+      - name: Package Android nightly libraries
+        shell: bash
+        run: |
+          package="sherpa-onnx-nightly-android-${{ matrix.abi }}-shared"
+          mkdir -p "$package/jniLibs/${{ matrix.abi }}"
+          cp -v "${{ matrix.build_dir }}"/install/lib/*.so "$package/jniLibs/${{ matrix.abi }}/"
+          if [[ -f "${{ matrix.build_dir }}/install/lib/README.md" ]]; then
+            cp -v "${{ matrix.build_dir }}/install/lib/README.md" "$package/jniLibs/${{ matrix.abi }}/"
+          fi
+          tar cjf "${package}.tar.bz2" "$package"
+          ls -lh "${package}.tar.bz2" "$package/jniLibs/${{ matrix.abi }}"
+
+      - name: Release Android nightly libraries from csukuangfj
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          overwrite: true
+          file: sherpa-onnx-nightly-android-${{ matrix.abi }}-shared.tar.bz2
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: nightly
+
+      - name: Release Android nightly libraries from k2-fsa
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          overwrite: true
+          file: sherpa-onnx-nightly-android-${{ matrix.abi }}-shared.tar.bz2
+          tag: nightly
+
+  python-wheels:
+    name: Python ${{ matrix.target }} Python ${{ matrix.python-version }}
+    needs: invalidate-native-source-fingerprint
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            os: ubuntu-latest
+            python-version: "3.12"
+            arch: x64
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+            python-version: "3.9"
+            arch: arm64
+          - target: macos-x64
+            os: macos-15-intel
+            python-version: "3.10"
+            arch: x64
+          - target: macos-arm64
+            os: macos-latest
+            python-version: "3.11"
+            arch: arm64
+          - target: windows-x64
+            os: windows-2022
+            python-version: "3.14"
+            arch: x64
+          - target: windows-x86
+            os: windows-2022
+            python-version: "3.10"
+            arch: x86
+          - target: windows-arm64
+            os: windows-11-arm
+            python-version: "3.15"
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          architecture: ${{ matrix.arch }}
+
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch == 'x86' && 'x86' || matrix.arch }}
+
+      - name: Install Python build dependencies
+        shell: bash
+        run: |
+          python3 -m pip install --upgrade pip numpy "setuptools>=70.1" twine
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y ninja-build
+          python3 -m pip install --upgrade patchelf
+
+      - name: Build Python wheel on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          export SHERPA_ONNX_CMAKE_ARGS="-G Ninja -DCMAKE_BUILD_TYPE=Release -DSHERPA_ONNX_ENABLE_BINARY=OFF"
+          export SHERPA_ONNX_MAKE_ARGS="-j 6"
+          python3 setup.py bdist_wheel
+          mkdir dist2
+          sudo ./scripts/wheel/patch_wheel.py --in-dir ./dist --out-dir ./dist2
+
+      - name: Build Python wheel on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          export SHERPA_ONNX_CMAKE_ARGS="-DSHERPA_ONNX_ENABLE_BINARY=OFF"
+          python3 setup.py bdist_wheel
+
+      - name: Build Python wheel on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          export SHERPA_ONNX_CMAKE_ARGS="-DSHERPA_ONNX_ENABLE_BINARY=OFF"
+          python3 setup.py bdist_wheel
+
+      - name: Package nightly Python wheel
+        shell: bash
+        run: |
+          wheel_dir=dist
+          if [[ "${{ runner.os }}" == Linux ]]; then
+            wheel_dir=dist2
+          fi
+          python3 - "$wheel_dir" "sherpa-onnx-nightly-python-${{ matrix.target }}-py${{ matrix.python-version }}.zip" <<'PY'
+          import sys
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          wheel_dir = Path(sys.argv[1])
+          output = Path(sys.argv[2])
+          wheels = list(wheel_dir.glob("*.whl"))
+          if len(wheels) != 1:
+              raise SystemExit(f"Expected one wheel in {wheel_dir}, found {wheels}")
+          with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+              archive.write(wheels[0], wheels[0].name)
+          PY
+          ls -lh "sherpa-onnx-nightly-python-${{ matrix.target }}-py${{ matrix.python-version }}.zip"
+
+      - name: Release nightly Python wheel from csukuangfj
+        if: github.repository_owner == 'csukuangfj'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          overwrite: true
+          file: sherpa-onnx-nightly-python-${{ matrix.target }}-py${{ matrix.python-version }}.zip
+          repo_name: k2-fsa/sherpa-onnx
+          repo_token: ${{ secrets.UPLOAD_GH_SHERPA_ONNX_TOKEN }}
+          tag: nightly
+
+      - name: Release nightly Python wheel from k2-fsa
+        if: github.repository_owner == 'k2-fsa'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          overwrite: true
+          file: sherpa-onnx-nightly-python-${{ matrix.target }}-py${{ matrix.python-version }}.zip
+          tag: nightly
+
   publish-native-source-fingerprint:
     name: Publish native source fingerprint
     needs:
       - build
       - macos-xcframework
-    if: needs.build.result == 'success' && needs.macos-xcframework.result == 'success'
+      - android-libs
+      - python-wheels
+    if: needs.build.result == 'success' && needs.macos-xcframework.result == 'success' && needs.android-libs.result == 'success' && needs.python-wheels.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

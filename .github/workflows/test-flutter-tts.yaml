@@ -6,6 +6,9 @@ on:
       - master
     paths:
       - '.github/workflows/test-flutter-tts.yaml'
+      - 'build-android*.sh'
+      - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - 'flutter-examples/**'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
@@ -84,6 +87,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
         shell: bash
         run: |
@@ -120,12 +128,24 @@ jobs:
             macos-xcframework-
 
       - name: Build xcframework from source
-        if: steps.cache-xcframework.outputs.cache-hit != 'true'
+        if: steps.native-mode.outputs.use_nightly != 'true' && (steps.cache-xcframework.outputs.cache-hit != 'true')
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
           ./build-macos-shared-sherpa-with-static-onnxruntime.sh
+
+      - name: Download nightly macOS XCFramework
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          archive=sherpa-onnx-nightly-macos-shared-onnxruntime-static.xcframework.zip
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          rm -rf build-macos-shared-sherpa-with-static-onnxruntime
+          mkdir -p build-macos-shared-sherpa-with-static-onnxruntime
+          unzip -q "$archive" -d build-macos-shared-sherpa-with-static-onnxruntime
+          test -d build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
 
       - name: Copy xcframework
         shell: bash
@@ -244,6 +264,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
         shell: bash
         run: |
@@ -287,7 +312,7 @@ jobs:
 
       - name: Build sherpa-onnx from source
         shell: bash
-        if: steps.cache-native-libraries.outputs.cache-hit != 'true'
+        if: steps.native-mode.outputs.use_nightly != 'true' && (steps.cache-native-libraries.outputs.cache-hit != 'true')
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
@@ -301,6 +326,11 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=./install \
             ..
           cmake --build . --target install --config Release
+
+      - name: Download nightly Linux shared libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: bash .github/scripts/download-nightly-native-libs.sh linux-x64 build/install
 
       - name: Copy libs
         shell: bash
@@ -410,6 +440,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
         shell: bash
         run: |
@@ -444,7 +479,7 @@ jobs:
 
       - name: Build sherpa-onnx from source
         shell: bash
-        if: steps.cache-native-libraries.outputs.cache-hit != 'true'
+        if: steps.native-mode.outputs.use_nightly != 'true' && (steps.cache-native-libraries.outputs.cache-hit != 'true')
         run: |
           mkdir -p build
           cd build
@@ -456,6 +491,11 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=./install \
             ..
           cmake --build . --target install --config Release
+
+      - name: Download nightly Windows shared libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: bash .github/scripts/download-nightly-native-libs.sh windows-x64 build/install
 
       - name: Copy libs
         shell: bash
@@ -559,13 +599,20 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           ./new-release.sh
           git diff .
 
       - name: ccache
+        if: steps.native-mode.outputs.use_nightly != 'true'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: android-flutter-punct-${{ matrix.demo }}-${{ matrix.abi }}
@@ -592,6 +639,7 @@ jobs:
           flutter doctor
 
       - name: Cache Android libraries
+        if: steps.native-mode.outputs.use_nightly != 'true'
         id: cache-android-libraries
         uses: actions/cache@v4
         with:
@@ -600,7 +648,7 @@ jobs:
 
       - name: Build ${{ matrix.abi }} from source
         shell: bash
-        if: steps.cache-android-libraries.outputs.cache-hit != 'true'
+        if: steps.native-mode.outputs.use_nightly != 'true' && steps.cache-android-libraries.outputs.cache-hit != 'true'
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
@@ -608,6 +656,18 @@ jobs:
           export SHERPA_ONNX_ENABLE_JNI=OFF
           export SHERPA_ONNX_ENABLE_BINARY=OFF
           ./${{ matrix.build_script }}
+
+      - name: Download nightly Android libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          archive="sherpa-onnx-nightly-android-${{ matrix.abi }}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          package="sherpa-onnx-nightly-android-${{ matrix.abi }}-shared"
+          tar xjf "$archive"
+          mkdir -p "${{ matrix.build_dir }}/install/lib"
+          cp -av "$package/jniLibs/${{ matrix.abi }}/." "${{ matrix.build_dir }}/install/lib/"
 
       - name: Copy libs
         shell: bash

@@ -11,6 +11,8 @@ on:
       - 'flutter-examples/hello_world/**'
       - 'flutter/sherpa_onnx/**'
       - 'flutter/sherpa_onnx_macos/**'
+      - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
   pull_request:
     paths:
       - '.github/workflows/test-macos-flutter-spm.yaml'
@@ -18,6 +20,8 @@ on:
       - 'flutter-examples/hello_world/**'
       - 'flutter/sherpa_onnx/**'
       - 'flutter/sherpa_onnx_macos/**'
+      - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +37,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Set up Flutter
         uses: flutter-actions/setup-flutter@v4
         with:
@@ -40,8 +49,21 @@ jobs:
           version: 3.47.6
 
       - name: Build macOS XCFramework
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: ./build-macos-shared-sherpa-with-static-onnxruntime.sh
+
+      - name: Download nightly macOS XCFramework
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          archive=sherpa-onnx-nightly-macos-shared-onnxruntime-static.xcframework.zip
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          rm -rf build-macos-shared-sherpa-with-static-onnxruntime
+          mkdir -p build-macos-shared-sherpa-with-static-onnxruntime
+          unzip -q "$archive" -d build-macos-shared-sherpa-with-static-onnxruntime
+          test -d build-macos-shared-sherpa-with-static-onnxruntime/sherpa-onnx.xcframework
 
       - name: Copy the XCFramework into the Flutter macOS package
         shell: bash

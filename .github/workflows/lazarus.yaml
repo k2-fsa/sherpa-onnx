@@ -7,6 +7,8 @@ on:
       - lazarus
     paths:
       - '.github/workflows/lazarus.yaml'
+      - '.github/workflows/nightly.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - 'cmake/**'
       - 'lazarus-examples/**'
       - 'sherpa-onnx/csrc/*.h'
@@ -17,6 +19,12 @@ on:
       - 'scripts/lazarus/*'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Force downloading native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: lazarus-${{ github.ref }}
@@ -39,14 +47,23 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+          ALLOW_NIGHTLY: ${{ matrix.os == 'windows-2022' || matrix.os == 'ubuntu-22.04' }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           ./new-release.sh
           git diff .
 
       - name: ccache
-        if: matrix.os != 'macos-15-intel'
+        if: steps.native-mode.outputs.use_nightly != 'true' && matrix.os != 'macos-15-intel'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}
@@ -75,14 +92,14 @@ jobs:
           uname -a
 
       - name: Install patchelf for ubuntu
-        if: matrix.os == 'ubuntu-22.04'
+        if: steps.native-mode.outputs.use_nightly != 'true' && matrix.os == 'ubuntu-22.04'
         shell: bash
         run: |
           sudo apt-get update -q
           sudo apt-get install -q -y patchelf
 
       - name: Show Patchelf version (ubuntu)
-        if: matrix.os == 'ubuntu-22.04'
+        if: steps.native-mode.outputs.use_nightly != 'true' && matrix.os == 'ubuntu-22.04'
         shell: bash
         run: |
           patchelf --version
@@ -90,6 +107,7 @@ jobs:
           which patchelf
 
       - name: Configure CMake
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
@@ -116,19 +134,46 @@ jobs:
             ..
 
       - name: Build sherpa-onnx
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
-          if [[ "${{ matrix.os }}" != "macos-15-intel" ]]; then
-            export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          fi
-
           cd build
           cmake --build . --target install --config Release -j 2
 
           ls -lh install/lib/
 
-          cp -v install/lib/*.dll ../lazarus-examples/generate_subtitles/ || true
-          cp -v install/lib/*.so* ../lazarus-examples/generate_subtitles/ || true
+      - name: Download nightly native libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == windows-2022 ]]; then
+            target=windows-x64
+          else
+            target=linux-x64
+          fi
+          archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir -p nightly-package build/install
+          tar xjf "$archive" --directory nightly-package
+          package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+          test -d "$package_dir/lib"
+          cp -a "$package_dir/." build/install/
+
+      - name: Prepare Lazarus native libraries
+        if: matrix.os == 'windows-2022' || matrix.os == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == windows-2022 ]]; then
+            for dll in build/install/bin/*.dll build/install/lib/*.dll; do
+              if [[ -f "$dll" ]]; then
+                cp -v "$dll" build/install/lib/
+              fi
+            done
+            cp -v build/install/lib/*.dll lazarus-examples/generate_subtitles/
+          else
+            cp -v build/install/lib/*.so* lazarus-examples/generate_subtitles/
+          fi
 
       - name: Build generating subtitles
         shell: bash

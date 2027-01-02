@@ -30,7 +30,7 @@ case "$arch" in
 esac
 
 log "Building offline machine translation APK for $arch"
-./build-android-$src_arch.sh
+bash .github/scripts/prepare-apk-native-libs.sh "build-android-$src_arch.sh"
 
 app_dir=./android/SherpaOnnxMachineTranslation
 asset_dir=$app_dir/app/src/main/assets

@@ -8,12 +8,19 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - '.github/workflows/c-api-from-buffer.yaml'
+      - '.github/scripts/select-nightly-native-libs.sh'
       - 'cmake/**'
       - 'sherpa-onnx/c-api/c-api.h'
       - 'sherpa-onnx/c-api/c-api.cc'
       - 'c-api-examples/*buffer*.c'
 
   workflow_dispatch:
+    inputs:
+      use_nightly:
+        description: Force downloading native libraries from the nightly release
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: c-api-from-buffer-${{ github.ref }}
@@ -23,6 +30,8 @@ jobs:
   c_api_from_buffer:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    outputs:
+      use_nightly: ${{ steps.native-mode.outputs.use_nightly }}
     strategy:
       fail-fast: false
       matrix:
@@ -33,18 +42,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           ./new-release.sh
           git diff .
 
       - name: ccache
+        if: steps.native-mode.outputs.use_nightly != 'true'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ matrix.os }}-c-api-shared
 
       - name: Build sherpa-onnx
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -75,6 +94,25 @@ jobs:
           if [[ ${{ matrix.os }} == macos-latest ]]; then
             otool -L ./install/lib/libsherpa-onnx-c-api.dylib
           fi
+
+      - name: Download nightly native libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == ubuntu-latest ]]; then
+            target=linux-x64
+          else
+            target=macos-arm64
+          fi
+          archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir -p nightly-package build/install
+          tar xjf "$archive" --directory nightly-package
+          package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+          test -d "$package_dir/lib"
+          cp -a "$package_dir/." build/install/
+          ls -lh build/install/lib
 
       - name: Test streaming zipformer with tokens and hotwords loaded from buffers
         shell: bash

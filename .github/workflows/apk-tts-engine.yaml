@@ -59,6 +59,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
         shell: bash
         run: |
@@ -119,6 +124,8 @@ jobs:
 
       - name: build APK for TTS engine
         shell: bash
+        env:
+          USE_NIGHTLY: ${{ steps.native-mode.outputs.use_nightly }}
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"

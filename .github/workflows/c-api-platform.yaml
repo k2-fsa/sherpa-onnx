@@ -7,28 +7,44 @@ on:
         description: Runner label for the build and test jobs
         required: true
         type: string
+      use_nightly:
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
     name: Build ${{ inputs.os }}
     runs-on: ${{ inputs.os }}
+    outputs:
+      use_nightly: ${{ steps.native-mode.outputs.use_nightly }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Select native library source
+        id: native-mode
+        shell: bash
+        env:
+          FORCE_NIGHTLY: ${{ inputs.use_nightly }}
+        run: bash .github/scripts/select-nightly-native-libs.sh
+
       - name: Update version
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           ./new-release.sh
           git diff .
 
       - name: ccache
+        if: steps.native-mode.outputs.use_nightly != 'true'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.os }}-c-api-shared
 
       - name: Build sherpa-onnx
+        if: steps.native-mode.outputs.use_nightly != 'true'
         shell: bash
         run: |
           export CMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -49,6 +65,26 @@ jobs:
 
           ls -lh install/lib
           ls -lh install/include
+
+      - name: Download nightly native libraries
+        if: steps.native-mode.outputs.use_nightly == 'true'
+        shell: bash
+        run: |
+          case "${{ inputs.os }}" in
+            ubuntu-latest) target=linux-x64 ;;
+            ubuntu-22.04-arm) target=linux-arm64 ;;
+            macos-latest) target=macos-arm64 ;;
+            *) echo "Unsupported C API nightly platform: ${{ inputs.os }}" >&2; exit 1 ;;
+          esac
+          archive="sherpa-onnx-nightly-${target}-shared.tar.bz2"
+          curl --fail --location --retry 4 --output "$archive" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/nightly/$archive"
+          mkdir -p nightly-package build/install
+          tar xjf "$archive" --directory nightly-package
+          package_dir="nightly-package/sherpa-onnx-nightly-${target}-shared"
+          test -d "$package_dir/lib"
+          cp -a "$package_dir/." build/install/
+          ls -lh build/install/lib
 
       - uses: actions/upload-artifact@v7
         with:
